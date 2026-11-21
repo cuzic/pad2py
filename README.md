@@ -73,7 +73,7 @@ PADのUI automationアクション(`Click UI element in window`等)は、DSLク�
 
 GCP上のWindows VM(`pad2py-pad-host`)にPower Automate Desktopをインストール・サインインし、実際のフロー(Display message → Run Python script → Wait → Run Python script)を作成・実行して、`dump_daemon`の`/capture`エンドポイントへのマーカー同期が機能することを確認した。自動化は`clipwire`(対話的RDPセッション内で動くリモート実行デーモン、`~/powershell-clipd`)経由でpywinautoを駆動して行った。詳細は[design/g1_g2_verification_result.md](design/g1_g2_verification_result.md)。
 
-**運用上の注意**: GUI操作・スクリーンショットを伴う自動化(clipwire経由であっても)は、**RDPクライアントが実際に接続中であること**に依存する(知見11)。セッションが切断されると`click_input()`やスクリーンショットが失敗する。
+**運用上の注意**: GUI操作・スクリーンショットを伴う自動化(clipwire経由であっても)は、**RDPクライアントが実際に接続中であること**に依存する(知見11)。セッションが切断されると`click_input()`やスクリーンショットが失敗する。ただしRDP無しでも、切断セッションをSYSTEM権限の`tscon <ID> /dest:console`でコンソールへ付け替えればキーボード入力を含むGUI操作が機能する(知見212、`design/dsl_format_findings.md`)。
 
 ## CI検証の位置づけ
 

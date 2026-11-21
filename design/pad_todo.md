@@ -122,6 +122,11 @@ UiPathトラック(`design/uipath_transpiler_roadmap.md`等)とは別管理。�
       全滅していると確定し、「空canvasへのpasteだけが特異的に失敗する」という知見173の
       理解を訂正した。`.invoke()`(ボタン押下・Run実行)は引き続き機能する。実機動作確認
       には**RDP接続以外に有効な代替手段が無い**と確定、RDPが使えるようになるまで保留。
+      ✅ **ブロッカー解消(知見212)**: 原因は切断セッションに入力デスクトップが無いことで、
+      SYSTEM権限の`tscon <ID> /dest:console`でRDP無しに解消できると実機確認した(検索欄への
+      `type_keys()`・空`List "Actions"`へのpaste・読み戻しの3つとも成功)。知見182の
+      「RDP以外に代替手段が無い」は訂正済み。挙動そのもの(Replace/Append等)の実機確認は
+      まだ未実施で、本項目は引き続き未完了。
     - `GetSelectedCheckboxesInWindow`/`GetSelectedRadiobuttonInWindow`: UI要素セレクタ
       を使わず「現在のウィンドウ全体をスキャンする」操作と判明——出力される識別名の
       形式(表示テキスト/AutomationId)が実機未確認。**知見175調査時に追加確認**:
@@ -941,3 +946,8 @@ A/B/C節の既知項目が3tick連続で進展無しだったため、プロジ�
 6. GCPトンネル(WinRM/RDP)が低メモリ等で終了していた場合は、この協調確認を経てから再接続する。
 7. `gcloud compute instances reset`やUiPath/PAD関連の共有プロセスの強制終了等、破壊的な操作は
    他セッションの作業を中断するリスクがあるため、ユーザーへの確認を必須とする。
+8. キーボード入力(`type_keys()`・paste・`SendInput`)を使う前に`query session`でユーザー
+   セッションが`Active`かを確認し、`Disc`ならSYSTEM権限の`tscon <ID> /dest:console`
+   (スケジュールタスク`pad2py-tscon`)でコンソールへ付け替える(知見212)。RDPで接続して切断する
+   たびに`Disc`へ戻る。自動化コードはsession内(Interactiveスケジュールタスクまたはclipwire)で
+   動かす——WinRMの子プロセスはsession 0のため効かない。

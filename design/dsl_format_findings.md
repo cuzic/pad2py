@@ -3403,3 +3403,39 @@ VM非依存の時間を使い、`uv run python3 -m dump_daemon.codegen_coverage`
 **`condition_action_call`の`UIAutomation.IfImage.ExistsOnScreen (0/2)`**: 知見207で実装・結線済みのはずだが計測上は`[ERROR]`。`_conditional_arm_unit()`(`codegen_coverage.py`)は本体を空にした最小限の`ConditionalNode`を合成して測定するため、`CodegenContext.image_repository`に対応するPNGエントリが存在しない状態で評価される——`render_if_window_condition()`は`ctx.image_repository.get(images.names[0])`が`None`なら安全に`None`を返す(=TODOフォールバック)設計のため、**この計測方法自体が`image_repository`を渡せない限り常にERRORになる**(知見207のdocstringに既に明記済みの「`ui_image_actions`は計測ツールの既知の限界」と同根)。実際の結線確認は`tests/test_pad_codegen.py`の専用テスト(実際の`ControlRepository`付きフィクスチャを使う)が担っており、そちらは正常にパスしている。
 
 **`error_handling`の`named and/or multiple arms (0/8)`**: 8件全てが`tests/fixtures/`の実機キャプチャで、使われている名前付きタグは全て`RunPythonScriptError`(`Scripting.RunPythonScript`系)。`pad_codegen/actions/scripting.py`を確認したところ、このアクションの生成コードは既に`try: ... except Exception: {var} = ""`で自分自身を囲んでおり、これは実機確認済みの挙動(「スクリプト自身が例外を投げてもON ERRORで捕捉可能な例外にはならず、出力変数が空文字列になるだけでフローは続行する」)を再現するためのもの——**つまり`RunPythonScriptError`は構造的にPython側へ例外として伝播し得ない**。もし`_resolve_except_clauses()`がこのタグを無理に解決して外側に`except RunPythonScriptError:`を生成したとしても、その節は実行時に絶対に到達しない死んだコードになる——TODOコメントで正直に「変換していない」と示す現状の方が、動かないのに動くふりをする`except`節よりも誤解を招かない。**この8件は意図的に未対応のままにする方針を確定し、今後再調査しない。**
+
+## 212. 【知見173/182の「RDP接続以外に代替手段が無い」を訂正】キーボード入力の全滅は「切断セッションに入力デスクトップが無い」ことが原因で、SYSTEM権限の`tscon <ID> /dest:console`でRDP無しに解消できると実機確認——PAD Designerの検索欄`type_keys()`・空`List "Actions"`へのpaste・Ctrl+A/Ctrl+C読み戻しの3つ全て成功
+
+2026-11-20〜21、ユーザーの指示で`pad2py-pad-host`(GCPプロジェクト`pad2py-winvm`、`us-central1-a`)を起動し、知見173/182のブロッカーの原因切り分けと解消を試みた。
+
+**仮説(実機確認前)**: 知見182の`SendInput() inserted only 0 out of 2`は、キーボードのドライバ層ではなくセッション層の問題——切断(`Disc`)セッションには入力デスクトップが存在せず、Win32の入力注入はコンソールに接続されたセッションの入力デスクトップにしか届かない。このためkeyboard filter driver(カーネル層での注入)でも解決しない一方、切断セッションをコンソールへ付け替える`tscon`なら解決する見込み。なお`SendInput`はUIPIでブロックされた場合は戻り値で失敗を示さない(公式ドキュメント)ため、戻り値`0`が明示的に返る今回の症状はUIPIではなく入力デスクトップ不在と整合する。
+
+**手順**: WinRM(IAPトンネル経由、ポート5985)から操作。WinRMの子プロセスはsession 0で動き対話的デスクトップに触れないため、session内で動かす必要があるコードは`-LogonType Interactive`のスケジュールタスク(`pad2py-sendinput`/`pad2py-padprobe`)経由で実行し、結果をファイルへ書き出してWinRMで読み返した。`tscon`はSYSTEMで実行する必要があるため`-User SYSTEM`のスケジュールタスク(`pad2py-tscon`、`tscon 1 /dest:console`)経由。ユーザーセッションはWinlogonの自動ログオン設定(ユーザー承認済み)で作った。
+
+**実機確認結果1(`SendInput`単体、Notepadへ`PADTEST`の14イベント)**:
+
+| セッション状態 | `OpenInputDesktop` | `SendInput` | Notepadの内容 |
+|---|---|---|---|
+| コンソール接続・Active(基準) | 成功 | 14/14 | `padtest` |
+| `tsdiscon 1`で切断(`Disc`) | 失敗(err 5) | **0/14**(err 5) | 空 |
+| `tscon 1 /dest:console`後(Active) | 成功 | 14/14 | `padtest` |
+| **RDP接続(`rdp-tcp#0`)→RDPクライアント側で切断**(`Disc`) | 失敗(err 5) | **0/14**(err 5) | 空 |
+| `tscon 1 /dest:console`後(`console`・Active) | 成功 | 14/14 | `padtest` |
+
+知見173/182の状態(長時間RDP未接続、切断セッション)を再現し、コンソール切断・RDP切断のどちらからでも`tscon`で回復すると確定。小文字になっているのはShiftを送っていないためで、試験の意図通り。
+
+**実機確認結果2(PAD Designer、`tscon`でコンソールへ付け替えた後、RDP未接続のまま)**: 新規フロー`pad2py_tscon_probe`を作成し(`New flow`→`Flow name`→`Create`、従来通り`.invoke()`)、`dump_daemon/pad_ui_helpers.py`の既存ヘルパーで:
+
+- **A. 検索欄への`type_keys()`(知見182で失敗)**: `Edit "Search actions"`へ`.set_focus()`→`.type_keys("Set variable", with_spaces=True)`→値`'Set variable'`。✅成功。
+- **B. 空の`List "Actions"`へのclipboard-paste(知見173で失敗)**: `paste_dsl_into_action_list()`で`SET pad2py_probe TO 42`/`SET pad2py_probe2 TO $'''hello'''`の2行→ListItem`['Set variable', 'Set variable']`(`Has error`無し)。✅成功。
+- **C. Ctrl+A→Ctrl+Cでの読み戻し**: `copy_action_list_as_text()`→`"SET pad2py_probe TO 42\r\nSET pad2py_probe2 TO $'''hello'''\r\n"`(貼った内容と一致)。✅成功。
+
+試験後、Designerを`Close window`→`Don't save`で閉じた(フローは保存していない)。
+
+**訂正**: 知見182の「実機動作確認には**RDP接続以外に有効な代替手段が無い**」は誤り。正しくは「**切断セッションのままでは**キーボード入力は全滅するが、SYSTEM権限の`tscon <ID> /dest:console`でセッションをコンソールへ付け替えればRDP無しで機能する」。知見173の「推測: 過去の成功時には直近にRDP接続があり、デスクトップがアクティブだった」は方向として正しく、原因は「アクティブな入力デスクトップの有無」だった。
+
+**運用上の注意**:
+- RDPで接続して切断するたびに`Disc`へ戻るため、RDP作業の後は毎回`tscon`を実行し直す必要がある。
+- 自動化コードはsession内(Interactiveスケジュールタスク、またはsession内で起動したclipwire)で動かす。WinRMから直接動かしても、session 0のため`tscon`後でも効かない。
+- PADのサインイン(Microsoft アカウント)はユーザー操作が必要。VM停止中にサインアウト状態になっていたため、今回はユーザーがRDPでサインインしてから切断した。
+- コンソール付け替え後の画面解像度はRDP接続時と異なる可能性がある(座標依存の操作には注意)。
