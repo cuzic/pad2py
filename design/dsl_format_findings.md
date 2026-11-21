@@ -3404,38 +3404,41 @@ VM非依存の時間を使い、`uv run python3 -m dump_daemon.codegen_coverage`
 
 **`error_handling`の`named and/or multiple arms (0/8)`**: 8件全てが`tests/fixtures/`の実機キャプチャで、使われている名前付きタグは全て`RunPythonScriptError`(`Scripting.RunPythonScript`系)。`pad_codegen/actions/scripting.py`を確認したところ、このアクションの生成コードは既に`try: ... except Exception: {var} = ""`で自分自身を囲んでおり、これは実機確認済みの挙動(「スクリプト自身が例外を投げてもON ERRORで捕捉可能な例外にはならず、出力変数が空文字列になるだけでフローは続行する」)を再現するためのもの——**つまり`RunPythonScriptError`は構造的にPython側へ例外として伝播し得ない**。もし`_resolve_except_clauses()`がこのタグを無理に解決して外側に`except RunPythonScriptError:`を生成したとしても、その節は実行時に絶対に到達しない死んだコードになる——TODOコメントで正直に「変換していない」と示す現状の方が、動かないのに動くふりをする`except`節よりも誤解を招かない。**この8件は意図的に未対応のままにする方針を確定し、今後再調査しない。**
 
-## 212. 【知見173/182の「RDP接続以外に代替手段が無い」を訂正】キーボード入力の全滅は「切断セッションに入力デスクトップが無い」ことが原因で、SYSTEM権限の`tscon <ID> /dest:console`でRDP無しに解消できると実機確認——PAD Designerの検索欄`type_keys()`・空`List "Actions"`へのpaste・Ctrl+A/Ctrl+C読み戻しの3つ全て成功
+## 212. 【知見182の「RDP接続以外に代替手段が無い」を訂正、知見173の推測を確定】切断(`Disc`)セッションではキーボード入力が全滅し、SYSTEM権限の`tscon <ID> /dest:console`でコンソールへ付け替えるとRDP無しで回復すると実機確認——PAD Designerの検索欄`type_keys()`・空`List "Actions"`へのpaste・Ctrl+A/Ctrl+C読み戻しの3つ全て成功(マウス・スクリーンショット・画像キャプチャは未確認)
 
 2026-11-20〜21、ユーザーの指示で`pad2py-pad-host`(GCPプロジェクト`pad2py-winvm`、`us-central1-a`)を起動し、知見173/182のブロッカーの原因切り分けと解消を試みた。
 
-**仮説(実機確認前)**: 知見182の`SendInput() inserted only 0 out of 2`は、キーボードのドライバ層ではなくセッション層の問題——切断(`Disc`)セッションには入力デスクトップが存在せず、Win32の入力注入はコンソールに接続されたセッションの入力デスクトップにしか届かない。このためkeyboard filter driver(カーネル層での注入)でも解決しない一方、切断セッションをコンソールへ付け替える`tscon`なら解決する見込み。なお`SendInput`はUIPIでブロックされた場合は戻り値で失敗を示さない(公式ドキュメント)ため、戻り値`0`が明示的に返る今回の症状はUIPIではなく入力デスクトップ不在と整合する。
+**仮説(実機確認前)**: 知見182の`SendInput() inserted only 0 out of 2`はセッション層の問題——切断(`Disc`)セッションには入力デスクトップが存在せず、Win32の入力注入は接続中(Active)のセッションの入力デスクトップにしか届かない。このため切断セッションをコンソールへ付け替える`tscon`で解決する見込み。(keyboard filter driverによるカーネル層での注入も、届く先は接続中セッションの入力デスクトップなので効かないと考えたが、これは未検証の推論。)
 
 **手順**: WinRM(IAPトンネル経由、ポート5985)から操作。WinRMの子プロセスはsession 0で動き対話的デスクトップに触れないため、session内で動かす必要があるコードは`-LogonType Interactive`のスケジュールタスク(`pad2py-sendinput`/`pad2py-padprobe`)経由で実行し、結果をファイルへ書き出してWinRMで読み返した。`tscon`はSYSTEMで実行する必要があるため`-User SYSTEM`のスケジュールタスク(`pad2py-tscon`、`tscon 1 /dest:console`)経由。ユーザーセッションはWinlogonの自動ログオン設定(ユーザー承認済み)で作った。
 
-**実機確認結果1(`SendInput`単体、Notepadへ`PADTEST`の14イベント)**:
+**実機確認結果1(`SendInput`単体、Notepadへ`PADTEST`のVKコードのみ14イベント、Shiftは送っていない)**:
 
 | セッション状態 | `OpenInputDesktop` | `SendInput` | Notepadの内容 |
 |---|---|---|---|
 | コンソール接続・Active(基準) | 成功 | 14/14 | `padtest` |
 | `tsdiscon 1`で切断(`Disc`) | 失敗(err 5) | **0/14**(err 5) | 空 |
 | `tscon 1 /dest:console`後(Active) | 成功 | 14/14 | `padtest` |
-| **RDP接続(`rdp-tcp#0`)→RDPクライアント側で切断**(`Disc`) | 失敗(err 5) | **0/14**(err 5) | 空 |
+| RDP接続中(`rdp-tcp#0`・Active) | 成功 | 14/14 | **空**(🔍原因未確認。Notepadが前面に来なかった等の可能性) |
+| RDPクライアント側で切断(`Disc`) | 失敗(err 5) | **0/14**(err 5) | 空 |
 | `tscon 1 /dest:console`後(`console`・Active) | 成功 | 14/14 | `padtest` |
 
-知見173/182の状態(長時間RDP未接続、切断セッション)を再現し、コンソール切断・RDP切断のどちらからでも`tscon`で回復すると確定。小文字になっているのはShiftを送っていないためで、試験の意図通り。
+知見182と同じ症状(`SendInput`が0を返す)を`Disc`状態で再現し、コンソール切断・RDP切断のどちらからでも`tscon`で回復すると確認した(知見173/182当時のセッション状態は記録されていないため、同一状態だったとまでは言えない)。`OpenInputDesktop`の失敗(err 5)と、`tscon`だけで回復したことの2点から、原因は入力デスクトップの有無と判断した——失敗時と回復時でプロセス・整合性レベルは変えていないので、UIPIの可能性は低い。
 
 **実機確認結果2(PAD Designer、`tscon`でコンソールへ付け替えた後、RDP未接続のまま)**: 新規フロー`pad2py_tscon_probe`を作成し(`New flow`→`Flow name`→`Create`、従来通り`.invoke()`)、`dump_daemon/pad_ui_helpers.py`の既存ヘルパーで:
 
 - **A. 検索欄への`type_keys()`(知見182で失敗)**: `Edit "Search actions"`へ`.set_focus()`→`.type_keys("Set variable", with_spaces=True)`→値`'Set variable'`。✅成功。
-- **B. 空の`List "Actions"`へのclipboard-paste(知見173で失敗)**: `paste_dsl_into_action_list()`で`SET pad2py_probe TO 42`/`SET pad2py_probe2 TO $'''hello'''`の2行→ListItem`['Set variable', 'Set variable']`(`Has error`無し)。✅成功。
+- **B. 空の`List "Actions"`へのclipboard-paste(知見173で失敗)**: `paste_dsl_into_action_list()`で`SET pad2py_probe TO 42`/`SET pad2py_probe2 TO $'''hello'''`の2行→ListItem`['Set variable', 'Set variable']`。✅成功。
 - **C. Ctrl+A→Ctrl+Cでの読み戻し**: `copy_action_list_as_text()`→`"SET pad2py_probe TO 42\r\nSET pad2py_probe2 TO $'''hello'''\r\n"`(貼った内容と一致)。✅成功。
 
 試験後、Designerを`Close window`→`Don't save`で閉じた(フローは保存していない)。
 
-**訂正**: 知見182の「実機動作確認には**RDP接続以外に有効な代替手段が無い**」は誤り。正しくは「**切断セッションのままでは**キーボード入力は全滅するが、SYSTEM権限の`tscon <ID> /dest:console`でセッションをコンソールへ付け替えればRDP無しで機能する」。知見173の「推測: 過去の成功時には直近にRDP接続があり、デスクトップがアクティブだった」は方向として正しく、原因は「アクティブな入力デスクトップの有無」だった。
+**訂正**: 知見182の「実機動作確認には**RDP接続以外に有効な代替手段が無い**」は、キーボード入力については誤り。正しくは「**切断セッションのままでは**キーボード入力は全滅するが、SYSTEM権限の`tscon <ID> /dest:console`でセッションをコンソールへ付け替えればRDP無しで機能する」。知見173の「推測: 過去の成功時には直近にRDP接続があり、デスクトップがアクティブだった」は方向として正しく、鍵は「アクティブな入力デスクトップの有無」だった。
+
+**今回確認していないこと(🔍)**: `tscon`後のマウス操作(`click_input()`・ドラッグ)、スクリーンショット、ダイアログ内の`child_window()`/Tab移動(知見82・87)、画像キャプチャ(知見38/39/42/207)、知見172のRPC不透明な操作の観察。これらがRDP無しで機能するかは別途確認が必要。
 
 **運用上の注意**:
 - RDPで接続して切断するたびに`Disc`へ戻るため、RDP作業の後は毎回`tscon`を実行し直す必要がある。
-- 自動化コードはsession内(Interactiveスケジュールタスク、またはsession内で起動したclipwire)で動かす。WinRMから直接動かしても、session 0のため`tscon`後でも効かない。
-- PADのサインイン(Microsoft アカウント)はユーザー操作が必要。VM停止中にサインアウト状態になっていたため、今回はユーザーがRDPでサインインしてから切断した。
-- コンソール付け替え後の画面解像度はRDP接続時と異なる可能性がある(座標依存の操作には注意)。
+- 自動化コードはsession内(Interactiveスケジュールタスク、またはsession内で起動したclipwire)で動かす。WinRMから直接動かすとsession 0で動くため`tscon`後でも効かないはず(セッション0の設計からの推論・未試行)。
+- PADのサインイン(Microsoft アカウント)はユーザー操作が必要。今回はVM起動後PADがサインアウト状態になっていたため、ユーザーがRDPでサインインしてから切断した。
+- 未確認: コンソール付け替え後の画面解像度はRDP接続時と異なる可能性がある(座標依存の操作には注意)。
