@@ -6,7 +6,7 @@ UiPathトラック(`design/uipath_transpiler_roadmap.md`等)とは別管理。�
 チェックを入れる際は直前に`git pull`相当(fetch済みの最新状態)を確認してからにする。
 
 - 判断基準(優先度ではなく「今すぐ着手できるか」の目印):
-  - 🖥️ = PAD実機VM(`pad2py-pad-host`)での操作が必要(RDP、または`tscon`+WinRM、知見212参照)
+  - 🖥️ = PAD実機VM(`pad2py-pad-host`)での操作が必要(RDP、または`tscon`+セッション内実行(スケジュールタスク/clipwire)、知見212参照)
   - 💻 = ローカル(パーサー/codegen/テスト)のみで完結、VM不要
   - **注記(知見212、2026-11-21)**: キーボード入力の失敗(知見173/182)だけが理由で止まっていた項目は、
     切断セッションをSYSTEM権限の`tscon <ID> /dest:console`でコンソールへ付け替えればRDP無しで進められる。
@@ -954,4 +954,4 @@ A/B/C節の既知項目が3tick連続で進展無しだったため、プロジ�
    セッションが`Active`かを確認し、`Disc`ならSYSTEM権限の`tscon <ID> /dest:console`
    (スケジュールタスク`pad2py-tscon`)でコンソールへ付け替える(知見212)。RDPで接続して切断する
    たびに`Disc`へ戻る。自動化コードはsession内(Interactiveスケジュールタスクまたはclipwire)で
-   動かす——WinRMの子プロセスはsession 0のため効かない。
+   動かす(WinRMの子プロセスはsession 0で動くため効かないはず、知見212・未試行)。

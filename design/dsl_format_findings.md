@@ -3404,7 +3404,7 @@ VM非依存の時間を使い、`uv run python3 -m dump_daemon.codegen_coverage`
 
 **`error_handling`の`named and/or multiple arms (0/8)`**: 8件全てが`tests/fixtures/`の実機キャプチャで、使われている名前付きタグは全て`RunPythonScriptError`(`Scripting.RunPythonScript`系)。`pad_codegen/actions/scripting.py`を確認したところ、このアクションの生成コードは既に`try: ... except Exception: {var} = ""`で自分自身を囲んでおり、これは実機確認済みの挙動(「スクリプト自身が例外を投げてもON ERRORで捕捉可能な例外にはならず、出力変数が空文字列になるだけでフローは続行する」)を再現するためのもの——**つまり`RunPythonScriptError`は構造的にPython側へ例外として伝播し得ない**。もし`_resolve_except_clauses()`がこのタグを無理に解決して外側に`except RunPythonScriptError:`を生成したとしても、その節は実行時に絶対に到達しない死んだコードになる——TODOコメントで正直に「変換していない」と示す現状の方が、動かないのに動くふりをする`except`節よりも誤解を招かない。**この8件は意図的に未対応のままにする方針を確定し、今後再調査しない。**
 
-## 212. 【知見182の「RDP接続以外に代替手段が無い」を訂正、知見173の推測を確定】切断(`Disc`)セッションではキーボード入力が全滅し、SYSTEM権限の`tscon <ID> /dest:console`でコンソールへ付け替えるとRDP無しで回復すると実機確認——PAD Designerの検索欄`type_keys()`・空`List "Actions"`へのpaste・Ctrl+A/Ctrl+C読み戻しの3つ全て成功(マウス・スクリーンショット・画像キャプチャは未確認)
+## 212. 【知見182の「RDP接続以外に代替手段が無い」を訂正、知見173の推測を裏付け】切断(`Disc`)セッションではキーボード入力が全滅し、SYSTEM権限の`tscon <ID> /dest:console`でコンソールへ付け替えるとRDP無しで回復すると実機確認——PAD Designerの検索欄`type_keys()`・空`List "Actions"`へのpaste・Ctrl+A/Ctrl+C読み戻しの3つ全て成功(マウス・スクリーンショット・画像キャプチャは未確認)
 
 2026-11-20〜21、ユーザーの指示で`pad2py-pad-host`(GCPプロジェクト`pad2py-winvm`、`us-central1-a`)を起動し、知見173/182のブロッカーの原因切り分けと解消を試みた。
 
