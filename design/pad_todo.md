@@ -8,6 +8,11 @@ UiPathトラック(`design/uipath_transpiler_roadmap.md`等)とは別管理。�
 - 判断基準(優先度ではなく「今すぐ着手できるか」の目印):
   - 🖥️ = PAD実機VM(`pad2py-pad-host`)でのRDP/WinRM操作が必要
   - 💻 = ローカル(パーサー/codegen/テスト)のみで完結、VM不要
+  - **注記(知見212、2026-11-21)**: 以下で「RDP必要」「RDP実機確認が必要」と書かれている項目の多くは、
+    実際には「アクティブな入力デスクトップが必要」という意味だった。切断セッションをSYSTEM権限の
+    `tscon <ID> /dest:console`でコンソールへ付け替えれば、RDP無しで画面観察・キーボード/マウス操作が
+    できる。RDP(人の操作)が本当に必要なのは、PADのMicrosoft アカウントでのサインインなど
+    ユーザーの認証が要る操作だけ。
 
 ## A. codegenの既知TODO(14/202分岐点、理由は特定済み——`uv run python3 -m dump_daemon.codegen_coverage`で随時再計測)
 
