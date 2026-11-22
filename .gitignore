@@ -11,3 +11,7 @@ test-results.xml
 
 # Microsoft製品の逆コンパイル結果に基づく調査メモ等、リポジトリにコミットしないローカル専用ドキュメント
 docs-local/
+
+# .NET のビルド成果物
+bin/
+obj/
