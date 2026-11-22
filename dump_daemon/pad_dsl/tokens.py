@@ -10,9 +10,7 @@ from __future__ import annotations
 
 import re
 
-_STRING_RE = re.compile(r"\$'''(.*?)'''", re.DOTALL)
 _ESCAPE_RE = re.compile(r"\\\\|\\\"|\\'")
-_COMMENT_RE = re.compile(r"/#((?:\\#/|\\\\|(?!#/).)*)#/", re.DOTALL)
 _COMMENT_ESCAPE_RE = re.compile(r"\\(#/|\\)")
 # design/dsl_format_findings.md 知見38(実機検証済み)——UI要素セレクタの実体(SelectorElement等の
 # CSS風セレクタ文字列)はActionRecordのパラメータ値に直接は現れず、「UI要素」リポジトリへの
@@ -23,7 +21,6 @@ _COMMENT_ESCAPE_RE = re.compile(r"\\(#/|\\)")
 # (例: `appmask['Window \'Untitled - Notepad\'']['Document \'Text Editor\'']`)。
 # `(?:\\.|[^'\\])*`でエスケープ済み文字(`\'`・`\\`等)をセグメント内の通常文字として許容し、
 # `(?:\[...\])+`で1個以上の`['...']`セグメントの連なり全体を1つのUI要素参照としてマッチさせる。
-_UI_ELEMENT_RE = re.compile(r"appmask(?:\['(?:\\.|[^'\\])*'\])+")
 _UI_ELEMENT_SEGMENT_RE = re.compile(r"\['((?:\\.|[^'\\])*)'\]")
 # design/dsl_format_findings.md 知見58・206(実機検証済み)——`UIAutomation.IfImage.
 # ExistsOnScreen`の`Images`パラメータは`appmask[...]`とは別の、画像リポジトリへの名前参照
@@ -34,16 +31,7 @@ _UI_ELEMENT_SEGMENT_RE = re.compile(r"\['((?:\\.|[^'\\])*)'\]")
 # 実機キャプチャで確認できたのは単一要素のケースのみ(知見58)——複数要素の区切り文字自体は
 # 未確認のため、`,`区切りという想定はこの正規表現止まりの保守的な拡張であり、でっち上げた
 # 意味論をcodegen側へは一切持ち込まない(`pad_codegen`は単一要素のケースのみ結線する)。
-_IMAGE_REPOSITORY_LIST_RE = re.compile(
-    r"\[\s*imgrepo(?:\['(?:\\.|[^'\\])*'\])+(?:\s*,\s*imgrepo(?:\['(?:\\.|[^'\\])*'\])+)*\s*\]"
-)
 _IMAGE_REPOSITORY_REF_RE = re.compile(r"imgrepo\['((?:\\.|[^'\\])*)'\]")
-# design/dsl_format_findings.md 知見44(実機検証済み)——フロー内のアクション群を一括選択して
-# コピーすると、クリップボードテキストの末尾にこの区切り行から始まるUI要素リポジトリ全体の
-# JSONが同梱される。`parse_dsl()`はこの行以降を通常のDSLレコード列から除外し(除外しないと
-# JSON各行がデタラメな`RawRecord`の山になってしまう)、`parse_control_repository()`で
-# 別途パースする。
-_CONTROL_REPOSITORY_MARKER = "# [ControlRepository][PowerAutomateDesktop]"
 
 
 def _unescape(raw: str) -> str:

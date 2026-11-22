@@ -1948,3 +1948,12 @@ def test_tier1_cmd_batch9_parses_as_generic_action_records() -> None:
     assert wait_for_text.params["Timeout"] == 0  # type: ignore[union-attr]
     open_session = records[0]
     assert open_session.output_var == "CmdSession"  # type: ignore[union-attr]
+
+
+def test_comment_delimiters_inside_repository_references_are_literal() -> None:
+    [action, condition] = parse_dsl(
+        "UIAutomation.FocusTextField TextField: appmask['Window']['Field /# detail #/']\n"
+        "IF (UIAutomation.IfImage.ExistsOnScreen Images: [imgrepo['Image /# detail #/']]) THEN\n"
+    )
+    assert action.params["TextField"] == UiElementRef(("Window", "Field /# detail #/"))
+    assert condition.params["Images"] == ImageRepositoryRefList(("Image /# detail #/",))

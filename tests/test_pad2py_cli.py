@@ -9,9 +9,17 @@ I/O配線(ファイル/標準入出力の切り替え、空入力のエラーハ
 """
 from __future__ import annotations
 
+import base64
+import json
+import os
+import runpy
+import stat
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from dump_daemon.pad2py_cli import build_arg_parser, convert, main
 
@@ -56,6 +64,26 @@ def test_main_reports_empty_input_as_error_without_crashing(capsys, monkeypatch)
     exit_code = main([])
     assert exit_code == 1
     assert "入力が空です" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("has_repository", [False, True])
+def test_convert_preserves_repository_marker_inside_literal(has_repository) -> None:
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    value = f"first {marker}\n{marker}\nlast"
+    dsl = f"SET Value TO $'''{value}'''\n"
+    if has_repository:
+        dsl += marker + "\n{}\n"
+
+    namespace = {}
+    exec(convert(dsl), namespace)
+    assert namespace["Value"] == value
+
+
+def test_convert_preserves_comment_delimiters_inside_text() -> None:
+    value = "before /# literal text #/ after"
+    namespace = {}
+    exec(convert(f"SET Value TO $'''{value}'''\n"), namespace)
+    assert namespace["Value"] == value
 
 
 def test_arg_parser_accepts_input_and_output_options() -> None:

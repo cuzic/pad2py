@@ -18,14 +18,11 @@ from __future__ import annotations
 import re
 
 from ..control_repository import _split_control_repository
+from ..pad_clipboard_syntax import _CLIPBOARD_TOKEN_RE
 from .block_tree import build_block_tree
 from .line_parser import _parse_line
 from .tokens import (
-    _COMMENT_RE,
-    _IMAGE_REPOSITORY_LIST_RE,
     _IMAGE_REPOSITORY_REF_RE,
-    _STRING_RE,
-    _UI_ELEMENT_RE,
     _UI_ELEMENT_SEGMENT_RE,
     _unescape_ui_element_segment,
 )
@@ -110,14 +107,13 @@ def parse_dsl(text: str) -> list[Record]:
     text, _ = _split_control_repository(text)
     placeholders: dict[str, str | tuple[str, ...]] = {}
 
-    def _stash_comment(m: re.Match[str]) -> str:
-        key = f"\x00CMT{len(placeholders)}\x00"
-        placeholders[key] = m.group(1)
-        return key
-
-    def _stash_string(m: re.Match[str]) -> str:
-        key = f"\x00STR{len(placeholders)}\x00"
-        placeholders[key] = m.group(1)
+    def _stash_text_or_comment(match: re.Match[str]) -> str:
+        if match.group("comment") is not None:
+            key = f"\x00CMT{len(placeholders)}\x00"
+            placeholders[key] = match.group("comment")
+        else:
+            key = f"\x00STR{len(placeholders)}\x00"
+            placeholders[key] = match.group("string")
         return key
 
     def _stash_ui_element(m: re.Match[str]) -> str:
@@ -138,15 +134,15 @@ def parse_dsl(text: str) -> list[Record]:
         )
         return key
 
-    # コメントを先に退避する(本文中に`$'''`等が含まれていても文字列リテラルとして
-    # 誤認されないようにするため)。UI要素参照(`appmask['<表示名>']`)も表示名に空白を
-    # 含みうるため同様に退避する。画像リポジトリ参照リスト(`[imgrepo['...']]`)は
-    # `appmask[...]`参照と構文が被らないため順序は問わないが、角括弧の対応崩れを防ぐため
-    # UI要素参照と同じタイミングで退避する。
-    masked = _COMMENT_RE.sub(_stash_comment, text)
-    masked = _STRING_RE.sub(_stash_string, masked)
-    masked = _IMAGE_REPOSITORY_LIST_RE.sub(_stash_image_repository_list, masked)
-    masked = _UI_ELEMENT_RE.sub(_stash_ui_element, masked)
+    def _stash_token(match: re.Match[str]) -> str:
+        if match.group("image_list") is not None:
+            return _stash_image_repository_list(match)
+        if match.group("ui_element") is not None:
+            return _stash_ui_element(match)
+        return _stash_text_or_comment(match)
+
+    # 左端のトークン全体を退避し、その本文を別の字句として処理しない。
+    masked = _CLIPBOARD_TOKEN_RE.sub(_stash_token, text)
 
     records: list[Record] = []
     for raw_line in masked.split("\n"):

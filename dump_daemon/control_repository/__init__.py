@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from typing import Any
 
+from ..pad_clipboard_syntax import _CLIPBOARD_TOKEN_RE
 from .types import ControlRepositoryEntry, ControlRepositorySelectorElement, ImageRepositoryEntry
 
 # design/dsl_format_findings.md 知見44(実機検証済み)——フロー内のアクション群を一括選択して
@@ -22,16 +24,25 @@ from .types import ControlRepositoryEntry, ControlRepositorySelectorElement, Ima
 _CONTROL_REPOSITORY_MARKER = "# [ControlRepository][PowerAutomateDesktop]"
 
 
+_CLIPBOARD_BOUNDARIES = re.compile(
+    rf"(?s:{_CLIPBOARD_TOKEN_RE.pattern})"
+    rf"|(?P<marker>^[ \t]*{re.escape(_CONTROL_REPOSITORY_MARKER)}[ \t]*(?=\r?$))"
+    r"|^[ \t]*#[^\r\n]*",
+    re.MULTILINE,
+)
+
+
 def _split_control_repository(text: str) -> tuple[str, str | None]:
     """`# [ControlRepository][PowerAutomateDesktop]`セクションをDSL本体から切り離す。
 
     区切り行が無ければ`(text, None)`を返す(知見38-43の、1〜4アクションだけを
     個別にコピーしたケース)。
     """
-    idx = text.find(_CONTROL_REPOSITORY_MARKER)
-    if idx == -1:
-        return text, None
-    return text[:idx], text[idx + len(_CONTROL_REPOSITORY_MARKER) :]
+    if _CONTROL_REPOSITORY_MARKER in text:
+        for match in _CLIPBOARD_BOUNDARIES.finditer(text):
+            if match.group("marker") is not None:
+                return text[:match.start()], text[match.end():]
+    return text, None
 
 
 def _walk_repository_controls(node: dict[str, Any]) -> list[dict[str, Any]]:
