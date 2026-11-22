@@ -53,4 +53,18 @@ class ControlRepositoryEntry:
     name: str
     element_type_name: str
     selectors: list[list[ControlRepositorySelectorElement]]
+    automation_protocol: str | None = None
 
+
+
+class ControlRepositoryEntries(dict[str, ControlRepositoryEntry]):
+    """Flat entries for existing callers, with exact paths for DSL references."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.by_path: dict[tuple[str, ...], ControlRepositoryEntry | None] = {}
+
+    def add(self, path: tuple[str, ...], entry: ControlRepositoryEntry | None) -> None:
+        if entry is not None:
+            self[entry.name] = entry
+        self.by_path[path] = None if path in self.by_path else entry
