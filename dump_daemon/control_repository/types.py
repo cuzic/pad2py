@@ -8,6 +8,7 @@ PADクリップボードDSLのテキスト構文(`pad_dsl`)とは完全に独立
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import PureWindowsPath
 from typing import Any
 
 @dataclass(frozen=True)
@@ -40,6 +41,19 @@ class ImageRepositoryEntry:
     name: str
     screenshot_base64: str
     screenshot_path: str
+
+    @property
+    def filename(self) -> str:
+        """Return a single filename usable on both Windows and Linux."""
+        name = self.name
+        filename = f"{name}.png"
+        if (
+            not name.strip()
+            or any(char in '<>:"/\\|?*' or ord(char) < 32 for char in name)
+            or PureWindowsPath(filename).is_reserved()
+        ):
+            raise ValueError(f"画像名をファイル名に変換できません: {name!r}")
+        return filename
 
 
 @dataclass(frozen=True)

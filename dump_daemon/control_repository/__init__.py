@@ -9,8 +9,10 @@ PADのクリップボードコピーで、フロー(サブフロー)内のアク
 from __future__ import annotations
 
 import base64
+from io import BytesIO
 import json
 import re
+from struct import error as StructError
 from typing import Any
 
 from ..pad_clipboard_syntax import _CLIPBOARD_TOKEN_RE
@@ -215,6 +217,18 @@ def parse_image_repository(text: str) -> dict[str, ImageRepositoryEntry]:
 
 
 def decode_screenshot_png(entry: ImageRepositoryEntry) -> bytes:
-    """`ImageRepositoryEntry.screenshot_base64`をデコードしたPNGバイナリを返す。"""
-    return base64.b64decode(entry.screenshot_base64)
+    """Decode and validate an embedded PNG while preserving its original bytes."""
+    from PIL import Image
 
+    try:
+        if not isinstance(entry.screenshot_base64, str):
+            raise ValueError("Screenshot: Base64 文字列が必要です")
+        encoded = re.sub(r"[ \t\r\n]+", "", entry.screenshot_base64)
+        data = base64.b64decode(encoded, validate=True)
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            image.verify()
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            image.load()
+    except (OSError, ValueError, SyntaxError, StructError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"画像 {entry.name!r} を PNG として読み込めません: {exc}") from exc
+    return data

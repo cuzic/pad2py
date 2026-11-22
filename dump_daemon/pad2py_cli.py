@@ -52,10 +52,16 @@ def extract_images(dsl_text: str) -> dict[str, bytes]:
     (design/dsl_format_findings.md 知見58・206)。戻り値は`{"<表示名>.png": PNGバイナリ}`
     ——`main()`が出力スクリプトと同じディレクトリの`images/`サブディレクトリへ書き出す。
     """
-    return {
-        f"{entry.name}.png": decode_screenshot_png(entry)
-        for entry in parse_image_repository(dsl_text).values()
-    }
+    images: dict[str, bytes] = {}
+    seen_filenames: set[str] = set()
+    for entry in parse_image_repository(dsl_text).values():
+        filename = entry.filename
+        folded = filename.casefold()
+        if folded in seen_filenames:
+            raise ValueError(f"画像の出力ファイル名が重複しています: {filename!r}")
+        seen_filenames.add(folded)
+        images[filename] = decode_screenshot_png(entry)
+    return images
 
 
 def _read_input(path: str | None) -> str:
