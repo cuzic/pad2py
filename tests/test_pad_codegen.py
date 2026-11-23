@@ -211,6 +211,13 @@ def test_render_text_template_doubles_literal_braces_in_fstring() -> None:
     compile(result, "<test>", "eval")
 
 
+@pytest.mark.parametrize("suffix", ['"', '""', '""""', "\r\n", "\x00", '\\"{tail}"'])
+def test_render_text_template_preserves_quoted_and_control_characters(suffix: str) -> None:
+    template = 'Label "%Value%' + suffix
+    code = render_text_template(template)
+    assert eval(code, {"Value": "保存"}) == 'Label "保存' + suffix
+
+
 def test_render_text_template_actually_substitutes_variable_values_at_runtime() -> None:
     # 実機で実際にキャプチャした値(design/dsl_format_findings.md 知見16)を使い、
     # 単に構文が通るだけでなく、生成されたf-stringが実行時に正しく変数を埋め込むことまで検証する。
