@@ -7,6 +7,10 @@ from __future__ import annotations
 
 import re
 
+from collections.abc import Iterator
+from io import StringIO
+import tokenize
+
 from ..pad_dsl import DpapiSensitiveLiteral, EnumRef, VarRef
 from ..pad_expr import Atom, BinOp, ExprNode, FuncCall, Paren, UnaryOp
 
@@ -28,6 +32,13 @@ _OPERATOR_MAP = {
 
 
 _VAR_MARKER_RE = re.compile(r"%([A-Za-z_][A-Za-z0-9_]*)%")
+
+
+def iter_conversion_todos(code: str) -> Iterator[tuple[int, str]]:
+    """Yield generated TODO comments and their line numbers from valid Python."""
+    for token in tokenize.generate_tokens(StringIO(code).readline):
+        if token.type == tokenize.COMMENT and token.string.startswith("# TODO:"):
+            yield token.start[0], token.string
 
 
 def render_text_template(text: str) -> str:

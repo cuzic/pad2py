@@ -16,7 +16,7 @@ DataTableスキーマ未確認・外部NLPライブラリ未導入等、design/p
 各「分岐点」(`ActionRecord`/`WaitActionRecord`/`KeywordRecord`/`SetVariableRecord`、
 `ConditionalNode`の各アーム見出し、`SwitchNode`の各アーム見出し、`BlockNode`の見出し、
 `GuardedNode`の保護ラッパー自体)を、本体を空にした最小限のノード列として個別に
-`generate_python()`に渡し、出力に`# TODO`行が含まれるか・例外が飛ぶかを見て分類する。
+`generate_python()`に渡し、出力の構文を解析し、`# TODO`コメントと変換エラーを分類する。
 本体を空にするのは、入れ子になった子ノード自身のカバレッジ(別の分岐点として個別に
 再帰で測定済み)が、親の分岐点自身の分類に混ざらないようにするため。
 
@@ -29,6 +29,7 @@ DataTableスキーマ未確認・外部NLPライブラリ未導入等、design/p
 """
 from __future__ import annotations
 
+import ast
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ from pathlib import Path
 from .control_repository import parse_control_repository
 from .control_repository.types import ControlRepositoryEntry
 from .pad_codegen import generate_python
+from .pad_codegen.render import iter_conversion_todos
 from .pad_dsl import (
     ActionRecord,
     BlockNode,
@@ -122,9 +124,14 @@ def _classify(nodes: list[Node], repository: Repository) -> tuple[str, str]:
         code = generate_python(nodes, repository=repository)
     except (NotImplementedError, ValueError) as exc:
         return "error", f"{type(exc).__name__}: {exc}"
-    todo_lines = [line.strip() for line in code.splitlines() if line.strip().startswith("# TODO")]
-    if todo_lines:
-        return "todo", todo_lines[0]
+    try:
+        # Units may contain a loop-only keyword outside its original block.
+        # Parsing checks syntax without enforcing that execution context.
+        ast.parse(code)
+    except SyntaxError as exc:
+        return "error", f"SyntaxError: {exc.msg} (generated line {exc.lineno})"
+    for _, detail in iter_conversion_todos(code):
+        return "todo", detail
     return "ok", ""
 
 

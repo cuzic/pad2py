@@ -192,9 +192,11 @@ def _generate_node(node: Node, indent: int, ctx: CodegenContext) -> list[str]:
     if isinstance(node, CommentRecord):
         # 複数行コメント(`/# ... #/`)はPythonの`#`コメントが1行ずつしか続けられない
         # ため、埋め込まれた改行ごとに別の`#`行として出力する。
-        if "\n" in node.text:
-            return [f"{prefix}# {line}".rstrip() for line in node.text.split("\n")]
-        return [f"{prefix}# {node.text}".rstrip()]
+        # 入力の TODO コメントは変換診断のマーカーと区別する。
+        return [
+            f"{prefix}# {' ' if line.startswith('TODO:') else ''}{line}".rstrip()
+            for line in node.text.split("\n")
+        ]
     if isinstance(node, RawRecord):
         return [f"{prefix}# TODO: unparsed DSL line: {node.text}"]
     raise TypeError(f"Unsupported node type for codegen: {type(node)!r}")
