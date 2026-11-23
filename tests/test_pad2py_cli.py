@@ -66,6 +66,39 @@ def test_main_reports_empty_input_as_error_without_crashing(capsys, monkeypatch)
     assert "入力が空です" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("dsl", ["SET class TO True", "EXIT LOOP"])
+def test_main_rejects_invalid_python_without_replacing_output(tmp_path, capsys, dsl) -> None:
+    input_path = tmp_path / "in.txt"
+    output_path = tmp_path / "out.py"
+    input_path.write_text(dsl, encoding="utf-8")
+    output_path.write_text("previous output", encoding="utf-8")
+
+    assert main([str(input_path), "-o", str(output_path)]) == 1
+    assert output_path.read_text(encoding="utf-8") == "previous output"
+    assert "生成した Python の構文エラー" in capsys.readouterr().err
+
+
+def test_main_rejects_invalid_python_before_writing_stdout(capsys, monkeypatch) -> None:
+    monkeypatch.setattr(sys, "stdin", _FakeStdin("SET class TO True"))
+
+    assert main([]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "生成コード 1 行" in captured.err
+
+
+def test_main_reports_unsupported_condition_without_writing_output(tmp_path, capsys) -> None:
+    fixture = FIXTURES_DIR / "if_function_containskey_count_endswith_startswith_blank_isblank.txt"
+    output = tmp_path / "out.py"
+
+    assert main([str(fixture), "-o", str(output)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "未対応の DSL" in captured.err
+    assert "ContainsKey" in captured.err
+    assert not output.exists()
+
+
 @pytest.mark.parametrize("has_repository", [False, True])
 def test_convert_preserves_repository_marker_inside_literal(has_repository) -> None:
     marker = "# [ControlRepository][PowerAutomateDesktop]"

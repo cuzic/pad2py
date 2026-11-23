@@ -109,19 +109,39 @@ def main(argv: list[str] | None = None) -> int:
         print("pad2py: 入力が空です(DSLテキストが渡されませんでした)", file=sys.stderr)
         return 1
 
-    code = convert(dsl_text)
+    try:
+        code = convert(dsl_text)
+    except NotImplementedError as exc:
+        print(f"pad2py: 未対応の DSL: {exc}", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"pad2py: DSL を変換できません: {exc}", file=sys.stderr)
+        return 1
+    try:
+        compile(code, "<pad2py generated>", "exec")
+    except SyntaxError as exc:
+        print(
+            f"pad2py: 生成した Python の構文エラー (生成コード {exc.lineno} 行): {exc.msg}",
+            file=sys.stderr,
+        )
+        return 1
+    # Decode every image before writing any of the conversion outputs.
+    try:
+        images = extract_images(dsl_text) if args.output not in (None, "-") else {}
+    except ValueError as exc:
+        print(f"pad2py: 画像を取り出せません: {exc}", file=sys.stderr)
+        return 1
+
     _write_output(args.output, code)
 
     # design/dsl_format_findings.md 知見58・206: 出力が実ファイルの場合のみ、生成コードが
     # 参照する画像(`images/<表示名>.png`)を同じディレクトリへ書き出す——標準出力への
     # 出力時はファイルシステム上の置き場所が定まらないため書き出さない。
-    if args.output and args.output != "-":
-        images = extract_images(dsl_text)
-        if images:
-            images_dir = Path(args.output).parent / "images"
-            images_dir.mkdir(parents=True, exist_ok=True)
-            for filename, data in images.items():
-                (images_dir / filename).write_bytes(data)
+    if images and args.output not in (None, "-"):
+        images_dir = Path(args.output).parent / "images"
+        images_dir.mkdir(parents=True, exist_ok=True)
+        for filename, data in images.items():
+            (images_dir / filename).write_bytes(data)
     return 0
 
 
