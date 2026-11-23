@@ -24,6 +24,7 @@ from pathlib import Path
 
 from .control_repository import decode_screenshot_png, parse_control_repository, parse_image_repository
 from .pad_codegen import generate_python
+from .pad_codegen.render import iter_conversion_todos
 from .pad_dsl import build_block_tree, parse_dsl
 
 
@@ -97,12 +98,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="出力Pythonファイルのパス。省略または '-' で標準出力へ書く。",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="未変換の操作や無効な埋め込み画像があれば出力せず、原因を報告する。",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="厳格モードで変換と埋め込み画像を検査し、ファイルも Python コードも出力しない。",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.check and args.output is not None:
+        parser.error("--check と --output は同時に指定できません")
 
     dsl_text = _read_input(args.input)
     if not dsl_text.strip():
@@ -125,12 +138,22 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    # Decode every image before writing any of the conversion outputs.
+    if args.strict or args.check:
+        todos = list(iter_conversion_todos(code))
+        if todos:
+            for line, detail in todos:
+                print(f"pad2py: 未変換 (生成コード {line} 行): {detail}", file=sys.stderr)
+            return 1
+    # Decode every image before publishing any of the conversion outputs.
+    validate_images = args.check or args.strict or args.output not in (None, "-")
     try:
-        images = extract_images(dsl_text) if args.output not in (None, "-") else {}
+        images = extract_images(dsl_text) if validate_images else {}
     except ValueError as exc:
         print(f"pad2py: 画像を取り出せません: {exc}", file=sys.stderr)
         return 1
+
+    if args.check:
+        return 0
 
     _write_output(args.output, code)
 

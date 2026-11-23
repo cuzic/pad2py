@@ -99,6 +99,88 @@ def test_main_reports_unsupported_condition_without_writing_output(tmp_path, cap
     assert not output.exists()
 
 
+def test_strict_mode_rejects_unmapped_action_before_publishing(tmp_path, capsys) -> None:
+    source = tmp_path / "input.txt"
+    source.write_text("UIAutomation.FocusTextField TextField: appmask['Missing']\n", encoding="utf-8")
+    target = tmp_path / "out.py"
+    target.write_text("previous output", encoding="utf-8")
+
+    assert main(["--strict", str(source), "-o", str(target)]) == 1
+    assert target.read_text(encoding="utf-8") == "previous output"
+    assert "UIAutomation.FocusTextField" in capsys.readouterr().err
+    assert main([str(source), "-o", str(target)]) == 0
+    assert "# TODO:" in target.read_text(encoding="utf-8")
+
+
+def test_strict_mode_accepts_todo_text_from_original_dsl(capsys, monkeypatch) -> None:
+    monkeypatch.setattr(sys, "stdin", _FakeStdin(
+        "SET Value TO $'''%Name%\n# TODO: literal text'''\n# TODO: user's comment\n",
+    ))
+    assert main(["--strict"]) == 0
+    captured = capsys.readouterr()
+    assert "# TODO: literal text" in captured.out
+    assert "TODO: user's comment" in captured.out
+    assert captured.err == ""
+
+
+@pytest.mark.parametrize("flags", [("--check",), ("--strict",), ("--strict", "-o", "-")])
+def test_cli_validates_embedded_images_without_writing(tmp_path, monkeypatch, capsys, flags) -> None:
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    monkeypatch.chdir(tmp_path)
+
+    assert main([*flags, str(fixture)]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    if "--check" in flags:
+        assert captured.out == ""
+    else:
+        assert "ui_image_actions.image_exists_on_screen" in captured.out
+    assert list(tmp_path.iterdir()) == []
+
+    invalid_image = fixture.read_text(encoding="utf-8").replace("iVBORw0KGgo", "AAAAAAAAAAA", 1)
+    monkeypatch.setattr(sys, "stdin", _FakeStdin(invalid_image))
+    assert main(list(flags)) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "画像を取り出せません" in captured.err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_check_mode_implies_strict_validation(capsys, monkeypatch) -> None:
+    monkeypatch.setattr(sys, "stdin", _FakeStdin("UIAutomation.FocusTextField TextField: appmask['Missing']"))
+    assert main(["--check"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "UIAutomation.FocusTextField" in captured.err
+
+
+def test_check_mode_rejects_output_option(capsys) -> None:
+    with pytest.raises(SystemExit) as error:
+        main(["--check", "-o", "out.py"])
+    assert error.value.code == 2
+    assert "--check と --output" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("metadata", "field"),
+    [
+        ([], "ControlRepository"),
+        ({"ControlRepositorySymbols": [{"Name": "appmask"}]}, "ControlRepositorySymbols.Repository"),
+        ({"ControlRepositorySymbols": [{"Name": "appmask", "Repository": '{"Screens":[null]}'}]}, "Screens"),
+        ({"ImageRepositorySymbol": {"Name": "imgrepo", "Repository": "{"}}, "ImageRepositorySymbol.Repository"),
+        ({"ImageRepositorySymbol": {"Name": "other", "Repository": "{}"}}, "ImageRepositorySymbol.Name"),
+    ],
+)
+def test_check_reports_incomplete_repository(capsys, monkeypatch, metadata, field) -> None:
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    monkeypatch.setattr(sys, "stdin", _FakeStdin(SIMPLE_DSL + "\n" + marker + "\n" + json.dumps(metadata)))
+    assert main(["--check"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert field in captured.err
+    assert "DSL を変換できません" in captured.err
+
+
 @pytest.mark.parametrize("has_repository", [False, True])
 def test_convert_preserves_repository_marker_inside_literal(has_repository) -> None:
     marker = "# [ControlRepository][PowerAutomateDesktop]"
@@ -117,6 +199,42 @@ def test_convert_preserves_comment_delimiters_inside_text() -> None:
     namespace = {}
     exec(convert(f"SET Value TO $'''{value}'''\n"), namespace)
     assert namespace["Value"] == value
+
+
+@pytest.mark.parametrize(
+    ("metadata", "field"),
+    [
+        ({"ControlRepositorySymbols": [{"Name": "appmask", "Repository": "{}"}] * 2},
+         "ControlRepositorySymbols.Name"),
+        ({"ImageRepositorySymbol": {"Repository": json.dumps({"Images": [{"Name": "Image"}] * 2})}},
+         "Images.Name"),
+    ],
+)
+def test_check_rejects_duplicate_repository_names(capsys, monkeypatch, metadata, field) -> None:
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    monkeypatch.setattr(sys, "stdin", _FakeStdin(SIMPLE_DSL + "\n" + marker + "\n" + json.dumps(metadata)))
+    assert main(["--check"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert field in captured.err
+    assert "重複しています" in captured.err
+
+
+@pytest.mark.parametrize("metadata", [
+    '{"ControlRepositorySymbols":[],"ControlRepositorySymbols":[]}',
+    json.dumps({"ControlRepositorySymbols": [
+        {"Name": "appmask", "Repository": '{"Screens":[],"Screens":[]}'},
+    ]}),
+])
+def test_check_rejects_duplicate_repository_json_keys(capsys, monkeypatch, metadata):
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    monkeypatch.setattr(sys, "stdin", _FakeStdin(SIMPLE_DSL + "\n" + marker + "\n" + metadata))
+
+    assert main(["--check"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "JSON キー" in captured.err
+    assert "重複しています" in captured.err
 
 
 def test_arg_parser_accepts_input_and_output_options() -> None:
