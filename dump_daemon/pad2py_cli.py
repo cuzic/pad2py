@@ -19,6 +19,7 @@ research_notes/の調査・design/dsl_format_findings.md 知見43の通り、そ
 from __future__ import annotations
 
 import argparse
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 import sys
 from pathlib import Path
 
@@ -67,8 +68,14 @@ def extract_images(dsl_text: str) -> dict[str, bytes]:
 
 def _read_input(path: str | None) -> str:
     if path is None or path == "-":
-        return sys.stdin.read()
-    return Path(path).read_text(encoding="utf-8")
+        stdin_buffer = getattr(sys.stdin, "buffer", None)
+        if stdin_buffer is None or sys.stdin.isatty():
+            return sys.stdin.read().removeprefix("\ufeff")
+        data = stdin_buffer.read()
+    else:
+        data = Path(path).read_bytes()
+    encoding = "utf-16" if data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)) else "utf-8-sig"
+    return data.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _write_output(path: str | None, code: str) -> None:
@@ -117,7 +124,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.check and args.output is not None:
         parser.error("--check と --output は同時に指定できません")
 
-    dsl_text = _read_input(args.input)
+    try:
+        dsl_text = _read_input(args.input)
+    except (OSError, UnicodeError) as exc:
+        print(f"pad2py: DSL を読み込めません: {exc}", file=sys.stderr)
+        return 1
     if not dsl_text.strip():
         print("pad2py: 入力が空です(DSLテキストが渡されませんでした)", file=sys.stderr)
         return 1

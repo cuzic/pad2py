@@ -52,11 +52,51 @@ def test_main_reads_input_file_and_writes_output_file(tmp_path) -> None:
     assert output_path.read_text(encoding="utf-8").strip() == "TestVar = 'hello'"
 
 
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16-le", "utf-16-be"])
+def test_main_reads_files_with_unicode_bom(tmp_path, capsys, encoding) -> None:
+    source = tmp_path / "in.txt"
+    dsl = "SET TestVar TO $'''保存'''\r\n"
+    if encoding != "utf-8-sig":
+        dsl = "\ufeff" + dsl
+    source.write_bytes(dsl.encode(encoding))
+
+    assert main(["--strict", str(source)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "TestVar = '保存'"
+    assert captured.err == ""
+
+
+def test_main_reports_read_errors(tmp_path, capsys) -> None:
+    source = tmp_path / "in.txt"
+    assert main(["--check", str(source)]) == 1
+    assert "DSL を読み込めません" in capsys.readouterr().err
+
+    source.write_bytes(b"\xff")
+    assert main(["--check", str(source)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "DSL を読み込めません" in captured.err
+
+
 def test_main_dash_means_stdin_and_stdout(capsys, monkeypatch) -> None:
     monkeypatch.setattr(sys, "stdin", _FakeStdin(SIMPLE_DSL))
     exit_code = main(["-", "-o", "-"])
     assert exit_code == 0
     assert capsys.readouterr().out.strip() == "TestVar = 'hello'"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+def test_console_script_reads_unicode_from_pipe(encoding) -> None:
+    dsl = "SET TestVar TO $'''保存'''\r\n"
+    # Force UTF-8 output independently of the Windows runner's console code page.
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-m", "dump_daemon.pad2py_cli", "--strict", "-"],
+        input=dsl.encode(encoding),
+        capture_output=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8")
+    assert result.stdout.decode("utf-8").strip() == "TestVar = '保存'"
 
 
 def test_main_reports_empty_input_as_error_without_crashing(capsys, monkeypatch) -> None:
