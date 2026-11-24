@@ -3076,7 +3076,10 @@ def test_generate_python_from_real_if_image_exists_on_screen_converts() -> None:
     assert set(image_repository) == {"Image"}
     code = generate_python(tree, repository=repository, image_repository=image_repository)
     compile(code, "<generated>", "exec")
-    assert "if ui_image_actions.image_exists_on_screen('images/Image.png', tolerance=10):" in code
+    assert (
+        "if ui_image_actions.image_exists_on_screen('images/Image.png', tolerance=10, "
+        "script_file=globals().get('__file__')):" in code
+    )
     assert "from dump_daemon.pad_action_lib import ui_image_actions" in code
     assert "# TODO" not in code
     assert "NotImplementedError" not in code

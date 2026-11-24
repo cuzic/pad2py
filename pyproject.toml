@@ -42,6 +42,7 @@ dependencies = [
 # グループにも同じパッケージを追加する(無い場合は
 # `pytest.importorskip`で該当テストのみ自動skip)。
 pdf-render = ["pymupdf>=1.24.0"]
+desktop-input = ["pyautogui>=0.9.54; sys_platform == 'win32'"]
 
 [project.scripts]
 pad2py = "dump_daemon.pad2py_cli:main"

@@ -366,6 +366,29 @@ def test_image_output_lock_follows_shared_directory_link(tmp_path):
     assert (shared / "Image.png").is_file()
 
 
+def test_image_export_follows_script_symlink_location(tmp_path, monkeypatch):
+    image = pytest.importorskip("PIL.Image")
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    target_dir = tmp_path / "target"
+    target_dir.mkdir()
+    script = target_dir / "converted.py"
+    link = tmp_path / "link.py"
+    try:
+        link.symlink_to(script)
+    except OSError as error:
+        pytest.skip(f"symbolic links unavailable: {error}")
+
+    assert main([str(fixture), "-o", str(link)]) == 0
+    assert link.is_symlink()
+    assert (target_dir / "images" / "Image.png").is_file()
+    assert not (tmp_path / "images").exists()
+    monkeypatch.setitem(sys.modules, "pyautogui", SimpleNamespace(
+        screenshot=lambda: image.new("RGB", (400, 100), "white"),
+    ))
+    runpy.run_path(str(link))
+    runpy.run_path(str(script))
+
+
 def test_image_export_rejects_destination_alias_to_script(tmp_path, capsys):
     fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
     script = tmp_path / "converted.py"
@@ -458,6 +481,114 @@ def test_main_rejects_image_filenames_that_only_differ_in_case(tmp_path, capsys)
     assert "画像の出力ファイル名が重複" in capsys.readouterr().err
     assert not target.exists()
     assert not (tmp_path / "images").exists()
+
+
+@pytest.mark.parametrize("result", ["found", "missing", "legacy_missing", "capture_failed", "oversized"])
+@pytest.mark.parametrize(
+    ("tolerance", "expected_confidence"), [(10, 0.9), (10**400, 0.0)],
+)
+def test_generated_script_finds_exported_image_from_another_directory(
+    tmp_path, monkeypatch, result, tolerance, expected_confidence,
+) -> None:
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    source = tmp_path / "input.txt"
+    source.write_text(
+        fixture.read_text(encoding="utf-8").replace("Tolerance: 10", f"Tolerance: {tolerance}", 1)
+        .replace("\nEND", "\n    SET Found TO True\nEND", 1),
+        encoding="utf-8",
+    )
+    destination = tmp_path / "converted"
+    destination.mkdir()
+    script = destination / "out.py"
+    assert main([str(source), "-o", str(script)]) == 0
+    monkeypatch.chdir(tmp_path)
+    image = pytest.importorskip("PIL.Image")
+    exported = destination / "images" / "Image.png"
+    with image.open(exported) as saved:
+        pattern = saved.convert("RGB")
+    pattern.putpixel((0, 0), (0, 0, 0))
+    pattern.save(exported)
+
+    class ImageNotFoundException(Exception):
+        pass
+
+    seen = []
+    screen = image.new("RGB", (100, 100) if result == "oversized" else (400, 100))
+
+    def screenshot():
+        if result == "capture_failed":
+            raise OSError("screen capture failed")
+        return screen
+
+    def locate(needle, haystack, *, confidence):
+        seen.append(needle.size)
+        assert needle.tobytes() == pattern.tobytes()
+        assert haystack is screen
+        assert confidence == expected_confidence
+        if result == "missing":
+            raise ImageNotFoundException
+        return (0, 0, 20, 20) if result == "found" else None
+
+    fake_backend = SimpleNamespace(screenshot=screenshot, locate=locate)
+    if result != "legacy_missing":
+        fake_backend.ImageNotFoundException = ImageNotFoundException
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_backend)
+    if result == "capture_failed":
+        with pytest.raises(OSError, match="screen capture failed"):
+            runpy.run_path(str(script), run_name="__main__")
+    else:
+        namespace = runpy.run_path(str(script), run_name="__main__")
+        assert namespace.get("Found", False) is (result == "found")
+    assert seen == ([] if result in ("capture_failed", "oversized") else [pattern.size])
+
+
+def test_zero_image_tolerance_requires_equal_rgb_pixels(tmp_path, monkeypatch):
+    image = pytest.importorskip("PIL.Image")
+    from dump_daemon.pad_action_lib.ui_image_actions import image_exists_on_screen
+
+    screen = image.new("RGB", (30, 24), "blue")
+    target = image.new("RGB", (8, 9), "red")
+    path = tmp_path / "target.png"
+    target.save(path)
+    monkeypatch.setitem(sys.modules, "pyautogui", SimpleNamespace(screenshot=lambda: screen))
+
+    assert not image_exists_on_screen(str(path), tolerance=0)
+    screen.paste(target, (22, 15))
+    screen.putpixel((29, 23), (254, 0, 0))
+    assert not image_exists_on_screen(str(path), tolerance=0)
+    screen.putpixel((29, 23), (255, 0, 0))
+    assert image_exists_on_screen(str(path), tolerance=0)
+    target.putpixel((7, 8), (0, 255, 0))
+    target.save(path)
+    assert not image_exists_on_screen(str(path), tolerance=0)
+    screen.putpixel((29, 23), (0, 255, 0))
+    assert image_exists_on_screen(str(path), tolerance=0)
+
+
+def test_positive_image_tolerance_for_solid_color_checks_every_pixel(tmp_path, monkeypatch):
+    image = pytest.importorskip("PIL.Image")
+    from dump_daemon.pad_action_lib.ui_image_actions import image_exists_on_screen
+
+    screen = image.new("RGB", (12, 12), "blue")
+    target = tmp_path / "target.png"
+    image.new("RGB", (4, 4), "red").save(target)
+    monkeypatch.setitem(sys.modules, "pyautogui", SimpleNamespace(screenshot=lambda: screen))
+
+    assert not image_exists_on_screen(str(target), tolerance=10)
+    screen.paste((230, 25, 25), (8, 8, 12, 12))
+    screen.putpixel((11, 11), (229, 25, 25))
+    assert not image_exists_on_screen(str(target), tolerance=10)
+    screen.putpixel((11, 11), (230, 25, 25))
+    assert image_exists_on_screen(str(target), tolerance=10)
+
+
+def test_check_rejects_boolean_image_tolerance(tmp_path, capsys):
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    source = tmp_path / "input.txt"
+    source.write_text(fixture.read_text(encoding="utf-8").replace("Tolerance: 10", "Tolerance: True", 1))
+
+    assert main(["--check", str(source)]) == 1
+    assert "UIAutomation.IfImage.ExistsOnScreen" in capsys.readouterr().err
 
 
 def test_strict_mode_rejects_unmapped_action_before_publishing(tmp_path, capsys) -> None:

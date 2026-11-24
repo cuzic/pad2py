@@ -126,14 +126,17 @@ def render_if_window_condition(header: IfActionRecord | ElseIfActionRecord, ctx:
             or len(images.names) != 1
             or find_all is not False
             or algorithm != "Legacy"
-            or not isinstance(tolerance, int)
+            or type(tolerance) is not int
         ):
             return None
         entry = ctx.image_repository.get(images.names[0])
         if entry is None:
             return None
-        image_path = f"images/{entry.name}.png"
-        return f"ui_image_actions.image_exists_on_screen({image_path!r}, tolerance={tolerance})"
+        image_path = f"images/{entry.filename}"
+        return (
+            f"ui_image_actions.image_exists_on_screen({image_path!r}, "
+            f"tolerance={tolerance}, script_file=globals().get('__file__'))"
+        )
 
     if not header.action_id.startswith("UIAutomation.IfWindow."):
         return None
