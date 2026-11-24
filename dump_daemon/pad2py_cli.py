@@ -20,7 +20,11 @@ from __future__ import annotations
 
 import argparse
 from codecs import BOM_UTF16_BE, BOM_UTF16_LE
+import os
+import stat
 import sys
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from .control_repository import decode_screenshot_png, parse_control_repository, parse_image_repository
@@ -82,7 +86,119 @@ def _write_output(path: str | None, code: str) -> None:
     if path is None or path == "-":
         sys.stdout.write(code)
         return
-    Path(path).write_text(code, encoding="utf-8")
+    _write_file(Path(path), code.encode("utf-8"))
+
+
+def _resolve_output_path(path: Path) -> Path:
+    try:
+        return path.resolve(strict=True)
+    except FileNotFoundError:
+        return path.resolve()
+    except RuntimeError as exc:
+        # Python 3.12 and earlier report a symlink loop as RuntimeError.
+        raise OSError(f"出力先を解決できません: {path}: {exc}") from exc
+
+
+def _write_file(path: Path, content: bytes, *, timestamps: tuple[int, int] | None = None) -> None:
+    target = _resolve_output_path(path)
+    if target.exists() and not target.is_file():
+        target.write_bytes(content)
+        return
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=target.parent, delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(content)
+        if timestamps is not None:
+            os.utime(temporary_path, ns=timestamps)
+        if target.is_file():
+            temporary_path.chmod(target.stat().st_mode & 0o777)
+        temporary_path.replace(target)
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except PermissionError:
+                if os.name != "nt":
+                    raise
+                # The temporary file may have inherited the destination's read-only attribute.
+                temporary_path.chmod(stat.S_IWRITE)
+                temporary_path.unlink(missing_ok=True)
+
+
+@contextmanager
+def _image_output_lock(directory: Path):
+    # Keep one lock file per shared images directory. The OS releases the
+    # lock when the handle closes, including after an interrupted process.
+    lock_path = directory / ".pad2py-images.lock"
+    with lock_path.open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise OSError(f"画像の出力ロックを取得できません: {lock_path}: {exc}") from exc
+        yield
+
+
+def _publish_outputs(path: str | None, code: str, images: dict[str, bytes]) -> None:
+    if not images or path is None or path == "-":
+        _write_output(path, code)
+        return
+
+    output = _resolve_output_path(Path(path))
+    images_dir = _resolve_output_path(output.parent / "images")
+    with _image_output_lock(images_dir.parent):
+        _publish_images_and_script(output, images_dir, code, images)
+
+
+def _publish_images_and_script(output: Path, images_dir: Path, code: str, images: dict[str, bytes]) -> None:
+    images_dir.mkdir(parents=True, exist_ok=True)
+    targets: dict[Path, tuple[bytes, tuple[bytes, tuple[int, int]] | None]] = {}
+    for filename, data in images.items():
+        target = _resolve_output_path(images_dir / filename)
+        if target == output or target in targets:
+            raise OSError(f"画像の出力先が別の出力ファイルと重複しています: {target}")
+        previous = None
+        if target.is_file():
+            try:
+                with target.open("rb") as stream:
+                    metadata = os.fstat(stream.fileno())
+                    previous = (stream.read(), (metadata.st_atime_ns, metadata.st_mtime_ns))
+            except FileNotFoundError:
+                pass
+        if previous is None and target.exists():
+            raise OSError(f"画像の出力先が通常のファイルではありません: {target}")
+        targets[target] = (data, previous)
+    published: list[Path] = []
+    try:
+        for target, (data, _) in targets.items():
+            _write_file(target, data)
+            published.append(target)
+        _write_output(str(output), code)
+    except OSError as exc:
+        restore_errors = []
+        for target in reversed(published):
+            _, previous = targets[target]
+            try:
+                if previous is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    data, timestamps = previous
+                    _write_file(target, data, timestamps=timestamps)
+            except OSError as restore_error:
+                restore_errors.append(f"{target}: {restore_error}")
+        if restore_errors:
+            raise OSError(f"{exc} (画像の復元に失敗: {', '.join(restore_errors)})") from exc
+        raise
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -166,16 +282,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return 0
 
-    _write_output(args.output, code)
-
-    # design/dsl_format_findings.md 知見58・206: 出力が実ファイルの場合のみ、生成コードが
-    # 参照する画像(`images/<表示名>.png`)を同じディレクトリへ書き出す——標準出力への
-    # 出力時はファイルシステム上の置き場所が定まらないため書き出さない。
-    if images and args.output not in (None, "-"):
-        images_dir = Path(args.output).parent / "images"
-        images_dir.mkdir(parents=True, exist_ok=True)
-        for filename, data in images.items():
-            (images_dir / filename).write_bytes(data)
+    try:
+        _publish_outputs(args.output, code, images)
+    except OSError as exc:
+        print(f"pad2py: 出力を書き込めません: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

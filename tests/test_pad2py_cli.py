@@ -41,15 +41,37 @@ def test_main_reads_stdin_and_writes_stdout(capsys, monkeypatch) -> None:
     assert out.strip() == "TestVar = 'hello'"
 
 
-def test_main_reads_input_file_and_writes_output_file(tmp_path) -> None:
+def test_main_reads_input_file_and_writes_output_file(tmp_path, monkeypatch, capsys) -> None:
     input_path = tmp_path / "in.txt"
     output_path = tmp_path / "out.py"
     input_path.write_text(SIMPLE_DSL, encoding="utf-8")
+    monkeypatch.setattr(os, "linesep", "\r\n")
+
+    assert main([str(input_path)]) == 0
+    expected = capsys.readouterr().out
 
     exit_code = main([str(input_path), "-o", str(output_path)])
 
     assert exit_code == 0
-    assert output_path.read_text(encoding="utf-8").strip() == "TestVar = 'hello'"
+    assert expected.strip() == "TestVar = 'hello'"
+    assert output_path.read_bytes() == expected.encode("utf-8")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows prevents replacing read-only files")
+def test_main_cleans_up_after_readonly_output_replace_fails(tmp_path, capsys) -> None:
+    source = tmp_path / "input.txt"
+    source.write_text(SIMPLE_DSL, encoding="utf-8")
+    output = tmp_path / "output.py"
+    output.write_bytes(b"previous output")
+    output.chmod(stat.S_IREAD)
+    try:
+        assert main([str(source), "-o", str(output)]) == 1
+        assert output.read_bytes() == b"previous output"
+        assert not output.stat().st_mode & stat.S_IWRITE
+        assert set(tmp_path.iterdir()) == {source, output}
+        assert " -> " in capsys.readouterr().err
+    finally:
+        output.chmod(stat.S_IWRITE)
 
 
 @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16-le", "utf-16-be"])
@@ -78,8 +100,9 @@ def test_main_reports_read_errors(tmp_path, capsys) -> None:
     assert "DSL を読み込めません" in captured.err
 
 
-def test_main_dash_means_stdin_and_stdout(capsys, monkeypatch) -> None:
-    monkeypatch.setattr(sys, "stdin", _FakeStdin(SIMPLE_DSL))
+@pytest.mark.parametrize("prefix", ["", "\ufeff"])
+def test_main_dash_means_stdin_and_stdout(capsys, monkeypatch, prefix) -> None:
+    monkeypatch.setattr(sys, "stdin", _FakeStdin(prefix + SIMPLE_DSL))
     exit_code = main(["-", "-o", "-"])
     assert exit_code == 0
     assert capsys.readouterr().out.strip() == "TestVar = 'hello'"
@@ -137,6 +160,304 @@ def test_main_reports_unsupported_condition_without_writing_output(tmp_path, cap
     assert "未対応の DSL" in captured.err
     assert "ContainsKey" in captured.err
     assert not output.exists()
+
+
+@pytest.mark.parametrize("damage", [
+    "base64", "base64_garbage", "not_png", "truncated_png", "invalid_pixels",
+    "null_screenshot", "numeric_screenshot",
+])
+def test_main_preserves_existing_outputs_if_image_decoding_fails(tmp_path, capsys, damage) -> None:
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    actions, trailer = fixture.read_text(encoding="utf-8").split(marker)
+    metadata = json.loads(trailer)
+    symbol = metadata["ImageRepositorySymbol"]
+    repository = json.loads(symbol["Repository"])
+    image_entry = repository["Images"][0]
+    if damage == "base64":
+        image_entry["Screenshot"] = "A"
+    elif damage == "null_screenshot":
+        image_entry["Screenshot"] = None
+    elif damage == "numeric_screenshot":
+        image_entry["Screenshot"] = 42
+    elif damage == "base64_garbage":
+        image_entry["Screenshot"] = "!" + image_entry["Screenshot"]
+    elif damage == "invalid_pixels":
+        from zlib import crc32
+
+        data = base64.b64decode(image_entry["Screenshot"])
+        start = data.index(b"IDAT")
+        length = int.from_bytes(data[start - 4:start], "big")
+        end = start + 4 + length
+        corrupt_chunk = b"IDAT" + b"\0" + data[start + 5:end]
+        broken = data[:start] + corrupt_chunk + crc32(corrupt_chunk).to_bytes(4, "big") + data[end + 4:]
+        image_entry["Screenshot"] = base64.b64encode(broken).decode("ascii")
+    else:
+        broken = (
+            b"not an image" if damage == "not_png"
+            else base64.b64decode(image_entry["Screenshot"])[:48]
+        )
+        image_entry["Screenshot"] = base64.b64encode(broken).decode("ascii")
+    symbol["Repository"] = json.dumps(repository)
+    source = tmp_path / "input.txt"
+    source.write_text(actions + marker + "\n" + json.dumps(metadata), encoding="utf-8")
+    output = tmp_path / "out.py"
+    output.write_text("previous script", encoding="utf-8")
+    image = tmp_path / "images" / "Image.png"
+    image.parent.mkdir()
+    image.write_bytes(b"previous image")
+
+    assert main([str(source), "-o", str(output)]) == 1
+    assert "画像を取り出せません" in capsys.readouterr().err
+    assert output.read_text(encoding="utf-8") == "previous script"
+    assert image.read_bytes() == b"previous image"
+
+
+def test_embedded_png_allows_base64_line_wrapping():
+    from dataclasses import replace
+    from dump_daemon.control_repository import decode_screenshot_png, parse_image_repository
+
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    entry = parse_image_repository(fixture.read_text(encoding="utf-8"))["Image"]
+    value = entry.screenshot_base64
+    wrapped = " \r\n\t".join(value[i:i + 16] for i in range(0, len(value), 16))
+    assert decode_screenshot_png(replace(entry, screenshot_base64=wrapped)) == decode_screenshot_png(entry)
+
+
+def test_main_preserves_output_if_publish_fails(tmp_path, capsys, monkeypatch) -> None:
+    source = tmp_path / "in.txt"
+    target = tmp_path / "out.py"
+    source.write_text(SIMPLE_DSL, encoding="utf-8")
+    target.write_text("previous script", encoding="utf-8")
+
+    def fail_replace(self, path):
+        assert path == target
+        assert self.read_text(encoding="utf-8").strip() == "TestVar = 'hello'"
+        raise PermissionError("output is locked")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    assert main([str(source), "-o", str(target)]) == 1
+    assert target.read_text(encoding="utf-8") == "previous script"
+    assert set(tmp_path.iterdir()) == {source, target}
+    assert "output is locked" in capsys.readouterr().err
+
+
+def test_main_preserves_existing_image_if_publish_fails(tmp_path, capsys, monkeypatch) -> None:
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    script = tmp_path / "out.py"
+    script.write_text("previous script", encoding="utf-8")
+    image = tmp_path / "images" / "Image.png"
+    image.parent.mkdir()
+    image.write_bytes(b"previous image")
+
+    def fail_replace(self, path):
+        assert path == image
+        assert self.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        raise PermissionError("image is locked")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    assert main([str(fixture), "-o", str(script)]) == 1
+    assert script.read_text(encoding="utf-8") == "previous script"
+    assert image.read_bytes() == b"previous image"
+    assert list(image.parent.iterdir()) == [image]
+    assert "image is locked" in capsys.readouterr().err
+
+
+def test_main_checks_all_image_destinations_before_replacing_any(tmp_path, capsys, monkeypatch):
+    from dump_daemon import pad2py_cli
+
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    image_dir = tmp_path / "images"
+    image_dir.mkdir()
+    first = image_dir / "Image.png"
+    first.write_bytes(b"previous image")
+    (image_dir / "Second.png").mkdir()
+    png = pad2py_cli.extract_images(fixture.read_text(encoding="utf-8"))["Image.png"]
+    monkeypatch.setattr(pad2py_cli, "extract_images", lambda _: {"Image.png": png, "Second.png": png})
+
+    def unexpected_replace(self, path):
+        pytest.fail(f"unexpected replacement of {path}")
+
+    monkeypatch.setattr(Path, "replace", unexpected_replace)
+    script = tmp_path / "out.py"
+    assert main([str(fixture), "-o", str(script)]) == 1
+    assert "Second.png" in capsys.readouterr().err
+    assert not script.exists()
+    assert first.read_bytes() == b"previous image"
+
+
+def test_main_restores_published_images_if_script_publish_fails(tmp_path, capsys, monkeypatch) -> None:
+    from dump_daemon import pad2py_cli
+
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    script = tmp_path / "out.py"
+    script.write_text("previous script", encoding="utf-8")
+    image = tmp_path / "images" / "Image.png"
+    image.parent.mkdir()
+    image.write_bytes(b"previous image")
+    added = image.parent / "Second.png"
+    os.utime(image, (1_000_000_000, 1_100_000_000))
+    original_stat = image.stat()
+    png = pad2py_cli.extract_images(fixture.read_text(encoding="utf-8"))["Image.png"]
+    monkeypatch.setattr(pad2py_cli, "extract_images", lambda _: {
+        "Image.png": png, "Second.png": png,
+    })
+
+    replace = Path.replace
+
+    def fail_script_replace(self, path):
+        if path == script:
+            assert image.read_bytes() == added.read_bytes() == png
+            raise PermissionError("script is locked")
+        return replace(self, path)
+
+    monkeypatch.setattr(Path, "replace", fail_script_replace)
+    assert main([str(fixture), "-o", str(script)]) == 1
+    assert script.read_text(encoding="utf-8") == "previous script"
+    restored_stat = image.stat()
+    assert restored_stat.st_mtime_ns == original_stat.st_mtime_ns
+    assert restored_stat.st_atime_ns == original_stat.st_atime_ns
+    assert image.read_bytes() == b"previous image"
+    assert set(image.parent.iterdir()) == {image}
+    assert "script is locked" in capsys.readouterr().err
+
+
+def test_cli_rejects_concurrent_image_publish_and_allows_retry(tmp_path) -> None:
+    from dump_daemon.pad2py_cli import _image_output_lock
+
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    script = tmp_path / "out.py"
+    args = [sys.executable, "-m", "dump_daemon.pad2py_cli", str(fixture), "-o", str(script)]
+    with _image_output_lock(tmp_path):
+        blocked = subprocess.run(args, capture_output=True, text=True, timeout=10)
+    assert blocked.returncode == 1
+    assert "画像の出力ロックを取得できません" in blocked.stderr
+    assert not script.exists()
+    assert not (tmp_path / "images").exists()
+
+    retry = subprocess.run(args, capture_output=True, text=True, timeout=10)
+    assert retry.returncode == 0, retry.stderr
+    assert script.is_file()
+    assert (tmp_path / "images" / "Image.png").is_file()
+
+
+def test_image_output_lock_follows_shared_directory_link(tmp_path):
+    from dump_daemon.pad2py_cli import _image_output_lock
+
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    shared = tmp_path / "shared" / "images"
+    shared.mkdir(parents=True)
+    alias_dir = tmp_path / "alias"
+    alias_dir.mkdir()
+    try:
+        (alias_dir / "images").symlink_to(shared, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"symbolic links unavailable: {error}")
+
+    script = alias_dir / "out.py"
+    args = [sys.executable, "-m", "dump_daemon.pad2py_cli", str(fixture), "-o", str(script)]
+    with _image_output_lock(shared.parent):
+        blocked = subprocess.run(args, capture_output=True, text=True, timeout=10)
+    assert blocked.returncode == 1
+    assert "画像の出力ロックを取得できません" in blocked.stderr
+    assert not script.exists()
+    assert not (shared / "Image.png").exists()
+    assert main([str(fixture), "-o", str(script)]) == 0
+    assert (shared / "Image.png").is_file()
+
+
+def test_image_export_rejects_destination_alias_to_script(tmp_path, capsys):
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    script = tmp_path / "converted.py"
+    script.write_text("previous script", encoding="utf-8")
+    images = tmp_path / "images"
+    images.mkdir()
+    image = images / "Image.png"
+    try:
+        image.symlink_to(script)
+    except OSError as error:
+        pytest.skip(f"symbolic links unavailable: {error}")
+
+    assert main([str(fixture), "-o", str(script)]) == 1
+    assert "重複" in capsys.readouterr().err
+    assert script.read_text(encoding="utf-8") == "previous script"
+    assert image.is_symlink()
+
+
+@pytest.mark.parametrize("destination", ["script", "image"])
+def test_output_reports_cyclic_symlink_without_replacing_it(tmp_path, capsys, destination):
+    script = tmp_path / "converted.py"
+    if destination == "image":
+        source = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+        script.write_text("previous script", encoding="utf-8")
+        images = tmp_path / "images"
+        images.mkdir()
+        target = images / "Image.png"
+    else:
+        source = tmp_path / "flow.txt"
+        source.write_text("SET Test TO True", encoding="utf-8")
+        target = script
+    try:
+        target.symlink_to(target.name)
+    except OSError as error:
+        pytest.skip(f"symbolic links unavailable: {error}")
+
+    assert main([str(source), "-o", str(script)]) == 1
+    assert "出力を書き込めません" in capsys.readouterr().err
+    assert target.is_symlink()
+    if destination == "image":
+        assert script.read_text(encoding="utf-8") == "previous script"
+
+
+def test_main_preserves_script_if_images_directory_cannot_be_created(tmp_path, capsys) -> None:
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    target = tmp_path / "out.py"
+    target.write_text("previous script", encoding="utf-8")
+    (tmp_path / "images").write_text("blocks directory creation", encoding="utf-8")
+
+    assert main([str(fixture), "-o", str(target)]) == 1
+    assert target.read_text(encoding="utf-8") == "previous script"
+    assert "出力を書き込めません" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", ["CON", "saved*image"])
+def test_main_rejects_invalid_image_filename(tmp_path, capsys, name) -> None:
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    actions, trailer = fixture.read_text(encoding="utf-8").split(marker)
+    metadata = json.loads(trailer)
+    symbol = metadata["ImageRepositorySymbol"]
+    repository = json.loads(symbol["Repository"])
+    repository["Images"][0]["Name"] = name
+    symbol["Repository"] = json.dumps(repository)
+    source = tmp_path / "input.txt"
+    source.write_text(actions.replace("imgrepo['Image']", f"imgrepo['{name}']") + marker
+                      + "\n" + json.dumps(metadata), encoding="utf-8")
+    target = tmp_path / "out.py"
+
+    assert main([str(source), "-o", str(target)]) == 1
+    assert "画像名をファイル名に変換できません" in capsys.readouterr().err
+    assert not target.exists()
+    assert not (tmp_path / "images").exists()
+
+
+def test_main_rejects_image_filenames_that_only_differ_in_case(tmp_path, capsys) -> None:
+    marker = "# [ControlRepository][PowerAutomateDesktop]"
+    fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
+    actions, trailer = fixture.read_text(encoding="utf-8").split(marker)
+    metadata = json.loads(trailer)
+    symbol = metadata["ImageRepositorySymbol"]
+    repository = json.loads(symbol["Repository"])
+    repository["Images"].append(dict(repository["Images"][0], Name="image"))
+    symbol["Repository"] = json.dumps(repository)
+    source = tmp_path / "input.txt"
+    source.write_text(actions + marker + "\n" + json.dumps(metadata), encoding="utf-8")
+    target = tmp_path / "out.py"
+
+    assert main([str(source), "-o", str(target)]) == 1
+    assert "画像の出力ファイル名が重複" in capsys.readouterr().err
+    assert not target.exists()
+    assert not (tmp_path / "images").exists()
 
 
 def test_strict_mode_rejects_unmapped_action_before_publishing(tmp_path, capsys) -> None:
