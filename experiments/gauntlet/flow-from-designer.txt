@@ -1,0 +1,56 @@
+UIAutomation.FocusTextField TextField: appmask['Gauntlet']['Name field']
+
+MouseAndKeyboard.SendKeys.FocusAndSendKeys TextToSend: $'''Yamada''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+
+WAIT (UIAutomation.WaitForWindowContent.WindowToContainElement Element: appmask['Gauntlet']['Save button']) FOR 5
+
+UIAutomation.PressButton Button: appmask['Gauntlet']['Save button'] Simulate: False
+
+
+
+# [ControlRepository][PowerAutomateDesktop]
+
+
+
+{
+
+  "ControlRepositorySymbols": [
+
+    {
+
+      "IgnoreImagesOnSerialization": false,
+
+      "Repository": "{\r\n  \"Screens\": [\r\n    {\r\n      \"Controls\": [\r\n        {\r\n          \"AutomationProtocol\": \"uia3\",\r\n          \"ScreenShot\": null,\r\n          \"ElementTypeName\": \"Edit\",\r\n          \"InstanceId\": \"6c0f9808-3149-48b7-b2e4-36b5755895f1\",\r\n          \"Name\": \"Name field\",\r\n          \"SelectorCount\": 1,\r\n          \"Selectors\": [\r\n            {\r\n              \"CustomSelector\": null,\r\n              \"Elements\": [\r\n                {\r\n                  \"Attributes\": [\r\n                    {\r\n                      \"Ignore\": false,\r\n                      \"IsOrdinal\": false,\r\n                      \"IsDisabledAttribute\": false,\r\n                      \"Name\": \"Class\",\r\n                      \"Operation\": \"EqualTo\",\r\n                      \"Value\": \"WindowsForms10.EDIT.app.0.141b42a_r8_ad1\"\r\n                    }\r\n                  ],\r\n                  \"CustomValue\": null,\r\n                  \"Ignore\": false,\r\n                  \"Name\": \"Name field\",\r\n                  \"Tag\": \"edit\"\r\n                }\r\n              ],\r\n              \"Ignore\": false,\r\n              \"ImageSelector\": null,\r\n              \"IsCustom\": false,\r\n              \"IsImageBased\": false,\r\n              \"IsPlaceholderSelector\": false,\r\n              \"IsWindowsInstance\": false,\r\n              \"Name\": \"Default Selector\",\r\n              \"Properties\": []\r\n            }\r\n          ],\r\n          \"Tag\": null,\r\n          \"ScreenshotPath\": \"controlRepo-screenshots\\\\8327fe9a-6897-4293-bc78-b752d09738f5.png\"\r\n        },\r\n        {\r\n          \"AutomationProtocol\": \"uia3\",\r\n          \"ScreenShot\": null,\r\n          \"ElementTypeName\": \"Button\",\r\n          \"InstanceId\": \"ff93a275-7035-41ba-a9ec-d41d8b339326\",\r\n          \"Name\": \"Save button\",\r\n          \"SelectorCount\": 1,\r\n          \"Selectors\": [\r\n            {\r\n              \"CustomSelector\": null,\r\n              \"Elements\": [\r\n                {\r\n                  \"Attributes\": [\r\n                    {\r\n                      \"Ignore\": false,\r\n                      \"IsOrdinal\": false,\r\n                      \"IsDisabledAttribute\": false,\r\n                      \"Name\": \"Class\",\r\n                      \"Operation\": \"EqualTo\",\r\n                      \"Value\": \"WindowsForms10.Window.8.app.0.141b42a_r8_ad1\"\r\n                    }\r\n                  ],\r\n                  \"CustomValue\": null,\r\n                  \"Ignore\": false,\r\n                  \"Name\": \"Save panel\",\r\n                  \"Tag\": \"pane\"\r\n                },\r\n                {\r\n                  \"Attributes\": [\r\n                    {\r\n                      \"Ignore\": false,\r\n                      \"IsOrdinal\": false,\r\n                      \"IsDisabledAttribute\": false,\r\n                      \"Name\": \"Name\",\r\n                      \"Operation\": \"EqualTo\",\r\n                      \"Value\": \"保存\"\r\n                    }\r\n                  ],\r\n                  \"CustomValue\": null,\r\n                  \"Ignore\": false,\r\n                  \"Name\": \"Save button\",\r\n                  \"Tag\": \"button\"\r\n                }\r\n              ],\r\n              \"Ignore\": false,\r\n              \"ImageSelector\": null,\r\n              \"IsCustom\": false,\r\n              \"IsImageBased\": false,\r\n              \"IsPlaceholderSelector\": false,\r\n              \"IsWindowsInstance\": false,\r\n              \"Name\": \"Default Selector\",\r\n              \"Properties\": []\r\n            }\r\n          ],\r\n          \"Tag\": null,\r\n          \"ScreenshotPath\": \"controlRepo-screenshots\\\\9df37c77-e264-459a-98eb-ad6eb95ae2a0.png\"\r\n        }\r\n      ],\r\n      \"Handle\": {\r\n        \"value\": 0\r\n      },\r\n      \"ProcessName\": null,\r\n      \"ScreenShot\": null,\r\n      \"ElementTypeName\": \"Window\",\r\n      \"InstanceId\": \"2542b118-0a40-40fe-8190-b32da31f01d1\",\r\n      \"Name\": \"Gauntlet\",\r\n      \"SelectorCount\": 1,\r\n      \"Selectors\": [\r\n        {\r\n          \"CustomSelector\": null,\r\n          \"Elements\": [\r\n            {\r\n              \"Attributes\": [\r\n                {\r\n                  \"Ignore\": false,\r\n                  \"IsOrdinal\": false,\r\n                  \"IsDisabledAttribute\": false,\r\n                  \"Name\": \"Name\",\r\n                  \"Operation\": \"EqualTo\",\r\n                  \"Value\": \"Gauntlet\"\r\n                }\r\n              ],\r\n              \"CustomValue\": null,\r\n              \"Ignore\": false,\r\n              \"Name\": \"Gauntlet\",\r\n              \"Tag\": \"window\"\r\n            }\r\n          ],\r\n          \"Ignore\": false,\r\n          \"ImageSelector\": null,\r\n          \"IsCustom\": false,\r\n          \"IsImageBased\": false,\r\n          \"IsPlaceholderSelector\": false,\r\n          \"IsWindowsInstance\": false,\r\n          \"Name\": \"Default Selector\",\r\n          \"Properties\": []\r\n        }\r\n      ],\r\n      \"Tag\": null,\r\n      \"ScreenshotPath\": \"controlRepo-screenshots\\\\0cab9f0a-a654-429c-ac98-416632e5d6e4.png\"\r\n    }\r\n  ],\r\n  \"Version\": 1\r\n}",
+
+      "ImportMetadata": {
+
+        "DisplayName": "Local computer",
+
+        "ConnectionString": "",
+
+        "Type": "Local",
+
+        "DesktopType": "local"
+
+      },
+
+      "Name": "appmask"
+
+    }
+
+  ],
+
+  "ImageRepositorySymbol": {
+
+    "Repository": "{\r\n  \"Folders\": [],\r\n  \"Images\": [],\r\n  \"Version\": 1\r\n}",
+
+    "ImportMetadata": {},
+
+    "Name": "imgrepo"
+
+  },
+
+  "ConnectionReferences": []
+
+}
+

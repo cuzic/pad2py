@@ -1,0 +1,21 @@
+UIAutomation.FocusTextField TextField: appmask['Gauntlet']['Name field']
+MouseAndKeyboard.SendKeys.FocusAndSendKeys TextToSend: $'''Yamada''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+WAIT (UIAutomation.WaitForWindowContent.WindowToContainElement Element: appmask['Gauntlet']['Save button']) FOR 5
+UIAutomation.PressButton Button: appmask['Gauntlet']['Save button'] Simulate: False
+
+# [ControlRepository][PowerAutomateDesktop]
+{
+  "ControlRepositorySymbols": [
+    {
+      "Name": "appmask",
+      "Repository": "{\"Version\": 1, \"Screens\": [{\"Name\": \"Gauntlet\", \"ElementTypeName\": \"Window\", \"AutomationProtocol\": \"uia3\", \"Selectors\": [{\"Name\": \"Default Selector\", \"Elements\": [{\"Name\": \"Gauntlet\", \"Tag\": \"window\", \"Attributes\": [{\"Name\": \"Name\", \"Value\": \"Gauntlet\", \"Operation\": \"EqualTo\", \"Ignore\": false}]}]}], \"Controls\": [{\"Name\": \"Name field\", \"ElementTypeName\": \"Edit\", \"AutomationProtocol\": \"uia3\", \"Selectors\": [{\"Name\": \"Default Selector\", \"Elements\": [{\"Name\": \"Name field\", \"Tag\": \"edit\", \"Attributes\": [{\"Name\": \"Class\", \"Value\": \"Edit\", \"Operation\": \"EqualTo\", \"Ignore\": false}]}]}]}, {\"Name\": \"Save button\", \"ElementTypeName\": \"Button\", \"AutomationProtocol\": \"uia3\", \"Selectors\": [{\"Name\": \"Default Selector\", \"Elements\": [{\"Name\": \"Save button\", \"Tag\": \"button\", \"Attributes\": [{\"Name\": \"Name\", \"Value\": \"保存\", \"Operation\": \"EqualTo\", \"Ignore\": false}]}]}]}]}]}",
+      "ImportMetadata": {
+        "DisplayName": "Local computer",
+        "ConnectionString": "",
+        "Type": "Local",
+        "DesktopType": "local"
+      }
+    }
+  ],
+  "ConnectionReferences": []
+}
