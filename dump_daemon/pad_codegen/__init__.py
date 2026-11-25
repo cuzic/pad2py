@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from .actions import generate_action
 from .actions.conditions import render_if_window_condition
+from .actions.experimental_dispatch import generate_pair
 from .actions.wait import generate as generate_wait_action
 from .context import CodegenContext
 from .error_tags import resolve_error_tag
@@ -63,6 +64,8 @@ def generate_python(
     nodes: list[Node],
     repository: dict[str, dict[str, ControlRepositoryEntry]] | None = None,
     image_repository: dict[str, ImageRepositoryEntry] | None = None,
+    *,
+    experimental_ui_dispatch: bool = False,
 ) -> str:
     """ブロック木からスタンドアロンのPythonソースを生成する(末尾改行付き)。
 
@@ -86,7 +89,7 @@ def generate_python(
     FCISに沿った、再入可能な純粋関数としての実装)。
     """
     ctx = CodegenContext(repository=repository or {}, image_repository=image_repository or {})
-    body = _generate_block_body(nodes, indent=0, ctx=ctx)
+    body = _generate_block_body(nodes, indent=0, ctx=ctx, experimental_ui_dispatch=experimental_ui_dispatch)
     imports = []
     if any("time.sleep(" in line for line in body):
         imports.append("import time")
@@ -127,6 +130,7 @@ def generate_python(
         "services_actions",
         "ui_image_actions",
         "ui_selector_actions",
+        "ui_dispatch",
         "keyboard_actions",
         "outlook_actions",
     ):
@@ -137,10 +141,21 @@ def generate_python(
     return "\n".join(header + body) + "\n"
 
 
-def _generate_block_body(nodes: list[Node], indent: int, ctx: CodegenContext) -> list[str]:
+def _generate_block_body(
+    nodes: list[Node], indent: int, ctx: CodegenContext, *, experimental_ui_dispatch: bool = False,
+) -> list[str]:
     lines: list[str] = []
-    for node in nodes:
+    index = 0
+    while index < len(nodes):
+        node = nodes[index]
+        if experimental_ui_dispatch and index + 1 < len(nodes):
+            pair = generate_pair(node, nodes[index + 1], ctx)
+            if pair is not None:
+                lines.append(f"{INDENT * indent}{pair}")
+                index += 2
+                continue
         lines.extend(_generate_node(node, indent, ctx))
+        index += 1
     return lines
 
 

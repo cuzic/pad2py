@@ -33,7 +33,7 @@ from .pad_codegen.render import iter_conversion_todos
 from .pad_dsl import build_block_tree, parse_dsl
 
 
-def convert(dsl_text: str) -> str:
+def convert(dsl_text: str, *, experimental_ui_dispatch: bool = False) -> str:
     """クリップボードDSLテキストをPythonソースへ変換する(ライブラリとしても使える薄い関数)。
 
     知見44の通り、対象アクションを含む範囲を一括選択してコピーした入力には
@@ -50,7 +50,10 @@ def convert(dsl_text: str) -> str:
     tree = build_block_tree(records)
     repository = parse_control_repository(dsl_text)
     image_repository = parse_image_repository(dsl_text)
-    return generate_python(tree, repository=repository, image_repository=image_repository)
+    return generate_python(
+        tree, repository=repository, image_repository=image_repository,
+        experimental_ui_dispatch=experimental_ui_dispatch,
+    )
 
 
 def extract_images(dsl_text: str) -> dict[str, bytes]:
@@ -231,6 +234,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="厳格モードで変換と埋め込み画像を検査し、ファイルも Python コードも出力しない。",
     )
+    parser.add_argument("--experimental-ui-dispatch", action="store_true",
+                        help="同じボタンへの連続した存在待機と UIA クリックを単一の期限で試行する。")
     return parser
 
 
@@ -250,7 +255,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        code = convert(dsl_text)
+        if args.experimental_ui_dispatch:
+            code = convert(dsl_text, experimental_ui_dispatch=True)
+        else:
+            code = convert(dsl_text)
     except NotImplementedError as exc:
         print(f"pad2py: 未対応の DSL: {exc}", file=sys.stderr)
         return 1
