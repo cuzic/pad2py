@@ -4,9 +4,10 @@ pyautoguiへのマッピングのみで完結し、UI要素リポジトリ(`Code
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord, EnumRef
+from ...pad_action_lib.keyboard_actions import keystroke_interval, parse_send_keys
+from ...pad_dsl import ActionRecord, EnumRef, VarRef
 from ..context import CodegenContext
-from ..render import INDENT, render_value
+from ..render import INDENT, render_simple_var_ref, render_value
 
 # MouseAndKeyboard.PressReleaseKey.*のBoolパラメータ名 → pyautoguiのキー名。
 _MODIFIER_TO_PYAUTOGUI_KEY = {
@@ -21,10 +22,35 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
     prefix = INDENT * indent
     if node.action_id == "MouseAndKeyboard.SendKeys.FocusAndSendKeys":
         text = node.params.get("TextToSend")
-        if isinstance(text, str):
+        if isinstance(text, (str, VarRef)):
+            rendered_text = render_simple_var_ref(text) if isinstance(text, VarRef) else render_value(text)
+            if rendered_text is None:
+                return None
             delay_ms = node.params.get("DelayBetweenKeystrokes", 10)
-            interval = delay_ms / 1000 if isinstance(delay_ms, (int, float)) else 0.01
-            return [f"{prefix}pyautogui.typewrite({render_value(text)}, interval={interval!r})"]
+            if isinstance(delay_ms, VarRef):
+                variable = render_simple_var_ref(delay_ms)
+                if variable is None:
+                    return None
+                interval = f"keyboard_actions.keystroke_interval({variable})"
+            else:
+                interval = repr(keystroke_interval(delay_ms))
+            hardware_keys = node.params.get("SendTextAsHardwareKeys", False)
+            if isinstance(hardware_keys, VarRef):
+                hardware_expr = render_simple_var_ref(hardware_keys)
+            elif isinstance(hardware_keys, bool):
+                hardware_expr = repr(hardware_keys)
+            else:
+                return None
+            if hardware_expr is None:
+                return None
+            if isinstance(text, str) and rendered_text == repr(text):
+                steps = parse_send_keys(text, hardware_keys=hardware_keys is True)
+                if isinstance(hardware_keys, bool) and text.isascii() and steps == [text]:
+                    return [f"{prefix}pyautogui.typewrite({rendered_text}, interval={interval})"]
+            return [
+                f"{prefix}keyboard_actions.send_text({rendered_text}, interval={interval}, "
+                f"hardware_keys={hardware_expr})"
+            ]
     if node.action_id == "MouseAndKeyboard.MoveMouse":
         x = node.params.get("X")
         y = node.params.get("Y")

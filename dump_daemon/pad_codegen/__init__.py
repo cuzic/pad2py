@@ -127,6 +127,7 @@ def generate_python(
         "services_actions",
         "ui_image_actions",
         "ui_selector_actions",
+        "keyboard_actions",
         "outlook_actions",
     ):
         if any(f"{module_name}." in line for line in body):
