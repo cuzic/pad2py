@@ -53,14 +53,14 @@ def test_click_input_and_set_focus_are_recorded() -> None:
     ]
 
 
-def test_wait_and_wait_not_are_recorded_and_return_self() -> None:
+def test_wait_and_wait_not_are_recorded_and_wait_returns_wrapper() -> None:
     registry = FakeRegistry()
     registry.register_window(title="Notepad")
     desktop = make_fake_desktop(registry)(backend="uia")
     window = desktop.window(title="Notepad")
 
     result = window.wait("exists", timeout=5)
-    assert result is window
+    assert result == window.wrapper_object()
     window.wait_not("exists")
 
     assert registry.calls == [

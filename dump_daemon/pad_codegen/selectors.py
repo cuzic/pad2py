@@ -6,35 +6,64 @@
 """
 from __future__ import annotations
 
+from ..control_repository.types import ControlRepositoryEntries, ControlRepositoryEntry
+from ..pad_action_lib.ui_selector_actions import window_title_pattern
 from ..pad_dsl import ActionRecord, UiElementRef, VarRef, WaitActionRecord
 from .context import CodegenContext
-from .render import render_value
+from .render import render_selector_value, render_simple_var_ref
 
 _REPOSITORY_ATTR_TO_PYWINAUTO_KWARG = {
     "Class": "class_name",
+    "Id": "auto_id",
     "Name": "title",
+    "Process": "predicate_func",
 }
 
 
 def _window_expr_by_instance_or_title_class(params: dict, by: str) -> str | None:
     """design/dsl_format_findings.md 知見121(decompile確認済み): `GetWindow`/`IfWindow`/
     `WaitForWindow`等が共有する3セレクタ構造(`Control`/`WindowInstance`/`Title`+`Class`)
-    のうち、`Control`ベース以外の2つ(`WindowInstance`=裸の変数参照・`Title`+`Class`=
-    `Class`が空の場合のみ対応)のウィンドウ参照を解決する。`conditions.py`の`IfWindow`・
+    のうち、Control ベース以外のウィンドウ参照を解決する。`conditions.py`の`IfWindow`・
     `wait.py`の`WaitForWindow`/`WaitForWindowContent`で共有する(知見190で発見した
     `wait.py`側の未結線を解消するため、知見121で`conditions.py`に実装済みのロジックを
     こちらへ抽出した)。
     """
     if by == "ByInstanceOrHandle":
         window_instance = params.get("WindowInstance")
-        return render_value(window_instance) if isinstance(window_instance, VarRef) else None
-    if by == "ByTitleClass":
-        title = params.get("Title")
-        window_class = params.get("Class")
-        if isinstance(title, str) and window_class == "":
-            return f"Desktop(backend='uia').window(title={render_value(title)})"
+        if isinstance(window_instance, VarRef):
+            variable = render_simple_var_ref(window_instance)
+            return f"ui_selector_actions.resolve_window_instance({variable})" if variable is not None else None
+        if type(window_instance) is int and window_instance > 0:
+            return f"ui_selector_actions.window_by_handle({window_instance})"
         return None
+    if by == "ByTitleClass":
+        title = params.get("Title", "")
+        window_class = params.get("Class", "")
+        rendered_title = render_selector_value(title)
+        rendered_class = render_selector_value(window_class)
+        if rendered_title is None or rendered_class is None:
+            return None
+        if rendered_title != repr(title) or rendered_class != repr(window_class):
+            return f"ui_selector_actions.window_by_title_class({rendered_title}, {rendered_class})"
+        criteria = []
+        if title:
+            if "*" in title or "?" in title:
+                criteria.append(f"title_re={window_title_pattern(title)!r}")
+            else:
+                criteria.append(f"title={rendered_title}")
+        if window_class:
+            criteria.append(f"class_name={rendered_class}")
+        if criteria:
+            return f"Desktop(backend='uia').window({', '.join(criteria)})"
     return None
+
+
+def _get_repository_entry(
+    repository: dict[str, ControlRepositoryEntry], path: tuple[str, ...],
+) -> ControlRepositoryEntry | None:
+    if isinstance(repository, ControlRepositoryEntries):
+        return repository.by_path.get(path)
+    return repository.get(path[-1])
 
 
 def _is_start_button_element(path: tuple[str, ...], ctx: CodegenContext) -> bool:
@@ -52,23 +81,26 @@ def _is_start_button_element(path: tuple[str, ...], ctx: CodegenContext) -> bool
     repository = ctx.repository.get("appmask")
     if not repository:
         return False
-    entry = repository.get(path[0])
+    entry = _get_repository_entry(repository, path)
     if entry is None or len(entry.selectors) != 1 or len(entry.selectors[0]) != 1:
         return False
-    return entry.selectors[0][0].custom_value == ":startbutton"
+    element = entry.selectors[0][0]
+    return element.custom_value == ":startbutton" and not element.ignore and not element.attributes
 
 
-def _build_pywinauto_selector_expr(path: tuple[str, ...], ctx: CodegenContext) -> str | None:
+def _build_pywinauto_selector_expr(
+    path: tuple[str, ...], ctx: CodegenContext, *, match_control_types: tuple[str, ...] = (),
+) -> str | None:
     """`parse_control_repository()`(知見44)のエントリから、確証のあるpywinautoセレクタ式を
     組み立てる(知見56: `appmask['Window \\'Untitled - Notepad\\'']['Document \\'Text Editor\\'']`の
     実例で、`Desktop(backend="uia").window(title="Untitled - Notepad").child_window(
     class_name="Edit")`が実機で正しく対応する実要素を一意に特定できることを確認済み)。
 
     `ControlRepositorySelectorElement.attributes`のうち`Ignore: False`の属性だけを使う
-    (`Ignore: True`はPAD自身の要素特定ロジックが使わない属性——知見46)。`Class`/`Name`
-    属性だけを`class_name`/`title`へ対応付ける。`Process`属性はpywinautoの`window()`/
-    `child_window()`がプロセス**名**を直接受け付けない(`process=`はPIDを要求する)ため
-    意図的に使わない。経路上のいずれかのセグメントでリポジトリに情報が無い、または
+    (`Ignore: True`はPAD自身の要素特定ロジックが使わない属性——知見46)。等値比較の
+    `Class`/`Id`/`Name`を`class_name`/`auto_id`/`title`へ対応付ける。Process は実行時に
+    プロセス名を照合する。検索方式が明示されているセグメントでは、実機で確認した
+    `uia3` のみを変換する。経路のいずれかのセグメントでリポジトリに情報が無い、または
     使える属性が1つも無い(例: 知見44の`:startbutton`のような特殊タグで`Attributes`が
     空)場合は、でっち上げた式を返さず`None`にする。
 
@@ -87,31 +119,70 @@ def _build_pywinauto_selector_expr(path: tuple[str, ...], ctx: CodegenContext) -
     実際の「7」ボタン(`control_type: Button`, `name: 7`)を正しく一意に特定できることを
     確認した。
     """
+    steps = _repository_selector_steps(path, ctx, match_control_types=match_control_types)
+    if steps is None:
+        return None
+    calls = []
+    for step in steps:
+        kwargs = ", ".join(f"{key}={expr}" for key, expr in step.items())
+        calls.append(f'.child_window({kwargs})' if calls else f'Desktop(backend="uia").window({kwargs})')
+    return "".join(calls)
+
+
+def _repository_selector_steps(
+    path: tuple[str, ...], ctx: CodegenContext, *, match_control_types: tuple[str, ...] = (),
+) -> list[dict[str, str]] | None:
+    """Return the validated criteria for each selector stage as Python value expressions."""
     repository = ctx.repository.get("appmask")
     if not repository:
         return None
-    calls: list[str] = []
-    for name in path:
-        entry = repository.get(name)
-        if entry is None or not entry.selectors or not entry.selectors[0]:
+    steps: list[dict[str, str]] = []
+    for depth in range(1, len(path) + 1):
+        entry = _get_repository_entry(repository, path[:depth])
+        if entry is None or len(entry.selectors) != 1 or not entry.selectors[0]:
             return None
-        for element in entry.selectors[0]:
+        if entry.automation_protocol not in (None, "uia3"):
+            return None
+        for index, element in enumerate(entry.selectors[0]):
+            if element.custom_value or element.ignore:
+                return None
             kwargs: dict[str, str] = {}
             for attr in element.attributes:
-                if attr.get("Ignore"):
+                ignored = attr.get("Ignore", False)
+                if not isinstance(ignored, bool):
+                    return None
+                if ignored:
                     continue
-                kwarg_name = _REPOSITORY_ATTR_TO_PYWINAUTO_KWARG.get(attr.get("Name"))
+                attr_name = attr.get("Name")
                 value = attr.get("Value")
-                if kwarg_name is not None and isinstance(value, str):
-                    kwargs[kwarg_name] = value
+                if (
+                    attr.get("Operation", "EqualTo") != "EqualTo"
+                    or attr.get("IsOrdinal", False) is not False
+                    or attr.get("IsDisabledAttribute", False) is not False
+                    or not isinstance(attr_name, str)
+                    or not isinstance(value, str)
+                ):
+                    return None
+                kwarg_name = _REPOSITORY_ATTR_TO_PYWINAUTO_KWARG.get(attr_name)
+                if kwarg_name is None:
+                    return None
+                expression = render_selector_value(value)
+                if expression is None or (kwarg_name in kwargs and kwargs[kwarg_name] != expression):
+                    return None
+                kwargs[kwarg_name] = expression
             if not kwargs:
                 return None
-            kwargs_str = ", ".join(f"{k}={v!r}" for k, v in kwargs.items())
-            if not calls:
-                calls.append(f'Desktop(backend="uia").window({kwargs_str})')
-            else:
-                calls.append(f".child_window({kwargs_str})")
-    return "".join(calls)
+            process = kwargs.pop("predicate_func", None)
+            if process is not None:
+                kwargs["predicate_func"] = f"ui_selector_actions.ProcessPredicate({process})"
+            if (
+                entry.element_type_name in match_control_types
+                and depth == len(path) and index == len(entry.selectors[0]) - 1
+            ):
+                kwargs["control_type"] = repr(entry.element_type_name)
+            steps.append(kwargs)
+    return steps
+
 
 def _ui_element_hint(node: ActionRecord | WaitActionRecord, ctx: CodegenContext) -> str:
     """未対応アクションのTODOコメントに、関連するUI要素の表示名を付記する。
@@ -133,7 +204,8 @@ def _ui_element_hint(node: ActionRecord | WaitActionRecord, ctx: CodegenContext)
     joined = ", ".join(" > ".join(repr(name) for name in path) for path in paths)
     hints = [h for p in paths if (h := _build_pywinauto_selector_expr(p, ctx)) is not None]
     if hints:
-        suggestion = f"; verified pywinauto selector: {' / '.join(hints)}"
+        selector_hint = " / ".join(hints).replace("\r", r"\r").replace("\n", r"\n")
+        suggestion = f"; verified pywinauto selector: {selector_hint}"
     elif not ctx.repository:
         # design/pad_todo.md C節: 単体コピー(ControlRepositoryデータが一切無い)の場合、
         # セレクタ提案を試すだけ無駄なので、代わりに原因と対処法を直接案内する。

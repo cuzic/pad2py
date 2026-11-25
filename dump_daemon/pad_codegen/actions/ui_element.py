@@ -1,17 +1,36 @@
 """`UIAutomation.Click.Click`(UI要素クリック)のcodegen。"""
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord, EnumRef, UiElementRef
+from ...pad_dsl import ActionRecord, EnumRef, UiElementRef, VarRef
 from ..context import CodegenContext
 from ..render import INDENT, render_value
-from ..selectors import _build_pywinauto_selector_expr, _is_start_button_element
-from ._support import enum_last, safe_render
+from ..selectors import _build_pywinauto_selector_expr, _get_repository_entry, _is_start_button_element
+from ._support import enum_last, render_simple_var_ref, render_ui_wait_timeout
 from ._window_state import (
     VISIBILITY_VALUE_TO_BOOL,
     WINDOW_STATE_TO_PYWINAUTO_METHOD,
     render_move_or_resize,
     render_set_visibility,
 )
+
+_CLICK_INPUT_ARGS = {
+    "UIAutomation.ClickType.LeftClick": "",
+    "UIAutomation.ClickType.RightClick": "button='right'",
+    "UIAutomation.ClickType.DoubleClick": "double=True",
+}
+_VERIFIED_UIA_TYPES = ("Button", "Edit")
+
+
+def _is_zero_offset(value: object) -> bool:
+    return type(value) in (int, float) and value == 0
+
+
+def _build_input_selector(element: UiElementRef, ctx: CodegenContext, control_type: str) -> str | None:
+    entry = _get_repository_entry(ctx.repository.get("appmask", {}), element.path)
+    if entry is not None and entry.element_type_name in _VERIFIED_UIA_TYPES:
+        if entry.element_type_name != control_type:
+            return None
+    return _build_pywinauto_selector_expr(element.path, ctx, match_control_types=(control_type,))
 
 
 def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] | None:
@@ -23,53 +42,74 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         # 取得できない)を理由に、この確証済みの式をTODOコメント中の「提案」止まりにしていたが、
         # 知見56がその制約自体を解消した(リポジトリ経由でセレクタが実際に得られる)ため、
         # 以下の条件を全て満たす場合——(1)セレクタが実機で解決できる、(2)実機で確認済みの
-        # パラメータの組み合わせ(ClickType: LeftClick・MousePositionRelativeToElement:
-        # MiddleCenter・OffsetX/OffsetY: 0、知見38のDSLキャプチャ全件で確認済みの唯一の組み合わせ)
+        # パラメータの組み合わせ(MousePositionRelativeToElement:
+        # MiddleCenter・OffsetX/OffsetY: 0)
         # である——に限り、`.click_input()`(`pad_ui_helpers.py`でG1/G2実機検証済みの
         # pywinautoクリック方式)を使った実コードを生成する。それ以外のクリック種別・
         # 位置基準・オフセット(未検証)やセレクタが解決できない場合は、従来通り安全な
         # TODO+ヒントのままにする。
         element = node.params.get("Element")
+        click_type = node.params.get("ClickType")
+        click_args = _CLICK_INPUT_ARGS.get(click_type.value) if isinstance(click_type, EnumRef) else None
         if (
             isinstance(element, UiElementRef)
-            and node.params.get("ClickType") == EnumRef("UIAutomation.ClickType.LeftClick")
+            and click_args is not None
             and node.params.get("MousePositionRelativeToElement")
             == EnumRef("UIAutomation.RectangleEdgePoint.MiddleCenter")
-            and node.params.get("OffsetX") == 0
-            and node.params.get("OffsetY") == 0
+            and _is_zero_offset(node.params.get("OffsetX"))
+            and _is_zero_offset(node.params.get("OffsetY"))
         ):
-            if _is_start_button_element(element.path, ctx):
+            if click_args == "" and _is_start_button_element(element.path, ctx):
                 # design/dsl_format_findings.md 知見44・docs-local(Robin.Engine.dll再調査、
                 # 知見59〜のVariableTrailer調査の副産物)で、この「Start Button」は
                 # Attributes空の特殊タグ`:startbutton`だと確定済み——通常のUIAセレクタが
                 # 組み立てられないため、Windows自体の既知の仕組み(Winキー押下でスタート
                 # メニューの開閉をトグル)に対応付ける。
                 return [f"{prefix}pyautogui.press('win')"]
-            selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+            selector_expr = _build_pywinauto_selector_expr(
+                element.path, ctx, match_control_types=_VERIFIED_UIA_TYPES,
+            )
             if selector_expr is not None:
-                return [f"{prefix}{selector_expr}.click_input()"]
+                return [f"{prefix}{selector_expr}.click_input({click_args})"]
+    if node.action_id == "UIAutomation.Click.SimulateClick":
+        element = node.params.get("Element")
+        click_type = node.params.get("ClickType")
+        if isinstance(element, UiElementRef) and click_type in (None, EnumRef("UIAutomation.ClickType.LeftClick")):
+            entry = _get_repository_entry(ctx.repository.get("appmask", {}), element.path)
+            if entry is not None and entry.element_type_name == "Button":
+                selector_expr = _build_pywinauto_selector_expr(element.path, ctx, match_control_types=("Button",))
+                if selector_expr is not None:
+                    return [f"{prefix}{selector_expr}.invoke()"]
     if node.action_id in ("UIAutomation.GetWindow.Get", "UIAutomation.GetWindow.GetUseTimeout"):
-        # design/dsl_format_findings.md 知見57で実機確認済み(`.GetUseTimeout`)・
-        # 知見117でdecompileにより確認済み(`.Get`——`UseTimeout: False`固定の兄弟
-        # セレクタで、`Timeout`パラメータ自体が存在しない以外は同一)。`Control`パラメータは
-        # `UIAutomation.Click.Click`と同じ`UiElementRef`で、知見56の`_build_pywinauto_
-        # selector_expr()`がそのまま使える。「window instance」出力変数は、知見57で
-        # 確認した通りPAD側では単なる変数名(`VarRef`)として他のアクションに渡されるだけ
-        # なので、Python側でも`Desktop(backend="uia").window(...)`の戻り値(pywinautoの
-        # WindowSpecification)をそのまま代入するだけで特別な結線は不要。
-        #
-        # `BringWindowToFront: True`時の正確な意味論(`.set_focus()`相当か等)は知見57で
-        # 明記した通り実機未検証のため、これが確認できた`False`(省略時含む)の場合に限る。
-        # `Timeout`パラメータ(`.GetUseTimeout`のみ)の正確な意味論(待機ポーリングの有無等)
-        # も実機未検証のため、生成コードには一切反映しない(値を無視するだけで、架空の
-        # 待機処理は追加しない)。
         element = node.params.get("Control")
         bring_to_front = node.params.get("BringWindowToFront", False)
+        focus_expr = (
+            str(bring_to_front) if isinstance(bring_to_front, bool)
+            else render_simple_var_ref(bring_to_front) if isinstance(bring_to_front, VarRef)
+            else None
+        )
         window_var = node.output_vars.get("WindowInstance")
-        if isinstance(element, UiElementRef) and bring_to_front is False and window_var:
+        if isinstance(element, UiElementRef) and focus_expr is not None and window_var:
             selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
             if selector_expr is not None:
-                return [f"{prefix}{window_var} = {selector_expr}"]
+                arguments = f"{selector_expr}, bring_to_front={focus_expr}"
+                if node.action_id == "UIAutomation.GetWindow.GetUseTimeout":
+                    timeout = node.params.get("Timeout", 5)
+                    timeout_expr = render_ui_wait_timeout(timeout)
+                    if timeout_expr is None:
+                        return None
+                    if isinstance(timeout, VarRef):
+                        arguments = f"timeout={timeout_expr}, selector={selector_expr}, bring_to_front={focus_expr}"
+                    else:
+                        arguments += f", timeout={timeout_expr}"
+                lines = []
+                if isinstance(bring_to_front, VarRef):
+                    lines.extend([
+                        f"{prefix}if {focus_expr} is not True and {focus_expr} is not False:",
+                        f"{prefix}{INDENT}raise TypeError('PAD GetWindow BringWindowToFront must be a boolean')",
+                    ])
+                lines.append(f"{prefix}{window_var} = ui_selector_actions.bind_window({arguments})")
+                return lines
     if node.action_id in ("UIAutomation.CloseWindow.Close", "UIAutomation.FocusWindow.Focus"):
         # design/dsl_format_findings.md 知見117の追記(decompile確認済み): `UIAutomation.
         # Actions.dll`の`CloseWindow`/`FocusWindow`も`GetWindow`と全く同じ3セレクタ構造
@@ -91,19 +131,19 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         element = node.params.get("Control")
         x = node.params.get("X")
         y = node.params.get("Y")
-        if isinstance(element, UiElementRef) and isinstance(x, (int, float)) and isinstance(y, (int, float)):
+        if isinstance(element, UiElementRef):
             selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
             if selector_expr is not None:
-                return render_move_or_resize(prefix, selector_expr, x=render_value(x), y=render_value(y))
+                return render_move_or_resize(prefix, selector_expr, x=x, y=y)
     if node.action_id == "UIAutomation.ResizeWindow.Resize":
         element = node.params.get("Control")
         width = node.params.get("Width")
         height = node.params.get("Height")
-        if isinstance(element, UiElementRef) and isinstance(width, (int, float)) and isinstance(height, (int, float)):
+        if isinstance(element, UiElementRef):
             selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
             if selector_expr is not None:
                 return render_move_or_resize(
-                    prefix, selector_expr, width=render_value(width), height=render_value(height)
+                    prefix, selector_expr, width=width, height=height
                 )
     if node.action_id == "UIAutomation.SetWindowState.SetState":
         element = node.params.get("Control")
@@ -136,16 +176,17 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         # `Control`(UI要素参照)を使わない第3のセレクタ`GetForegroundWindow`
         # (`GetWindowMode.ForegroundWindow`)が存在すると確認した——`WindowTitle`/
         # `WindowInstance`の2つの出力のみを持ち、入力のUI要素参照は一切無い。
-        # `win32gui.GetForegroundWindow()`(既存の依存関係pywin32)でHWNDを取得し、
-        # `Desktop(backend="uia").window(handle=...)`でラップする方式が実機で
-        # 正しく現在のフォアグラウンドウィンドウを返すことをVM上の実venvで確認した。
+        # win32gui で取得した HWND を、特定ウィンドウの取得時と同じ方法で保持する。
         window_var = node.output_vars.get("WindowInstance")
         title_var = node.output_vars.get("WindowTitle")
+        if window_var and title_var:
+            return [
+                f"{prefix}{window_var}, {title_var} = ui_selector_actions.foreground_window(with_title=True)"
+            ]
         if window_var:
-            lines = [f'{prefix}{window_var} = Desktop(backend="uia").window(handle=win32gui.GetForegroundWindow())']
-            if title_var:
-                lines.append(f"{prefix}{title_var} = {window_var}.window_text()")
-            return lines
+            return [f"{prefix}{window_var} = ui_selector_actions.foreground_window()"]
+        if title_var:
+            return [f"{prefix}{title_var} = ui_selector_actions.foreground_window(with_title=True)[1]"]
     if node.action_id == "UIAutomation.TakeScreenshotOfUIElement.TakeScreenshotOfUIElementAndSaveToFile":
         # design/dsl_format_findings.md 知見161(`ActionSelectorBase`一括列挙監査・decompile
         # 確認済み): `TakeScreenshotOfUIElement`の兄弟セレクタ(`SaveMode=File`固定)。
@@ -158,12 +199,25 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         # (既定の兄弟セレクタ`TakeScreenshotOfUIElement`)はOSクリップボードへの画像書き込み
         # という別の未実装の仕組みが必要なため、でっち上げず安全にTODOへ倒す。
         element = node.params.get("Control")
-        image_format = enum_last(node.params.get("ImageFormat"))
-        image_file_path = safe_render(node.params.get("ImageFilePath"))
+        format_param = node.params.get("ImageFormat")
+        image_format = enum_last(format_param)
+        image_file = node.params.get("ImageFilePath")
         dest_var = node.output_vars.get("ImageFile")
-        if not (isinstance(element, UiElementRef) and image_format and image_file_path and dest_var):
+        if (
+            not isinstance(element, UiElementRef)
+            or image_format not in ("Bmp", "Png", "Jpeg", "Gif", "Tiff")
+            or format_param != EnumRef(f"UIAutomation.ImageFormat.{image_format}")
+            or not dest_var
+        ):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+        image_file_path = (
+            render_value(image_file) if isinstance(image_file, str) and image_file
+            else render_simple_var_ref(image_file) if isinstance(image_file, VarRef)
+            else None
+        )
+        if image_file_path is None:
+            return None
+        selector_expr = _build_pywinauto_selector_expr(element.path, ctx, match_control_types=_VERIFIED_UIA_TYPES)
         if selector_expr is None:
             return None
         return [
@@ -182,7 +236,7 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         element = node.params.get("TextField")
         if not isinstance(element, UiElementRef):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+        selector_expr = _build_input_selector(element, ctx, "Edit")
         if selector_expr is None:
             return None
         return [f"{prefix}{selector_expr}.set_focus()"]
@@ -197,11 +251,23 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         # 曖昧さ無しライブラリ呼び出しなので実機未確認でも安全に結線できる。
         element = node.params.get("Button")
         simulate = node.params.get("Simulate", False)
-        if not isinstance(element, UiElementRef):
+        if not isinstance(element, UiElementRef) or not isinstance(simulate, (bool, VarRef)):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+        selector_expr = _build_input_selector(element, ctx, "Button")
         if selector_expr is None:
             return None
+        if isinstance(simulate, VarRef):
+            value = render_simple_var_ref(simulate)
+            if value is None:
+                return None
+            return [
+                f"{prefix}if {value} is True:",
+                f"{prefix}{INDENT}{selector_expr}.click_input()",
+                f"{prefix}elif {value} is False:",
+                f"{prefix}{INDENT}{selector_expr}.invoke()",
+                f"{prefix}else:",
+                f"{prefix}{INDENT}raise TypeError('PAD PressButton Simulate must be a boolean')",
+            ]
         method = "click_input" if simulate else "invoke"
         return [f"{prefix}{selector_expr}.{method}()"]
     if node.action_id == "UIAutomation.HoverOnElement":
@@ -215,7 +281,7 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         element = node.params.get("Element")
         if not isinstance(element, UiElementRef):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+        selector_expr = _build_pywinauto_selector_expr(element.path, ctx, match_control_types=_VERIFIED_UIA_TYPES)
         if selector_expr is None:
             return None
         return [f"{prefix}{selector_expr}.click_input(button='move')"]
@@ -284,17 +350,14 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
             isinstance(control, UiElementRef)
             and isinstance(drop_over, UiElementRef)
             and click_type == EnumRef("UIAutomation.DragAndDropClickType.LeftClick")
-            and down_x == 0
-            and down_y == 0
-            and up_x == 0
-            and up_y == 0
+            and all(_is_zero_offset(offset) for offset in (down_x, down_y, up_x, up_y))
             and down_edge == middle_center
             and up_edge == middle_center
         ):
-            drag_expr = _build_pywinauto_selector_expr(control.path, ctx)
-            drop_expr = _build_pywinauto_selector_expr(drop_over.path, ctx)
+            drag_expr = _build_pywinauto_selector_expr(control.path, ctx, match_control_types=_VERIFIED_UIA_TYPES)
+            drop_expr = _build_pywinauto_selector_expr(drop_over.path, ctx, match_control_types=_VERIFIED_UIA_TYPES)
             if drag_expr is not None and drop_expr is not None:
-                return [f"{prefix}{drag_expr}.drag_mouse_input(dst={drop_expr})"]
+                return [f"{prefix}{drag_expr}.drag_mouse_input(dst={drop_expr}.wrapper_object())"]
     if node.action_id == "UIAutomation.GetUIControl":
         # design/dsl_format_findings.md 知見175(decompile確認済み): `GetUIControl`は
         # `[Action(Category = "DataExtraction")]`のみ(`Id`/`Name`属性が無く、知見155の
@@ -309,7 +372,7 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         output_var = node.output_var
         if not (isinstance(element, UiElementRef) and output_var):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+        selector_expr = _build_pywinauto_selector_expr(element.path, ctx, match_control_types=_VERIFIED_UIA_TYPES)
         if selector_expr is None:
             return None
         return [f"{prefix}{output_var} = {selector_expr}"]

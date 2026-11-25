@@ -813,8 +813,8 @@ def test_cli_handles_real_wait_for_window_whole_subflow_capture(tmp_path) -> Non
     assert exit_code == 0
     code = output_path.read_text(encoding="utf-8")
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".wait('exists', timeout=5)" in code
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
+        ", 'exists', desired=True, timeout=5)" in code
     )
     assert "# TODO: map PAD wait action: UIAutomation.WaitForWindow.ToOpen" not in code
     compile(code, "<generated>", "exec")
@@ -833,7 +833,7 @@ def test_cli_converts_get_window_use_timeout_from_control_repository(tmp_path) -
 
     assert exit_code == 0
     code = output_path.read_text(encoding="utf-8")
-    assert "AutomationWindow2 = Desktop(backend=\"uia\").window(title='Untitled - Notepad')" in code
+    assert "AutomationWindow2 = ui_selector_actions.bind_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))" in code
     compile(code, "<generated>", "exec")
 
 
@@ -845,3 +845,22 @@ class _FakeStdin:
 
     def read(self) -> str:
         return self._text
+
+
+@pytest.mark.parametrize("flags", [(), ("--strict",), ("--check",)])
+@pytest.mark.parametrize("instant", ["False", "True", None])
+def test_if_window_is_open_preserves_instant_check(tmp_path, capsys, flags, instant):
+    source = tmp_path / "input.txt"
+    fixture = FIXTURES_DIR / "looptest_whole_subflow_with_if_window.txt"
+    text = fixture.read_text(encoding="utf-8")
+    setting = "" if instant is None else f" InstantCheck: {instant}"
+    source.write_text(text.replace(" InstantCheck: False", setting), encoding="utf-8")
+
+    assert main([*flags, str(source)]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    if "--check" in flags:
+        assert captured.out == ""
+    else:
+        lookup = "element_exists" if instant == "True" else "window_exists_after_search"
+        assert f"ui_selector_actions.{lookup}(" in captured.out

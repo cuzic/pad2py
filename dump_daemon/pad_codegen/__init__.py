@@ -126,6 +126,7 @@ def generate_python(
         "display_actions",
         "services_actions",
         "ui_image_actions",
+        "ui_selector_actions",
         "outlook_actions",
     ):
         if any(f"{module_name}." in line for line in body):
@@ -228,16 +229,6 @@ def _generate_conditional(node: ConditionalNode, indent: int, ctx: CodegenContex
             keyword = "if" if isinstance(header, IfFunctionRecord) else "elif"
             lines.append(f"{prefix}{keyword} {condition}:")
         elif isinstance(header, (IfActionRecord, ElseIfActionRecord)):
-            # 「If window」「If window contains element」等の[ConditionAction]カテゴリ
-            # (design/dsl_format_findings.md 知見54)。条件式を誤って翻訳すると制御フローが
-            # 丸ごと反転するという、SET文の右辺(知見53)よりもさらに危険な失敗モードになるため、
-            # 原則でっち上げた真偽値を出力せずはっきり失敗させる。例外は`UIAutomation.IfWindow.*`
-            # で、`IsOpen`/`IsNotOpen`/`IsFocused`/`IsNotFocused`という4通りの単純な真偽値
-            # (否定の有無のみ、複雑な設定モードを持たない)であることが確認できたため、知見56の
-            # セレクタ組み立てと組み合わせてここだけ変換する(`actions.conditions`参照)。
-            # `IfImage`/`IfWindowContains`は複数の設定可能なサブモード(画像の一致アルゴリズム・
-            # テキスト包含モード等)を持ち`IfWindow`ほど単純ではないため、依然としてでっち上げず
-            # 失敗させる。
             condition = render_if_window_condition(header, ctx)
             if condition is None:
                 raise NotImplementedError(

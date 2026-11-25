@@ -5,6 +5,10 @@
 """
 from __future__ import annotations
 
+from ...pad_action_lib.ui_selector_actions import window_geometry_value
+from ...pad_dsl import VarRef
+from ..render import render_simple_var_ref
+
 # UIAutomation.WindowState.* の列挙値 → pywinautoの`WindowSpecification`メソッド名
 # (知見27で実機確認済みの対応、知見118の追記で`Control`/`WindowInstance`ベースの
 # 兄弟セレクタにも同じ対応が使えると確認)。
@@ -25,12 +29,8 @@ VISIBILITY_VALUE_TO_BOOL = {
 def render_move_or_resize(
     prefix: str,
     window_expr: str,
-    *,
-    x: str | None = None,
-    y: str | None = None,
-    width: str | None = None,
-    height: str | None = None,
-) -> list[str]:
+    **geometry: object,
+) -> list[str] | None:
     """ウィンドウの移動・リサイズのPythonコードを生成する。
 
     design/dsl_format_findings.md 知見119(実機確認済み): pywinautoの`WindowSpecification`
@@ -41,16 +41,19 @@ def render_move_or_resize(
     `MoveWindow`はX/Yのみ・`ResizeWindow`はWidth/Heightのみを指定するため、指定されて
     いない側は`win32gui.GetWindowRect()`で現在値を読み取って保持する。
     """
-    lines = [
-        f"{prefix}_hwnd = {window_expr}.wrapper_object().handle",
-        f"{prefix}_rect = win32gui.GetWindowRect(_hwnd)",
-    ]
-    x_expr = x if x is not None else "_rect[0]"
-    y_expr = y if y is not None else "_rect[1]"
-    width_expr = width if width is not None else "_rect[2] - _rect[0]"
-    height_expr = height if height is not None else "_rect[3] - _rect[1]"
-    lines.append(f"{prefix}win32gui.MoveWindow(_hwnd, {x_expr}, {y_expr}, {width_expr}, {height_expr}, True)")
-    return lines
+    rendered = {}
+    for name, value in geometry.items():
+        if isinstance(value, VarRef):
+            variable = render_simple_var_ref(value)
+            if variable is None:
+                return None
+            rendered[name] = f"ui_selector_actions.window_geometry_value({variable})"
+        elif isinstance(value, (int, float)):
+            rendered[name] = repr(window_geometry_value(value))
+        else:
+            return None
+    arguments = ", ".join(f"{name}={expr}" for name, expr in rendered.items())
+    return [f"{prefix}ui_selector_actions.move_or_resize_window({window_expr}, {arguments})"]
 
 
 def render_set_visibility(prefix: str, window_expr: str, *, visible: bool) -> list[str]:

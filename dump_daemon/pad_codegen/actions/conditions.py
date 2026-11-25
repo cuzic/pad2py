@@ -2,21 +2,21 @@
 
 `UIAutomation.IfWindow.*`ファミリー・`UIAutomation.IfImage.ExistsOnScreen`(実機確認済みの
 単一画像・`FindAllImages: False`・`SearchAlgorithm: Legacy`の組み合わせのみ)に対応。
-その他の複雑な設定モード(`IfWindowContains`のテキストマッチ等)は意図的に未対応のまま
+その他の未対応の設定モードは
 `None`を返す。
 """
 from __future__ import annotations
 
-from ...pad_dsl import ElseIfActionRecord, IfActionRecord, ImageRepositoryRefList, UiElementRef
+from ...pad_dsl import ElseIfActionRecord, IfActionRecord, ImageRepositoryRefList, UiElementRef, VarRef
 from ..context import CodegenContext
+from ..render import render_simple_var_ref
 from ..selectors import _build_pywinauto_selector_expr, _window_expr_by_instance_or_title_class
 from ._support import enum_last, safe_render
 
 # design/dsl_format_findings.md 知見199(decompile確認済み): `IfWindowContainsAction`は
 # `WaitForWindowContentAction`と全く同じ`WindowContainsActionBase`を共有する(知見196で
-# 解決した`WAIT`側と同じ5兄弟セレクタ構造、`InstantCheck`という追加パラメータがあるが
-# これはRPC不透明な内部実装側のポーリング/キャッシュ挙動にのみ影響し、外部から見える
-# 真偽値契約には影響しないため無視する——`WaitForWindow`の`FocusWindow`無視と同じ判断)。
+# 解決した`WAIT`側と同じ5兄弟セレクタ構造)。InstantCheck は親ウィンドウの検索に適用し、
+# 子要素は親の解決後に一度だけ照会する。
 _IF_WINDOW_CONTAINS_ELEMENT_MODES = {
     "UIAutomation.IfWindowContains.WindowContainsElement": False,
     "UIAutomation.IfWindowContains.WindowDoesNotContainElement": True,
@@ -88,26 +88,62 @@ def render_if_window_condition(header: IfActionRecord | ElseIfActionRecord, ctx:
         call = f"services_actions.is_service_installed({service})"
         return f"not {call}" if header.action_id == "Services.IfService.IsNotInstalled" else call
 
-    if header.action_id in _IF_WINDOW_CONTAINS_ELEMENT_MODES:
+    if (
+        header.action_id in _IF_WINDOW_CONTAINS_ELEMENT_MODES
+        or header.action_id == "UIAutomation.IfWindowContains.WindowContainsElementInState"
+    ):
         element = header.params.get("Element")
         if not isinstance(element, UiElementRef):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
+        selector_expr = _build_pywinauto_selector_expr(element.path, ctx, match_control_types=("Button", "Edit"))
         if selector_expr is None:
             return None
-        call = f"{selector_expr}.exists()"
+        check_state = header.action_id == "UIAutomation.IfWindowContains.WindowContainsElementInState"
+        state = enum_last(header.params.get("State")) if check_state else None
+        if check_state and state not in ("Enabled", "Disabled"):
+            return None
+
+        instant = header.params.get("InstantCheck", False)
+        instant_expr = render_simple_var_ref(instant) if isinstance(instant, VarRef) else repr(instant)
+        if len(element.path) > 1:
+            if instant_expr is None or not isinstance(instant, (bool, VarRef)):
+                return None
+            window = _build_pywinauto_selector_expr(element.path[:1], ctx)
+            if window is None:
+                return None
+            option = f", enabled={state == 'Enabled'}" if check_state else (
+                ", present=False" if _IF_WINDOW_CONTAINS_ELEMENT_MODES[header.action_id] else ""
+            )
+            return (
+                f"ui_selector_actions.window_content_matches({window}, {selector_expr}, "
+                f"instant_check={instant_expr}{option})"
+            )
+        if check_state:
+            return f"ui_selector_actions.element_has_enabled_state({selector_expr}, enabled={state == 'Enabled'})"
+        call = f"ui_selector_actions.element_exists({selector_expr})"
         return f"not {call}" if _IF_WINDOW_CONTAINS_ELEMENT_MODES[header.action_id] else call
 
-    if header.action_id == "UIAutomation.IfWindowContains.WindowContainsElementInState":
-        element = header.params.get("Element")
-        state = enum_last(header.params.get("State"))
-        if not isinstance(element, UiElementRef) or state not in ("Enabled", "Disabled"):
+    if header.action_id in (
+        "UIAutomation.IfWindowContains.WindowContainsText",
+        "UIAutomation.IfWindowContains.WindowDoesNotContainText",
+    ):
+        window_ref = header.params.get("Window")
+        if not isinstance(window_ref, UiElementRef):
             return None
-        selector_expr = _build_pywinauto_selector_expr(element.path, ctx)
-        if selector_expr is None:
+        window = _build_pywinauto_selector_expr(window_ref.path, ctx)
+        text = header.params.get("Text")
+        if window is None or not isinstance(text, (str, VarRef)):
             return None
-        desired = state == "Enabled"
-        return f"({selector_expr}.exists() and {selector_expr}.wrapper_object().is_enabled() == {desired})"
+        text_expr = render_simple_var_ref(text) if isinstance(text, VarRef) else safe_render(text)
+        instant = header.params.get("InstantCheck", False)
+        instant_expr = render_simple_var_ref(instant) if isinstance(instant, VarRef) else repr(instant)
+        if text_expr is None or instant_expr is None or not isinstance(instant, (bool, VarRef)):
+            return None
+        present = header.action_id.endswith(".WindowContainsText")
+        return (
+            f"ui_selector_actions.window_text_matches({window}, {text_expr}, "
+            f"instant_check={instant_expr}, present={present})"
+        )
 
     if header.action_id == "UIAutomation.IfImage.ExistsOnScreen":
         # design/dsl_format_findings.md 知見58・206(実機確認済み): 実機キャプチャで確認
@@ -163,12 +199,25 @@ def render_if_window_condition(header: IfActionRecord | ElseIfActionRecord, ctx:
         )
     if window_expr is None:
         return None
-    exists_expr = f"{window_expr}.exists()"
+    instant = header.params.get("InstantCheck", False) if mode_suffix == mode else None
+    instant_var = render_simple_var_ref(instant) if isinstance(instant, VarRef) else None
+    if mode_suffix == mode and not (type(instant) is bool or instant_var is not None):
+        return None
+    if instant_var is not None:
+        exists_expr = f"ui_selector_actions.window_is_open({window_expr}, instant_check={instant_var})"
+    else:
+        exists_fn = "window_exists_after_search" if instant is False else "element_exists"
+        exists_expr = f"ui_selector_actions.{exists_fn}({window_expr})"
     if mode == "IsOpen":
         return exists_expr
     if mode == "IsNotOpen":
         return f"not {exists_expr}"
     if mode in ("IsFocused", "IsNotFocused"):
-        active_expr = f"({exists_expr} and {window_expr}.wrapper_object().is_active())"
+        if type(instant) is bool or instant_var is not None:
+            active_expr = (
+                f"ui_selector_actions.window_matches_initial_foreground({window_expr}, instant_check={instant_var or repr(instant)})"
+            )
+        else:
+            active_expr = f"ui_selector_actions.window_is_active({window_expr})"
         return active_expr if mode == "IsFocused" else f"not {active_expr}"
     return None
