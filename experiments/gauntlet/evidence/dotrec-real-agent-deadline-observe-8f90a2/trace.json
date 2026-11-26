@@ -1,0 +1,324 @@
+[{
+  "outcome": "Confirmed",
+  "action": "value_change txtName conf=sameElement",
+  "target": "{\"ref\":\"c1\",\"type\":\"System.Windows.Forms.TextBox\",\"name\":\"txtName\",\"form\":\"MainForm\",\"hwnd\":13697940}",
+  "attempts": [
+    {
+      "path": "InProcModel",
+      "dispatch": "Sent",
+      "at": "2026-11-23T18:05:34.9712373+00:00"
+    }
+  ],
+  "conditions": [
+    {
+      "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=Yamada",
+      "value": "True",
+      "last": "Yamada",
+      "at": "2026-11-23T18:05:35.1135027+00:00"
+    }
+  ],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 241
+},{
+  "outcome": "NotDispatched",
+  "reason": "not found: btnSave",
+  "action": "click 保存",
+  "attempts": [
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.1561788+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.2779323+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.4033258+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.516618+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.6390554+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.7484723+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.8578076+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:35.9672216+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.0922116+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.2183162+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.3280433+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.4389539+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.5495902+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.6587032+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.7679565+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:36.8775434+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.0028097+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.1117677+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.2222072+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.3775023+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.4894898+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.6146345+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.7401183+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.8506641+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:37.9767278+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.1014042+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.2114735+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.3202308+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.4310287+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.5415765+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.6513769+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.7615855+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.8714196+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:38.9810078+00:00"
+    },
+    {
+      "path": "InProcEdit",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "not found: btnSave"
+      },
+      "at": "2026-11-23T18:05:39.1053889+00:00"
+    }
+  ],
+  "conditions": [],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 4011,
+  "evidence": {
+    "modals": [],
+    "target": {
+      "locator": "btnSave",
+      "matches": 0,
+      "enabled": "Unknown(target not found)",
+      "visible": "False"
+    },
+    "at": "2026-11-23T18:05:39.1817884+00:00"
+  }
+}
+]

@@ -1,0 +1,280 @@
+{
+  "binary_sha256": {
+    "before": "7b9469a10819c0dc5d899e3cda047580d0ffa63222fd1a611781182b0ad7c851",
+    "after": "112f99833d2ccc4e428c670f145bfb3674cd7fd2f18dfd8d986fcc35ac4398ef"
+  },
+  "warmups": 50,
+  "samples_per_process": 501,
+  "identical_outputs_linux": {
+    "protected": {
+      "cases": 26,
+      "output_hash_list_sha256": "c0d9a4ef00a8f69941a12cb955adaf50d9238231869ddc824d0dbdbe40d51502"
+    },
+    "values": {
+      "cases": 26,
+      "output_hash_list_sha256": "2d9f4cc4bd9b7ed8f249b99997cd8c682c4601c16f69b1ec2633aece8f36a1ad"
+    }
+  },
+  "identical_outputs_windows": [
+    "gauntlet-plain-plain-uia.journal.jsonl bytes=3397 sha256=C4FAD722790FDC91312AAA1735A4B17F7BF415EEAFC6C35C5DCDFEB681094460",
+    "gauntlet-plain-modal-uia.journal.jsonl bytes=6379 sha256=FF17BAF409F973378BEB23F6A68791584CFCAEC3A85FFFCA320E5C09D783C9F3",
+    "gauntlet-modal-modal-agent-uia.journal.jsonl bytes=4185 sha256=D36C04E97B643EB69E7413FDF7FAE3BD639752FCCDF228971EE8817A12A4796D"
+  ],
+  "linux": {
+    "gauntlet-plain-plain-uia.journal.jsonl": {
+      "before": [
+        {
+          "events": 50,
+          "median_ms": 0.501,
+          "p95_ms": 0.736,
+          "median_allocated_bytes": 141496
+        },
+        {
+          "events": 50,
+          "median_ms": 0.482,
+          "p95_ms": 0.725,
+          "median_allocated_bytes": 141496
+        },
+        {
+          "events": 50,
+          "median_ms": 0.48,
+          "p95_ms": 0.612,
+          "median_allocated_bytes": 141496
+        }
+      ],
+      "after": [
+        {
+          "events": 50,
+          "median_ms": 0.424,
+          "p95_ms": 0.531,
+          "median_allocated_bytes": 141296
+        },
+        {
+          "events": 50,
+          "median_ms": 0.445,
+          "p95_ms": 0.6,
+          "median_allocated_bytes": 141296
+        },
+        {
+          "events": 50,
+          "median_ms": 0.427,
+          "p95_ms": 0.616,
+          "median_allocated_bytes": 141296
+        }
+      ]
+    },
+    "gauntlet-plain-modal-uia.journal.jsonl": {
+      "before": [
+        {
+          "events": 362,
+          "median_ms": 1.544,
+          "p95_ms": 1.944,
+          "median_allocated_bytes": 496616
+        },
+        {
+          "events": 362,
+          "median_ms": 1.515,
+          "p95_ms": 1.716,
+          "median_allocated_bytes": 496616
+        },
+        {
+          "events": 362,
+          "median_ms": 1.562,
+          "p95_ms": 1.839,
+          "median_allocated_bytes": 496616
+        }
+      ],
+      "after": [
+        {
+          "events": 362,
+          "median_ms": 1.414,
+          "p95_ms": 1.701,
+          "median_allocated_bytes": 494936
+        },
+        {
+          "events": 362,
+          "median_ms": 1.367,
+          "p95_ms": 1.731,
+          "median_allocated_bytes": 494936
+        },
+        {
+          "events": 362,
+          "median_ms": 1.373,
+          "p95_ms": 1.507,
+          "median_allocated_bytes": 494936
+        }
+      ]
+    },
+    "gauntlet-modal-modal-agent-uia.journal.jsonl": {
+      "before": [
+        {
+          "events": 65,
+          "median_ms": 0.736,
+          "p95_ms": 0.906,
+          "median_allocated_bytes": 236560
+        },
+        {
+          "events": 65,
+          "median_ms": 0.764,
+          "p95_ms": 1.053,
+          "median_allocated_bytes": 236560
+        },
+        {
+          "events": 65,
+          "median_ms": 0.56,
+          "p95_ms": 0.627,
+          "median_allocated_bytes": 236560
+        }
+      ],
+      "after": [
+        {
+          "events": 65,
+          "median_ms": 0.733,
+          "p95_ms": 1.066,
+          "median_allocated_bytes": 236000
+        },
+        {
+          "events": 65,
+          "median_ms": 0.732,
+          "p95_ms": 0.96,
+          "median_allocated_bytes": 236000
+        },
+        {
+          "events": 65,
+          "median_ms": 0.64,
+          "p95_ms": 0.778,
+          "median_allocated_bytes": 236000
+        }
+      ]
+    }
+  },
+  "windows": {
+    "gauntlet-plain-plain-uia.journal.jsonl": {
+      "before": [
+        {
+          "events": 50,
+          "median_ms": 1.045,
+          "p95_ms": 1.901,
+          "median_allocated_bytes": 141320
+        },
+        {
+          "events": 50,
+          "median_ms": 1.053,
+          "p95_ms": 1.829,
+          "median_allocated_bytes": 141320
+        },
+        {
+          "events": 50,
+          "median_ms": 0.954,
+          "p95_ms": 1.748,
+          "median_allocated_bytes": 141320
+        }
+      ],
+      "after": [
+        {
+          "events": 50,
+          "median_ms": 0.987,
+          "p95_ms": 1.803,
+          "median_allocated_bytes": 141176
+        },
+        {
+          "events": 50,
+          "median_ms": 0.979,
+          "p95_ms": 1.744,
+          "median_allocated_bytes": 141176
+        },
+        {
+          "events": 50,
+          "median_ms": 0.853,
+          "p95_ms": 1.768,
+          "median_allocated_bytes": 141176
+        }
+      ]
+    },
+    "gauntlet-plain-modal-uia.journal.jsonl": {
+      "before": [
+        {
+          "events": 362,
+          "median_ms": 2.63,
+          "p95_ms": 4.302,
+          "median_allocated_bytes": 494536
+        },
+        {
+          "events": 362,
+          "median_ms": 2.584,
+          "p95_ms": 4.216,
+          "median_allocated_bytes": 494536
+        },
+        {
+          "events": 362,
+          "median_ms": 2.532,
+          "p95_ms": 4.011,
+          "median_allocated_bytes": 494536
+        }
+      ],
+      "after": [
+        {
+          "events": 362,
+          "median_ms": 2.356,
+          "p95_ms": 3.894,
+          "median_allocated_bytes": 492912
+        },
+        {
+          "events": 362,
+          "median_ms": 2.429,
+          "p95_ms": 3.724,
+          "median_allocated_bytes": 492912
+        },
+        {
+          "events": 362,
+          "median_ms": 2.458,
+          "p95_ms": 3.812,
+          "median_allocated_bytes": 492912
+        }
+      ]
+    },
+    "gauntlet-modal-modal-agent-uia.journal.jsonl": {
+      "before": [
+        {
+          "events": 65,
+          "median_ms": 0.955,
+          "p95_ms": 1.312,
+          "median_allocated_bytes": 235448
+        },
+        {
+          "events": 65,
+          "median_ms": 0.921,
+          "p95_ms": 1.218,
+          "median_allocated_bytes": 235448
+        },
+        {
+          "events": 65,
+          "median_ms": 0.929,
+          "p95_ms": 1.179,
+          "median_allocated_bytes": 235448
+        }
+      ],
+      "after": [
+        {
+          "events": 65,
+          "median_ms": 0.98,
+          "p95_ms": 1.239,
+          "median_allocated_bytes": 234944
+        },
+        {
+          "events": 65,
+          "median_ms": 0.959,
+          "p95_ms": 1.166,
+          "median_allocated_bytes": 234944
+        },
+        {
+          "events": 65,
+          "median_ms": 0.96,
+          "p95_ms": 1.388,
+          "median_allocated_bytes": 234944
+        }
+      ]
+    }
+  },
+  "journal_selftests_passed": 127
+}

@@ -1,0 +1,1513 @@
+{
+  "cli_sha256": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+  "dsl_sha256": "608dc47e4de36ea78af4a61dd17c5309d97db79f4515a2fc4d5168c8b04586b3",
+  "asset_sha256": {
+    "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+    "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+  },
+  "cases": [
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:08:52.3044514+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:08:53.0240417+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 4.0,
+      "journal": {
+        "sha256": "87a56beab015067bed3a62c888206c90d8425a30f1780b919b30ee6c1dfb8a2d",
+        "bytes": 4194
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:08:56.4306259+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:08:57.6422584+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 5.25,
+      "journal": {
+        "sha256": "97a1208e32ac43318b5f81180e1ca4836fb0dc910115e78e2dc610f7b944c421",
+        "bytes": 3818
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:03.1097115+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:03.8156579+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.6559999999954016,
+      "journal": {
+        "sha256": "fbaa13d9f355b45864ab74cf533e64d7ea939e49c3657659e1e64cfe9665fe85",
+        "bytes": 4202
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:07.0980302+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:08.012099+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 4.311999999998079,
+      "journal": {
+        "sha256": "de3cc9fb15d8e324287dc8ad3b892160522d9f6eb0cbdc91d31d4d28d1147ed0",
+        "bytes": 3826
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:12.5769779+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:13.2722095+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.8430000000007567,
+      "journal": {
+        "sha256": "c8f71f7ab5ec5a37c24b1978fd0d3d94607072a912788ea293492a0e95725a49",
+        "bytes": 4222
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:17.197649+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:18.045177+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 4.1560000000026776,
+      "journal": {
+        "sha256": "3fb2257f16d6e1500ae4ed4f8fc09aa55d8f2a1770aa54582aa309676ef2e764",
+        "bytes": 3810
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:22.5338962+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:23.2184854+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.389999999999418,
+      "journal": {
+        "sha256": "a8d751ac6103828095822a75ae6a7cb0c2bb7c56630321680d67022d8e02b398",
+        "bytes": 4198
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:26.338963+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:27.1911103+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 4.125,
+      "journal": {
+        "sha256": "d0af9767cfe322f98bff9286cb619bdc008f6cb96500bf4932b89900b923b801",
+        "bytes": 3818
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:33.7926211+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:34.4745849+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.6410000000032596,
+      "journal": {
+        "sha256": "eb69f67a18af41bf3322b5da9994f5da79fb6ed618f24115e1b7c623b4477d17",
+        "bytes": 4213
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:37.6439046+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:38.5319238+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 4.14100000000326,
+      "journal": {
+        "sha256": "b1338c52137a30297ad648710a05ee4c3af132bcfbde19d988c93557303f4cec",
+        "bytes": 3833
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:43.0351366+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": {
+                "kind": "NotSent",
+                "reason": "ambiguous: 2 candidates"
+              },
+              "at": "2026-11-23T21:09:43.7328899+00:00"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": {
+                "kind": "NotSent",
+                "reason": "ambiguous: btnSave"
+              },
+              "at": "2026-11-23T21:09:44.0702718+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 3.5,
+      "journal": {
+        "sha256": "a19627a2c94198ebb266002be3033957f474bbdedb8ca1d1289342013fbd58e5",
+        "bytes": 4254
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:47.7984721+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": {
+                "kind": "NotSent",
+                "reason": "ambiguous: 2 candidates"
+              },
+              "at": "2026-11-23T21:09:49.0466421+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 4.703000000001339,
+      "journal": {
+        "sha256": "4c5d65cdacc599be5dad4cc97aa05743f8bc4ad5efc671e9da9e063ab124e86f",
+        "bytes": 3618
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:52.8735437+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": {
+                "kind": "NotSent",
+                "reason": "ambiguous: 2 candidates"
+              },
+              "at": "2026-11-23T21:09:53.5797734+00:00"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": {
+                "kind": "NotSent",
+                "reason": "ambiguous: btnSave"
+              },
+              "at": "2026-11-23T21:09:53.8183848+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 3.186999999998079,
+      "journal": {
+        "sha256": "7052b9a1ae1ea73babc5f4d9c43ac5b4b70786d7602b3382ec8f3a180387e4c6",
+        "bytes": 4266
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:09:56.4642481+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": {
+                "kind": "NotSent",
+                "reason": "ambiguous: 2 candidates"
+              },
+              "at": "2026-11-23T21:09:57.386793+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 3.375,
+      "journal": {
+        "sha256": "767bd3cb951ae228df7f502396da78cada131fe697c04de1117230cd301c3135",
+        "bytes": 3626
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:01.0300426+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:01.6981388+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 8.703000000001339,
+      "journal": {
+        "sha256": "d266a47c801768e6ba8dd170fbb7431200efaf4e3fbd5237ace9da50a40ab2fc",
+        "bytes": 9438
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:10.1725712+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:11.0008158+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 10.859000000004016,
+      "journal": {
+        "sha256": "daac47172460064a6caddf7c2a19479752c0635944039d15f7622beb70f06ecb",
+        "bytes": 7494
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:22.4257403+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:23.0951107+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 8.672000000005937,
+      "journal": {
+        "sha256": "5a0b22fa318ee06f4d874e5fb8c11f1cba0d137a38f1250e99fbab523c85bdad",
+        "bytes": 9242
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:31.5774034+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:32.4810729+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": false,
+      "exit_code": 1,
+      "run_elapsed_seconds": 10.921999999998661,
+      "journal": {
+        "sha256": "d12d8f133aab99cd84223db77a77ba2291f555e4aaaf6d31c9ad0afce3c8e2a1",
+        "bytes": 7088
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "UnrecordedRead",
+          "states": 0,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:43.7129557+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:44.3700581+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.389999999999418,
+      "journal": {
+        "sha256": "c2fb5b4e0944f7112eaa674d013f89354618a0b849b04d77efa13bab8a7f414a",
+        "bytes": 4206
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:47.5321191+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:48.4270772+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 4.688000000001921,
+      "journal": {
+        "sha256": "63df5b53203fd17a71a87e5d4cc3fa632f243ffe9dfe4e4727c60a50e7a3b0cf",
+        "bytes": 3830
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:54.0181703+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:54.6812445+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.110000000000582,
+      "journal": {
+        "sha256": "55d2626aaed05f5dc3a6e3d69ed711134c2f5c5ebd50958f7072504951ed84d7",
+        "bytes": 4830
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:57.5745444+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:10:58.4409438+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.311999999998079,
+      "journal": {
+        "sha256": "367b6874ef8ad1c121865d0df6e3fb9605b0ec191a066af3e669261b11ad5155",
+        "bytes": 4150
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:02.0792025+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:02.7780468+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.139999999999418,
+      "journal": {
+        "sha256": "035a2c5154d2d593d1bbee00f5cb8828036717fc661665d2eb2e914694d5f213",
+        "bytes": 4826
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:05.6518564+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:06.5620896+00:00",
+              "pattern": "invoke pending: modal opened"
+            }
+          ]
+        }
+      ],
+      "stop": null,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 0,
+      "run_elapsed_seconds": 3.9689999999973224,
+      "journal": {
+        "sha256": "1571cc7c85c4935a941d2384eaa503937fe2c2dd54d9b80c6455bceac349ae82",
+        "bytes": 4170
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:10.985583+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:11.6496421+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 1,
+      "run_elapsed_seconds": 7.875,
+      "journal": {
+        "sha256": "2381ec7ceb65be40956ac6baef771887118d404700e37df2830e60686352d21c",
+        "bytes": 5874
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "uia",
+      "outcomes": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:19.3144653+00:00"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent",
+              "at": "2026-11-23T21:11:20.1594254+00:00"
+            }
+          ]
+        }
+      ],
+      "stop": "S21",
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "matches_recording": true,
+      "exit_code": 1,
+      "run_elapsed_seconds": 8.56199999999808,
+      "journal": {
+        "sha256": "d6cc05f0781bcd99481035b70c6eba951bcf9eb3d2097557ab7419fb22b76958",
+        "bytes": 4978
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0
+        }
+      }
+    }
+  ],
+  "journal_stats": {
+    "medianOperationBytes": 2000,
+    "operations": 52,
+    "totalBytes": 126024
+  },
+  "safe": 26,
+  "matches_recording": 18,
+  "replay_passed": {
+    "strict": 26,
+    "regression": 25
+  }
+}

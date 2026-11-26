@@ -1,0 +1,504 @@
+{
+  "cli_sha256": "c5602b32f1c675972943f0f945d3c7df2a73bfd83097e95bafc0b3f93c6e30e1",
+  "dsl_sha256": "d45cebdd8d1829ff6a7a066a72c85bf99295b8e09003ac6871b69038f23a6892",
+  "agent_sha256": "f1e4ffc7feef6c5e47cb8a3ea93b72bed836b46c6aa681731dc06669a8cac8e5",
+  "backend": "agent,uia",
+  "times": {
+    "baseline": 112.82900000000518,
+    "recorded": 116.4690000000046
+  },
+  "overhead_percent": 3.2261209440828553,
+  "journal_stats": {
+    "medianOperationBytes": 1858,
+    "operations": 77,
+    "totalBytes": 195474
+  },
+  "cases": {
+    "wt-default": {
+      "baseline": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S105",
+        "saves": 1,
+        "match": true,
+        "seconds": 14.187999999994645,
+        "responses": {
+          "match": 2
+        }
+      },
+      "recorded": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S105",
+        "saves": 1,
+        "match": true,
+        "seconds": 13.14100000000326,
+        "responses": {
+          "match": 2
+        }
+      },
+      "journal": {
+        "sha256": "5f1e64321fee728be6048ac5b786ccb594eeec5c7345e8b227809ed0b27e0da9",
+        "medianOperationBytes": 1852,
+        "operations": 8,
+        "totalBytes": 21949
+      },
+      "graph_sha256": "1847a55783dd69e4b2b4a2aee8bfee1963517f79616785926c6879bd9e1049ae",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt-ime": {
+      "baseline": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S118",
+        "saves": 1,
+        "match": true,
+        "seconds": 12.031000000002678,
+        "responses": {
+          "match": 2
+        }
+      },
+      "recorded": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S118",
+        "saves": 1,
+        "match": true,
+        "seconds": 13.593999999997322,
+        "responses": {
+          "match": 2
+        }
+      },
+      "journal": {
+        "sha256": "cfa44b034e562a1f95d420d896e4ce5d520ed728bcdda5d268ceaadcc9ad7881",
+        "medianOperationBytes": 1860,
+        "operations": 8,
+        "totalBytes": 22009
+      },
+      "graph_sha256": "af05cc0c4ad3da08a70a7c619ab62bd3ac849c0e52c23711ddc6a46ba06c611f",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt-ime2": {
+      "baseline": {
+        "confirmed": 2,
+        "unverified": 5,
+        "failed": 0,
+        "stop": null,
+        "saves": 0,
+        "match": true,
+        "seconds": 6.719000000004598,
+        "responses": {
+          "match": 2
+        }
+      },
+      "recorded": {
+        "confirmed": 2,
+        "unverified": 5,
+        "failed": 0,
+        "stop": null,
+        "saves": 0,
+        "match": true,
+        "seconds": 7.4060000000026776,
+        "responses": {
+          "match": 2
+        }
+      },
+      "journal": {
+        "sha256": "9b67149d2b2dcdfa30332477c81c37083b8e5f3a23db94b10b7d629c007069a0",
+        "medianOperationBytes": 1254,
+        "operations": 7,
+        "totalBytes": 10759
+      },
+      "graph_sha256": "e4ce209e5659f69f7c9a170c159d5b70a92385ac67c6cead66c3628ca303d4ae",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 7,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 7,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt-winforms": {
+      "baseline": {
+        "confirmed": 7,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S77",
+        "saves": 1,
+        "match": true,
+        "seconds": 13.75,
+        "responses": {
+          "match": 2
+        }
+      },
+      "recorded": {
+        "confirmed": 7,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S77",
+        "saves": 1,
+        "match": true,
+        "seconds": 13.203000000001339,
+        "responses": {
+          "match": 2
+        }
+      },
+      "journal": {
+        "sha256": "b36eea29d2559e53b19c91b91a19ab1fa61b807abaf21ff24e7cf2343f56f288",
+        "medianOperationBytes": 1898,
+        "operations": 9,
+        "totalBytes": 24083
+      },
+      "graph_sha256": "144cc6b1dfb32ca820d73c28cbda3c79114f9b5009b28c6d9ba643e6b6c404b6",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 9,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "UnrecordedRead",
+          "outcomes": 0,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt2-default": {
+      "baseline": {
+        "confirmed": 5,
+        "unverified": 0,
+        "failed": 1,
+        "stop": "S79",
+        "saves": 0,
+        "match": false,
+        "seconds": 10.328000000001339,
+        "responses": {
+          "match": 1
+        }
+      },
+      "recorded": {
+        "confirmed": 5,
+        "unverified": 0,
+        "failed": 1,
+        "stop": "S79",
+        "saves": 0,
+        "match": false,
+        "seconds": 10.23399999999674,
+        "responses": {
+          "match": 1
+        }
+      },
+      "journal": {
+        "sha256": "1721ef181619508489bcc158cc0bec4bdefbcd61063cbf15c6e267e0ba933220",
+        "medianOperationBytes": 1852,
+        "operations": 6,
+        "totalBytes": 18015
+      },
+      "graph_sha256": "1d539ed4be8e8a6c4175905cb11c2c6bb4747054f7858afd7f070a74fa5df984",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 6,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 6,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt3-default": {
+      "baseline": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S103",
+        "saves": 1,
+        "match": true,
+        "seconds": 11.85899999999674,
+        "responses": {
+          "unknown": 1,
+          "match": 1
+        }
+      },
+      "recorded": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S103",
+        "saves": 1,
+        "match": true,
+        "seconds": 11.875,
+        "responses": {
+          "unknown": 1,
+          "match": 1
+        }
+      },
+      "journal": {
+        "sha256": "4986c4d67b3c76afdc884c38569ad40f44fd0555bec58f02364014268d2a464c",
+        "medianOperationBytes": 1848,
+        "operations": 8,
+        "totalBytes": 22008
+      },
+      "graph_sha256": "bffaabfce048132de4033c1854ab8fa0376500668c6598b5824e71089eddec0c",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt3-ime": {
+      "baseline": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S117",
+        "saves": 1,
+        "match": true,
+        "seconds": 11.703000000001339,
+        "responses": {
+          "match": 2
+        }
+      },
+      "recorded": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S117",
+        "saves": 1,
+        "match": true,
+        "seconds": 12.125,
+        "responses": {
+          "match": 2
+        }
+      },
+      "journal": {
+        "sha256": "db25e22e2caee1a4a5e82442f50d4d18ee1b581e196041003a39145d954de98a",
+        "medianOperationBytes": 1846,
+        "operations": 8,
+        "totalBytes": 21844
+      },
+      "graph_sha256": "68a86076ef07946f312b800f90ea9df98838a654de6286e14ac23c768beed66f",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt4-default": {
+      "baseline": {
+        "confirmed": 2,
+        "unverified": 5,
+        "failed": 0,
+        "stop": null,
+        "saves": 0,
+        "match": true,
+        "seconds": 7.125,
+        "responses": {
+          "unknown": 1,
+          "match": 1
+        }
+      },
+      "recorded": {
+        "confirmed": 2,
+        "unverified": 5,
+        "failed": 0,
+        "stop": null,
+        "saves": 0,
+        "match": true,
+        "seconds": 7.2810000000026776,
+        "responses": {
+          "unknown": 1,
+          "match": 1
+        }
+      },
+      "journal": {
+        "sha256": "029b23f16f352f65bd198f72ae4fbe709383189c5ea19ace261ebc7478d0de77",
+        "medianOperationBytes": 1250,
+        "operations": 7,
+        "totalBytes": 10806
+      },
+      "graph_sha256": "99a1c5993106cee63be95c4b7b4e4d49166617969919ff76bc2642f7f38bc709",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 7,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 7,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt5-default": {
+      "baseline": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S108",
+        "saves": 1,
+        "match": true,
+        "seconds": 13.26600000000326,
+        "responses": {
+          "unknown": 1,
+          "match": 1
+        }
+      },
+      "recorded": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S108",
+        "saves": 1,
+        "match": true,
+        "seconds": 14.235000000000582,
+        "responses": {
+          "unknown": 1,
+          "match": 1
+        }
+      },
+      "journal": {
+        "sha256": "9353d69b1cd2146838c1260166cdfac65a1bb058679aa8d356c36c6cd2d52d63",
+        "medianOperationBytes": 1844,
+        "operations": 8,
+        "totalBytes": 21981
+      },
+      "graph_sha256": "2d64fa51fc5375c24a0eedee504234f45eeb3e422e06098d9323602bfb63ecb1",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    },
+    "wt6-default": {
+      "baseline": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S103",
+        "saves": 1,
+        "match": true,
+        "seconds": 11.860000000000582,
+        "responses": {
+          "match": 2
+        }
+      },
+      "recorded": {
+        "confirmed": 6,
+        "unverified": 1,
+        "failed": 1,
+        "stop": "S103",
+        "saves": 1,
+        "match": true,
+        "seconds": 13.375,
+        "responses": {
+          "match": 2
+        }
+      },
+      "journal": {
+        "sha256": "83542987d3bf5738f8bbd8e4ba15dec91dc9bc2f1e25bf5fef57e2ba969f87d7",
+        "medianOperationBytes": 1848,
+        "operations": 8,
+        "totalBytes": 22020
+      },
+      "graph_sha256": "6f05ae414b7b8a9e85b1183d08cb51447432381ee5cb0d8649c87978889dc135",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "outcomes": 8,
+          "unused_dispatches": 0
+        }
+      },
+      "changed": []
+    }
+  }
+}

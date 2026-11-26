@@ -1,0 +1,28 @@
+ObservationTimelineProbe.dll=734849b280125c5bde5ba5c79be5a7abb8758a78ea5714ada56a2e8136d75d79
+dotrec-dsl.dll=810544bb333ec5cb16a91865a66dafdf0ea817ed9d04f44e107adf71a52b7c24
+FSharp.Core.dll=be5aa1f5018b91052c36f2638322eb16376aad20e30d8b2188b30fd6e920222c
+FSharp.SystemTextJson.dll=2a342df4896438fb8b595d99d4b55ca3869015654599065fa9d76078a3713a72
+trial=1
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=2
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=3
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead

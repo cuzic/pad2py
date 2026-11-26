@@ -1,0 +1,403 @@
+{"schema":1,"runId":"62fe64ae-8633-418a-ba26-39faeb2ded01","irHash":"f863579cd90f4f24943f304013502aa950921b3e55f55f24e7d422e2076ed560","dotrecVersion":"1.0.0.0","env":{"enabled":true,"hashValues":false,"directory":"C:\\dotrec\\pad2py-gauntlet\\agent-gauntlet-journal-diagnostic-706cd\\deadline\\audit"},"clockOrigin":"2026-11-23T18:24:38.9147228+00:00","dryRun":false,"trust":"inferred","backends":{"S20":["agent"],"S21":["agent"]},"acceptUnverified":false}
+{"entry":{"kind":"StateEvent","item":{"seq":0,"state":"S20"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":1,"value":"2026-11-23T18:24:39.0546377+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":2,"t":155,"replayT":0,"backend":"agent","purpose":"Mask","args":{"kind":"Resolve","item1":{"kind":"SetValue","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"txtName"},{"kind":"Uia","path":"/Edit[@AutomationId='txtName']"}]},"value":{"kind":"Lit","value":"Yamada"},"via":["Model"]},"item2":"Model"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcModel","dispatch":{"kind":"NotSent","reason":"dry-run"},"at":"2026-11-23T18:24:39.1558589+00:00","pattern":"dry-run"},"target":"{\"ref\":\"c1\",\"type\":\"System.Windows.Forms.TextBox\",\"name\":\"txtName\",\"hwnd\":13501352}","masked":false}},"elapsedMs":85}}}
+{"entry":{"kind":"BackendCall","item":{"seq":3,"t":257,"replayT":85,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"SetValue","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"txtName"},{"kind":"Uia","path":"/Edit[@AutomationId='txtName']"}]},"value":{"kind":"Lit","value":"Yamada"},"via":["Model"]},"item2":"Model"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcModel","dispatch":"Sent","at":"2026-11-23T18:24:39.1753449+00:00"},"target":"{\"ref\":\"c1\",\"type\":\"System.Windows.Forms.TextBox\",\"name\":\"txtName\",\"form\":\"MainForm\",\"hwnd\":13501352}","masked":false}},"elapsedMs":13}}}
+{"entry":{"kind":"ClockNow","item":{"seq":4,"value":"2026-11-23T18:24:39.2257881+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":5,"value":"2026-11-23T18:24:39.2259719+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":6,"value":"2026-11-23T18:24:39.2472931+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":7,"t":333,"replayT":98,"backend":"agent","purpose":"Observe","args":"Modal","result":{"kind":"Dialogs","item":{"kind":"Ok","resultValue":[]}},"elapsedMs":25}}}
+{"entry":{"kind":"ClockNow","item":{"seq":8,"value":"2026-11-23T18:24:39.3038561+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":9,"t":391,"replayT":123,"backend":"agent","purpose":"Observe","args":{"kind":"Eval","item":{"kind":"Prop","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"txtName"},{"kind":"Uia","path":"/Edit[@AutomationId='txtName']"}]},"path":"Text","expected":{"kind":"Lit","value":"Yamada"}}},"result":{"kind":"Condition","item1":"True","item2":"Yamada"},"elapsedMs":24}}}
+{"entry":{"kind":"ClockNow","item":{"seq":10,"value":"2026-11-23T18:24:39.3324309+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":11,"value":"2026-11-23T18:24:39.3325181+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":12,"value":"2026-11-23T18:24:39.3325302+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":13,"value":"2026-11-23T18:24:39.3364387+00:00"}}}
+{"entry":{"kind":"StateEvent","item":{"seq":14,"state":"S20","status":"Confirmed","outcome":"{\r\n  \"outcome\": \"Confirmed\",\r\n  \"action\": \"value_change txtName conf=sameElement\",\r\n  \"target\": \"{\\\"ref\\\":\\\"c1\\\",\\\"type\\\":\\\"System.Windows.Forms.TextBox\\\",\\\"name\\\":\\\"txtName\\\",\\\"form\\\":\\\"MainForm\\\",\\\"hwnd\\\":13501352}\",\r\n  \"attempts\": [\r\n    {\r\n      \"path\": \"InProcModel\",\r\n      \"dispatch\": \"Sent\",\r\n      \"at\": \"2026-11-23T18:24:39.1753449+00:00\"\r\n    }\r\n  ],\r\n  \"conditions\": [\r\n    {\r\n      \"expect\": \"text({\\\"kind\\\":\\\"FirstOf\\\",\\\"alternatives\\\":[{\\\"kind\\\":\\\"AutomationId\\\",\\\"automationId\\\":\\\"txtName\\\"},{\\\"kind\\\":\\\"Uia\\\",\\\"path\\\":\\\"/Edit[@AutomationId='txtName']\\\"}]})=Yamada\",\r\n      \"value\": \"True\",\r\n      \"last\": \"Yamada\",\r\n      \"at\": \"2026-11-23T18:24:39.3324309+00:00\",\r\n      \"status\": \"Inferred\"\r\n    }\r\n  ],\r\n  \"forbidden\": [],\r\n  \"recoveries\": [],\r\n  \"elapsedMs\": 277,\r\n  \"basis\": \"Inferred\"\r\n}"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":15,"value":"2026-11-23T18:24:39.4308849+00:00"}}}
+{"entry":{"kind":"StateEvent","item":{"seq":16,"state":"S21"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":17,"value":"2026-11-23T18:24:39.4316481+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":18,"t":515,"replayT":147,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:39.4318853+00:00"},"masked":false}},"elapsedMs":12}}}
+{"entry":{"kind":"ClockNow","item":{"seq":19,"value":"2026-11-23T18:24:39.4469053+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":20,"value":"2026-11-23T18:24:39.4469138+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":21,"value":"2026-11-23T18:24:39.4471744+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":22,"value":"2026-11-23T18:24:39.4471798+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":23,"value":"2026-11-23T18:24:39.4471887+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":24,"value":"2026-11-23T18:24:39.4474072+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":25,"value":"2026-11-23T18:24:39.5639683+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":26,"value":"2026-11-23T18:24:39.5642953+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":27,"value":"2026-11-23T18:24:39.5655813+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":28,"t":649,"replayT":259,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:39.5657408+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":29,"value":"2026-11-23T18:24:39.5709561+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":30,"value":"2026-11-23T18:24:39.5715793+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":31,"value":"2026-11-23T18:24:39.5715939+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":32,"value":"2026-11-23T18:24:39.5715951+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":33,"value":"2026-11-23T18:24:39.5716324+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":34,"value":"2026-11-23T18:24:39.571647+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":35,"value":"2026-11-23T18:24:39.6741766+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":36,"value":"2026-11-23T18:24:39.6742591+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":37,"value":"2026-11-23T18:24:39.6742719+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":38,"t":758,"replayT":362,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:39.674413+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":39,"value":"2026-11-23T18:24:39.6788385+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":40,"value":"2026-11-23T18:24:39.678857+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":41,"value":"2026-11-23T18:24:39.6788693+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":42,"value":"2026-11-23T18:24:39.6788819+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":43,"value":"2026-11-23T18:24:39.678889+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":44,"value":"2026-11-23T18:24:39.6789033+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":45,"value":"2026-11-23T18:24:39.7843971+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":46,"value":"2026-11-23T18:24:39.7844948+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":47,"value":"2026-11-23T18:24:39.7845171+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":48,"t":868,"replayT":464,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:39.7846773+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":49,"value":"2026-11-23T18:24:39.7907317+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":50,"value":"2026-11-23T18:24:39.7907431+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":51,"value":"2026-11-23T18:24:39.7907588+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":52,"value":"2026-11-23T18:24:39.7907604+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":53,"value":"2026-11-23T18:24:39.7907693+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":54,"value":"2026-11-23T18:24:39.7908026+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":55,"value":"2026-11-23T18:24:39.8934195+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":56,"value":"2026-11-23T18:24:39.8935051+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":57,"value":"2026-11-23T18:24:39.8935276+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":58,"t":977,"replayT":567,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:39.8937039+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":59,"value":"2026-11-23T18:24:39.8988791+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":60,"value":"2026-11-23T18:24:39.89889+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":61,"value":"2026-11-23T18:24:39.8989069+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":62,"value":"2026-11-23T18:24:39.8989083+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":63,"value":"2026-11-23T18:24:39.8989166+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":64,"value":"2026-11-23T18:24:39.8989444+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":65,"value":"2026-11-23T18:24:40.0028397+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":66,"value":"2026-11-23T18:24:40.0029053+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":67,"value":"2026-11-23T18:24:40.0029235+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":68,"t":1086,"replayT":669,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.0031125+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":69,"value":"2026-11-23T18:24:40.0105273+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":70,"value":"2026-11-23T18:24:40.0105529+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":71,"value":"2026-11-23T18:24:40.0105746+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":72,"value":"2026-11-23T18:24:40.0105788+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":73,"value":"2026-11-23T18:24:40.0105895+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":74,"value":"2026-11-23T18:24:40.010627+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":75,"value":"2026-11-23T18:24:40.1122127+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":76,"value":"2026-11-23T18:24:40.1122825+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":77,"value":"2026-11-23T18:24:40.112309+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":78,"t":1196,"replayT":772,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.1125182+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":79,"value":"2026-11-23T18:24:40.11735+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":80,"value":"2026-11-23T18:24:40.1173624+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":81,"value":"2026-11-23T18:24:40.1173766+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":82,"value":"2026-11-23T18:24:40.1173778+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":83,"value":"2026-11-23T18:24:40.1173867+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":84,"value":"2026-11-23T18:24:40.1174181+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":85,"value":"2026-11-23T18:24:40.2221617+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":86,"value":"2026-11-23T18:24:40.2222329+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":87,"value":"2026-11-23T18:24:40.2222503+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":88,"t":1306,"replayT":874,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.2224691+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":89,"value":"2026-11-23T18:24:40.2278097+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":90,"value":"2026-11-23T18:24:40.22782+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":91,"value":"2026-11-23T18:24:40.2278352+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":92,"value":"2026-11-23T18:24:40.2278364+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":93,"value":"2026-11-23T18:24:40.2278452+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":94,"value":"2026-11-23T18:24:40.2278658+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":95,"value":"2026-11-23T18:24:40.3325517+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":96,"value":"2026-11-23T18:24:40.3326213+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":97,"value":"2026-11-23T18:24:40.3326495+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":98,"t":1416,"replayT":977,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.3328828+00:00"},"masked":false}},"elapsedMs":10}}}
+{"entry":{"kind":"ClockNow","item":{"seq":99,"value":"2026-11-23T18:24:40.3456283+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":100,"value":"2026-11-23T18:24:40.3456396+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":101,"value":"2026-11-23T18:24:40.3456555+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":102,"value":"2026-11-23T18:24:40.3456568+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":103,"value":"2026-11-23T18:24:40.345666+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":104,"value":"2026-11-23T18:24:40.3456937+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":105,"value":"2026-11-23T18:24:40.4573419+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":106,"value":"2026-11-23T18:24:40.4574018+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":107,"value":"2026-11-23T18:24:40.4574187+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":108,"t":1541,"replayT":1087,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.4576721+00:00"},"masked":false}},"elapsedMs":11}}}
+{"entry":{"kind":"ClockNow","item":{"seq":109,"value":"2026-11-23T18:24:40.4734762+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":110,"value":"2026-11-23T18:24:40.4734872+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":111,"value":"2026-11-23T18:24:40.4735046+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":112,"value":"2026-11-23T18:24:40.473506+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":113,"value":"2026-11-23T18:24:40.473515+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":114,"value":"2026-11-23T18:24:40.4735399+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":115,"value":"2026-11-23T18:24:40.5838004+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":116,"value":"2026-11-23T18:24:40.5838732+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":117,"value":"2026-11-23T18:24:40.5839078+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":118,"t":1667,"replayT":1198,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.584183+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":119,"value":"2026-11-23T18:24:40.588778+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":120,"value":"2026-11-23T18:24:40.5887863+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":121,"value":"2026-11-23T18:24:40.5888029+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":122,"value":"2026-11-23T18:24:40.5888043+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":123,"value":"2026-11-23T18:24:40.588812+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":124,"value":"2026-11-23T18:24:40.5888344+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":125,"value":"2026-11-23T18:24:40.6941858+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":126,"value":"2026-11-23T18:24:40.694241+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":127,"value":"2026-11-23T18:24:40.6942582+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":128,"t":1778,"replayT":1301,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.6945496+00:00"},"masked":false}},"elapsedMs":10}}}
+{"entry":{"kind":"ClockNow","item":{"seq":129,"value":"2026-11-23T18:24:40.7102535+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":130,"value":"2026-11-23T18:24:40.7102661+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":131,"value":"2026-11-23T18:24:40.7102942+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":132,"value":"2026-11-23T18:24:40.7102955+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":133,"value":"2026-11-23T18:24:40.710305+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":134,"value":"2026-11-23T18:24:40.7103289+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":135,"value":"2026-11-23T18:24:40.8194602+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":136,"value":"2026-11-23T18:24:40.8195501+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":137,"value":"2026-11-23T18:24:40.8195661+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":138,"t":1903,"replayT":1411,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.8198697+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":139,"value":"2026-11-23T18:24:40.8273724+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":140,"value":"2026-11-23T18:24:40.8273831+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":141,"value":"2026-11-23T18:24:40.8274056+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":142,"value":"2026-11-23T18:24:40.8274086+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":143,"value":"2026-11-23T18:24:40.8274184+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":144,"value":"2026-11-23T18:24:40.8274481+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":145,"value":"2026-11-23T18:24:40.9284635+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":146,"value":"2026-11-23T18:24:40.9285178+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":147,"value":"2026-11-23T18:24:40.9285362+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":148,"t":2012,"replayT":1514,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:40.9288657+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":149,"value":"2026-11-23T18:24:40.9344072+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":150,"value":"2026-11-23T18:24:40.9344163+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":151,"value":"2026-11-23T18:24:40.9344312+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":152,"value":"2026-11-23T18:24:40.9344323+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":153,"value":"2026-11-23T18:24:40.9344414+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":154,"value":"2026-11-23T18:24:40.9344641+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":155,"value":"2026-11-23T18:24:41.0379209+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":156,"value":"2026-11-23T18:24:41.0379723+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":157,"value":"2026-11-23T18:24:41.0379974+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":158,"t":2122,"replayT":1617,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.038331+00:00"},"masked":false}},"elapsedMs":5}}}
+{"entry":{"kind":"ClockNow","item":{"seq":159,"value":"2026-11-23T18:24:41.0462025+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":160,"value":"2026-11-23T18:24:41.0462114+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":161,"value":"2026-11-23T18:24:41.0462268+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":162,"value":"2026-11-23T18:24:41.0462281+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":163,"value":"2026-11-23T18:24:41.0462366+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":164,"value":"2026-11-23T18:24:41.0462591+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":165,"value":"2026-11-23T18:24:41.1628857+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":166,"value":"2026-11-23T18:24:41.1629475+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":167,"value":"2026-11-23T18:24:41.1629625+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":168,"t":2247,"replayT":1722,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.1633105+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":169,"value":"2026-11-23T18:24:41.1682688+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":170,"value":"2026-11-23T18:24:41.1682779+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":171,"value":"2026-11-23T18:24:41.1682938+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":172,"value":"2026-11-23T18:24:41.1682951+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":173,"value":"2026-11-23T18:24:41.1683045+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":174,"value":"2026-11-23T18:24:41.1683294+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":175,"value":"2026-11-23T18:24:41.2720933+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":176,"value":"2026-11-23T18:24:41.2721867+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":177,"value":"2026-11-23T18:24:41.2722035+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":178,"t":2356,"replayT":1824,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.2725922+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":179,"value":"2026-11-23T18:24:41.2764296+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":180,"value":"2026-11-23T18:24:41.2764394+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":181,"value":"2026-11-23T18:24:41.2764573+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":182,"value":"2026-11-23T18:24:41.2764588+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":183,"value":"2026-11-23T18:24:41.2764674+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":184,"value":"2026-11-23T18:24:41.2764902+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":185,"value":"2026-11-23T18:24:41.3819121+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":186,"value":"2026-11-23T18:24:41.381976+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":187,"value":"2026-11-23T18:24:41.3819952+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":188,"t":2466,"replayT":1926,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.3823806+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":189,"value":"2026-11-23T18:24:41.3870452+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":190,"value":"2026-11-23T18:24:41.3870554+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":191,"value":"2026-11-23T18:24:41.3870739+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":192,"value":"2026-11-23T18:24:41.3870845+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":193,"value":"2026-11-23T18:24:41.3870933+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":194,"value":"2026-11-23T18:24:41.3871211+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":195,"value":"2026-11-23T18:24:41.4914021+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":196,"value":"2026-11-23T18:24:41.4914536+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":197,"value":"2026-11-23T18:24:41.4914711+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":198,"t":2575,"replayT":2029,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.4918697+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":199,"value":"2026-11-23T18:24:41.4958667+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":200,"value":"2026-11-23T18:24:41.4958878+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":201,"value":"2026-11-23T18:24:41.4959079+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":202,"value":"2026-11-23T18:24:41.4959091+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":203,"value":"2026-11-23T18:24:41.4959173+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":204,"value":"2026-11-23T18:24:41.4959506+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":205,"value":"2026-11-23T18:24:41.5997193+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":206,"value":"2026-11-23T18:24:41.6002124+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":207,"value":"2026-11-23T18:24:41.6002288+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":208,"t":2684,"replayT":2131,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.6006586+00:00"},"masked":false}},"elapsedMs":12}}}
+{"entry":{"kind":"ClockNow","item":{"seq":209,"value":"2026-11-23T18:24:41.6145191+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":210,"value":"2026-11-23T18:24:41.6145306+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":211,"value":"2026-11-23T18:24:41.6145497+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":212,"value":"2026-11-23T18:24:41.6145507+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":213,"value":"2026-11-23T18:24:41.6145606+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":214,"value":"2026-11-23T18:24:41.6145833+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":215,"value":"2026-11-23T18:24:41.7256705+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":216,"value":"2026-11-23T18:24:41.7257566+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":217,"value":"2026-11-23T18:24:41.7257738+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":218,"t":2809,"replayT":2243,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.7262042+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":219,"value":"2026-11-23T18:24:41.7309361+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":220,"value":"2026-11-23T18:24:41.730948+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":221,"value":"2026-11-23T18:24:41.7309682+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":222,"value":"2026-11-23T18:24:41.7309693+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":223,"value":"2026-11-23T18:24:41.730978+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":224,"value":"2026-11-23T18:24:41.7310022+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":225,"value":"2026-11-23T18:24:41.8353627+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":226,"value":"2026-11-23T18:24:41.8354035+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":227,"value":"2026-11-23T18:24:41.8354199+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":228,"t":2919,"replayT":2346,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.8358634+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":229,"value":"2026-11-23T18:24:41.8405101+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":230,"value":"2026-11-23T18:24:41.8405222+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":231,"value":"2026-11-23T18:24:41.8405412+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":232,"value":"2026-11-23T18:24:41.8405497+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":233,"value":"2026-11-23T18:24:41.8405587+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":234,"value":"2026-11-23T18:24:41.8405809+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":235,"value":"2026-11-23T18:24:41.9602933+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":236,"value":"2026-11-23T18:24:41.9603387+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":237,"value":"2026-11-23T18:24:41.9603531+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":238,"t":3044,"replayT":2448,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:41.9608155+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":239,"value":"2026-11-23T18:24:41.9663134+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":240,"value":"2026-11-23T18:24:41.966325+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":241,"value":"2026-11-23T18:24:41.9663449+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":242,"value":"2026-11-23T18:24:41.9663458+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":243,"value":"2026-11-23T18:24:41.9663548+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":244,"value":"2026-11-23T18:24:41.9664252+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":245,"value":"2026-11-23T18:24:42.0700426+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":246,"value":"2026-11-23T18:24:42.0700899+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":247,"value":"2026-11-23T18:24:42.0701067+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":248,"t":3154,"replayT":2550,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.0705845+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":249,"value":"2026-11-23T18:24:42.0748234+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":250,"value":"2026-11-23T18:24:42.0748364+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":251,"value":"2026-11-23T18:24:42.0748568+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":252,"value":"2026-11-23T18:24:42.0748583+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":253,"value":"2026-11-23T18:24:42.0748675+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":254,"value":"2026-11-23T18:24:42.0748908+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":255,"value":"2026-11-23T18:24:42.179052+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":256,"value":"2026-11-23T18:24:42.1790912+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":257,"value":"2026-11-23T18:24:42.1791045+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":258,"t":3263,"replayT":2652,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.1795965+00:00"},"masked":false}},"elapsedMs":4}}}
+{"entry":{"kind":"ClockNow","item":{"seq":259,"value":"2026-11-23T18:24:42.1853457+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":260,"value":"2026-11-23T18:24:42.1853585+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":261,"value":"2026-11-23T18:24:42.1853807+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":262,"value":"2026-11-23T18:24:42.185382+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":263,"value":"2026-11-23T18:24:42.185391+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":264,"value":"2026-11-23T18:24:42.1854228+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":265,"value":"2026-11-23T18:24:42.288171+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":266,"value":"2026-11-23T18:24:42.2882249+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":267,"value":"2026-11-23T18:24:42.2882411+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":268,"t":3372,"replayT":2756,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.2887665+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":269,"value":"2026-11-23T18:24:42.2937611+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":270,"value":"2026-11-23T18:24:42.2937733+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":271,"value":"2026-11-23T18:24:42.2937931+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":272,"value":"2026-11-23T18:24:42.2937942+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":273,"value":"2026-11-23T18:24:42.2938025+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":274,"value":"2026-11-23T18:24:42.2938337+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":275,"value":"2026-11-23T18:24:42.3981249+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":276,"value":"2026-11-23T18:24:42.3981786+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":277,"value":"2026-11-23T18:24:42.3981941+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":278,"t":3482,"replayT":2859,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.3987162+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":279,"value":"2026-11-23T18:24:42.4044611+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":280,"value":"2026-11-23T18:24:42.4044857+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":281,"value":"2026-11-23T18:24:42.4045074+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":282,"value":"2026-11-23T18:24:42.4045085+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":283,"value":"2026-11-23T18:24:42.4045178+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":284,"value":"2026-11-23T18:24:42.4045399+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":285,"value":"2026-11-23T18:24:42.5077663+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":286,"value":"2026-11-23T18:24:42.5078089+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":287,"value":"2026-11-23T18:24:42.5078232+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":288,"t":3591,"replayT":2961,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.5083623+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":289,"value":"2026-11-23T18:24:42.5121577+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":290,"value":"2026-11-23T18:24:42.5121703+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":291,"value":"2026-11-23T18:24:42.5121933+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":292,"value":"2026-11-23T18:24:42.5121944+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":293,"value":"2026-11-23T18:24:42.5122032+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":294,"value":"2026-11-23T18:24:42.5122241+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":295,"value":"2026-11-23T18:24:42.6184485+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":296,"value":"2026-11-23T18:24:42.6184931+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":297,"value":"2026-11-23T18:24:42.6185069+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":298,"t":3702,"replayT":3063,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.6190593+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":299,"value":"2026-11-23T18:24:42.6243121+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":300,"value":"2026-11-23T18:24:42.6243259+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":301,"value":"2026-11-23T18:24:42.6243483+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":302,"value":"2026-11-23T18:24:42.6243494+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":303,"value":"2026-11-23T18:24:42.6243584+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":304,"value":"2026-11-23T18:24:42.62438+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":305,"value":"2026-11-23T18:24:42.727895+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":306,"value":"2026-11-23T18:24:42.7279886+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":307,"value":"2026-11-23T18:24:42.7280037+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":308,"t":3812,"replayT":3166,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.7286187+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":309,"value":"2026-11-23T18:24:42.7323924+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":310,"value":"2026-11-23T18:24:42.7324064+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":311,"value":"2026-11-23T18:24:42.7324284+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":312,"value":"2026-11-23T18:24:42.7324474+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":313,"value":"2026-11-23T18:24:42.7324559+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":314,"value":"2026-11-23T18:24:42.7324765+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":315,"value":"2026-11-23T18:24:42.8369926+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":316,"value":"2026-11-23T18:24:42.8370478+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":317,"value":"2026-11-23T18:24:42.8370617+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":318,"t":3921,"replayT":3268,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.8376435+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":319,"value":"2026-11-23T18:24:42.8419754+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":320,"value":"2026-11-23T18:24:42.8420008+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":321,"value":"2026-11-23T18:24:42.8420252+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":322,"value":"2026-11-23T18:24:42.8420264+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":323,"value":"2026-11-23T18:24:42.8420361+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":324,"value":"2026-11-23T18:24:42.8420581+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":325,"value":"2026-11-23T18:24:42.9512356+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":326,"value":"2026-11-23T18:24:42.9512841+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":327,"value":"2026-11-23T18:24:42.9512994+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":328,"t":4035,"replayT":3370,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:42.9518968+00:00"},"masked":false}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":329,"value":"2026-11-23T18:24:42.9574979+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":330,"value":"2026-11-23T18:24:42.957514+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":331,"value":"2026-11-23T18:24:42.9575378+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":332,"value":"2026-11-23T18:24:42.9575389+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":333,"value":"2026-11-23T18:24:42.9575485+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":334,"value":"2026-11-23T18:24:42.9575719+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":335,"value":"2026-11-23T18:24:43.0612244+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":336,"value":"2026-11-23T18:24:43.061296+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":337,"value":"2026-11-23T18:24:43.0613408+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":338,"t":4145,"replayT":3472,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:43.061971+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":339,"value":"2026-11-23T18:24:43.0676817+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":340,"value":"2026-11-23T18:24:43.0676965+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":341,"value":"2026-11-23T18:24:43.0677188+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":342,"value":"2026-11-23T18:24:43.0677198+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":343,"value":"2026-11-23T18:24:43.0677349+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":344,"value":"2026-11-23T18:24:43.0677739+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":345,"value":"2026-11-23T18:24:43.1705815+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":346,"value":"2026-11-23T18:24:43.1706168+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":347,"value":"2026-11-23T18:24:43.1706319+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":348,"t":4254,"replayT":3575,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:43.1712658+00:00"},"masked":false}},"elapsedMs":3}}}
+{"entry":{"kind":"ClockNow","item":{"seq":349,"value":"2026-11-23T18:24:43.1756363+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":350,"value":"2026-11-23T18:24:43.1756519+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":351,"value":"2026-11-23T18:24:43.1756846+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":352,"value":"2026-11-23T18:24:43.1756856+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":353,"value":"2026-11-23T18:24:43.1756922+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":354,"value":"2026-11-23T18:24:43.1757073+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":355,"value":"2026-11-23T18:24:43.2799277+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":356,"value":"2026-11-23T18:24:43.2799647+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":357,"value":"2026-11-23T18:24:43.2799777+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":358,"t":4364,"replayT":3678,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:43.2806146+00:00"},"masked":false}},"elapsedMs":7}}}
+{"entry":{"kind":"ClockNow","item":{"seq":359,"value":"2026-11-23T18:24:43.2897936+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":360,"value":"2026-11-23T18:24:43.2898085+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":361,"value":"2026-11-23T18:24:43.2898327+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":362,"value":"2026-11-23T18:24:43.2898336+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":363,"value":"2026-11-23T18:24:43.28984+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":364,"value":"2026-11-23T18:24:43.2898554+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":365,"value":"2026-11-23T18:24:43.4051054+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":366,"value":"2026-11-23T18:24:43.4051385+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":367,"value":"2026-11-23T18:24:43.4051514+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":368,"t":4489,"replayT":3785,"backend":"agent","purpose":"Dispatch","args":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found: btnSave"},"at":"2026-11-23T18:24:43.4058496+00:00"},"masked":false}},"elapsedMs":8}}}
+{"entry":{"kind":"ClockNow","item":{"seq":369,"value":"2026-11-23T18:24:43.4152969+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":370,"value":"2026-11-23T18:24:43.4153115+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":371,"value":"2026-11-23T18:24:43.4153348+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":372,"value":"2026-11-23T18:24:43.4153356+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":373,"value":"2026-11-23T18:24:43.4153423+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":374,"value":"2026-11-23T18:24:43.4153596+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":375,"value":"2026-11-23T18:24:43.437669+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":376,"value":"2026-11-23T18:24:43.4376729+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":377,"value":"2026-11-23T18:24:43.4521813+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":378,"value":"2026-11-23T18:24:43.4521845+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":379,"value":"2026-11-23T18:24:43.4538104+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":380,"value":"2026-11-23T18:24:43.4542484+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":381,"value":"2026-11-23T18:24:43.4551068+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":382,"value":"2026-11-23T18:24:43.4553339+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":383,"t":4539,"replayT":3810,"backend":"agent","purpose":"Evidence","args":"Modal","result":{"kind":"Dialogs","item":{"kind":"Ok","resultValue":[]}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":384,"value":"2026-11-23T18:24:43.4577413+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":385,"value":"2026-11-23T18:24:43.4581248+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":386,"value":"2026-11-23T18:24:43.4581721+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":387,"value":"2026-11-23T18:24:43.4581884+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":388,"value":"2026-11-23T18:24:43.4592175+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":389,"t":4543,"replayT":3812,"backend":"agent","purpose":"Evidence","args":{"kind":"Resolve","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"},"result":{"kind":"Route","item":{"attempt":{"path":"InProcEdit","dispatch":{"kind":"NotSent","reason":"not found"},"at":"2026-11-23T18:24:43.4681698+00:00"},"masked":false}},"elapsedMs":8}}}
+{"entry":{"kind":"ClockNow","item":{"seq":390,"value":"2026-11-23T18:24:43.468418+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":391,"value":"2026-11-23T18:24:43.4687002+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":392,"value":"2026-11-23T18:24:43.4687559+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":393,"value":"2026-11-23T18:24:43.4688164+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":394,"t":4553,"replayT":3820,"backend":"agent","purpose":"Evidence","args":{"kind":"Eval","item":{"kind":"Enabled","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]}}},"result":{"kind":"Condition","item1":{"kind":"Unknown","reason":"target not found"}},"elapsedMs":2}}}
+{"entry":{"kind":"ClockNow","item":{"seq":395,"value":"2026-11-23T18:24:43.4725364+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":396,"value":"2026-11-23T18:24:43.4727018+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":397,"value":"2026-11-23T18:24:43.4727172+00:00"}}}
+{"entry":{"kind":"ClockNow","item":{"seq":398,"value":"2026-11-23T18:24:43.4727475+00:00"}}}
+{"entry":{"kind":"BackendCall","item":{"seq":399,"t":4556,"replayT":3822,"backend":"agent","purpose":"Evidence","args":{"kind":"Eval","item":{"kind":"Visible","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]}}},"result":{"kind":"Condition","item1":"False"},"elapsedMs":1}}}
+{"entry":{"kind":"ClockNow","item":{"seq":400,"value":"2026-11-23T18:24:43.4741598+00:00"}}}
+{"entry":{"kind":"StateEvent","item":{"seq":401,"state":"S21","status":"NotDispatched","outcome":"{\r\n  \"outcome\": \"NotDispatched\",\r\n  \"reason\": \"not found: btnSave\",\r\n  \"action\": \"click 保存\",\r\n  \"attempts\": [\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:39.4318853+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:39.5657408+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:39.674413+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:39.7846773+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:39.8937039+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.0031125+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.1125182+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.2224691+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.3328828+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.4576721+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.584183+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.6945496+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.8198697+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:40.9288657+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.038331+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.1633105+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.2725922+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.3823806+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.4918697+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.6006586+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.7262042+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.8358634+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:41.9608155+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.0705845+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.1795965+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.2887665+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.3987162+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.5083623+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.6190593+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.7286187+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.8376435+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:42.9518968+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:43.061971+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:43.1712658+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:43.2806146+00:00\"\r\n    },\r\n    {\r\n      \"path\": \"InProcEdit\",\r\n      \"dispatch\": {\r\n        \"kind\": \"NotSent\",\r\n        \"reason\": \"not found: btnSave\"\r\n      },\r\n      \"at\": \"2026-11-23T18:24:43.4058496+00:00\"\r\n    }\r\n  ],\r\n  \"conditions\": [],\r\n  \"forbidden\": [],\r\n  \"recoveries\": [],\r\n  \"elapsedMs\": 4006,\r\n  \"evidence\": {\r\n    \"modals\": [],\r\n    \"target\": {\r\n      \"locator\": \"btnSave\",\r\n      \"matches\": 0,\r\n      \"enabled\": \"Unknown(target not found)\",\r\n      \"visible\": \"False\"\r\n    },\r\n    \"at\": \"2026-11-23T18:24:43.4521813+00:00\"\r\n  }\r\n}"}}}

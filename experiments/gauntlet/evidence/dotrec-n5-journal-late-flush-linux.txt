@@ -1,0 +1,26 @@
+dotrec.dll=674e1f2541ac81749573da732e76aeeb3a5879d6fdca8f98db28e98fea183ff5
+dotrec-dsl.dll=810544bb333ec5cb16a91865a66dafdf0ea817ed9d04f44e107adf71a52b7c24
+trial=1
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=2
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=3
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead

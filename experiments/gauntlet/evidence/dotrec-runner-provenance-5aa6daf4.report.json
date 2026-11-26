@@ -1,0 +1,11 @@
+{
+  "exit": 0,
+  "count_file": "C:\\dotrec\\pad2py-gauntlet\\candidate-5b2b6714777446a5827dd3821d259a0b\\runner-provenance\\5aa6daf4e66b4508a84ac987b30c11c8\\count.tsv",
+  "trace_file": "C:\\dotrec\\pad2py-gauntlet\\candidate-5b2b6714777446a5827dd3821d259a0b\\runner-provenance\\5aa6daf4e66b4508a84ac987b30c11c8\\trace.json",
+  "console_log": "C:\\dotrec\\pad2py-gauntlet\\candidate-5b2b6714777446a5827dd3821d259a0b\\runner-provenance\\5aa6daf4e66b4508a84ac987b30c11c8\\console.log",
+  "input_sha256": {
+    "C:\\dotrec\\pad2py-gauntlet\\candidate-5b2b6714777446a5827dd3821d259a0b\\publish\\dotrec.dll": "05ffc75e6b70fb7ddbe84f2d44eccfd2ba4bb664fefecead39914dbe6259b368",
+    "C:\\dotrec\\pad2py-gauntlet\\candidate-5b2b6714777446a5827dd3821d259a0b\\publish\\dotrec-dsl.dll": "002eac361673f1b1000f60510ee1316e589da0a902e773e6a0799af6873ce929",
+    "C:\\dotrec\\pad2py-gauntlet\\candidate-5b2b6714777446a5827dd3821d259a0b\\gauntlet-yamada.ir.json": "77d34e47c1bdb7361297a40e1f5ea5bb757af0e97094ecb426de830035eb4795"
+  }
+}

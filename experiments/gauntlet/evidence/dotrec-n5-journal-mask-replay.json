@@ -1,0 +1,89 @@
+{
+  "candidate_dsl_sha256": "3ffbcf93e7318b14e13dfc4b976107e850e4cfe786f8df24f78b8641ece1a91e",
+  "linux_selftests_passed": 107,
+  "linux_mask_tests": [
+    "OK protected Strict replays mask decision false",
+    "OK protected Regression replays mask decision false",
+    "OK protected Strict replays mask decision true",
+    "OK protected Regression replays mask decision true",
+    "OK protected replay locates withheld response"
+  ],
+  "windows_protected_replay": [
+    {
+      "backend": "agent-uia",
+      "mode": "strict",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 3
+        },
+        "call": "Mask Resolve"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 9
+        },
+        "call": "Dispatch SetValue"
+      }
+    },
+    {
+      "backend": "agent-uia",
+      "mode": "regression",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 3
+        },
+        "call": "Mask Resolve"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 9
+        },
+        "call": "Dispatch SetValue"
+      }
+    },
+    {
+      "backend": "uia",
+      "mode": "strict",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 2
+        },
+        "call": "Mask Resolve"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 5
+        },
+        "call": "Dispatch SetValue"
+      }
+    },
+    {
+      "backend": "uia",
+      "mode": "regression",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 2
+        },
+        "call": "Mask Resolve"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 5
+        },
+        "call": "Dispatch SetValue"
+      }
+    }
+  ],
+  "value_recording_replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

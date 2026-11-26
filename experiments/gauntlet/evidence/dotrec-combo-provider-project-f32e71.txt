@@ -1,0 +1,6 @@
+PASS provider-timeout elapsed_ms=2564 returned_at=2026-11-23T16:29:17.2656681+00:00 dispatch=NotSent "timeout"
+{"before": "\u901a\u5e38", "after": "\u901a\u5e38", "collapsed": true, "events": [["2026-11-23T16:29:13.5790312+00:00", "ready"], ["2026-11-23T16:29:14.9457281+00:00", "open-start"], ["2026-11-23T16:29:18.9700857+00:00", "open-end"], ["2026-11-23T16:29:19.1112460+00:00", "closed"]]}
+open exit=0
+PASS provider-commit-timeout elapsed_ms=2562 returned_at=2026-11-23T16:29:26.3663082+00:00 dispatch=MaybeSent "timeout"
+{"before": "\u901a\u5e38", "after": "\u81f3\u6025", "collapsed": true, "events": [["2026-11-23T16:29:23.5408323+00:00", "ready"], ["2026-11-23T16:29:24.0140309+00:00", "open-start"], ["2026-11-23T16:29:24.0140309+00:00", "open-end"], ["2026-11-23T16:29:24.1546272+00:00", "selection-start"], ["2026-11-23T16:29:28.1531732+00:00", "selection-end"], ["2026-11-23T16:29:28.3718997+00:00", "closed"]]}
+selection exit=0

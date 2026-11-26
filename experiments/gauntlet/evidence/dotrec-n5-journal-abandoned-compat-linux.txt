@@ -1,0 +1,11 @@
+old_reader_legacy_journal
+{"medianOperationBytes":521,"operations":1,"totalBytes":521}
+old_reader_marker
+Unknown case for union type DotRec.Journal+Physical: ObservationAbandoned
+exit=2
+new_reader_marker
+{"medianOperationBytes":571,"operations":1,"totalBytes":571}
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=UnrecordedRead ("delayed", Modal)

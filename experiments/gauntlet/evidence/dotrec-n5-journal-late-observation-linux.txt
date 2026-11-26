@@ -1,0 +1,14 @@
+dotrec.dll=5341cafccfd1926ebb2eb3bae1989d56e06ef3bc150a9026a6c11eba48a5e79e
+dotrec-dsl.dll=a8c2667f403d6184d9fc9a77c5012de34590e71dc2433795f776e1b0e0e01406
+trial=1
+live=NotDispatched backend_pending_at_return=true snapshot_entries=15 late_entries=1
+before_release replay=UnrecordedRead ("delayed", Modal)
+after_release replay=ClockMismatch None
+trial=2
+live=NotDispatched backend_pending_at_return=true snapshot_entries=15 late_entries=1
+before_release replay=UnrecordedRead ("delayed", Modal)
+after_release replay=ClockMismatch None
+trial=3
+live=NotDispatched backend_pending_at_return=true snapshot_entries=15 late_entries=1
+before_release replay=UnrecordedRead ("delayed", Modal)
+after_release replay=ClockMismatch None

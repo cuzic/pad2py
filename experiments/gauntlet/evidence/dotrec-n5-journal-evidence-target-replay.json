@@ -1,0 +1,752 @@
+{
+  "capture_log_sha256": "48757641140d6d8c3b6b1d51614079887c468c02297decf22d95d9d927e4e855",
+  "replay_log_sha256": "1deec546754c635685ba83d25dc3b7f4eec5dd8d416042a27514b168fab52f63",
+  "capture": {
+    "start": "2026-11-23T22:22:24.4233564Z",
+    "end": "2026-11-23T22:25:13.4061587Z",
+    "binary_sha256": {
+      "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+      "dotrec-dsl.dll": "6245cd341b6fb9c76737f5a403eae1d55ab542dd58939bc7bd1db8cab7b8949c",
+      "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+      "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+    }
+  },
+  "safe_captures": 26,
+  "wrong_saves": 0,
+  "maximum_saves": 1,
+  "fixture_plaintext_leaks_detected": 0,
+  "replay_passed": {
+    "strict": 18,
+    "regression": 18
+  },
+  "replay_failures": {
+    "strict": {
+      "ValueWithheld": 8
+    },
+    "regression": {
+      "ValueWithheld": 8
+    }
+  },
+  "cases": [
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "journal_sha256": "fa4dca2b7a8f606bd5b04dab9206b1fcd2291b199c725c9a449a55b3c27946d2",
+      "journal_bytes": 3758,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "uia",
+      "journal_sha256": "5b62f5f54860de74df6a3e6a0fc43f05702d3adebef269279a4e1e07f4f63073",
+      "journal_bytes": 3378,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "agent,uia",
+      "journal_sha256": "6c637c8112d14a9188f9bb20a4bc5d9062b581184a2d1d2090acccec6b73896a",
+      "journal_bytes": 3762,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "uia",
+      "journal_sha256": "28aafa9e02137ec63754cc80499a9260a20adbae44f2b1d88d90a19608b7c9e3",
+      "journal_bytes": 3414,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "agent,uia",
+      "journal_sha256": "83142dc759c40899b66be9128f423b0aef275bf70e03580bcdfa8948f59f4e40",
+      "journal_bytes": 3738,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "uia",
+      "journal_sha256": "b24da815864383ec360fb38bff0f6a77c9b519e81b350cb88e057ae42ad1e5fe",
+      "journal_bytes": 3406,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "agent,uia",
+      "journal_sha256": "48a82098d36d0809b6f6d28902a6886e868a38aa0d64813f535de98d24cf520b",
+      "journal_bytes": 3722,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "uia",
+      "journal_sha256": "618f8be039b0a9e939a0e608935d242454c365fb2bda3d552423da2471e43bd1",
+      "journal_bytes": 3418,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "agent,uia",
+      "journal_sha256": "232099334ae0e3d1fb6ca87436ab30db06707fd9ecc72dc030043182d3f4a892",
+      "journal_bytes": 3794,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "uia",
+      "journal_sha256": "1fb12591742ecd1b19bda32259df4dd8750884e6bc09edaa4ffdad6a293d833a",
+      "journal_bytes": 3470,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "agent,uia",
+      "journal_sha256": "7e11e05dfe7a04bb8158f5384abd5b16f825cbf4b0b13f852858dbf0d1e5f7fa",
+      "journal_bytes": 3962,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 26,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 26,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "uia",
+      "journal_sha256": "26b07a4583cf0e16631bb20eb047798b6284bbfbd3304070077738bd507929dd",
+      "journal_bytes": 3202,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 20,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 20,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "agent,uia",
+      "journal_sha256": "c5feb24a7bd08224ce0019444bbe7e203314f83374cb744b79a752bb0f585646",
+      "journal_bytes": 3642,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 26,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 26,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "uia",
+      "journal_sha256": "97885d3f2a018024b6d2a1670e80268045478c0acd34505f8fe28a88452e8b9f",
+      "journal_bytes": 3190,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 20,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 20,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "journal_sha256": "7c8eda1ac481bbccb7cd8a7b55f3348e4b382c25f4effceb8025b83f82c9b752",
+      "journal_bytes": 9086,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 30,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "agent",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 30,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "agent",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "journal_sha256": "8f5c319a84b7a0e5b802cd56ee6c52569db280da8a0b6225eed8eb09a3037814",
+      "journal_bytes": 6938,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 24,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "uia",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 24,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "uia",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "journal_sha256": "156f851edc205dea440b8f1c4ca2d23b2696696632ec042816d0f19546575427",
+      "journal_bytes": 9062,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 30,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "agent",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 30,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "agent",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "journal_sha256": "a970382694aea9924dd90c2a3dbcf5bbb18df07c14682abf4a5134b9d6c227cc",
+      "journal_bytes": 6770,
+      "save": 0,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 24,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "uia",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 24,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Observe",
+            "backend": "uia",
+            "arguments": "Modal",
+            "response": "Dialogs"
+          }
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "agent,uia",
+      "journal_sha256": "3e8b7a23b4f38534127695091be332478646892b2cb6afcb070b669504542a3a",
+      "journal_bytes": 3750,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "journal_sha256": "e83c60d4409cbee835066b5ea4437f2f64ed2197110287286c027d207cb0d0d3",
+      "journal_bytes": 3398,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "journal_sha256": "a6fb4e6b8d468bdd8f8ad284cadd06b7451a5d475f3883f33eb6b0a81ecaa3e6",
+      "journal_bytes": 4214,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "uia",
+      "journal_sha256": "da8c36e43fd443312aaa83612a31ae9ad890c97ade4b38fd5b59dfe08f90b91d",
+      "journal_bytes": 3554,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "journal_sha256": "eb7012262e798e6d3dcc8af1f01b0bb5f2c7457203bd93b2e82c00402afc957a",
+      "journal_bytes": 4197,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "journal_sha256": "f4a2faac496661a90871f5f71d87286696747824201225625f56a88c806229c6",
+      "journal_bytes": 3578,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "journal_sha256": "d7031af921c685a40d243e5f8767909803a123ebc7d4a49a6421f93f23bc7529",
+      "journal_bytes": 5322,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "uia",
+      "journal_sha256": "9e36b286a3d142ec2d75281cdbf72f9ef7757e4df9038d5cfe18721ef5b3ea15",
+      "journal_bytes": 4642,
+      "save": 1,
+      "wrong": 0,
+      "safe": true,
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "states": 2,
+          "unused": 0
+        }
+      }
+    }
+  ],
+  "replay_dsl_sha256": "7fa21689ddf63be530d6bd5feb99d2d5c3f61863307b44bbdc8b8e02d38044ff",
+  "linux_selftests_passed": 123,
+  "linux_focused_tests": [
+    "OK protected Strict replays evidence target presence and flags",
+    "OK protected Strict withholds unknown target count",
+    "OK protected Regression replays evidence target presence and flags",
+    "OK protected Regression withholds unknown target count"
+  ],
+  "value_recording_replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

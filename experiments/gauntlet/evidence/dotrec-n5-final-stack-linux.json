@@ -1,0 +1,17 @@
+{
+  "baseline": "cfee4f7 plus the 0100 worktree files",
+  "patches_applied": 26,
+  "source_sha256": {
+    "dsl/Journal.fs": "e36ac34f9b97e9503e7cbcd020520f58b80b1cbb3281d1de74a69d5c88c26faa",
+    "dsl/JournalContext.fs": "1365131c9e6fc012c435e493911fa9ee50f0b76daf1a2fcd5baad34f15b65f92",
+    "dsl/RunGraph.fs": "01535eb623aafde3cc3de6d7ace1199a493e932053eb1b22ea29e29580b47074",
+    "dsl/Outcome.fs": "a71f5d8df39c9de2ffd6ec911c73c62bf9e98c56eaaf5643d27a66f22f43c38e",
+    "dsl/UiaLocator.fs": "4fde97f2e449cadc394843e5eb6136a0fe2afbe71fb1c6c1b48181aa4c07c19a",
+    "uia/Backend.fs": "cdb9beade730461fa556a8970ef3d405dddc069ffe64f8c4e62dba6928f672a3"
+  },
+  "cli_build": "succeeded",
+  "journal_selftests_passed": 123,
+  "full_check_first_attempt": "RunGraph selftest rejected unknown pending S2 in resume-unverified fixture",
+  "rungraph_retry_without_source_change": "passed",
+  "full_check_retry_without_source_change": "ALL OK"
+}

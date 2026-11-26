@@ -1,0 +1,88 @@
+{
+  "candidate_dsl_sha256": "bf937c8b8f46d8fdf8c5e3cd23509d52497339d773fb3c2e356e1833a5a3d9c6",
+  "linux_selftests_passed": 111,
+  "linux_sent_input_tests": [
+    "OK protected Strict replays sent input with hashed target",
+    "OK protected Strict still withholds unsent input target",
+    "OK protected Regression replays sent input with hashed target",
+    "OK protected Regression still withholds unsent input target"
+  ],
+  "windows_protected_replay": [
+    {
+      "backend": "agent-uia",
+      "mode": "strict",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 9
+        },
+        "call": "Dispatch SetValue"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 16
+        },
+        "call": "Observe Eval Prop"
+      }
+    },
+    {
+      "backend": "agent-uia",
+      "mode": "regression",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 9
+        },
+        "call": "Dispatch SetValue"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 16
+        },
+        "call": "Observe Eval Prop"
+      }
+    },
+    {
+      "backend": "uia",
+      "mode": "strict",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 5
+        },
+        "call": "Dispatch SetValue"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 11
+        },
+        "call": "Observe Eval Prop"
+      }
+    },
+    {
+      "backend": "uia",
+      "mode": "regression",
+      "before": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 5
+        },
+        "call": "Dispatch SetValue"
+      },
+      "after": {
+        "divergence": {
+          "kind": "ValueWithheld",
+          "seq": 11
+        },
+        "call": "Observe Eval Prop"
+      }
+    }
+  ],
+  "value_recording_replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

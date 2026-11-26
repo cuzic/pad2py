@@ -1,0 +1,110 @@
+{
+  "name": "events",
+  "version": 1,
+  "vars": {},
+  "states": [
+    {
+      "id": "S20",
+      "label": "value_change txtName conf=sameElement",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "txtName"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Edit[@AutomationId='txtName']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Lit",
+          "value": "Yamada"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "txtName"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Edit[@AutomationId='txtName']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Lit",
+            "value": "Yamada"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S21",
+      "provenance": "rec-20261122-082905-3d5d:e1"
+    },
+    {
+      "id": "S21",
+      "label": "click 保存",
+      "pre": [],
+      "instr": {
+        "kind": "Invoke",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "btnSave"
+            },
+            {
+              "kind": "XName",
+              "name": "保存"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+            }
+          ]
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "",
+      "provenance": "rec-20261122-082905-3d5d:e3"
+    }
+  ],
+  "recoveries": []
+}

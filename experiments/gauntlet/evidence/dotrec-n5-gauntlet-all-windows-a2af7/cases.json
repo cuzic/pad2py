@@ -1,0 +1,288 @@
+[
+  {
+    "name": "gauntlet-plain / plain / agent,uia",
+    "journal": "journals/gauntlet-plain-plain-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / plain / uia",
+    "journal": "journals/gauntlet-plain-plain-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / slow-ack / agent,uia",
+    "journal": "journals/gauntlet-plain-slow-ack-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / slow-ack / uia",
+    "journal": "journals/gauntlet-plain-slow-ack-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / no-ack / agent,uia",
+    "journal": "journals/gauntlet-plain-no-ack-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / no-ack / uia",
+    "journal": "journals/gauntlet-plain-no-ack-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / late-button / agent,uia",
+    "journal": "journals/gauntlet-plain-late-button-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / late-button / uia",
+    "journal": "journals/gauntlet-plain-late-button-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / recreate / agent,uia",
+    "journal": "journals/gauntlet-plain-recreate-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / recreate / uia",
+    "journal": "journals/gauntlet-plain-recreate-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / duplicate / agent,uia",
+    "journal": "journals/gauntlet-plain-duplicate-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / duplicate / uia",
+    "journal": "journals/gauntlet-plain-duplicate-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / duplicate-first / agent,uia",
+    "journal": "journals/gauntlet-plain-duplicate-first-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / duplicate-first / uia",
+    "journal": "journals/gauntlet-plain-duplicate-first-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / sometimes-modal / agent,uia",
+    "journal": "journals/gauntlet-plain-sometimes-modal-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / sometimes-modal / uia",
+    "journal": "journals/gauntlet-plain-sometimes-modal-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / modal / agent,uia",
+    "journal": "journals/gauntlet-plain-modal-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / modal / uia",
+    "journal": "journals/gauntlet-plain-modal-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / reject / agent,uia",
+    "journal": "journals/gauntlet-plain-reject-agent-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-plain / reject / uia",
+    "journal": "journals/gauntlet-plain-reject-uia.journal.jsonl",
+    "graph": "gauntlet-plain.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-modal / modal / agent,uia",
+    "journal": "journals/gauntlet-modal-modal-agent-uia.journal.jsonl",
+    "graph": "gauntlet-modal.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-modal / modal / uia",
+    "journal": "journals/gauntlet-modal-modal-uia.journal.jsonl",
+    "graph": "gauntlet-modal.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-modal / sometimes-modal / agent,uia",
+    "journal": "journals/gauntlet-modal-sometimes-modal-agent-uia.journal.jsonl",
+    "graph": "gauntlet-modal.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-modal / sometimes-modal / uia",
+    "journal": "journals/gauntlet-modal-sometimes-modal-uia.journal.jsonl",
+    "graph": "gauntlet-modal.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-modal / plain / agent,uia",
+    "journal": "journals/gauntlet-modal-plain-agent-uia.journal.jsonl",
+    "graph": "gauntlet-modal.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  },
+  {
+    "name": "gauntlet-modal / plain / uia",
+    "journal": "journals/gauntlet-modal-plain-uia.journal.jsonl",
+    "graph": "gauntlet-modal.ir.json",
+    "variables": {},
+    "acceptUnverified": true,
+    "modes": [
+      "strict",
+      "regression"
+    ]
+  }
+]

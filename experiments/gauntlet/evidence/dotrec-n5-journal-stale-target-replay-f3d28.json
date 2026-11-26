@@ -1,0 +1,181 @@
+{
+  "binary_sha256": {
+    "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+    "dotrec-dsl.dll": "4d860e0e0a3b136eb0554e10df3f12690347e5a88f9a7021f980a49e0dd206b5",
+    "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+    "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+  },
+  "linux_selftests_passed": 132,
+  "linux_focused_checks": [
+    "OK agent receives the rejected UIA window identity",
+    "OK protected stale route keeps only the structural handle",
+    "OK protected stale route masks the runtime identifier and mismatch detail",
+    "OK protected Strict replays stale fallback without losing the target guard",
+    "OK protected Regression replays stale fallback without losing the target guard"
+  ],
+  "windows_captures": [
+    {
+      "repetition": 1,
+      "journal_sha256": "bfaedf5facce77d9157ecd5b217a3cf97cc16f11e21949683d6d57f8c7ec7a36",
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "replay": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 2,
+      "journal_sha256": "dd00d3ad79f2259910df7bb2c2aaa29ebe5a4e38ba1b4f542c5a789631d67324",
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "replay": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 3,
+      "journal_sha256": "5d77327837f2c01fdb4e6bdb8c0f0b4aff29d3579f0b76b359a8c60d577cf205",
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "replay": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 4,
+      "journal_sha256": "06ebe50f74457db07b7a6a89048dbddba4e848c8d2a122f87f759d2947a79ef0",
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "replay": {
+        "strict": 0,
+        "regression": 0
+      }
+    }
+  ],
+  "windows_stale_branch_captures": 0,
+  "windows_legacy_replay": [
+    {
+      "repetition": 1,
+      "mode": "strict",
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 26
+      }
+    },
+    {
+      "repetition": 1,
+      "mode": "regression",
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 26
+      }
+    },
+    {
+      "repetition": 2,
+      "mode": "strict",
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 26
+      }
+    },
+    {
+      "repetition": 2,
+      "mode": "regression",
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 26
+      }
+    }
+  ]
+}

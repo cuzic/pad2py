@@ -1,0 +1,14 @@
+dotrec.dll=e888207d75dac9f995906b19ea0417239675af53b76531d942ca1c3a4be8c464
+dotrec-dsl.dll=59f0c9d7ae1dfd841b72205f57ccc541995de4d48bc667c600c6a5d429c6bd27
+trial=1
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+trial=2
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+trial=3
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true

@@ -1,0 +1,108 @@
+[{
+  "outcome": "Confirmed",
+  "action": "value_change txtName conf=sameElement",
+  "target": "{\"hwnd\":7340860,\"runtimeId\":\"42.7340860\"}",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": "Sent",
+      "at": "2026-11-23T12:57:00.1336014+00:00"
+    }
+  ],
+  "conditions": [
+    {
+      "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=Yamada",
+      "value": "True",
+      "last": "Yamada",
+      "at": "2026-11-23T12:57:00.8423034+00:00"
+    }
+  ],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 1028
+},{
+  "outcome": "NotDispatched",
+  "reason": "ambiguous: 2 candidates",
+  "action": "click 保存",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:00.8963658+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:01.2125858+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:01.5275626+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:01.8421243+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:02.1702922+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:02.5024608+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching element"
+      },
+      "at": "2026-11-23T12:57:02.8185344+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "ambiguous: 2 candidates"
+      },
+      "at": "2026-11-23T12:57:03.1159011+00:00"
+    }
+  ],
+  "conditions": [],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 2558,
+  "evidence": {
+    "modals": [],
+    "target": {
+      "locator": "btnSave",
+      "matches": 2,
+      "enabled": "Unknown(uia: Ambiguous (2 candidates))",
+      "visible": "Unknown(uia: Ambiguous (2 candidates))"
+    },
+    "at": "2026-11-23T12:57:03.471156+00:00"
+  }
+}
+]

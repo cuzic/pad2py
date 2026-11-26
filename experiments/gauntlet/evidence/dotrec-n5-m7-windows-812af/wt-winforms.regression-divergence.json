@@ -1,0 +1,35 @@
+{
+  "divergence": {
+    "kind": "UnrecordedRead",
+    "item1": "agent",
+    "item2": {
+      "kind": "Resolve",
+      "item1": {
+        "kind": "Invoke",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "btnSave"
+            },
+            {
+              "kind": "XName",
+              "name": "保存"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Pane/Button[@AutomationId='btnSave']"
+            }
+          ]
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "item2": "Pattern"
+    }
+  }
+}

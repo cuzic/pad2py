@@ -1,0 +1,1380 @@
+{
+  "log_sha256": "7198099d75a2137fce0a38d52a35ab867db9f8540d00db9e125b3cd12265b6bb",
+  "run": {
+    "start": "2026-11-23T21:46:09.1147936Z",
+    "end": "2026-11-23T21:56:44.3667383Z",
+    "binary_sha256": {
+      "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+      "dotrec-dsl.dll": "608dc47e4de36ea78af4a61dd17c5309d97db79f4515a2fc4d5168c8b04586b3",
+      "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+      "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+    }
+  },
+  "regression_binary_sha256": {
+    "dotrec.dll": "2b2c1fb6b6a31b52dd9024c8a7eebef9f2f2330c7a6d5be11de1c60a7973688f",
+    "dotrec-dsl.dll": "3d115639a2874b6b34d11b5f441adc94a96068c006f8633501435865ca48c129"
+  },
+  "cases": [
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "bcf5c97b63642efffa4e5a1819cc5caec54f51336b661802891e8ff6ffee9f06",
+        "bytes": 4205
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "253d969a8536d8517e0eb76332d63f99a831e8d85b9c05a14379755be1e996c0",
+        "bytes": 3805
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "fa531e03e345c4a9a95ab3a04729d05b42b148a7b3b15a989696ccbdf68348ac",
+        "bytes": 4209
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "daec38bb0f1de5afa488d9c70a41b4e17adb1d78273d264d69faf160966c611d",
+        "bytes": 3817
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "75cf55f4959ffa158ae3459fdde984e2ecfe9934b3ccc655f5cbc7b0a3902106",
+        "bytes": 4213
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "8cc083c4af93ebd1344fd76eb93fb3457d4ad11332345363c5b3f358fc7f88b7",
+        "bytes": 3813
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "217b9f7166f5f3ffed1340650dd7b18c628571175aa5f93ddd91f89c336d49b9",
+        "bytes": 4197
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "b1471be8d5ebed0ca968d8fe7af5c5373dc25b165e17a919e0c4ca11017f0b1a",
+        "bytes": 3833
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "a1438a0e7a4975d7806683a142b0de686501c7358ca66b0782b7f228e82b995d",
+        "bytes": 4232
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "12491db7af63b7206c46182e4e86737edb521b5bf6d88cf7997e8dc04fe82ec9",
+        "bytes": 3929
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "1b9d0f3cb12ed8a458638cf5e4394d9efdd885ce06b63de74ec277c751e9629c",
+        "bytes": 4269
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "88c5e0fbc87c706ad279c195c9f5f993714db94c6081d449ff0d5abb7c0db4b8",
+        "bytes": 3621
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "93edcaa208798daed773fa2610988accdda917c10155225418e91b5cd3c50860",
+        "bytes": 4085
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "7ebeed5f1e7b0a02c927f68ec3df469837c5a22cad68bd0ce49e6155d4a5c470",
+        "bytes": 3629
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "3af5839fbe0e7c99bcac4ea34280151b5bd194a950536d104641574e346e8670",
+        "bytes": 9137
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "548c423f83ec8feebd079e8a103f7e5ed120333a8de07e1d694410d9b9267873",
+        "bytes": 7681
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "9163198f1fc24e2a4c685fc4404eb56dba6c1a7c9961b776003cfb3af059c365",
+        "bytes": 9229
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "38bbf028d9b7537211a0e60ff43e9379fa40ae3eb5fbe808f4b5559459d5d3c2",
+        "bytes": 7329
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "f5d14a1e441d28272deb88d72fa08d57c73d305ca7eb1321ce29d0cc31d2da6d",
+        "bytes": 4197
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "244531d6f02a47f85c60ba77deec4380f43480003546299db331ef23694de374",
+        "bytes": 3813
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "200f67149818831b4cc5bfe9b5c309bb59cd7b372b65e64c6e1ab9bf0ef571cf",
+        "bytes": 4833
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "4456dec64afe31eb4c26bed5cc49b182f2a716759181e4b060312d07ae484fd1",
+        "bytes": 4149
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "ab7767d7c5971ed0e7a0944d85555e1d164da78444fdc9b5db67dafee785ca09",
+        "bytes": 4841
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "81b0e2985fa05d37500bc0710fe12cd3718241d5f313fde58cba32b2d2f85ad6",
+        "bytes": 4161
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "55a6afdb75858fdecd77c6e34c6cdcf1843c2b4fd2fbfbfa24d3763fa4dcdfa6",
+        "bytes": 5609
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "uia",
+      "repetition": 1,
+      "journal": {
+        "sha256": "a10d4456f66134220a03f7df1375f3ee3e5bed978716976dd39b02a90ce688e5",
+        "bytes": 5161
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "f4631dacb39d2ab24668ffdd69972592b6303237f6280fdbefae9d117c443866",
+        "bytes": 4213
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "50f7a365910e2bb1152540823b35ccffdf8b6e91bbc83bcbabebaacf197b91ca",
+        "bytes": 3809
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "ef471e425781bca2eb710b967e6c6a9b6169623c9feb8c38d9f464d642431fe3",
+        "bytes": 4225
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "15c65fd73e4619a4649175c7929c668b0494cae733ba0e940a86536b5a54cba9",
+        "bytes": 3805
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "bf95589bee54d7f0591f4fab66c60395ac3f03d824a9923463a0f4495a79536e",
+        "bytes": 4241
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "caddeb7984bdd37c8aea1033c5a409c102bd2165e15c4e01025f698dc5c40dc3",
+        "bytes": 3825
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "6bab49311b85ba2f9395e66ab51052bbb3689d2abab24016706f7fcbc4694c31",
+        "bytes": 4217
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "4122d6c76cedcc28f36f5e6ebf6dc322c6ef845e807275faf5e12f83caed06c0",
+        "bytes": 4105
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "56c26cf303104215d99090533a19bac02f24de5f745c8a1959c1cc81ecffebc5",
+        "bytes": 4213
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "73fc8e093f829aa6666629f731ffb6ab08eb65c2b82bc2d1b2220892db74e327",
+        "bytes": 3821
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "4f7c4f109228043f123c3267348f0555cd2464a96540d22d06f8abc3092c0d17",
+        "bytes": 4221
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "5355f1bbf3fd01c7fc7b1b9da740c6242816cab2ece163ce8de8e9295cb67dc4",
+        "bytes": 3728
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "6f6188df252ae6d3e62759d78046b1945ee658a1c601abb49e920456233ba7cd",
+        "bytes": 4269
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "b8f1c8a12b2e557bb7c0a0f983d77234cb8bc504fd687616fceb184341b90f0d",
+        "bytes": 3629
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "6ec5829e02344e0f2bd63424a0786392cfb3b13747f1454bff4721a1ca7cf3c4",
+        "bytes": 9305
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "f468a6be0115dea8ce9770ef28acfd3d110c4b3009fc5aefeca4f78469532af2",
+        "bytes": 7417
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "402c296f5e71277a0d0c44e117dd86c472c4aa33f3d43ad794c39b7b30e38567",
+        "bytes": 9337
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "15edfd69e59a9530f3a99ddfa2988879df5b1709dcf0a47d698a399707e3fa03",
+        "bytes": 7569
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "15992ba5f8aec8cf00b91977cc3ab858f9282c1face740e356a2762774e0b9d9",
+        "bytes": 4201
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "e15a3608e68da80bd5f2ccfa95b9c5f55872079f041b1246978ae172126c09b7",
+        "bytes": 3805
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "82967c80a5cba72322b2015f082d49e99a37250f89fc42a211862dc18c67b417",
+        "bytes": 4829
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "4e280a980f039b9dd1854c9686a537dd4151ecefa33b5dcf2f11bc1d8e83e37c",
+        "bytes": 4165
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "10d7b17ff29ca5bd2d949f09fa25ed1dacfbcf8d075c1f3e40a307db30f38849",
+        "bytes": 4817
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "1629e6098f234884799fca19914b3fbc22941c2ad3f7820348fa70a11848acc1",
+        "bytes": 4153
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "f6df23c48cc5fa81b3f130eca92c5f4cd819281e92fe1509fc910cdecd92169f",
+        "bytes": 5805
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "uia",
+      "repetition": 2,
+      "journal": {
+        "sha256": "d2b393f7890526d02e31fd890f93dda028df79dc448338bb506a1c86801cd558",
+        "bytes": 5072
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        },
+        "regression": {
+          "exit": 0,
+          "divergence": null,
+          "states": 2,
+          "unused_dispatches": 0,
+          "passed": true
+        }
+      }
+    }
+  ],
+  "journal_stats": {
+    "medianOperationBytes": 2002.5,
+    "operations": 104,
+    "totalBytes": 252793
+  },
+  "replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

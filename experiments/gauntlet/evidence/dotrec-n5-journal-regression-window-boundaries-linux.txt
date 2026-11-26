@@ -1,0 +1,13 @@
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression in_window=complete
+regression abandonment mismatch: site=evidence.modal ordinal=0 epoch=1 offsetMs=0 recordedOffsetMs=1 timeoutMs=1000 recordedTimeoutMs=1000
+regression read miss: backend=delayed purpose=Evidence epoch=1 offsetMs=0 recordedOffsetsMs=[||]
+regression before_window=UnrecordedRead
+regression abandonment mismatch: site=evidence.modal ordinal=0 epoch=1 offsetMs=1001 recordedOffsetMs=0 timeoutMs=1000 recordedTimeoutMs=1000
+regression read miss: backend=delayed purpose=Evidence epoch=1 offsetMs=1001 recordedOffsetsMs=[||]
+regression shifted_offset=UnrecordedRead

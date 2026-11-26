@@ -1,0 +1,4 @@
+before dotrec-dsl.dll=aaf1a002f5ad88ff28d4ea1650d735859c996c4d1539700708843e939a54a93e
+before outcome=NotDispatched attempts=1 sent=0 unused_dispatches=1
+after dotrec-dsl.dll=3d115639a2874b6b34d11b5f441adc94a96068c006f8633501435865ca48c129
+after outcome=OutcomeUnknown attempts=2 sent=1 unused_dispatches=0

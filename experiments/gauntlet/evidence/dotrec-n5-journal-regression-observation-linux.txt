@@ -1,0 +1,21 @@
+trial=1
+late_completion_timeline_shift_ms=0
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=2
+late_completion_timeline_shift_ms=0
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=3
+late_completion_timeline_shift_ms=0
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead

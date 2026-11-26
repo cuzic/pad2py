@@ -1,0 +1,44 @@
+{
+  "candidate_dsl_sha256": "6245cd341b6fb9c76737f5a403eae1d55ab542dd58939bc7bd1db8cab7b8949c",
+  "linux_selftests_passed": 119,
+  "linux_focused_tests": [
+    "OK protected Strict replays known dialog fallback",
+    "OK protected Strict withholds private dialog fallback reason",
+    "OK protected Regression replays known dialog fallback",
+    "OK protected Regression withholds private dialog fallback reason"
+  ],
+  "windows_protected_replay": [
+    {
+      "backend": "agent-uia",
+      "mode": "strict",
+      "exit": 0,
+      "states": 2,
+      "unused": 0
+    },
+    {
+      "backend": "agent-uia",
+      "mode": "regression",
+      "exit": 0,
+      "states": 2,
+      "unused": 0
+    },
+    {
+      "backend": "uia",
+      "mode": "strict",
+      "exit": 0,
+      "states": 2,
+      "unused": 0
+    },
+    {
+      "backend": "uia",
+      "mode": "regression",
+      "exit": 0,
+      "states": 2,
+      "unused": 0
+    }
+  ],
+  "value_recording_replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

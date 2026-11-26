@@ -1,0 +1,5 @@
+synthetic journal, original task 0077 filter selectively removed from the same journal-capable candidate
+before dotrec-dsl.dll=6c58c218bd16bb6f00c9d015799a6469dee891d2d12f7b7b1ee8f1ee8ad33399
+before main=Sent recovery_sends=1 unused_dispatches=0 suggested=false
+after dotrec-dsl.dll=3d115639a2874b6b34d11b5f441adc94a96068c006f8633501435865ca48c129
+after main=Sent recovery_sends=0 unused_dispatches=1 suggested=true

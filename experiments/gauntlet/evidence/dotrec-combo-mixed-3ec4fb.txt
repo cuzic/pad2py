@@ -1,0 +1,11 @@
+uncapped dotrec-dsl.dll=bea3ff76590899a3b291fb4bd819c02648f23fd77034f3bfd9fc1c7da11ded11
+uncapped dotrec-uia.dll=ef2ffb6c278daa5b81b453f15802e5892ccaeb7fcc7da271ed2a1210afe316a4
+uncapped ComboCutoffProbe.dll=a32516b922415b7f62ffdc8f5aa12f3fa7b467ce41d853ecfc659cba444524c7
+PASS graph-uncapped elapsed_ms=2980 dispatch=Sent agent_requests=1
+PASS uncapped selected=至急 collapsed=True events=['ready', 'open-start', 'open-end', 'selection-changed', 'closed']
+capped dotrec-dsl.dll=5704c76ac96d5fd4793a405a6152c1132b9ccc27257365baace58e9a949625f5
+capped dotrec-uia.dll=17e2ded0e58be5be70d0bf58dc7cd1c9af39622ce1ee7d56b6a0da0eed482339
+capped ComboCutoffProbe.dll=a32516b922415b7f62ffdc8f5aa12f3fa7b467ce41d853ecfc659cba444524c7
+PASS graph-capped elapsed_ms=2803 dispatch=NotSent "timeout" agent_requests=1
+PASS capped selected=通常 collapsed=True events=['ready', 'open-start', 'open-end', 'closed']
+probe_exit=0

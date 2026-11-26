@@ -1,0 +1,120 @@
+{
+  "binary_sha256": {
+    "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+    "dotrec-dsl.dll": "608dc47e4de36ea78af4a61dd17c5309d97db79f4515a2fc4d5168c8b04586b3",
+    "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+    "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+  },
+  "windows_captures": [
+    {
+      "backend": "agent,uia",
+      "journal_bytes": 4183,
+      "save": 1,
+      "wrong": 0
+    },
+    {
+      "backend": "uia",
+      "journal_bytes": 3567,
+      "save": 1,
+      "wrong": 0
+    }
+  ],
+  "privacy": {
+    "agent-uia": {
+      "protected": {
+        "journal_sha256": "f9f9098e72a9a0554d2db220d6aa8a8de5ac96306cc74eca51f13699f92c298d",
+        "protected": true,
+        "field_counts": {
+          "input": 2,
+          "readback": 1,
+          "dialog_title": 2,
+          "dialog_text": 2
+        },
+        "fixture_values_in_plaintext": 0
+      },
+      "control_with_values": {
+        "journal_sha256": "55d2626aaed05f5dc3a6e3d69ed711134c2f5c5ebd50958f7072504951ed84d7",
+        "protected": false,
+        "field_counts": {
+          "input": 2,
+          "readback": 1,
+          "dialog_title": 2,
+          "dialog_text": 2
+        },
+        "fixture_values_in_plaintext": 3
+      }
+    },
+    "uia": {
+      "protected": {
+        "journal_sha256": "cdfae4f22f96f5f718a69155990f5c1d50bc032df0341d65c2c5c0b9da3cf981",
+        "protected": true,
+        "field_counts": {
+          "input": 1,
+          "readback": 1,
+          "dialog_title": 1,
+          "dialog_text": 1
+        },
+        "fixture_values_in_plaintext": 0
+      },
+      "control_with_values": {
+        "journal_sha256": "367b6874ef8ad1c121865d0df6e3fb9605b0ec191a066af3e669261b11ad5155",
+        "protected": false,
+        "field_counts": {
+          "input": 1,
+          "readback": 1,
+          "dialog_title": 1,
+          "dialog_text": 1
+        },
+        "fixture_values_in_plaintext": 3
+      }
+    }
+  },
+  "windows_replay": [
+    {
+      "backend": "agent-uia",
+      "mode": "strict",
+      "exit": 1,
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 3
+      },
+      "operation": "Mask Resolve"
+    },
+    {
+      "backend": "agent-uia",
+      "mode": "regression",
+      "exit": 1,
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 3
+      },
+      "operation": "Mask Resolve"
+    },
+    {
+      "backend": "uia",
+      "mode": "strict",
+      "exit": 1,
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 2
+      },
+      "operation": "Mask Resolve"
+    },
+    {
+      "backend": "uia",
+      "mode": "regression",
+      "exit": 1,
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 2
+      },
+      "operation": "Mask Resolve"
+    }
+  ],
+  "linux_selftest": [
+    "OK protected journal replays without needing hidden response text",
+    "OK protected replay locates withheld response",
+    "OK journal erases secrets before HMAC",
+    "OK journal value mode still removes secrets"
+  ]
+}

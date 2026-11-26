@@ -1,0 +1,85 @@
+{
+  "fault_injection": "First non-preview UIA Invoke waits timeoutMs + 150 ms after the real target resolves",
+  "binary_sha256": {
+    "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+    "dotrec-dsl.dll": "9df551452469ab4906ab69fbc2526895a2ce7c529967186616d9c98e50853b01",
+    "dotrec-uia.dll": "00dc79e0c12c0def2abaedbb7c547b897c37e35ab84ffb7fac0791ff947dad32",
+    "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+    "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+  },
+  "capture_log_sha256": "620a9ac7ef5653add2680856aa50ba9f24e27572a7f525da2de62f24fb16609b",
+  "replay_log_sha256": "41cb9881e57aa4f6c39e5c56d86c989e0b59693e9371f228b0da7db05b29c58f",
+  "linux": {
+    "patches_applied": 33,
+    "full_check": "ALL OK"
+  },
+  "replay_passed": {
+    "strict": 3,
+    "regression": 3
+  },
+  "cases": [
+    {
+      "repetition": 1,
+      "journal_sha256": "a76974bafa0273ac22b6ad086e00d59e57023c3387bcfb324b832b6567f2d9b9",
+      "save": 1,
+      "wrong": 0,
+      "timeout_call": {
+        "sequence": 20,
+        "call_elapsed_ms": 1997,
+        "numeric_handle_stored": true
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 2,
+      "journal_sha256": "2b141bf47ac1b4a667cc88de7cf575edb09170f812884ca97bde6c54a8e37440",
+      "save": 1,
+      "wrong": 0,
+      "timeout_call": {
+        "sequence": 20,
+        "call_elapsed_ms": 2006,
+        "numeric_handle_stored": true
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 3,
+      "journal_sha256": "00ca2e2df98d97999ab497bc658bbd792878ad7d16d52c3947b42404cb6c1784",
+      "save": 1,
+      "wrong": 0,
+      "timeout_call": {
+        "sequence": 20,
+        "call_elapsed_ms": 2010,
+        "numeric_handle_stored": true
+      },
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    }
+  ]
+}

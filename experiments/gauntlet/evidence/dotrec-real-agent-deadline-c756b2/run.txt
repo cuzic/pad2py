@@ -1,0 +1,10 @@
+dotrec.dll=6a5c09480231c3753ce256397ca8bf875e6656da01f702212e133958a353e7f6
+agent-gauntlet.json=f863579cd90f4f24943f304013502aa950921b3e55f55f24e7d422e2076ed560
+Gauntlet.dll=9247d74ce29d97e7be1891022b5291d50bd12ab10772f515f93438146f14edf2
+DotRec.Agent.dll=b94f9e2c07fc9afe4dea5e32e5caa304c616bdec026dc27e19bb468e6808352a
+Confirmed value_change txtName conf=sameElement dispatch=sent path=InProcModel conds=1/1
+NotDispatched click ?? dispatch=not_sent path=InProcEdit conds=0/0
+  dispatch: not found: btnSave
+== done: 1 confirmed, 1 failed ==
+{"mode": "deadline", "exit": 1, "attempts": 35, "returned_at": "2026-11-23T17:59:50.388893+00:00", "button_observed_at": "2026-11-23T17:59:54.632702+00:00", "saves": 0, "wrong": 0}
+deadline probe_exit=0

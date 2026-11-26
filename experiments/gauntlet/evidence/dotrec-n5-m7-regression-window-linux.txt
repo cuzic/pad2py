@@ -1,0 +1,30 @@
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression in_window=complete
+regression abandonment mismatch: site=evidence.modal ordinal=0 epoch=1 offsetMs=1001 recordedOffsetMs=0 timeoutMs=1000 recordedTimeoutMs=1000
+regression read miss: backend=delayed purpose=Evidence epoch=1 offsetMs=1001 recordedOffsetsMs=[||]
+regression shifted_offset=UnrecordedRead
+wt-default Strict states=8 unused_dispatches=0
+wt-default Regression states=8 unused_dispatches=0
+wt-ime Strict states=8 unused_dispatches=0
+wt-ime Regression states=8 unused_dispatches=0
+wt-ime2 Strict states=7 unused_dispatches=0
+wt-ime2 Regression states=7 unused_dispatches=0
+wt-winforms Strict states=9 unused_dispatches=0
+wt-winforms Regression states=9 unused_dispatches=0
+wt2-default Strict states=6 unused_dispatches=0
+wt2-default Regression states=6 unused_dispatches=0
+wt3-default Strict states=8 unused_dispatches=0
+wt3-default Regression states=8 unused_dispatches=0
+wt3-ime Strict states=8 unused_dispatches=0
+wt3-ime Regression states=8 unused_dispatches=0
+wt4-default Strict states=7 unused_dispatches=0
+wt4-default Regression states=7 unused_dispatches=0
+wt5-default Strict states=8 unused_dispatches=0
+wt5-default Regression states=8 unused_dispatches=0
+wt6-default Strict states=8 unused_dispatches=0
+wt6-default Regression states=8 unused_dispatches=0

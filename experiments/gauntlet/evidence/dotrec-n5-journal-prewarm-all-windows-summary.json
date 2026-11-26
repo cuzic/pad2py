@@ -1,0 +1,48 @@
+{
+  "cli_sha256": "c5602b32f1c675972943f0f945d3c7df2a73bfd83097e95bafc0b3f93c6e30e1",
+  "sources": [
+    "dotrec-n5-journal-prewarm-late-windows-f62eb.json",
+    "dotrec-n5-journal-prewarm-base-windows-e51cd.json"
+  ],
+  "cli_seconds_by_mode": {
+    "late": {
+      "none": 8.062000000005355,
+      "cold": 8.514999999999418,
+      "warm": 8.156000000002678
+    },
+    "reply-timeout": {
+      "none": 10.969000000004598,
+      "cold": 11.26600000000326,
+      "warm": 10.875000000007276
+    },
+    "plain": {
+      "none": 3.9059999999954016,
+      "cold": 4.139999999999418,
+      "warm": 3.9059999999954016
+    },
+    "deadline": {
+      "none": 10.828000000001339,
+      "cold": 11.015000000006694,
+      "warm": 10.875
+    }
+  },
+  "cli_seconds": {
+    "none": 33.765000000006694,
+    "cold": 34.93600000000879,
+    "warm": 33.812000000005355
+  },
+  "overhead_percent": {
+    "cold": 3.4680882570764515,
+    "warm": 0.13919739374692597
+  },
+  "leave_one_pair_out_overhead": {
+    "cold": {
+      "min_percent": 2.683117288782877,
+      "max_percent": 4.380391182408605
+    },
+    "warm": {
+      "min_percent": -0.6028530370426721,
+      "max_percent": 1.28433820903755
+    }
+  }
+}
