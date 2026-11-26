@@ -1,0 +1,4 @@
+session=1
+designer Power Automate | pad2py_gauntlet_aa1250da run StartFlowButton stop True
+{"button_present_at_dispatch": false, "dispatch_ms": 0, "input_ms": 8640, "designer_idle": true, "errors": ["Wait for window content, Has error"], "details": ["Errors list", "Errors (1)", "Status: Runtime error found", "Errors list (1)", "Errors list (1)"], "button_ms": 24218, "designer_end_ms": 14484, "count_file": "pad-native-deadline-60665ffb.tsv", "events": []}
+probe_exit=0
