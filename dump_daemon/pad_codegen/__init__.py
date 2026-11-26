@@ -17,6 +17,7 @@ from __future__ import annotations
 from .actions import generate_action
 from .actions.conditions import render_if_window_condition
 from .actions.experimental_dispatch import generate_pair
+from .actions.experimental_fcis import generate_invoke_branch, generate_plan, generate_ui_segment
 from .actions.wait import generate as generate_wait_action
 from .context import CodegenContext
 from .error_tags import resolve_error_tag
@@ -66,6 +67,7 @@ def generate_python(
     image_repository: dict[str, ImageRepositoryEntry] | None = None,
     *,
     experimental_ui_dispatch: bool = False,
+    experimental_fcis: bool = False,
 ) -> str:
     """ブロック木からスタンドアロンのPythonソースを生成する(末尾改行付き)。
 
@@ -89,6 +91,14 @@ def generate_python(
     FCISに沿った、再入可能な純粋関数としての実装)。
     """
     ctx = CodegenContext(repository=repository or {}, image_repository=image_repository or {})
+    if experimental_fcis:
+        if experimental_ui_dispatch:
+            raise ValueError("Select only one experimental UI output mode")
+        branch = generate_invoke_branch(nodes, ctx)
+        if branch is not None:
+            return branch
+        segment = generate_ui_segment(nodes, ctx, lambda subset: generate_python(subset, repository, image_repository))
+        return segment if segment is not None else generate_plan(nodes, ctx)
     body = _generate_block_body(nodes, indent=0, ctx=ctx, experimental_ui_dispatch=experimental_ui_dispatch)
     imports = []
     if any("time.sleep(" in line for line in body):
