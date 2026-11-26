@@ -1,0 +1,62 @@
+{
+  "timeout_s": 4,
+  "pad": [
+    {
+      "mode": "lacks",
+      "instant": false,
+      "window_absent": true,
+      "before_ms": 14157,
+      "interval_ms": 12968,
+      "branch": null,
+      "errors": [
+        "Wait for window content, Has error"
+      ]
+    }
+  ],
+  "generated": [
+    {
+      "fixture": "absent",
+      "file": "element-wait-before-fix.py",
+      "exit": 0,
+      "after": true,
+      "elapsed_ms": 1078,
+      "content_timeout": false
+    },
+    {
+      "fixture": "absent",
+      "file": "element-wait-generated.py",
+      "exit": 1,
+      "after": false,
+      "elapsed_ms": 5000,
+      "content_timeout": true
+    },
+    {
+      "delay_ms": 500,
+      "before_ms": 1265,
+      "finished_ms": 1953,
+      "button_ready_ms": 1890,
+      "after": true,
+      "exit": 0,
+      "content_timeout": false
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1234,
+      "finished_ms": 5437,
+      "button_ready_ms": 7781,
+      "after": false,
+      "exit": 1,
+      "content_timeout": true
+    }
+  ],
+  "runtime_sha256": "f62a29c1cf22d1b08aee1919b6e8362f73720c1758cf975e195ea092c728e3c5",
+  "logs_sha256": {
+    "element-wait-parent.log": "2cc995195e6794103ebaa1e02ef13dc1ac46b711baffdc343aebdb928b8ad282",
+    "element-wait-generated.log": "87303f5913da1cad0920f324ef76132a47f11925b191901050631fc248fc1398"
+  },
+  "inputs_sha256": "81545f53a1f6914210cf5416047315a88bbf2cfff58fe4c7b747845bb298ce5d",
+  "tests": {
+    "passed": 3038,
+    "skipped": 28
+  }
+}

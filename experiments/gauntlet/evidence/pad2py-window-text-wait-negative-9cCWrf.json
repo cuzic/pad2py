@@ -1,0 +1,55 @@
+{
+  "timeout_s": 4,
+  "selector": "WindowToNotContainText",
+  "button_ready_ms_means": "fixture acknowledged hiding the button",
+  "pad": [
+    {
+      "delay_ms": 500,
+      "before_ms": 10797,
+      "finished_ms": 19563,
+      "button_ready_ms": 11422,
+      "after": true,
+      "errors": []
+    },
+    {
+      "delay_ms": 12000,
+      "before_ms": 7562,
+      "finished_ms": 15593,
+      "button_ready_ms": 19593,
+      "after": false,
+      "errors": [
+        "Wait for window content, Has error"
+      ]
+    }
+  ],
+  "generated": [
+    {
+      "delay_ms": 500,
+      "before_ms": 1328,
+      "finished_ms": 2360,
+      "button_ready_ms": 1938,
+      "after": true,
+      "exit": 0,
+      "text_timeout": false
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1281,
+      "finished_ms": 5500,
+      "button_ready_ms": 7828,
+      "after": false,
+      "exit": 1,
+      "text_timeout": true
+    }
+  ],
+  "runtime_sha256": "6ba1e8c26748c4bf3db57ef6aa3f0a8093d5cf58415dbf5544db2d00eee3e977",
+  "logs_sha256": {
+    "text-wait-negative-pad.log": "c9d7193e5f81ab0a0717ce50f7841cd4091f5250b75b1d49c2d77462a0d45fd5",
+    "text-wait-negative-generated.log": "a2ad09fb03b47e768a032d37feecf43119c224a2233ea611e44432186b454b74"
+  },
+  "inputs_sha256": "a6f1e04be1e53620e088c30a34221efab22ba9b4e36565e3890f3ce70d72e757",
+  "linux_tests": {
+    "passed": 3020,
+    "skipped": 28
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "pad": [
+    {
+      "flag": "False",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 13531,
+      "launch_ms": 20140,
+      "window_ms": 20515,
+      "after_ms": 22734,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 11078,
+      "after_ms": 16891,
+      "launch_ms": 17578,
+      "window_ms": 17844,
+      "branch": "missing",
+      "count_rows": 0
+    }
+  ],
+  "generated": [
+    {
+      "flag": "False",
+      "delay_ms": 1500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 875,
+      "launch_ms": 2375,
+      "window_ms": 2672,
+      "after_ms": 2844,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 891,
+      "after_ms": 6906,
+      "launch_ms": 7391,
+      "window_ms": 7563,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 1500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 922,
+      "after_ms": 969,
+      "launch_ms": 2422,
+      "window_ms": 2766,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 1109,
+      "after_ms": 1156,
+      "launch_ms": 7609,
+      "window_ms": 7796,
+      "branch": "missing",
+      "count_rows": 0
+    }
+  ],
+  "runtime_sha256": "f6bb669f3b3514243098684a9860fd9938d8abc773b63faf722960b077417970",
+  "logs_sha256": {
+    "variable.log": "3211a8bf30ecf010c282f02b0befa75da619c188a84359ea348ded12982710d2",
+    "variable-generated.log": "7df3c919ab6150fdeac3143b528ae850c3748f6a7295b2998c53e26e59bf18f3"
+  },
+  "inputs_sha256": "2418c4024c9c2578e9c934f57fbed254dcb12873a1bc5ea9432184ea65d50a1a",
+  "tests": {
+    "passed": 3006,
+    "skipped": 28
+  }
+}

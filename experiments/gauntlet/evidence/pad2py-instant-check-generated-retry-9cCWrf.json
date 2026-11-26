@@ -1,0 +1,95 @@
+{
+  "pad_designer_file_version": "2.73.155.26278",
+  "pad_runtime_sha256": "5c021f55a013ba455dc2e3f55a88055cb41b6a25c05dd9c951e242096c50afc5",
+  "lookup": {
+    "deferred_timeout_ms": 6000,
+    "retry_interval_ms": 100,
+    "instant_timeout_ms": 0
+  },
+  "deployed_sha256": {
+    "runtime-isopen-final.zip": "556d2d7175554986bf02b24bd98595e7074eff42bc3ac95f585b1c861f81885d",
+    "window-False.py": "7ea3ceaed570b4c69579b5254aafe7c3ea765519be605f660c079f8f41ebe7c2",
+    "window-True.py": "3ced9fedbff791057f3125294cbdeb11f5ada5f60fc478044ef79fd9204b5ce7",
+    "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+  },
+  "windows_generated_cases": [
+    {
+      "flag": "False",
+      "delay_ms": -1,
+      "launch_ms": 0,
+      "window_ms": 297,
+      "at_dispatch_visible": true,
+      "dispatch_ms": 297,
+      "before_ms": 1312,
+      "after_ms": 1406,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 1500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 1047,
+      "launch_ms": 2547,
+      "window_ms": 2781,
+      "after_ms": 2969,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 985,
+      "after_ms": 6985,
+      "launch_ms": 7485,
+      "window_ms": 7688,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": -1,
+      "launch_ms": 0,
+      "window_ms": 265,
+      "at_dispatch_visible": true,
+      "dispatch_ms": 265,
+      "before_ms": 2031,
+      "after_ms": 2187,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 1500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 1203,
+      "after_ms": 1265,
+      "launch_ms": 2703,
+      "window_ms": 2890,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 969,
+      "after_ms": 1016,
+      "launch_ms": 7469,
+      "window_ms": 7656,
+      "branch": "missing",
+      "count_rows": 0
+    }
+  ],
+  "linux_tests": {
+    "passed": 2983,
+    "skipped": 28
+  },
+  "log_sha256": "6f121117e8fac6de819b240851fc7b3d05454f6b5167903a6ab61f699a7ff16b",
+  "inputs_sha256": "9a22a317b3541096784111e1dd9df5d94dd0ae12889a910a38080c22b4bb328d"
+}

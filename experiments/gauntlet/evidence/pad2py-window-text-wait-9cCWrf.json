@@ -1,0 +1,53 @@
+{
+  "timeout_s": 4,
+  "pad": [
+    {
+      "delay_ms": 500,
+      "before_ms": 10703,
+      "finished_ms": 19609,
+      "button_ready_ms": 12187,
+      "after": true,
+      "errors": []
+    },
+    {
+      "delay_ms": 12000,
+      "before_ms": 8110,
+      "finished_ms": 15563,
+      "button_ready_ms": 20156,
+      "after": false,
+      "errors": [
+        "Wait for window content, Has error"
+      ]
+    }
+  ],
+  "generated": [
+    {
+      "delay_ms": 500,
+      "before_ms": 1329,
+      "finished_ms": 2250,
+      "button_ready_ms": 1891,
+      "after": true,
+      "exit": 0,
+      "text_timeout": false
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1282,
+      "finished_ms": 5360,
+      "button_ready_ms": 7844,
+      "after": false,
+      "exit": 1,
+      "text_timeout": true
+    }
+  ],
+  "runtime_sha256": "6ba1e8c26748c4bf3db57ef6aa3f0a8093d5cf58415dbf5544db2d00eee3e977",
+  "logs_sha256": {
+    "text-wait-pad.log": "269d74e617b720936adb7b308cac996b87bf4c745914d46dbc83fd8d075d5d3f",
+    "text-wait-generated.log": "413d5daac74c4ea0d1a8e58c949a534022b36c784782ffb178208bb3a1c88b01"
+  },
+  "inputs_sha256": "3918b118dd508b44cc60862c643209ccd2337a3852fe0cb0f33b0530fe47d7ae",
+  "linux_tests": {
+    "passed": 3019,
+    "skipped": 28
+  }
+}

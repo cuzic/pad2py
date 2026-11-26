@@ -1,0 +1,196 @@
+{
+  "selector": "IfWindow.IsNotOpen",
+  "runs": {
+    "pad": {
+      "log_sha256": {
+        "notopen-pad.log": "8b94644523c7d0c9792dcc825741562a5f9a10a9cc02d61712969e06f336ff26",
+        "notopen-true.log": "27f89cf7a13335c5a1d9bdc5f4d197a28f97162530846c366d02eec6e58198b2"
+      },
+      "cases": [
+        {
+          "flag": "False",
+          "delay_ms": -1,
+          "launch_ms": 0,
+          "window_ms": 1000,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 1000,
+          "before_ms": 14359,
+          "after_ms": 19765,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": -13359,
+          "marker_interval_ms": 5406
+        },
+        {
+          "flag": "False",
+          "delay_ms": 150,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 7406,
+          "launch_ms": 8562,
+          "window_ms": 10266,
+          "after_ms": 17375,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": 2860,
+          "marker_interval_ms": 9969
+        },
+        {
+          "flag": "False",
+          "delay_ms": 6500,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 9031,
+          "launch_ms": 15531,
+          "window_ms": 15890,
+          "after_ms": 16703,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": 6859,
+          "marker_interval_ms": 7672
+        },
+        {
+          "flag": "True",
+          "delay_ms": -1,
+          "launch_ms": 0,
+          "window_ms": 562,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 562,
+          "before_ms": 13734,
+          "after_ms": 21859,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": -13172,
+          "marker_interval_ms": 8125
+        },
+        {
+          "flag": "True",
+          "delay_ms": 150,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 7188,
+          "launch_ms": 7359,
+          "window_ms": 7953,
+          "after_ms": 11828,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": 765,
+          "marker_interval_ms": 4640
+        },
+        {
+          "flag": "True",
+          "delay_ms": 6500,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 9938,
+          "after_ms": 14766,
+          "launch_ms": 16438,
+          "window_ms": 16672,
+          "count_rows": 0,
+          "condition_result": true,
+          "window_ms_after_before_marker": 6734,
+          "marker_interval_ms": 4828
+        }
+      ]
+    },
+    "generated": {
+      "log_sha256": {
+        "notopen-generated.log": "1fb4bdfab382bad93fd1c7ed4cef0670fffd17f209d4e28fd4da394e59f4b5d1"
+      },
+      "cases": [
+        {
+          "flag": "False",
+          "delay_ms": -1,
+          "launch_ms": 0,
+          "window_ms": 266,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 266,
+          "before_ms": 1391,
+          "after_ms": 1500,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": -1125,
+          "marker_interval_ms": 109
+        },
+        {
+          "flag": "False",
+          "delay_ms": 1500,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 1047,
+          "launch_ms": 2547,
+          "window_ms": 2782,
+          "after_ms": 3203,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": 1735,
+          "marker_interval_ms": 2156
+        },
+        {
+          "flag": "False",
+          "delay_ms": 6500,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 937,
+          "after_ms": 7031,
+          "launch_ms": 7437,
+          "window_ms": 7828,
+          "count_rows": 0,
+          "condition_result": true,
+          "window_ms_after_before_marker": 6891,
+          "marker_interval_ms": 6094
+        },
+        {
+          "flag": "True",
+          "delay_ms": -1,
+          "launch_ms": 0,
+          "window_ms": 531,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 531,
+          "before_ms": 2015,
+          "after_ms": 2109,
+          "count_rows": 0,
+          "condition_result": false,
+          "window_ms_after_before_marker": -1484,
+          "marker_interval_ms": 94
+        },
+        {
+          "flag": "True",
+          "delay_ms": 1500,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 1000,
+          "after_ms": 1078,
+          "launch_ms": 2500,
+          "window_ms": 2703,
+          "count_rows": 0,
+          "condition_result": true,
+          "window_ms_after_before_marker": 1703,
+          "marker_interval_ms": 78
+        },
+        {
+          "flag": "True",
+          "delay_ms": 6500,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 0,
+          "before_ms": 1078,
+          "after_ms": 1156,
+          "launch_ms": 7578,
+          "window_ms": 7797,
+          "count_rows": 0,
+          "condition_result": true,
+          "window_ms_after_before_marker": 6719,
+          "marker_interval_ms": 78
+        }
+      ]
+    }
+  },
+  "pad_retry": "initial True case timed out waiting for the marker; a new Designer flow was used",
+  "generated_runtime_sha256": "35e2285d836d7b6b39ee97de2842a16e585c2479696466f54491aa25542e9af4",
+  "tests": {
+    "passed": 2985,
+    "skipped": 28
+  },
+  "lookup_deadline_scope": "new probes; a probe already running may finish after the deadline",
+  "inputs_sha256": "2ba6be36c5546f0d4ab97cb482d69249639be0c36fd9a4358a8df56f484a117e"
+}

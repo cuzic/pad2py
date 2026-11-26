@@ -1,0 +1,15 @@
+{
+  "wheel_sha256": "b9d6a24b5b8f0c2248d0fdb42d499459861ff63180a7e2b5991c39335c77383e",
+  "condition": "Read-only existing output on Windows",
+  "original_output_content_and_readonly_attribute_preserved": true,
+  "previous": {
+    "exit": 1,
+    "temporary_files": 1,
+    "replace_error_preserved": false
+  },
+  "fixed": {
+    "exit": 1,
+    "temporary_files": 0,
+    "replace_error_preserved": true
+  }
+}

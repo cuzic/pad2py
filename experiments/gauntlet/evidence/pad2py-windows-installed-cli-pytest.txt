@@ -1,0 +1,10 @@
+76705D2138BF0FFEA487F55D25FE49B20474C721B148BEF389849E0C640BDC83
+3.12.7
+C:\dotrec\pad2py-gauntlet\pad-wheel-latest.2am1y7\venv\Lib\site-packages\dump_daemon\pad2py_cli.py
+....                                                                     [100%]
+4 passed, 83 deselected in 8.33s
+
+Full test_pad2py_cli.py
+........................................................................ [ 82%]
+...............                                                          [100%]
+87 passed in 23.06s

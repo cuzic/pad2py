@@ -1,0 +1,67 @@
+{
+  "selector": "WindowToContainElementInState",
+  "state": "Enabled",
+  "wait_timeout_s": 4,
+  "pad": [
+    {
+      "delay_ms": 500,
+      "before_ms": 14344,
+      "finished_ms": 22094,
+      "button_ready_ms": 14860,
+      "after": true,
+      "errors": []
+    },
+    {
+      "delay_ms": 12000,
+      "before_ms": 8812,
+      "finished_ms": 14609,
+      "button_ready_ms": 20812,
+      "after": false,
+      "errors": [
+        "Wait for window content, Has error"
+      ]
+    }
+  ],
+  "generated": [
+    {
+      "delay_ms": 6500,
+      "before_ms": 1375,
+      "finished_ms": 5484,
+      "button_ready_ms": 7890,
+      "after": false,
+      "source": "state-visible-before-fix.py",
+      "exit": 1,
+      "content_timeout": false
+    },
+    {
+      "delay_ms": 500,
+      "before_ms": 1407,
+      "finished_ms": 2047,
+      "button_ready_ms": 1907,
+      "after": true,
+      "source": "state-visible-generated.py",
+      "exit": 0,
+      "content_timeout": false
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1344,
+      "finished_ms": 5453,
+      "button_ready_ms": 7844,
+      "after": false,
+      "source": "state-visible-generated.py",
+      "exit": 1,
+      "content_timeout": true
+    }
+  ],
+  "runtime_sha256": "e2f3f07603d6af00e96b75b300c2b062aba43a6d3a49910a442d90b3b058277c",
+  "logs_sha256": {
+    "state-visible-pad.log": "1357a41906e3726cf0ebd573638d5017f53ac29a6b5638b5a14d4208beab1393",
+    "state-visible-final.log": "39a9f38e2cc4954302831b9f3fcfc3034c5900f6336a7f43a38abfd6b7e64b7f"
+  },
+  "inputs_sha256": "d3121ac4085e482eee3b6124856ba1cf56abe3048de9d2a581b67816c0526a66",
+  "tests": {
+    "passed": 3049,
+    "skipped": 28
+  }
+}

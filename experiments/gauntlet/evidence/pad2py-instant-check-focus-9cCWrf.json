@@ -1,0 +1,103 @@
+{
+  "selector": "IfWindow.IsFocused",
+  "runtime_sha256": "e62f8e8f99c5f5aade955babc8f8b08740ec03c3ce4c907ecd303f342449c52a",
+  "cases": [
+    {
+      "flag": "False",
+      "delay_ms": -1,
+      "launch_ms": 0,
+      "window_ms": 187,
+      "target_hwnd": 14091236,
+      "foreground_when_ready": 14091236,
+      "at_dispatch_visible": true,
+      "foreground_at_dispatch": 14091236,
+      "dispatch_ms": 203,
+      "before_ms": 1296,
+      "after_ms": 1375,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 1500,
+      "at_dispatch_visible": false,
+      "foreground_at_dispatch": 328432,
+      "dispatch_ms": 0,
+      "before_ms": 891,
+      "launch_ms": 2391,
+      "window_ms": 2641,
+      "target_hwnd": 59245438,
+      "foreground_when_ready": 59245438,
+      "after_ms": 2828,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "foreground_at_dispatch": 328432,
+      "dispatch_ms": 0,
+      "before_ms": 875,
+      "after_ms": 6875,
+      "launch_ms": 7375,
+      "window_ms": 7625,
+      "target_hwnd": 56558436,
+      "foreground_when_ready": 56558436,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": -1,
+      "launch_ms": 0,
+      "window_ms": 235,
+      "target_hwnd": 15860654,
+      "foreground_when_ready": 15860654,
+      "at_dispatch_visible": true,
+      "foreground_at_dispatch": 15860654,
+      "dispatch_ms": 235,
+      "before_ms": 1297,
+      "after_ms": 1375,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 1500,
+      "at_dispatch_visible": false,
+      "foreground_at_dispatch": 328432,
+      "dispatch_ms": 0,
+      "before_ms": 907,
+      "after_ms": 969,
+      "launch_ms": 2407,
+      "window_ms": 2610,
+      "target_hwnd": 59442046,
+      "foreground_when_ready": 59442046,
+      "branch": "missing",
+      "count_rows": 0
+    },
+    {
+      "flag": "True",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "foreground_at_dispatch": 328432,
+      "dispatch_ms": 0,
+      "before_ms": 937,
+      "after_ms": 1000,
+      "launch_ms": 7437,
+      "window_ms": 7656,
+      "target_hwnd": 15991726,
+      "foreground_when_ready": 15991726,
+      "branch": "missing",
+      "count_rows": 0
+    }
+  ],
+  "tests": {
+    "passed": 2987,
+    "skipped": 28
+  },
+  "log_recovered_after_winrm_reconnect": true,
+  "log_sha256": "d49d01e73c77e92c7742fa8f82e9df6cbabe98540bf503058170a21853a930aa",
+  "inputs_sha256": "4c61dd6436964fb5a40444257c7a5a6bc0e534212e8fc221280eda278dc4a5b4"
+}

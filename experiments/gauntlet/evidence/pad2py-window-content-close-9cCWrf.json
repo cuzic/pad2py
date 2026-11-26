@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {
+      "present": true,
+      "sampled_child": true,
+      "result": false,
+      "parent_closed": true
+    },
+    {
+      "present": false,
+      "sampled_child": false,
+      "result": false,
+      "parent_closed": true
+    }
+  ],
+  "runtime_sha256": "c714381db2123e92bd72b850cd1ab5e6a74e1a353ef2b12c7aa8d1179f1456f5",
+  "log_sha256": "115fb22946a1cc85d1be30ae5489119084ad791ff261856d36b7ab2bdbf75486",
+  "inputs_sha256": "464e9eb277da93b6e186371e60fd3147468f5504eec2593149315b26dc837bdc",
+  "tests": {
+    "passed": 3047,
+    "skipped": 28
+  },
+  "timing": "parent closed after child selector lookup and before computing the condition"
+}

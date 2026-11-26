@@ -1,0 +1,42 @@
+{
+  "fixture_edit_text": "か ゙ く a ² b a Ⅰ b",
+  "results": {
+    "pad": [
+      "False",
+      "True",
+      "True",
+      "True",
+      "True",
+      "False"
+    ],
+    "generated": [
+      "False",
+      "True",
+      "True",
+      "True",
+      "True",
+      "False"
+    ]
+  },
+  "runtime_sha256": "15ec5ce16925099af89752b4e27f23b8b66ba282e4f287c024458fc659c4e5e2",
+  "dotnet_reference_cases": [
+    false,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false
+  ],
+  "logs_sha256": {
+    "unicode-match-retry.log": "d5fb4b4c4debd19de66eafc4034627fa21d7ddbb3534242f07cff2e70986b887",
+    "unicode-generated-retry.log": "45d2de95f246278de64de2461c7dda4b86fb66687ba3930f6679947358140441"
+  },
+  "inputs_sha256": "fb9ec0e8f88c75a93944042901354b2b98b80a23720b33c0fe10d9cbce14b636",
+  "first_attempt": "stdout encoding did not support Japanese; escaped the log text",
+  "tests": {
+    "passed": 3036,
+    "skipped": 28
+  }
+}

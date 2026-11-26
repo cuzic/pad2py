@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {
+      "present": true,
+      "result": false,
+      "fixture_closed": true
+    },
+    {
+      "present": false,
+      "result": false,
+      "fixture_closed": true
+    }
+  ],
+  "runtime_sha256": "2241c60c6b0dd9b119eef7c371eb78943ebb5376cfefa897e9d2cfbfbde10a45",
+  "log_sha256": "f1492f3599bb29fda1f9c0fa9fbfce3ce77a2581da6ecd10e4fab35e8e5e7a17",
+  "inputs_sha256": "badab80e7fe204bad160001532d2e22f5d8a10d5193d5584c2d19c7259d45b1f",
+  "timing": "WinForms fixture terminated after sampling text and before interpreting result",
+  "tests": {
+    "passed": 3028,
+    "skipped": 28
+  }
+}

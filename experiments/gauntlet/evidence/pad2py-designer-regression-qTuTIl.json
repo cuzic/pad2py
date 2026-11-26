@@ -1,0 +1,33 @@
+{
+  "sha256": {
+    "converted.py": "9bad6117ebf3bd0582f49c511dfc10fa0c4b6768b9d2ddb266992e411f22a148",
+    "runtime.zip": "15ec5ce16925099af89752b4e27f23b8b66ba282e4f287c024458fc659c4e5e2",
+    "check_generated_deadline.py": "396018cd31e8ea57ccc6a560b56b54264996989e4c7d9c8236610e6aef899b3f"
+  },
+  "designer_input_sha256": "8fc93c88e78a065d1a9b5badb3a671e7e02f8c53ddb6ff87305d9f6487be26cf",
+  "log_sha256": "2f6be996c2cceab937433fb2b67b11ad70ba603013123298a00de5955c0bfd0f",
+  "inputs_sha256": "c6cb7667e602852664e3662dc97e943c99f4d00802f315714fc336d51473fb07",
+  "cases": {
+    "plain": {
+      "wait_ms": 219,
+      "saves": 1,
+      "value": "Yamada",
+      "wrong": 0,
+      "count_sha256": "5ba2d59378d7e2516a12964e1bb40b30610eb3f8f7e8f8946189c8ebde291f40"
+    },
+    "late": {
+      "wait_ms": 2578,
+      "saves": 1,
+      "value": "Yamada",
+      "wrong": 0,
+      "count_sha256": "f7cbeac7fa8b5f02999c48f2e2522e160589ad873e2971341cab32c75e555d44"
+    },
+    "deadline": {
+      "wait_ms": 5141,
+      "button_observed_ms": 10359,
+      "saves": 0,
+      "wrong": 0,
+      "count_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
