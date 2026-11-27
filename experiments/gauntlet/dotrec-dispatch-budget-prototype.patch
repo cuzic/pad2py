@@ -1,0 +1,450 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -20,7 +20,7 @@
+ type Backend =
+     { Name: string
+       // Some hwnd denotes a preceding Unique UIA resolution, including when hwnd is zero.
+-      TryDispatch: Instr -> Via -> int64 option -> RecoveryKeyTarget option -> DispatchResult option
++      TryDispatch: Instr -> Via -> int64 option -> RecoveryKeyTarget option -> (unit -> int) option -> DispatchResult option
+       TryResolve: Instr -> Via -> int64 option -> DispatchResult option
+       Eval: Expect -> Tri * string option
+       Quiet: int -> Tri
+@@ -376,7 +376,7 @@
+ 
+ let agentBackend send =
+     { Name = "agent"
+-      TryDispatch = fun instr via uiaHwnd recoveryTarget -> instruction instr via |> Option.map (dispatchAgent send uiaHwnd recoveryTarget)
++      TryDispatch = fun instr via uiaHwnd recoveryTarget _ -> instruction instr via |> Option.map (dispatchAgent send uiaHwnd recoveryTarget)
+       TryResolve = fun instr via uiaHwnd -> instruction instr via |> Option.map (resolveAgent send uiaHwnd)
+       Eval = observe send
+       Quiet = checkQuiet send
+@@ -905,7 +905,7 @@
+                 { result with Attempt = { result.Attempt with Path = UserInput } })
+         | _ -> None
+ 
+-    let tryRoutes pinnedRoute recoveryDialog instr =
++    let tryRoutes pinnedRoute recoveryDialog instr retryBudget =
+         let recoveryTarget =
+             match recoveryDialog, instr with
+             | Some (dialog: DialogInfo), (SendKeys _ | Invoke _) ->
+@@ -925,9 +925,16 @@
+                     [ result.Attempt ], result, None
+             | via :: rest ->
+                 let rec tryBackends attempts last uiaHwnd = function
++                    | _ when retryBudget |> Option.exists (fun remaining -> remaining () <= 0) ->
++                        match last with
++                        | Some result -> attempts, result, None
++                        | None ->
++                            let result = unsupported "timeout"
++                            logAttempt masked instr None None result
++                            [ result.Attempt ], result, None
+                     | [] -> choose attempts last uiaHwnd rest
+                     | backend :: remaining ->
+-                        let attempt = if dryRun then backend.TryResolve else fun instr via hwnd -> backend.TryDispatch instr via hwnd recoveryTarget
++                        let attempt = if dryRun then backend.TryResolve else fun instr via hwnd -> backend.TryDispatch instr via hwnd recoveryTarget retryBudget
+                         let blocked = if recoveryDialog.IsNone then guardKeys instr else None
+                         let result = blocked |> Option.orElseWith (fun () -> attempt instr via uiaHwnd)
+                         match blocked, result with
+@@ -974,7 +981,7 @@
+         | _ -> choose [] None None routes
+ 
+     let sendRecovery (recovery: Recovery) dialog =
+-        let results = recovery.Actions |> List.map (fun instr -> instr, tryRoutes None (Some dialog) instr)
++        let results = recovery.Actions |> List.map (fun instr -> instr, tryRoutes None (Some dialog) instr None)
+         let actions =
+             results |> List.collect (fun (instr, (attempts, _, _)) ->
+                 attempts |> List.rev |> List.map (fun attempt ->
+@@ -1010,6 +1017,7 @@
+     let dispatchElapsed = if pre.IsEmpty then 0L else elapsed.ElapsedMilliseconds
+     // Keep the last sending route even if a later attempt on it returns NotSent.
+     let mutable sentRoute = pinnedDispatch |> Option.map (fun (route, _, _) -> route)
++    let mutable capUiaRetry = false
+     let rec dispatch attempts result route remaining previousRedispatch applied modalProbes =
+         match result.Attempt.Dispatch with
+         | Sent | MaybeSent _ -> sentRoute <- route
+@@ -1045,7 +1053,7 @@
+         let resend (backend, via, uiaHwnd) =
+             let next =
+                 guardKeys state.Instr
+-                |> Option.orElseWith (fun () -> backend.TryDispatch state.Instr via uiaHwnd None)
++                |> Option.orElseWith (fun () -> backend.TryDispatch state.Instr via uiaHwnd None None)
+                 |> Option.defaultWith (fun () ->
+                     let result = unsupported (sprintf "%s no longer handles via %A" backend.Name via)
+                     { result with Attempt = { result.Attempt with Path = attempt.Path } })
+@@ -1147,7 +1155,13 @@
+                         let left = timeout - (elapsed.ElapsedMilliseconds - dispatchElapsed)
+                         if left > 0L then Thread.Sleep(int (min 100L left))
+                         if elapsed.ElapsedMilliseconds - dispatchElapsed < timeout then
+-                            let nextAttempts, next, nextRoute = tryRoutes None None state.Instr
++                            if attempt.Path = UiaPattern && (reason = "no matching alternative" || reason = "no matching element") then
++                                capUiaRetry <- true
++                            let retryBudget =
++                                if capUiaRetry then
++                                    Some (fun () -> int (max 0L (timeout - (elapsed.ElapsedMilliseconds - dispatchElapsed))))
++                                else None
++                            let nextAttempts, next, nextRoute = tryRoutes None None state.Instr retryBudget
+                             dispatch (nextAttempts @ attempts) next nextRoute remaining
+                                 current.Redispatch current.Recoveries current.ModalProbes
+                         else
+@@ -1221,7 +1235,7 @@
+             | None ->
+                 let pinned = pinnedDispatch |> Option.map (fun (route, prior, authorize) -> route, prior, authorize ())
+                 let pinnedRoute = pinned |> Option.map (fun (route, _, _) -> route)
+-                let attempts, result, route = tryRoutes pinnedRoute None state.Instr
++                let attempts, result, route = tryRoutes pinnedRoute None state.Instr None
+                 if dryRun then
+                     let reason = match result.Attempt.Dispatch with NotSent reason -> reason | _ -> "dry-run"
+                     NotDispatched (reason,
+@@ -1845,7 +1859,7 @@
+         let dispatches = ResizeArray<Dispatch>()
+         let backend =
+             { Name = "uia"
+-              TryDispatch = fun _ via _ _ ->
++              TryDispatch = fun _ via _ _ _ ->
+                   if via <> Pattern then None
+                   else
+                       let dispatch = dispatchFor dispatches.Count
+@@ -1901,6 +1915,50 @@
+             | NotDispatched (actual, _) -> actual = reason
+             | _ -> false
+         check ("UIA miss reason on another path: " + reason) (true, [ NotSent reason ]) (stopped, dispatches)
++    let mutable initialAttempt = true
++    let mutable beforeLookup = 0
++    let mutable beforeSend = -1
++    let deadlineBackend =
++        { agentBackend (fun _ -> failwith "unexpected agent command") with
++            Name = "uia"
++            TryResolve = fun _ _ _ -> None
++            Modal = fun () -> Ok []
++            TryDispatch = fun _ via _ _ budget ->
++                if via <> Pattern then None
++                else
++                    let dispatch =
++                        if initialAttempt then
++                            initialAttempt <- false
++                            NotSent "no matching alternative"
++                        else
++                            let remaining = Option.get budget
++                            beforeLookup <- remaining ()
++                            Thread.Sleep 450
++                            beforeSend <- remaining ()
++                            if beforeSend = 0 then NotSent "timeout" else Sent
++                    Some { Attempt = { Path = UiaPattern; Dispatch = dispatch; At = DateTimeOffset.UtcNow; Detail = None }
++                           Target = None; Rejected = None; Reason = None; Masked = false } }
++    let mutable fallbackCalls = 0
++    let fallbackBackend =
++        { deadlineBackend with
++            Name = "fallback"
++            TryDispatch = fun _ _ _ _ budget ->
++                match budget with
++                | None -> None
++                | Some _ ->
++                    fallbackCalls <- fallbackCalls + 1
++                    Some { Attempt = { Path = InProcEdit; Dispatch = Sent; At = DateTimeOffset.UtcNow; Detail = None }
++                           Target = None; Rejected = None; Reason = None; Masked = false } }
++    let deadlineOutcome = runState [ deadlineBackend; fallbackBackend ] { searchState with TimeoutMs = 400<ms>; Post = [] }
++    let deadlineStopped =
++        match deadlineOutcome with
++        | NotDispatched ("timeout", trace) ->
++            List.map (fun (attempt: Attempt) -> attempt.Dispatch) trace.Attempts =
++                [ NotSent "no matching alternative"; NotSent "timeout" ]
++        | _ -> false
++    check "UIA retry receives shrinking dispatch budget" (true, true, 0)
++        (deadlineStopped, beforeLookup > 0 && beforeLookup < 400, beforeSend)
++    check "expired UIA retry skips the fallback backend" 0 fallbackCalls
+     let outcome, _, _ = runCase { state with TimeoutMs = 10<ms> } """{"dispatch":"not_sent","error":"not found"}""" matched
+     use missingEvidence = JsonDocument.Parse(serialize outcome)
+     check "missing target evidence" 0 (missingEvidence.RootElement.GetProperty("evidence").GetProperty("target").GetProperty("matches").GetInt32())
+@@ -2076,7 +2134,7 @@
+         let fake name handledVia path dispatch eval =
+             { Name = name
+               TryResolve = fun _ _ _ -> None
+-              TryDispatch = fun _ via _ _ ->
++              TryDispatch = fun _ via _ _ _ ->
+                   calls.Add(name, via)
+                   if via = handledVia then
+                       Some { Attempt = { Path = path; Dispatch = dispatch; At = DateTimeOffset.UtcNow; Detail = None }
+@@ -2138,7 +2196,7 @@
+         let backend =
+             { agentBackend (fun command -> failwithf "unexpected command: %s" command) with
+                 TryResolve = fun _ _ _ -> None
+-                TryDispatch = fun _ _ _ _ ->
++                TryDispatch = fun _ _ _ _ _ ->
+                     count <- count + 1
+                     Some { Attempt = { Path = InProcEdit; Dispatch = dispatchFor count
+                                        At = DateTimeOffset.UtcNow; Detail = None }
+@@ -2188,7 +2246,7 @@
+             { agent with
+                 Name = "uia"
+                 TryResolve = fun _ _ _ -> None
+-                TryDispatch = fun _ via _ _ ->
++                TryDispatch = fun _ via _ _ _ ->
+                     if via = Pattern then
+                         Some { Attempt = { Path = UiaPattern; Dispatch = unavailable; At = DateTimeOffset.UtcNow; Detail = None }
+                                Target = target; Rejected = None; Reason = None; Masked = false }
+@@ -2417,8 +2475,8 @@
+                             False, None
+                         else backend.Eval expect
+                     Modal = fun () -> Ok (Option.toList openDialog)
+-                    TryDispatch = fun instr via hwnd target ->
+-                        match backend.TryDispatch instr via hwnd target with
++                    TryDispatch = fun instr via hwnd target budget ->
++                        match backend.TryDispatch instr via hwnd target budget with
+                         | Some result when instr = step.Instr && ((openAtSecond && step.Id = "S2") || (openAtThird && step.Id = "S3")) ->
+                             openDialog <- Some dialog
+                             Some result
+@@ -2470,7 +2528,7 @@
+         File.WriteAllText(checkpoint, recoveryCheckpoint)
+         openDialog <- Some dialog
+         let gotoBackends (step: State) =
+-            let blocked _ via _ _ =
++            let blocked _ via _ _ _ =
+                 if via <> Edit then None
+                 else
+                     actions.Add step.Id
+@@ -2594,7 +2652,7 @@
+             let backend = (backends second).Head
+             [ { backend with
+                     Modal = fun () -> Ok keyModal
+-                    TryDispatch = fun instr via _ _ ->
++                    TryDispatch = fun instr via _ _ _ ->
+                         if via <> Input then None
+                         else
+                             keyCalls.Add instr
+@@ -2819,8 +2877,8 @@
+         let reads = ResizeArray<int64>()
+         let lateBackend =
+             { modalTestBackend with
+-                TryDispatch = fun instr via hwnd target ->
+-                    let result = modalTestBackend.TryDispatch instr via hwnd target
++                TryDispatch = fun instr via hwnd target budget ->
++                    let result = modalTestBackend.TryDispatch instr via hwnd target budget
+                     if result.IsSome then sinceDispatch.Restart()
+                     result
+                 Modal = fun () -> if name = "unknown" then Error "unavailable" else Ok [] }
+@@ -2848,14 +2906,14 @@
+         { modalTestBackend with
+             Name = "secondary"
+             Modal = fun () -> if modalOpen then Ok [ testDialog ] else Ok []
+-            TryDispatch = fun instr via hwnd recoveryTarget ->
++            TryDispatch = fun instr via hwnd recoveryTarget budget ->
+                 if instr = key && via = Input then
+                     keyCalls.Add(instr, recoveryTarget, keyClock.ElapsedMilliseconds)
+                     modalOpen <- false
+                     Some { Attempt = { Path = UserInput; Dispatch = Sent; At = DateTimeOffset.UtcNow; Detail = None }
+                            Target = None; Rejected = None; Reason = None; Masked = false }
+-                else modalTestBackend.TryDispatch instr via hwnd recoveryTarget }
+-    let keyBackends = [ { modalTestBackend with TryDispatch = (fun _ _ _ _ -> None); Modal = fun () -> Ok [] }; modalBackend ]
++                else modalTestBackend.TryDispatch instr via hwnd recoveryTarget budget }
++    let keyBackends = [ { modalTestBackend with TryDispatch = (fun _ _ _ _ _ -> None); Modal = fun () -> Ok [] }; modalBackend ]
+     let multiple =
+         { modalBackend with Modal = fun () -> Ok [ { testDialog with Title = "Confirm" } ] }
+     let duplicates =
+@@ -2882,12 +2940,12 @@
+     let invokeBackend =
+         { modalTestBackend with
+             Modal = fun () -> if invokeModalOpen then Ok [ testDialog ] else Ok []
+-            TryDispatch = fun instr via hwnd recoveryTarget ->
++            TryDispatch = fun instr via hwnd recoveryTarget budget ->
+                 let result =
+                     if instr = press then
+                         Some { Attempt = { Path = Win32DialogButton; Dispatch = Sent; At = DateTimeOffset.UtcNow; Detail = None }
+                                Target = None; Rejected = None; Reason = None; Masked = false }
+-                    else modalTestBackend.TryDispatch instr via hwnd recoveryTarget
++                    else modalTestBackend.TryDispatch instr via hwnd recoveryTarget budget
+                 if result.IsSome then
+                     invokeTargets.Add(instr, recoveryTarget)
+                     invokeModalOpen <- instr = invoke
+@@ -2903,7 +2961,7 @@
+         agentCommands.Add command
+         """{"dispatch":"sent"}""")
+     let sendAgentKey target =
+-        (recoveryAgent.TryDispatch key Input None (Some target)).Value.Attempt.Dispatch
++        (recoveryAgent.TryDispatch key Input None (Some target) None).Value.Attempt.Dispatch
+     check "agent-recovery-without-dialog" (NotSent "dialog closed", [])
+         (sendAgentKey NoDialogWindow, List.ofSeq agentCommands)
+     check "agent-recovery-use-observed-hwnd" (Sent, [ tab [ "keys.dialog"; "Enter"; "42" ] ])
+@@ -2939,7 +2997,7 @@
+         let backend =
+             { Name = "uia"
+               TryResolve = fun _ _ _ -> None
+-              TryDispatch = fun instr via _ _ ->
++              TryDispatch = fun instr via _ _ _ ->
+                   if via <> Edit then None
+                   else
+                       dispatched <- instr :: dispatched
+@@ -2963,7 +3021,7 @@
+         let primary =
+             { backend with
+                 Name = "agent"
+-                TryDispatch = fun _ _ _ _ -> None
++                TryDispatch = fun _ _ _ _ _ -> None
+                 Modal = fun () ->
+                     match primaryDialog with
+                     | Some dialog -> if opened then Ok [ dialog ] else Ok []
+--- a/dsl/Program.fs
++++ b/dsl/Program.fs
+@@ -154,7 +154,7 @@
+               Quiet = fun _ -> True
+               Modal = fun () -> Ok []
+               TryResolve = fun _ _ _ -> None
+-              TryDispatch = fun _ via _ _ -> result via (dispatch via) }
++              TryDispatch = fun _ via _ _ _ -> result via (dispatch via) }
+         let transient = NotSent "not found"
+         for name, retries, failInitially, failoverSends in
+             [ "bd0-no-route-or-backend-fallback-after-send", 1, false, true
+--- a/uia/RunGraphBackend.fs
++++ b/uia/RunGraphBackend.fs
+@@ -24,9 +24,12 @@
+ let forState (backend: Backend.Backend) pid (state: State) : Backend =
+     let timeout = timeoutFor state
+ 
+-    let dispatch resolveOnly selector action =
++    let dispatch resolveOnly retryBudget selector action =
+         let at = DateTimeOffset.UtcNow
+-        let result = backend.Act(min 2000 (max 0 (int state.TimeoutMs)), pid, selector, action, resolveOnly = resolveOnly)
++        let timeout = min 2000 (max 0 (int state.TimeoutMs))
++        let timeout = retryBudget |> Option.map (fun remaining -> min timeout (remaining ())) |> Option.defaultValue timeout
++        let canStart = retryBudget |> Option.map (fun remaining -> fun () -> remaining () > 0)
++        let result = backend.Act(timeout, pid, selector, action, resolveOnly = resolveOnly, ?canStart = canStart)
+         let target =
+             match result.Resolution with
+             | Some (Unique node) ->
+@@ -101,7 +104,7 @@
+         Some { Attempt = { At = at; Path = UserInput; Dispatch = dispatch; Detail = detail }
+                Target = target; Rejected = None; Reason = None; Masked = false }
+ 
+-    let attempt resolveOnly recoveryTarget instr via =
++    let attempt resolveOnly recoveryTarget retryBudget instr via =
+         match instr, via with
+         | SendKeys keys, Input -> sendKeys resolveOnly recoveryTarget keys
+         | Invoke(GridCell _, _), _ | SetValue(GridCell _, _, _), _ -> None
+@@ -123,14 +126,14 @@
+                     match selector with
+                     | XName name when instr <> state.Instr -> Backend.InvokeWithDialogButtonFallback name
+                     | _ -> Backend.Invoke
+-                dispatch resolveOnly selector action
+-        | SetValue(selector, Lit value, _), Pattern -> dispatch resolveOnly selector (Backend.SetValue value)
++                dispatch resolveOnly retryBudget selector action
++        | SetValue(selector, Lit value, _), Pattern -> dispatch resolveOnly retryBudget selector (Backend.SetValue value)
+         | _ -> None
+ 
+     { Name = "uia"
+       Modal = modal
+-      TryDispatch = fun instr via _ recoveryTarget -> attempt false recoveryTarget instr via
+-      TryResolve = fun instr via _ -> attempt true None instr via
++      TryDispatch = fun instr via _ recoveryTarget retryBudget -> attempt false recoveryTarget retryBudget instr via
++      TryResolve = fun instr via _ -> attempt true None None instr via
+       Eval = function
+           | Prop(selector, "Checked", Lit expected) ->
+               read selector (fun value ->
+--- a/uia/Backend.fs
++++ b/uia/Backend.fs
+@@ -45,6 +45,17 @@
+     | [] -> Error ("no item: " + value)
+     | _ -> Error ("ambiguous item: " + value)
+ 
++let private selectThroughExpansion canContinue expand collapse select =
++    if not (canContinue ()) then Outcome.NotSent "timeout"
++    else
++        match expand () with
++        | Error reason -> Outcome.NotSent reason
++        | Ok () ->
++            try
++                if canContinue () then select () else Outcome.NotSent "timeout"
++            finally
++                collapse ()
++
+ let comboBoxSelfTest () =
+     let children = function
+         | "root" -> [ "list"; "label"; "direct" ]
+@@ -68,6 +79,20 @@
+     check "duplicate" (Error "ambiguous item: Target")
+         (findComboBoxItem children duplicate "Target" "root")
+ 
++    for starts, continues, expansion, selection, expected, expectedCalls in
++        [ false, false, Ok (), Outcome.Sent, Outcome.NotSent "timeout", []
++          true, false, Ok (), Outcome.Sent, Outcome.NotSent "timeout", [ "expand"; "collapse" ]
++          true, true, Error "expand failed", Outcome.Sent, Outcome.NotSent "expand failed", [ "expand" ]
++          true, true, Ok (), Outcome.NotSent "no item", Outcome.NotSent "no item", [ "expand"; "select"; "collapse" ]
++          true, true, Ok (), Outcome.Sent, Outcome.Sent, [ "expand"; "select"; "collapse" ] ] do
++        let calls = ResizeArray<string>()
++        let canContinue () = if calls.Count = 0 then starts else continues
++        let actual =
++            selectThroughExpansion canContinue
++                (fun () -> calls.Add "expand"; expansion) (fun () -> calls.Add "collapse")
++                (fun () -> calls.Add "select"; selection)
++        check "ComboBox dispatch and cleanup" (expected, expectedCalls) (actual, List.ofSeq calls)
++
+ let private controlTypes =
+     typeof<UIA_ControlTypeIds>.GetFields(BindingFlags.Public ||| BindingFlags.Static)
+     |> Seq.map (fun field ->
+@@ -593,8 +618,9 @@
+                      ComboBoxText = comboBoxText }
+             | other -> Error other)
+ 
+-    member _.Act(timeoutMs, pid, locator, action, ?resolveOnly: bool) =
++    member _.Act(timeoutMs, pid, locator, action, ?resolveOnly: bool, ?canStart: unit -> bool) =
+         let resolveOnly = defaultArg resolveOnly false
++        let canStart = defaultArg canStart (fun () -> true)
+         // 0 = preparing, 1 = dispatch committed, 2 = timed out before dispatch.
+         let mutable dispatchState = 0
+         let mutable resolved = None
+@@ -638,7 +664,7 @@
+                     else
+                         Volatile.Write(&detail, Some "dry-run")
+                         Outcome.NotSent "dry-run"
+-                elif Interlocked.CompareExchange(&dispatchState, 1, 0) <> 0 then Outcome.NotSent "timeout"
++                elif not (canStart ()) || Interlocked.CompareExchange(&dispatchState, 1, 0) <> 0 then Outcome.NotSent "timeout"
+                 else
+                     try
+                         call ()
+@@ -659,31 +685,27 @@
+                 else
+                     match currentPattern element UIA_PatternIds.UIA_ExpandCollapsePatternId with
+                     | :? IUIAutomationExpandCollapsePattern as pattern ->
+-                        let mutable opened = false
+-                        try
+-                            let expand =
+-                                if pattern.CurrentExpandCollapseState = ExpandCollapseState.ExpandCollapseState_Expanded then Ok ()
+-                                else
+-                                    try
+-                                        pattern.Expand()
+-                                        opened <- true
+-                                        Ok ()
+-                                    with ex -> Error ("expand failed: " + hresult ex)
+-                            match expand with
++                        let canContinue () = canStart () && not (Volatile.Read(&cancelled))
++                        let selectItem () =
++                            match session.FindComboBoxItem(element, value) with
+                             | Error reason -> Outcome.NotSent reason
+-                            | Ok () when Volatile.Read(&cancelled) -> Outcome.NotSent "timeout"
+-                            | Ok () ->
+-                                match session.FindComboBoxItem(element, value) with
+-                                | Error reason -> Outcome.NotSent reason
+-                                | Ok item ->
+-                                    match currentPattern item UIA_PatternIds.UIA_SelectionItemPatternId with
+-                                    | :? IUIAutomationSelectionItemPattern as selection -> sendOnce selection.Select
+-                                    | _ -> Outcome.NotSent "pattern unavailable: SelectionItem"
+-                        finally
+-                            if opened then
++                            | Ok item ->
++                                match currentPattern item UIA_PatternIds.UIA_SelectionItemPatternId with
++                                | :? IUIAutomationSelectionItemPattern as selection -> sendOnce selection.Select
++                                | _ -> Outcome.NotSent "pattern unavailable: SelectionItem"
++                        if pattern.CurrentExpandCollapseState = ExpandCollapseState.ExpandCollapseState_Expanded then
++                            selectItem ()
++                        else
++                            let expand () =
++                                try
++                                    pattern.Expand()
++                                    Ok ()
++                                with ex -> Error ("expand failed: " + hresult ex)
++                            let collapse () =
+                                 try pattern.Collapse()
+                                 with ex ->
+                                     Volatile.Write(&detail, Some ("ComboBox SelectionItem; collapse failed: " + hresult ex))
++                            selectThroughExpansion canContinue expand collapse selectItem
+                     | _ -> Outcome.NotSent "pattern unavailable: ExpandCollapse"
+ 
+             match resolution with

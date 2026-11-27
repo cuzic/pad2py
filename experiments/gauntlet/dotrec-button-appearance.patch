@@ -1,0 +1,14 @@
+--- a/gauntlet/MainForm.cs
++++ b/gauntlet/MainForm.cs
+@@ -113,6 +113,11 @@
+         string source = "btnSave#" + (++generation).ToString(CultureInfo.InvariantCulture);
+         saveButton.Click += (_, __) => SaveClicked(source);
+         savePanel.Controls.Add(saveButton);
++        if (modes.Contains("late-button") && saveButton.IsHandleCreated && saveButton.Visible)
++        {
++            File.AppendAllText(countFile + ".button-events.tsv",
++                DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) + "\t" + source + Environment.NewLine);
++        }
+     }
+ 
+     private void SaveClicked(string source)

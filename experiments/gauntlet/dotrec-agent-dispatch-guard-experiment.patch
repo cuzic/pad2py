@@ -1,0 +1,51 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -295,25 +295,31 @@
+         else False, None)
+     |> snd
+ 
+-let private dispatchAgent send uiaHwnd recoveryTarget (path, command) =
++let private dispatchAgent send uiaHwnd recoveryTarget retryBudget (path, command) =
+     let command =
+         match recoveryTarget, command with
+         | Some (DialogWindow hwnd), Ok [ "keys"; keys; _ ] -> Ok [ "keys.dialog"; keys; string hwnd ]
+         | Some NoDialogWindow, Ok ("keys" :: _) -> Error "dialog closed"
+         | _ -> command
+-    let dispatch () = dispatchInstr send (path, command)
++    let expired () = retryBudget |> Option.exists (fun remaining -> remaining () <= 0)
++    let timeout () = dispatchInstr send (path, Error "timeout")
++    let dispatch command =
++        match command with
++        | Ok _ when expired () -> timeout ()
++        | _ -> dispatchInstr send (path, command)
+     match uiaHwnd, command with
++    | _, Ok _ when expired () -> timeout ()
+     | Some expected, Ok ((("click" | "control.set") as operation) :: name :: args) ->
+         match resolveIdentity send name with
+         | Some (hwnd, _) when expected <> 0L && hwnd <> expected ->
+             let reason = sprintf "identity mismatch: uia hwnd=%d agent hwnd=%d" expected hwnd
+-            dispatchInstr send (path, Error reason)
++            dispatch (Error reason)
+         | Some (_, Some targetRef) when expected <> 0L && Regex.IsMatch(targetRef, @"\Ac[0-9]+\z") ->
+-            dispatchInstr send (path, Ok (operation :: ("#" + targetRef) :: args))
++            dispatch (Ok (operation :: ("#" + targetRef) :: args))
+         | Some _ when expected <> 0L ->
+-            dispatchInstr send (path, Error "identity match has no valid agent ref")
+-        | _ -> { dispatch () with Reason = Some "identity unverified" }
+-    | _ -> dispatch ()
++            dispatch (Error "identity match has no valid agent ref")
++        | _ -> { dispatch command with Reason = Some "identity unverified" }
++    | _ -> dispatch command
+ 
+ let private preview path target error =
+     { Attempt = { Path = path; Dispatch = NotSent (defaultArg error "dry-run")
+@@ -376,7 +382,8 @@
+ 
+ let agentBackend send =
+     { Name = "agent"
+-      TryDispatch = fun instr via uiaHwnd recoveryTarget _ -> instruction instr via |> Option.map (dispatchAgent send uiaHwnd recoveryTarget)
++      TryDispatch = fun instr via uiaHwnd recoveryTarget retryBudget ->
++          instruction instr via |> Option.map (dispatchAgent send uiaHwnd recoveryTarget retryBudget)
+       TryResolve = fun instr via uiaHwnd -> instruction instr via |> Option.map (resolveAgent send uiaHwnd)
+       Eval = observe send
+       Quiet = checkQuiet send

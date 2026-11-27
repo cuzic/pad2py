@@ -1,0 +1,80 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -1142,7 +1142,8 @@
+                 | Final outcome ->
+                     match outcome with
+                     | NotDispatched (reason, _) when
+-                        transientNotSentPrefixes |> List.exists (fun prefix -> reason.StartsWith(prefix, StringComparison.Ordinal)) ->
++                        (attempt.Path = UiaPattern && (reason = "no matching alternative" || reason = "no matching element")) ||
++                        (transientNotSentPrefixes |> List.exists (fun prefix -> reason.StartsWith(prefix, StringComparison.Ordinal))) ->
+                         let left = timeout - (elapsed.ElapsedMilliseconds - dispatchElapsed)
+                         if left > 0L then Thread.Sleep(int (min 100L left))
+                         if elapsed.ElapsedMilliseconds - dispatchElapsed < timeout then
+@@ -1839,6 +1840,67 @@
+         (outcome, commands, trace.Target, trace.Attempts.Head.Path, trace.Conditions.Head.Expect)
+ 
+     check "confirmed omits evidence" None trace.Evidence
++
++    let runSearch path dispatchFor testState =
++        let dispatches = ResizeArray<Dispatch>()
++        let backend =
++            { Name = "uia"
++              TryDispatch = fun _ via _ _ ->
++                  if via <> Pattern then None
++                  else
++                      let dispatch = dispatchFor dispatches.Count
++                      dispatches.Add dispatch
++                      Some { Attempt = { Path = path; Dispatch = dispatch; At = DateTimeOffset.UtcNow; Detail = None }
++                             Target = None; Rejected = None; Reason = None; Masked = false }
++              TryResolve = fun _ _ _ -> None
++              Eval = fun _ -> True, None
++              Quiet = fun _ -> True
++              Modal = fun () -> Ok [] }
++        let outcome = runState [ backend ] testState
++        outcome, List.ofSeq dispatches
++
++    let searchState = { state with TimeoutMs = 1000<ms> }
++    for reason, shouldRetry in
++        [ "no matching alternative", true; "no matching element", true
++          "no matching alternative: invalid selector", false; "no matching element: invalid selector", false ] do
++        let outcome, dispatches = runSearch UiaPattern (fun index -> if index = 0 then NotSent reason else Sent) searchState
++        let expectedDispatches = if shouldRetry then [ NotSent reason; Sent ] else [ NotSent reason ]
++        let expectedOutcome =
++            match outcome with
++            | Confirmed _ -> shouldRetry
++            | NotDispatched (actualReason, _) -> not shouldRetry && actualReason = reason
++            | _ -> false
++        check ("UIA search miss classification: " + reason) (true, expectedDispatches)
++            (expectedOutcome, dispatches)
++
++    let initialMiss = NotSent "no matching alternative"
++    for second in [ NotSent "ambiguous: 2 candidates"; MaybeSent "no matching element" ] do
++        let outcome, dispatches =
++            runSearch UiaPattern (function 0 -> initialMiss | 1 -> second | _ -> Sent) { searchState with Post = [] }
++        let stopped =
++            match second, outcome with
++            | NotSent expected, NotDispatched (actual, _) -> actual = expected
++            | MaybeSent _, OutcomeUnknown _ -> true
++            | _ -> false
++        check (sprintf "UIA stops after a search miss followed by %A" second) (true, [ initialMiss; second ])
++            (stopped, dispatches)
++    for reason in [ "no matching alternative"; "no matching element" ] do
++        let timeout = 400<ms>
++        let outcome, dispatches = runSearch UiaPattern (fun _ -> NotSent reason) { searchState with TimeoutMs = timeout }
++        let stoppedAtDeadline =
++            match outcome with
++            | NotDispatched (actual, trace) -> actual = reason && trace.ElapsedMs >= int64 (int timeout)
++            | _ -> false
++        check ("UIA waits through deadline: " + reason) (true, true, true)
++            (stoppedAtDeadline, dispatches.Length > 1, List.forall ((=) (NotSent reason)) dispatches)
++
++    for reason in [ "no matching alternative"; "no matching element" ] do
++        let outcome, dispatches = runSearch InProcEdit (fun index -> if index = 0 then NotSent reason else Sent) searchState
++        let stopped =
++            match outcome with
++            | NotDispatched (actual, _) -> actual = reason
++            | _ -> false
++        check ("UIA miss reason on another path: " + reason) (true, [ NotSent reason ]) (stopped, dispatches)
+     let outcome, _, _ = runCase { state with TimeoutMs = 10<ms> } """{"dispatch":"not_sent","error":"not found"}""" matched
+     use missingEvidence = JsonDocument.Parse(serialize outcome)
+     check "missing target evidence" 0 (missingEvidence.RootElement.GetProperty("evidence").GetProperty("target").GetProperty("matches").GetInt32())
