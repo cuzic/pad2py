@@ -1,0 +1,129 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -74,6 +74,7 @@
+     | ModalMatch of ModalMatchRead
+     | ObservationAbandoned of seq: int64
+     | ObservationAbandonedAt of AbandonedObservation
++    | LateObservationResponse of abandonedSeq: int64 * call: Call
+ 
+ let private sequenceOf = function
+     | BackendCall call -> call.Seq
+@@ -82,6 +83,7 @@
+     | ModalMatch result -> result.Seq
+     | ObservationAbandoned seq -> seq
+     | ObservationAbandonedAt observation -> observation.Seq
++    | LateObservationResponse (_, call) -> call.Seq
+ 
+ let private stateRead seq = function
+     | JournalContext.Started id -> { Seq = seq; State = id; Status = None; AcceptedUnverified = None; Outcome = None }
+@@ -116,10 +118,11 @@
+     let started = Stopwatch.GetTimestamp()
+     let emitLock = obj ()
+     let observationBuffer = AsyncLocal<ObservationBuffer option>()
++    let emitEntry entry = lock emitLock (fun () -> emit entry)
+     let publish entry =
+         match observationBuffer.Value with
+         | Some buffer -> buffer.Publish entry
+-        | None -> lock emitLock (fun () -> emit entry)
++        | None -> emitEntry entry
+     let mutable sequence = -1L
+     let mutable replayTime = 0L
+     let readReplayTime () =
+@@ -163,8 +166,15 @@
+             let startedAt = readReplayTime ()
+             let mutable duration = 0L
+             let mutable active = true
++            let mutable abandonedSeq = None
+             let buffer =
+-                { Publish = fun entry -> lock gate (fun () -> if active then entries.Add entry)
++                { Publish = fun entry ->
++                      lock gate (fun () ->
++                          match active, abandonedSeq, entry with
++                          | true, _, _ -> entries.Add entry
++                          | false, Some marker, BackendCall call ->
++                              emitEntry (LateObservationResponse (marker, { call with Seq = next (); ReplayT = None }))
++                          | _ -> ())
+                   Elapsed = fun () -> lock gate (fun () -> startedAt + duration)
+                   Advance = fun delta -> lock gate (fun () -> if active then duration <- duration + delta) }
+             let enter () =
+@@ -177,15 +187,17 @@
+                         active <- false
+                         let accepted = if completed then entries.ToArray() else [||]
+                         entries.Clear()
++                        if not completed then
++                            advanceReplayTime (int64 budget)
++                            let marker = next ()
++                            publish (ObservationAbandonedAt
++                                { Seq = marker; Site = site; Ordinal = ordinal; TimeoutMs = timeout
++                                  WaitMs = budget; ReplayT = startedAt })
++                            abandonedSeq <- Some marker
+                         accepted, duration)
+                 if completed then
+                     advanceReplayTime elapsed
+                     accepted |> Array.iter publish
+-                else
+-                    advanceReplayTime (int64 budget)
+-                    publish (ObservationAbandonedAt
+-                        { Seq = next (); Site = site; Ordinal = ordinal; TimeoutMs = timeout
+-                          WaitMs = budget; ReplayT = startedAt })
+             { Enter = enter; Finish = finish }
+         use _capture = JournalContext.withObservationCapture beginCapture
+         run ()
+@@ -243,7 +255,11 @@
+     let encodeArguments = defaultArg encodeArguments id
+     let readResponse = defaultArg readResponse (fun call -> call.Result)
+     let compareOutcome = defaultArg compareOutcome true
+-    let entries = physical |> Seq.sortBy sequenceOf |> Seq.toArray
++    let entries =
++        physical
++        |> Seq.filter (function LateObservationResponse _ -> false | _ -> true)
++        |> Seq.sortBy sequenceOf
++        |> Seq.toArray
+     let observesMatches = entries |> Array.exists (function ModalMatch _ -> true | _ -> false)
+     let observesStates = entries |> Array.exists (function StateEvent _ -> true | _ -> false)
+     let gate = obj ()
+@@ -625,7 +641,7 @@
+     for entry in entries do
+         match entry with
+         | ClockNow _ -> output.Add(single entry)
+-        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ | ObservationAbandonedAt _ ->
++        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ | ObservationAbandonedAt _ | LateObservationResponse _ ->
+             flush ()
+             output.Add(single entry)
+         | BackendCall call when isDispatch call.Args ->
+@@ -654,6 +670,7 @@
+     let protectBackend = protectCallWith values key redact
+     let protect = function
+         | BackendCall call -> BackendCall (protectBackend call)
++        | LateObservationResponse (marker, call) -> LateObservationResponse (marker, protectBackend call)
+         | StateEvent state ->
+             StateEvent { state with State = redact state.State
+                                     Outcome = if values && Set.isEmpty secretValues then state.Outcome else None }
+@@ -1138,6 +1155,27 @@
+     use abandonedReader = new StringReader(abandonedWriter.ToString())
+     let _, abandonedEvents = readPhysical abandonedReader
+     check "journal JSON Lines abandoned observation round trip" markers (abandonedEvents |> Array.skip events.Count |> Array.toList)
++
++    let late =
++        { Seq = markerSeq + 2L; T = 1200L; ReplayT = None
++          Backend = "fake"; Purpose = JournalContext.Evidence; Args = Eval NoModal
++          Result = Condition(True, Some "secret-late-reply"); ElapsedMs = 1100L }
++    let lateResponse = LateObservationResponse (markerSeq + 1L, late)
++    use lateWriter = new StringWriter()
++    writePhysical lateWriter header true Array.empty Set.empty (markers @ [ lateResponse ])
++    use lateReader = new StringReader(lateWriter.ToString())
++    let _, lateEvents = readPhysical lateReader
++    check "journal JSON Lines late response round trip" lateResponse (Array.last lateEvents)
++    use protectedLate = new StringWriter()
++    writePhysical protectedLate { header with KeyId = Some header.RunId } false (Array.create 32 1uy)
++        Set.empty (markers @ [ lateResponse ])
++    use protectedLateReader = new StringReader(protectedLate.ToString())
++    let _, protectedLateEvents = readPhysical protectedLateReader
++    match Array.last protectedLateEvents with
++    | LateObservationResponse (id, { Result = Condition(True, Some value) }) ->
++        check "journal late response protection" (markerSeq + 1L, false)
++            (id, value.Contains("secret-late-reply", StringComparison.Ordinal))
++    | other -> failwithf "Unexpected protected late response %A" other
+     let offlineStrict = Replay(Strict, readHeader.ClockOrigin, readEvents)
+     let replayOutcome = withClock offlineStrict.Clock (fun () -> runState [ offlineStrict.Backend agent.Name ] state)
+     check "strict state replay reproduces outcome" outcome replayOutcome

@@ -1,0 +1,41 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -266,7 +266,9 @@
+     let encodeArguments = defaultArg encodeArguments id
+     let readResponse = defaultArg readResponse (fun call -> call.Result)
+     let compareOutcome = defaultArg compareOutcome true
+-    let diagnose = Environment.GetEnvironmentVariable("DOTREC_JOURNAL_REPLAY_TIMING") = "1"
++    let timingLevel = Environment.GetEnvironmentVariable("DOTREC_JOURNAL_REPLAY_TIMING")
++    let traceTiming = timingLevel = "trace"
++    let diagnose = timingLevel = "1" || traceTiming
+     let entries =
+         physical
+         |> Seq.filter (function LateObservationResponse _ -> false | _ -> true)
+@@ -291,7 +293,7 @@
+                 epoch <- epoch + 1
+                 origin <- defaultArg call.ReplayT call.T
+                 None
+-            else Some ((epoch, call.Backend, call.Args), (defaultArg call.ReplayT call.T - origin, call)))
++            else Some ((epoch, call.Backend, call.Purpose, call.Args), (defaultArg call.ReplayT call.T - origin, call)))
+         |> Array.groupBy fst
+         |> Array.map (fun (key, values) -> key, Array.map snd values)
+         |> Map.ofArray
+@@ -361,7 +363,7 @@
+                         | None -> raise (ReplayStopped(missing backend args))
+                     else
+                         let offset = virtualTime - startedAt
+-                        let candidates = Map.tryFind (dispatchIndex, backend, args) reads
++                        let candidates = Map.tryFind (dispatchIndex, backend, purpose, args) reads
+                         match candidates |> Option.bind (Array.tryFindBack (fun (at, _) -> at <= offset)) with
+                         | Some (_, expected) -> expected
+                         | None ->
+@@ -370,6 +372,9 @@
+                                 eprintfn "regression read miss: backend=%s purpose=%A epoch=%d offsetMs=%d recordedOffsetsMs=%A"
+                                     backend purpose dispatchIndex offset offsets
+                             raise (ReplayStopped(missing backend args))
++                if traceTiming then
++                    eprintfn "regression call: purpose=%A epoch=%d offsetMs=%d sampleSeq=%d elapsedMs=%d"
++                        purpose dispatchIndex (virtualTime - startedAt) expected.Seq expected.ElapsedMs
+                 virtualTime <- virtualTime + expected.ElapsedMs
+                 readResponse expected)
+ 

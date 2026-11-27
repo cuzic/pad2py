@@ -1,0 +1,279 @@
+--- a/dsl/JournalContext.fs
++++ b/dsl/JournalContext.fs
+@@ -30,6 +30,20 @@
+ let withDeadline remainingMilliseconds = scoped deadline (Some remainingMilliseconds)
+ let internal withSearchRetry () = scoped searchRetry true
+ let internal inSearchRetry () = searchRetry.Value
++type internal SearchDeadlineCheck =
++    { State: string
++      Site: string
++      Backend: string option
++      Via: Ir.Via option
++      TimeoutMs: int64 }
++
++let private searchDeadline = AsyncLocal<(SearchDeadlineCheck -> bool -> bool) option>()
++let internal withSearchDeadline inspect = scoped searchDeadline (Some inspect)
++let internal searchDeadlineExpired check expired =
++    match searchDeadline.Value with
++    | Some inspect -> inspect check expired
++    | None -> expired
++
+ let currentPurpose () = defaultArg purpose.Value Observe
+ let remainingMilliseconds () = deadline.Value |> Option.map (fun remaining -> remaining ())
+ 
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -1206,9 +1206,15 @@
+         | _ -> None
+ 
+     let mutable dispatchWriteFailure = None
++    let searchDeadline site backend via expired =
++        JournalContext.searchDeadlineExpired
++            { State = state.Id; Site = site; Backend = backend; Via = via; TimeoutMs = timeout } expired
+     let dispatchBackend recoverySend (backend: Backend) instr via hwnd recoveryTarget =
+-        let expired () = JournalContext.remainingMilliseconds () = Some 0
+-        if expired () then Some (unsupported "deadline reached before dispatch")
++        let expired site =
++            let expired = JournalContext.remainingMilliseconds () = Some 0
++            if JournalContext.inSearchRetry () then searchDeadline site (Some backend.Name) (Some via) expired
++            else expired
++        if expired "before-checkpoint" then Some (unsupported "deadline reached before dispatch")
+         else
+             let failure =
+                 checkpointSendHooks.Value |> Option.bind (fun hooks -> hooks.Before state instr recoverySend backend.Name via)
+@@ -1218,7 +1224,7 @@
+                 Some (unsupported reason)
+             | None ->
+                 let result =
+-                    if expired () then Some (unsupported "deadline reached before dispatch")
++                    if expired "after-checkpoint" then Some (unsupported "deadline reached before dispatch")
+                     else Core.Shell.dispatch (clock ()) (fun () -> backend.TryDispatch instr via hwnd recoveryTarget)
+                 result |> Option.iter (fun reply ->
+                     dispatchWriteFailure <-
+@@ -1516,8 +1522,10 @@
+                         (attempt.Path = UiaPattern && (reason = "no matching alternative" || reason = "no matching element")) ||
+                         (transientNotSentPrefixes |> List.exists (fun prefix -> reason.StartsWith(prefix, StringComparison.Ordinal))) ->
+                         let left = timeout - ((elapsed ()) - dispatchElapsed)
+-                        if left > 0L then sleep(int (min 100L left))
+-                        if (elapsed ()) - dispatchElapsed < timeout then
++                        let expiredBeforeWait = searchDeadline "before-retry-wait" None None (left <= 0L)
++                        if not expiredBeforeWait then sleep(int (min 100L left))
++                        let expiredAfterWait = searchDeadline "after-retry-wait" None None ((elapsed ()) - dispatchElapsed >= timeout)
++                        if not expiredAfterWait then
+                             let nextAttempts, next, nextRoute =
+                                 use _retry = JournalContext.withSearchRetry ()
+                                 use _deadline =
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -69,6 +69,15 @@
+       WaitMs: int
+       ReplayT: int64 }
+ 
++type SearchDeadlineRead =
++    { Seq: int64
++      State: string
++      Site: string
++      BackendName: string option
++      Via: Via option
++      TimeoutMs: int64
++      Ordinal: int }
++
+ type Physical =
+     | BackendCall of Call
+     | ClockNow of ClockRead
+@@ -77,6 +86,7 @@
+     | ModalMatch of ModalMatchRead
+     | ObservationAbandoned of seq: int64
+     | ObservationAbandonedAt of AbandonedObservation
++    | SearchDeadlineExpired of SearchDeadlineRead
+     | LateObservationResponse of abandonedSeq: int64 * call: Call
+ 
+ let private sequenceOf = function
+@@ -86,6 +96,7 @@
+     | ModalMatch result -> result.Seq
+     | ObservationAbandoned seq -> seq
+     | ObservationAbandonedAt observation -> observation.Seq
++    | SearchDeadlineExpired mark -> mark.Seq
+     | LateObservationResponse (_, call) -> call.Seq
+ 
+ let private stateRead seq = function
+@@ -137,9 +148,13 @@
+         | Some buffer -> buffer.Advance elapsed
+         | None -> Interlocked.Add(&replayTime, elapsed) |> ignore
+     let next () = Interlocked.Increment(&sequence)
++    let mutable physicalDispatches = 0
++    let deadlineChecks = Collections.Generic.Dictionary<int * JournalContext.SearchDeadlineCheck, int>()
++
+     let milliseconds instant = Stopwatch.GetElapsedTime(instant).Ticks / TimeSpan.TicksPerMillisecond
+ 
+     let record backend args encode run =
++        match args with Dispatch _ -> physicalDispatches <- physicalDispatches + 1 | _ -> ()
+         let seq = next ()
+         let at = milliseconds started
+         let replayAt = readReplayTime ()
+@@ -162,6 +177,18 @@
+         observations.[site] <- ordinal + 1
+         ordinal
+ 
++    member _.WithSearchDeadlineCapture(run: unit -> 'T) =
++        use _scope = JournalContext.withSearchDeadline (fun check expired ->
++            let slot = physicalDispatches, check
++            let ordinal = match deadlineChecks.TryGetValue slot with true, count -> count | _ -> 0
++            deadlineChecks.[slot] <- ordinal + 1
++            if expired then
++                publish (SearchDeadlineExpired
++                    { Seq = next (); State = check.State; Site = check.Site; BackendName = check.Backend
++                      Via = check.Via; TimeoutMs = check.TimeoutMs; Ordinal = ordinal })
++            expired)
++        run ()
++
+     member _.WithObservationCapture(run: unit -> 'T) =
+         let beginCapture site timeout budget : JournalContext.ObservationCapture =
+             let ordinal = takeOrdinal site
+@@ -272,7 +299,10 @@
+     let diagnose = timingLevel = "1" || traceTiming
+     let entries =
+         physical
+-        |> Seq.filter (function LateObservationResponse _ -> false | _ -> true)
++        |> Seq.filter (function
++            | LateObservationResponse _ -> false
++            | SearchDeadlineExpired _ when mode = Strict -> false
++            | _ -> true)
+         |> Seq.sortBy sequenceOf
+         |> Seq.toArray
+     let observesMatches = entries |> Array.exists (function ModalMatch _ -> true | _ -> false)
+@@ -285,6 +315,18 @@
+     let mutable startedAt = 0L
+     let calls = entries |> Array.choose (function BackendCall call -> Some call | _ -> None)
+     let sends = calls |> Array.filter (fun call -> isDispatch call.Args)
++    let deadlineMarkers =
++        let mutable epoch = 0
++        entries
++        |> Array.choose (function
++            | BackendCall call when isDispatch call.Args -> epoch <- epoch + 1; None
++            | SearchDeadlineExpired mark ->
++                let check: JournalContext.SearchDeadlineCheck =
++                    { State = mark.State; Site = mark.Site; Backend = mark.BackendName; Via = mark.Via; TimeoutMs = mark.TimeoutMs }
++                Some (epoch, check, mark.Ordinal)
++            | _ -> None)
++        |> Set.ofArray
++    let deadlineChecks = Collections.Generic.Dictionary<int * JournalContext.SearchDeadlineCheck, int>()
+     let reads =
+         let mutable epoch = 0
+         let mutable origin = 0L
+@@ -355,7 +397,7 @@
+         let args = encodeArguments args
+         lock gate (fun () ->
+             let purpose = JournalContext.currentPurpose ()
+-            let matches expected =
++            let matches (expected: Call) =
+                 expected.Backend = backend && expected.Args = args
+             let mismatch expected = raise (ReplayStopped(ArgsMismatch(expected, backend, purpose, args)))
+             match mode with
+@@ -394,6 +436,15 @@
+                 lastReplayRead <- if isDispatch args then None else Some (expected.Seq, purpose, virtualTime)
+                 readResponse expected)
+ 
++    member _.WithSearchDeadlineReplay(run: unit -> 'T) =
++        use _scope = JournalContext.withSearchDeadline (fun check expired ->
++            lock gate (fun () ->
++                let slot = dispatchIndex, check
++                let ordinal = match deadlineChecks.TryGetValue slot with true, count -> count | _ -> 0
++                deadlineChecks.[slot] <- ordinal + 1
++                expired || Set.contains (dispatchIndex, check, ordinal) deadlineMarkers))
++        run ()
++
+     member _.WithObservationReplay(run: unit -> 'T) =
+         let skip site timeout budget =
+             lock gate (fun () ->
+@@ -740,7 +791,7 @@
+         match entry with
+         | ClockNow _ -> output.Add(single entry)
+         | ClockBatch _ -> invalidArg "entries" "clock batches must be expanded before folding"
+-        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ | ObservationAbandonedAt _ | LateObservationResponse _ ->
++        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ | ObservationAbandonedAt _ | LateObservationResponse _ | SearchDeadlineExpired _ ->
+             flush ()
+             output.Add(single entry)
+         | BackendCall call when isDispatch call.Args ->
+@@ -845,6 +896,7 @@
+     | BackendCall { Args = Modal } -> "backendModal"
+     | ModalMatch _ -> "modalMatch"
+     | ObservationAbandoned _ | ObservationAbandonedAt _ -> "observationAbandoned"
++    | SearchDeadlineExpired _ -> "searchDeadline"
+     | LateObservationResponse _ -> "lateObservation"
+ 
+ let internal writePhysical (writer: TextWriter) header values key secretValues (events: Physical seq) =
+@@ -879,6 +931,8 @@
+             StateEvent { state with State = redact state.State
+                                     Outcome = if values && Set.isEmpty secretValues then state.Outcome else None }
+         | ModalMatch result -> ModalMatch { result with State = redact result.State }
++        | SearchDeadlineExpired mark ->
++            SearchDeadlineExpired { mark with State = redact mark.State; BackendName = Option.map redact mark.BackendName }
+         | entry -> entry
+     let block = StringBuilder()
+     let mutable blockBytes = 0
+@@ -1183,7 +1237,9 @@
+                     available, clock.Elapsed.TotalMilliseconds))
+             else None
+         let executionStarted = stamp ()
+-        let result = capture.WithObservationCapture(fun () -> withClock capture.Clock (fun () -> execute wrapped))
++        let result =
++            capture.WithSearchDeadlineCapture(fun () ->
++                capture.WithObservationCapture(fun () -> withClock capture.Clock (fun () -> execute wrapped)))
+         let executionEnded = stamp ()
+         try
+             warmup |> Option.iter (fun work ->
+@@ -1392,10 +1448,11 @@
+         let execute resumeCopy =
+             let trust = defaultArg header.Trust "inferred" |> parseTrust
+             withTrust trust (Func<_>(fun () ->
+-                replay.WithObservationReplay(fun () -> withClock replay.Clock (fun () ->
++                replay.WithSearchDeadlineReplay(fun () ->
++                    replay.WithObservationReplay(fun () -> withClock replay.Clock (fun () ->
+                     executeInputWithRecoveries recoveries variables audit backends
+                         (fun label outcome -> reports.Add(label, outcome)) ignore input from None resumeCopy
+-                        (defaultArg header.RedispatchPending false) acceptUnverified))))
++                        (defaultArg header.RedispatchPending false) acceptUnverified)))))
+         let runWithCopy () =
+             match checkpoint with
+             | None -> execute None
+@@ -1546,6 +1603,39 @@
+         if expected <> actual then failwithf "%s: expected %A, got %A" name expected actual
+         printfn "OK %s" name
+ 
++    let deadline: JournalContext.SearchDeadlineCheck =
++        { State = "S21"; Site = "before-checkpoint"; Backend = Some "fake"; Via = Some Pattern; TimeoutMs = 5000L }
++    let retryWait = { deadline with Site = "after-retry-wait"; Backend = None; Via = None }
++    let deadlineEvents = ResizeArray<Physical>()
++    let captureDeadline = Capture(clock, deadlineEvents.Add)
++    let call backend = backend.TryDispatch (Invoke(XName "save", [ Pattern ])) Pattern None None |> ignore
++    let atDeadline check expired = JournalContext.searchDeadlineExpired check expired
++    captureDeadline.WithSearchDeadlineCapture(fun () ->
++        call (captureDeadline.Wrap backend)
++        check "dispatch deadline first check is not expired" false (atDeadline deadline false)
++        check "dispatch deadline records an expired second check" true (atDeadline deadline true)
++        check "dispatch deadline records a retry wait expiration" true (atDeadline retryWait true))
++    let replayDeadline = Replay(Regression, origin, deadlineEvents)
++    replayDeadline.WithSearchDeadlineReplay(fun () ->
++        let route = replayDeadline.Backend "fake"
++        check "deadline marker does not cross a dispatch epoch" false (atDeadline deadline false)
++        call route
++        check "deadline marker requires the same timeout" false (atDeadline { deadline with TimeoutMs = 6000L } false)
++        check "deadline marker requires the same backend" false (atDeadline { deadline with Backend = Some "other" } false)
++        check "deadline marker preserves the first check" false (atDeadline deadline false)
++        check "deadline marker restores the recorded route expiration" true (atDeadline deadline false)
++        check "deadline marker restores retry wait expiration" true (atDeadline retryWait false)
++        check "deadline marker does not suppress an unrecorded dispatch" true (
++            try call route; false
++            with :? ReplayStopped as error ->
++                match error.Divergence with UnrecordedDispatch _ -> true | _ -> false))
++    let strictDeadline = Replay(Strict, origin, deadlineEvents)
++    strictDeadline.WithSearchDeadlineReplay(fun () ->
++        call (strictDeadline.Backend "fake")
++        check "strict deadline uses its own recorded clock" false (atDeadline deadline false))
++    strictDeadline.VerifyComplete()
++
++
+     check "journal clock capture" origin (capture.Clock.Now ())
+     check "journal observation capture" (True, Some "value") (wrapped.Eval NoModal)
+     let strict = Replay(Strict, origin, captured)

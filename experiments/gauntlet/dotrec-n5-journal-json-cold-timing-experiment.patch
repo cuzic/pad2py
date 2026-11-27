@@ -1,0 +1,51 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -755,7 +755,10 @@
+     let stamp () = if profile then Stopwatch.GetTimestamp() else 0L
+     let startedAt = stamp ()
+     let mutable shapeTicks = 0L
+-    let mutable jsonTicks = 0L
++    let mutable firstRowTicks = 0L
++    let mutable restRowTicks = 0L
++    let mutable slowestLaterRowTicks = 0L
++    let mutable jsonRows = 0
+     let mutable gzipTicks = 0L
+     let mutable outputTicks = 0L
+     writer.NewLine <- "\n"
+@@ -763,7 +766,7 @@
+     let headerSerialized = stamp ()
+     writer.WriteLine headerLine
+     let headerWritten = stamp ()
+-    jsonTicks <- headerSerialized - startedAt
++    let headerTicks = headerSerialized - startedAt
+     outputTicks <- headerWritten - headerSerialized
+     let redact = secretRedactor secretValues
+     let protectBackend = protectCallWith values key redact
+@@ -808,7 +811,13 @@
+         let jsonStart = stamp ()
+         let line = JsonSerializer.Serialize(row, compactJson)
+         let bytes = Encoding.UTF8.GetByteCount line + 1
+-        jsonTicks <- jsonTicks + stamp () - jsonStart
++        if profile then
++            let elapsed = stamp () - jsonStart
++            if jsonRows = 0 then firstRowTicks <- elapsed
++            else
++                restRowTicks <- restRowTicks + elapsed
++                slowestLaterRowTicks <- max slowestLaterRowTicks elapsed
++            jsonRows <- jsonRows + 1
+         if stateStart row.Entry then
+             flush ()
+             started <- true
+@@ -824,8 +833,10 @@
+     if profile then
+         let ms ticks = float ticks * 1000.0 / float Stopwatch.Frequency
+         let timing =
+-            {| shapeMs = ms shapeTicks; jsonMs = ms jsonTicks; gzipMs = ms gzipTicks
+-               outputMs = ms outputTicks; measuredWriteMs = ms (stamp () - startedAt) |}
++            {| shapeMs = ms shapeTicks; jsonMs = ms (headerTicks + firstRowTicks + restRowTicks)
++               jsonHeaderMs = ms headerTicks; jsonFirstRowMs = ms firstRowTicks
++               jsonLaterRowsMs = ms restRowTicks; jsonSlowestLaterRowMs = ms slowestLaterRowTicks
++               jsonRows = jsonRows; gzipMs = ms gzipTicks; outputMs = ms outputTicks; measuredWriteMs = ms (stamp () - startedAt) |}
+         eprintfn "journal-write-timing: %s" (JsonSerializer.Serialize(timing, compactJson))
+ 
+ let internal readPhysical (reader: TextReader) =

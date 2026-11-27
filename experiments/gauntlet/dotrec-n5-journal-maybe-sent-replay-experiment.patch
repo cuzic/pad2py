@@ -1,0 +1,40 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1282,6 +1282,13 @@
+                              && result.Reason.IsNone && result.Rejected.IsNone ->
+                         // A sent input or invoke has no target-based fallback; retain the protected target for diagnostics.
+                         call.Result
++                    | JournalContext.Dispatch, Dispatch(Invoke _, Pattern, _, None), Route(Some result)
++                        when call.Backend = "uia" && result.Attempt.Path = UiaPattern
++                             && not (defaultArg header.DryRun false)
++                             && result.Reason.IsNone && result.Rejected.IsNone
++                             && (match result.Attempt.Dispatch with MaybeSent _ -> true | _ -> false) ->
++                        // Unknown delivery blocks route fallback; its reason remains diagnostic.
++                        call.Result
+                     | JournalContext.Evidence, Resolve _, Route(Some result) when result.Target.IsSome ->
+                         // Evidence uses presence as a count of one without inspecting target or prose.
+                         call.Result
+@@ -1723,6 +1730,23 @@
+             recordAt (journals, keys) false audit evidenceInput [] Map.empty (fun _ -> [ backend ]) (fun backends ->
+                 executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
+                     evidenceInput None None None false false)
++        let uncertainState = { evidenceState with Instr = Invoke(XName "save", [ Pattern ]) }
++        let uncertainInput = { evidenceInput with Graph = { evidenceInput.Graph with States = [ uncertainState ] } }
++        let uncertainBackend = { targetBackend (MaybeSent "private uncertain reason") with Name = "uia" }
++        let uncertainRecording =
++            recordAt (journals, keys) false audit uncertainInput [] Map.empty (fun _ -> [ uncertainBackend ]) (fun backends ->
++                executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                    uncertainInput None None None false false)
++        for mode in [ Strict; Regression ] do
++            let execution, _, attempts, unused =
++                runReplayAt true keys mode uncertainRecording.Path.Value uncertainInput None Map.empty None false
++            let uncertain =
++                match execution.Outcomes with
++                | [ OutcomeUnknown { Attempts = [ { Dispatch = MaybeSent reason } ] } ] ->
++                    reason.StartsWith("hmac-sha256:", StringComparison.Ordinal)
++                | _ -> false
++            check (sprintf "protected %A preserves uncertain UIA invoke without retry" mode)
++                (true, 1, 0) (uncertain, attempts.Length, unused.Length)
+         let locatedEvidence = recordEvidence (Some "private evidence target")
+         let hiddenEvidence = recordEvidence None
+         for mode in [ Strict; Regression ] do

@@ -1,0 +1,13 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -388,8 +388,8 @@
+                                     backend purpose dispatchIndex offset offsets
+                             raise (ReplayStopped(missing backend args))
+                 if traceTiming then
+-                    eprintfn "regression call: purpose=%A epoch=%d offsetMs=%d sampleSeq=%d elapsedMs=%d"
+-                        purpose dispatchIndex (virtualTime - startedAt) expected.Seq expected.ElapsedMs
++                    eprintfn "regression call: purpose=%A epoch=%d offsetMs=%d sampleSeq=%d elapsedMs=%d virtualMs=%d"
++                        purpose dispatchIndex (virtualTime - startedAt) expected.Seq expected.ElapsedMs virtualTime
+                 virtualTime <- virtualTime + expected.ElapsedMs
+                 lastReplayRead <- if isDispatch args then None else Some (expected.Seq, purpose, virtualTime)
+                 readResponse expected)

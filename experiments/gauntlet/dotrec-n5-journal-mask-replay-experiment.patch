@@ -1,0 +1,45 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1246,10 +1246,13 @@
+                           Args = args; Result = Condition(True, None); ElapsedMs = 0L }
+                     (protect argumentOnly).Args
+                 let response (call: Call) =
+-                    match call.Result with
+-                    | Dialogs(Ok _) when useRecordedMatches -> call.Result
+-                    | result when responseHasProtectedValues result -> raise (ReplayStopped(ValueWithheld call.Seq))
+-                    | result -> result
++                    match call.Purpose, call.Args, call.Result with
++                    | JournalContext.Mask, Resolve _, Route _ ->
++                        // inputMasked consumes only the boolean; protected target strings are unnecessary.
++                        call.Result
++                    | _, _, Dialogs(Ok _) when useRecordedMatches -> call.Result
++                    | _, _, result when responseHasProtectedValues result -> raise (ReplayStopped(ValueWithheld call.Seq))
++                    | _, _, result -> result
+                 Replay(mode, header.ClockOrigin, events, encodeArguments = encode,
+                        readResponse = response, compareOutcome = false)
+         let audit = Audit.Context("replay", "run_graph", defaultArg header.TargetPid 0, defaultArg header.DryRun false, Action<string>(ignore), header.Env)
+@@ -1581,6 +1584,24 @@
+         let matched, _, _, _ = replayAt keys Strict matchPath protectedInput Map.empty None false
+         check "protected strict replay matches hashed condition arguments" true
+             (match matched.Outcomes with [ Confirmed _ ] -> true | _ -> false)
++        let maskState = { protectedState with Instr = SetValue(XName "field", Lit "fixture", [ Edit ]) }
++        let maskInput = { protectedInput with Graph = { protectedInput.Graph with States = [ maskState ] } }
++        let maskRoute target masked =
++            { Attempt = { At = origin; Path = UiaPattern; Dispatch = Sent; Detail = None }
++              Target = target; Rejected = None; Reason = None; Masked = masked }
++        for masked in [ false; true ] do
++            let maskBackend =
++                { agent with
++                    TryResolve = fun _ _ _ -> Some (maskRoute (Some "private mask target") masked)
++                    TryDispatch = fun _ _ _ _ -> Some (maskRoute None masked) }
++            let maskRecording =
++                recordAt (journals, keys) false audit maskInput [] Map.empty (fun _ -> [ maskBackend ]) (fun backends ->
++                    executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                        maskInput None None None false false)
++            for mode in [ Strict; Regression ] do
++                let result, _, _, unused = runReplayAt true keys mode maskRecording.Path.Value maskInput None Map.empty None false
++                check (sprintf "protected %A replays mask decision %b" mode masked) true
++                    (unused.Length = 0 && (match result.Outcomes with [ Confirmed _ ] -> true | _ -> false))
+         let hiddenPath = recordProtected { agent with Eval = fun _ -> True, Some "private reply" }
+         let stoppedAtObservation =
+             try

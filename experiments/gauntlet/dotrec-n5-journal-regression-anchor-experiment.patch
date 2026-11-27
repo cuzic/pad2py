@@ -1,0 +1,76 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -317,17 +317,31 @@
+         |> Array.map (fun (key, values) -> key, Array.map snd values)
+         |> Map.ofArray
+ 
++    let mutable lastReplayRead = None
+     let abandoned =
+         let mutable epoch = 0
+         let mutable epochStart = 0L
++        let mutable lastRead = None
+         entries
+         |> Array.choose (function
+             | BackendCall call when isDispatch call.Args ->
+                 epoch <- epoch + 1
+                 epochStart <- defaultArg call.ReplayT call.T
++                lastRead <- None
++                None
++            | BackendCall call ->
++                lastRead <- Some call
+                 None
+             | ObservationAbandonedAt observation ->
+-                Some ((epoch, observation.Site, observation.Ordinal), (observation.ReplayT - epochStart, observation))
++                let witness =
++                    lastRead |> Option.bind (fun call ->
++                        call.ReplayT |> Option.filter (fun at -> observation.ReplayT - at = call.ElapsedMs)
++                        |> Option.map (fun _ -> call.Seq, call.Purpose))
++                lastRead <- None
++                Some ((epoch, observation.Site, observation.Ordinal), (observation.ReplayT - epochStart, observation, witness))
++            | StateEvent _ | ModalMatch _ | ObservationAbandoned _ ->
++                lastRead <- None
++                None
+             | _ -> None)
+         |> Map.ofArray
+     let observationOrdinals = Collections.Generic.Dictionary<string, int>()
+@@ -376,6 +390,7 @@
+                     eprintfn "regression call: purpose=%A epoch=%d offsetMs=%d sampleSeq=%d elapsedMs=%d"
+                         purpose dispatchIndex (virtualTime - startedAt) expected.Seq expected.ElapsedMs
+                 virtualTime <- virtualTime + expected.ElapsedMs
++                lastReplayRead <- if isDispatch args then None else Some (expected.Seq, purpose, virtualTime)
+                 readResponse expected)
+ 
+     member _.WithObservationReplay(run: unit -> 'T) =
+@@ -395,12 +410,26 @@
+                 | Regression, _ ->
+                     let currentOffset = virtualTime - startedAt
+                     match Map.tryFind (dispatchIndex, site, ordinal) abandoned with
+-                    | Some (offset, observation)
+-                        when observation.TimeoutMs = timeout &&
+-                             currentOffset >= offset && currentOffset - offset < int64 observation.WaitMs ->
+-                        virtualTime <- virtualTime + int64 budget
+-                        true
+-                    | Some (offset, observation) ->
++                    | Some (offset, observation, witness) when observation.TimeoutMs = timeout && currentOffset >= offset ->
++                        let inWindow = currentOffset - offset < int64 observation.WaitMs
++                        let samePrecedingRead =
++                            match witness, lastReplayRead with
++                            | Some (seq, purpose), Some (usedSeq, usedPurpose, completedAt) ->
++                                seq = usedSeq && purpose = usedPurpose &&
++                                purpose = JournalContext.currentPurpose () && completedAt = virtualTime
++                            | _ -> false
++                        if inWindow || samePrecedingRead then
++                            if diagnose && not inWindow then
++                                eprintfn "regression abandonment anchored to preceding read: site=%s ordinal=%d epoch=%d" site ordinal dispatchIndex
++                            virtualTime <- virtualTime + int64 budget
++                            lastReplayRead <- None
++                            true
++                        else
++                            if diagnose then
++                                eprintfn "regression abandonment outside window: site=%s ordinal=%d epoch=%d offsetMs=%d recordedOffsetMs=%d"
++                                    site ordinal dispatchIndex currentOffset offset
++                            false
++                    | Some (offset, observation, _) ->
+                         if diagnose then
+                             eprintfn "regression abandonment mismatch: site=%s ordinal=%d epoch=%d offsetMs=%d recordedOffsetMs=%d timeoutMs=%d recordedTimeoutMs=%d"
+                                 site ordinal dispatchIndex (virtualTime - startedAt) offset timeout observation.TimeoutMs

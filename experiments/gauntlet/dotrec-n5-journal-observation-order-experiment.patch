@@ -1,0 +1,21 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -519,7 +519,8 @@
+ let private readWithin (elapsed: unit -> int64) timeout read =
+     let left () = int (max 0L (timeout - elapsed ()))
+     use _scope = JournalContext.withDeadline left
+-    if left () = 0 then Error "observation deadline reached"
++    let waitBudget = left ()
++    if waitBudget = 0 then Error "observation deadline reached"
+     else
+         let work = Task.Run(fun () ->
+             if left () = 0 then Error "observation deadline reached"
+@@ -529,7 +530,7 @@
+                 | :? JournalContext.ReplayFailure -> reraise ()
+                 | ex -> Error ex.Message)
+         try
+-            if work.Wait(left ()) && left () > 0 then work.Result
++            if work.Wait(waitBudget) && left () > 0 then work.Result
+             else Error "observation deadline reached"
+         with :? AggregateException when work.IsFaulted ->
+             work.GetAwaiter().GetResult()

@@ -1,0 +1,97 @@
+--- a/dsl/JournalContext.fs
++++ b/dsl/JournalContext.fs
+@@ -61,6 +61,10 @@
+ 
+ let private modalReplay = AsyncLocal<(string -> int -> int -> int64 option -> bool) option>()
+ let internal withModalReplay replay = scoped modalReplay (Some replay)
++let private protectedModalEvidence = AsyncLocal<bool>()
++let internal withProtectedModalEvidence () = scoped protectedModalEvidence true
++let internal hasProtectedModalEvidence () = protectedModalEvidence.Value
++
+ let internal replayModalMatch state rule dialog hwnd =
+     modalReplay.Value |> Option.map (fun replay -> replay state rule dialog hwnd)
+ 
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -687,6 +687,9 @@
+         observed |> Option.map (fun (items, _) ->
+             items |> List.map (fun item ->
+                 { Title = item.Title; Buttons = if item.Buttons.IsEmpty then None else Some item.Buttons }))
++    let protectedModalEvidence = JournalContext.hasProtectedModalEvidence ()
++    if protectedModalEvidence && (observed |> Option.exists (fst >> List.isEmpty >> not)) then
++        error <- error |> Option.orElse (Some "protected modal text unavailable for recovery suggestions")
+     let suggestedRecoveries =
+         observed |> Option.bind (fun (items, remaining) ->
+             if List.isEmpty items then None
+@@ -703,15 +706,17 @@
+                                 if String.IsNullOrEmpty dialog.Text then
+                                     supplement dialog |> Option.map (fun candidate -> candidate.Text) |> Option.defaultValue dialog.Text
+                                 else dialog.Text
+-                            // Redact observed strings before escaping them or generalizing digits.
+-                            let lines = (redact body).Split([| "\r\n"; "\n"; "\r" |], StringSplitOptions.None) |> List.ofArray
+-                            let title = Some (redact dialog.Title) |> Option.filter (String.IsNullOrEmpty >> not)
+-                            match ModalPattern.create title lines (List.map redact dialog.Buttons) with
+-                            | Modal (title, text, buttons) as state ->
+-                                Some { WhenPattern = title; Text = text; Buttons = buttons
+-                                       Press = System.Text.Json.Serialization.Include None; ThenDo = "continue"
+-                                       IrWhenState = state; Conds = conds; States = states }
+-                            | _ -> None))
++                            if protectedModalEvidence then None
++                            else
++                                // Redact observed strings before escaping them or generalizing digits.
++                                let lines = (redact body).Split([| "\r\n"; "\n"; "\r" |], StringSplitOptions.None) |> List.ofArray
++                                let title = Some (redact dialog.Title) |> Option.filter (String.IsNullOrEmpty >> not)
++                                match ModalPattern.create title lines (List.map redact dialog.Buttons) with
++                                | Modal (title, text, buttons) as state ->
++                                    Some { WhenPattern = title; Text = text; Buttons = buttons
++                                           Press = System.Text.Json.Serialization.Include None; ThenDo = "continue"
++                                           IrWhenState = state; Conds = conds; States = states }
++                                | _ -> None))
+                 |> Option.filter (List.isEmpty >> not))
+     let target =
+         locator instr |> Option.map (fun selector ->
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1237,6 +1237,7 @@
+         | _ -> ()
+         if not (Set.isEmpty (journalSecrets recoveries variables input.Graph)) then
+             raise (ReplayStopped(ValueWithheld 0L))
++        let protectedUnmatchedModals = key.IsSome && input.Graph.Recoveries.IsEmpty && recoveries.IsEmpty
+         let replay =
+             match key with
+             | None -> Replay(mode, header.ClockOrigin, events)
+@@ -1269,6 +1270,8 @@
+                         |> Option.map (sprintf "ambiguous: %s")
+                         |> Option.filter (fun expected -> protectText false key id expected = reason)
+                     | _ -> None
++                let protectedEmpty = protectText false key id ""
++                let restoreEmpty text = if text = protectedEmpty then "" else text
+                 let response (call: Call) =
+                     match call.Purpose, call.Args, call.Result with
+                     | JournalContext.Mask, Resolve _, Route _ ->
+@@ -1294,6 +1297,15 @@
+                              && result.Reason.IsNone && result.Rejected.IsNone ->
+                         // Only the fixed dialog fallback reason is known. Other responses stay protected.
+                         Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent dialogButtonUnavailableReason } })
++                    | _, Modal, Dialogs(Error _) when protectedUnmatchedModals ->
++                        // Availability is structural; the backend error is diagnostic.
++                        call.Result
++                    | _, Modal, Dialogs(Ok dialogs) when protectedUnmatchedModals ->
++                        dialogs
++                        |> List.map (fun dialog ->
++                            { dialog with Title = restoreEmpty dialog.Title; Text = restoreEmpty dialog.Text
++                                          Buttons = List.map restoreEmpty dialog.Buttons })
++                        |> Ok |> Dialogs
+                     | _, _, Dialogs(Ok _) when useRecordedMatches -> call.Result
+                     | _, _, Route(Some result) when responseHasProtectedValues call.Result ->
+                         match restoreAmbiguity call result with
+@@ -1334,6 +1346,9 @@
+                     if useRecordedMatches then
+                         use _matching = JournalContext.withModalReplay replay.ReplayModalMatch
+                         runWithCopy ()
++                    elif protectedUnmatchedModals then
++                        use _protected = JournalContext.withProtectedModalEvidence ()
++                        runWithCopy ()
+                     else runWithCopy ()
+                 result, None
+             with :? StartError as error when header.StartFailureHash.IsSome ->

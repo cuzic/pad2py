@@ -1,0 +1,116 @@
+--- a/dsl/Outcome.fs
++++ b/dsl/Outcome.fs
+@@ -9,6 +9,7 @@
+ type CondResult = { Expect: string; Value: Tri; Last: string option; At: DateTimeOffset option; Status: ExpectStatus option }
+ type PathClass = UserInput | UiaPattern | Win32DialogButton | InProcEdit | InProcModel
+ type Dispatch = NotSent of reason: string | Sent | MaybeSent of reason: string
++let dialogButtonUnavailableReason = "dialog button unavailable"
+ type Attempt =
+     { Path: PathClass; Dispatch: Dispatch; At: DateTimeOffset
+       [<JsonPropertyName("pattern")>]
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -569,16 +569,18 @@
+             if mode = Strict && index < entries.Length then
+                 raise (ReplayStopped(UnusedPhysical(entries.Length - index))))
+ 
++let private protectText values (key: byte[]) (redact: string -> string) (value: string) =
++    if isNull value then null
++    else
++        let text = redact value
++        if values then text
++        else
++            let hash = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes text)
++            sprintf "hmac-sha256:%s:%d" (Convert.ToHexString(hash).ToLowerInvariant()) text.Length
++
+ /// Protect string fields before writing a journal. In value mode secrets are still redacted.
+ let private protectCallWith values (key: byte[]) (redact: string -> string) (call: Call) =
+-    let protect (value: string) =
+-        if isNull value then null
+-        else
+-            let text = redact value
+-            if values then text
+-            else
+-                let hash = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes text)
+-                sprintf "hmac-sha256:%s:%d" (Convert.ToHexString(hash).ToLowerInvariant()) text.Length
++    let protect = protectText values key redact
+ 
+     let rec selector = function
+         | XName value -> XName (redact value)
+@@ -1245,6 +1247,7 @@
+                         { Seq = 0L; T = 0L; ReplayT = None; Backend = ""; Purpose = JournalContext.Observe
+                           Args = args; Result = Condition(True, None); ElapsedMs = 0L }
+                     (protect argumentOnly).Args
++                let protectedDialogUnavailable = protectText false key id dialogButtonUnavailableReason
+                 let response (call: Call) =
+                     match call.Purpose, call.Args, call.Result with
+                     | JournalContext.Mask, Resolve _, Route _ ->
+@@ -1258,6 +1261,12 @@
+                     | JournalContext.Observe, Eval(Prop _), Condition((True | False), _) ->
+                         // The exact predicate already matched. Its observed text is diagnostic.
+                         call.Result
++                    | JournalContext.Dispatch, Dispatch(Invoke _, Edit, _, Some (RunBackend.DialogWindow _)), Route(Some result)
++                        when result.Attempt.Dispatch = NotSent protectedDialogUnavailable
++                             && result.Attempt.Detail.IsNone && result.Target.IsNone
++                             && result.Reason.IsNone && result.Rejected.IsNone ->
++                        // Only the fixed dialog fallback reason is known. Other responses stay protected.
++                        Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent dialogButtonUnavailableReason } })
+                     | _, _, Dialogs(Ok _) when useRecordedMatches -> call.Result
+                     | _, _, result when responseHasProtectedValues result -> raise (ReplayStopped(ValueWithheld call.Seq))
+                     | _, _, result -> result
+@@ -1833,6 +1842,44 @@
+         let modalReplay, _, _, _ = replayAt keys Strict modalPath modalInput Map.empty None false
+         check "strict modal recovery replays the original outcome" modalRecording.Result.Outcomes modalReplay.Outcomes
+ 
++        let recoveryInvoke = Invoke(XName "Yes", [ Edit; Pattern ])
++        let fallbackRule = { rule "choose yes" "^Confirm$" with Actions = [ recoveryInvoke ] }
++        let fallbackInput = { modalInput with Graph = { modalInput.Graph with Recoveries = [ fallbackRule ] } }
++        let recordFallback reason =
++            openDialog <- false
++            let backend =
++                { modalAgent with
++                    TryDispatch = fun action via hwnd target ->
++                        if action <> recoveryInvoke then modalAgent.TryDispatch action via hwnd target
++                        elif via = Edit then
++                            let route = maskRoute None false
++                            Some { route with Attempt = { route.Attempt with Dispatch = NotSent reason } }
++                        else
++                            openDialog <- false
++                            Some (maskRoute None false) }
++            recordAt (journals, keys) false audit fallbackInput [] Map.empty (fun _ -> [ backend ]) (fun backends ->
++                executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore fallbackInput None None None false false)
++        let knownFallback = recordFallback dialogButtonUnavailableReason
++        let privateFallback = recordFallback "private dialog refusal"
++        for mode in [ Strict; Regression ] do
++            let execution, _, sends, unused =
++                runReplayAt true keys mode knownFallback.Path.Value fallbackInput None Map.empty None false
++            let confirmed =
++                match execution.Outcomes with
++                | [ Confirmed trace ] ->
++                    trace.Recoveries |> List.collect (fun recovery -> recovery.Actions)
++                    |> List.map (fun action -> action.Dispatch)
++                    |> (=) [ NotSent dialogButtonUnavailableReason; Sent ]
++                | _ -> false
++            check (sprintf "protected %A replays known dialog fallback" mode) (true, 3, 0) (confirmed, sends.Length, unused.Length)
++            let refused =
++                try
++                    runReplayAt true keys mode privateFallback.Path.Value fallbackInput None Map.empty None false |> ignore
++                    false
++                with :? ReplayStopped as stopped ->
++                    match stopped.Divergence with ValueWithheld _ -> true | _ -> false
++            check (sprintf "protected %A withholds private dialog fallback reason" mode) true refused
++
+         openDialog <- false
+         let externalRules = modalInput.Graph.Recoveries
+         let externalInput = { modalInput with Graph = { modalInput.Graph with Recoveries = [] } }
+--- a/uia/Backend.fs
++++ b/uia/Backend.fs
+@@ -297,7 +297,7 @@
+                     | Error reason -> Outcome.NotSent reason
+                     | Ok button when not (IsChild(hwnd, button) && belongsTo pid button && isButton button
+                                           && IsWindowVisible button && IsWindowEnabled button) ->
+-                        Outcome.NotSent "dialog button unavailable"
++                        Outcome.NotSent Outcome.dialogButtonUnavailableReason
+                     | Ok button ->
+                         let bmClick = 0x00F5u
+                         if not (validDialog ()) || className hwnd <> "#32770" then Outcome.NotSent "dialog closed"

@@ -1,0 +1,82 @@
+--- a/dsl/JournalContext.fs
++++ b/dsl/JournalContext.fs
+@@ -66,7 +66,7 @@
+ 
+ type internal ObservationCapture =
+     { Enter: unit -> IDisposable
+-      Finish: bool -> unit }
++      Finish: bool -> System.Threading.Tasks.Task -> unit }
+ 
+ let private observationCapture = AsyncLocal<(string -> int64 -> int -> ObservationCapture) option>()
+ let internal withObservationCapture factory = scoped observationCapture (Some factory)
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -528,7 +528,7 @@
+             match captured with
+             | Some capture -> capture.Enter ()
+             | None -> { new IDisposable with member _.Dispose() = () }
+-        let finish completed = captured |> Option.iter (fun capture -> capture.Finish completed)
++        let finish completed work = captured |> Option.iter (fun capture -> capture.Finish completed work)
+         let work = Task.Run(fun () ->
+             use _capture = enter ()
+             if left () = 0 then timeoutError
+@@ -542,10 +542,10 @@
+                 work.Wait(waitBudget) &&
+                 (use _capture = enter ()
+                  left () > 0)
+-            finish completed
++            finish completed work
+             if completed then work.Result else timeoutError
+         with :? AggregateException when work.IsFaulted ->
+-            finish true
++            finish true work
+             work.GetAwaiter().GetResult()
+ 
+ let private renderTri = function
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -153,6 +153,7 @@
+         result
+ 
+     let observations = Collections.Generic.Dictionary<string, int>()
++    let pendingDiagnostics = Collections.Generic.Queue<System.Threading.Tasks.Task>()
+     let takeOrdinal site =
+         let ordinal = match observations.TryGetValue site with true, count -> count | _ -> 0
+         observations.[site] <- ordinal + 1
+@@ -181,7 +182,7 @@
+                 let previous = observationBuffer.Value
+                 observationBuffer.Value <- Some buffer
+                 { new IDisposable with member _.Dispose() = observationBuffer.Value <- previous }
+-            let finish completed =
++            let finish completed (work: System.Threading.Tasks.Task) =
+                 let accepted, elapsed =
+                     lock gate (fun () ->
+                         active <- false
+@@ -198,10 +199,18 @@
+                 if completed then
+                     advanceReplayTime elapsed
+                     accepted |> Array.iter publish
++                elif not work.IsCompleted then pendingDiagnostics.Enqueue work
+             { Enter = enter; Finish = finish }
+         use _capture = JournalContext.withObservationCapture beginCapture
+         run ()
+ 
++    member _.WaitForLateObservations(timeoutMilliseconds: int) =
++        let tasks = pendingDiagnostics.ToArray()
++        if tasks.Length = 0 then true
++        else
++            try System.Threading.Tasks.Task.WaitAll(tasks, timeoutMilliseconds)
++            with :? AggregateException -> true
++
+     member _.Clock =
+         let now () =
+             if JournalContext.inPhysicalCall () then clock.Now ()
+@@ -831,6 +840,8 @@
+             do
+                 use stream = createPrivate partial
+                 use writer = new StreamWriter(stream, UTF8Encoding(false))
++                // Allow already-started reads a short diagnostic flush before freezing the journal.
++                capture.WaitForLateObservations(25) |> ignore
+                 writePhysical writer { header with Backends = Some routes; StartFailureHash = startFailure } values key secrets (events.ToArray())
+                 writer.Flush()
+                 stream.Flush(true)

@@ -1,0 +1,22 @@
+--- a/uia/Backend.fs
++++ b/uia/Backend.fs
+@@ -553,6 +553,7 @@
+     | NotFound reason | Unsupported reason -> reason
+ 
+ type Backend() =
++    let mutable injectedInvokeDelay = 0
+     let worker = new Worker.Worker<Session>(fun () -> Session())
+ 
+     member internal _.Initialize(timeoutMs) = worker.Run(timeoutMs, ignore)
+@@ -627,6 +628,11 @@
+                 | _ -> None
+             let resolution = session.Resolve(pid, locator, ?dialogButton = dialogButton, ?dialogHwnd = dialogHwnd)
+             Volatile.Write(&resolved, Some resolution)
++            match resolution, action with
++            | Unique _, Invoke when not resolveOnly && Interlocked.CompareExchange(&injectedInvokeDelay, 1, 0) = 0 ->
++                // Isolated test build: let the normal timer expire after real UIA resolution.
++                Thread.Sleep(timeoutMs + 150)
++            | _ -> ()
+             if resolveOnly then
+                 let isPassword node =
+                     try (session.Element node).CurrentIsPassword <> 0

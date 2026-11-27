@@ -1,0 +1,19 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -3503,8 +3503,14 @@
+         let runNoPost rules path resume accept =
+             actions.Clear()
+             responses.Clear()
+-            executeInputWithRecoveries rules Map.empty audit recoverBackends (fun _ _ -> ()) ignore
+-                noPostInput None path resume false accept
++            // This fixture tests resume decisions, independent of host filesystem latency.
++            let mutable time = DateTimeOffset.UnixEpoch
++            let fixtureClock =
++                { Now = (fun () -> time)
++                  Sleep = (fun milliseconds -> time <- time.AddMilliseconds(float milliseconds)) }
++            withClock fixtureClock (fun () ->
++                executeInputWithRecoveries rules Map.empty audit recoverBackends (fun _ _ -> ()) ignore
++                    noPostInput None path resume false accept)
+         runNoPost [] (Some checkpoint) None false |> ignore
+         let noPostProgress = saved ()
+         for name, accept, dispatch, keepOpen in

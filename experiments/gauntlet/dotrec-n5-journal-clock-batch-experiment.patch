@@ -1,0 +1,94 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -70,6 +70,7 @@
+ type Physical =
+     | BackendCall of Call
+     | ClockNow of ClockRead
++    | ClockBatch of first: ClockRead * offsets: (int64 * int64) list
+     | StateEvent of StateRead
+     | ModalMatch of ModalMatchRead
+     | ObservationAbandoned of seq: int64
+@@ -78,7 +79,7 @@
+ 
+ let private sequenceOf = function
+     | BackendCall call -> call.Seq
+-    | ClockNow read -> read.Seq
++    | ClockNow read | ClockBatch (read, _) -> read.Seq
+     | StateEvent state -> state.Seq
+     | ModalMatch result -> result.Seq
+     | ObservationAbandoned seq -> seq
+@@ -650,6 +651,7 @@
+     for entry in entries do
+         match entry with
+         | ClockNow _ -> output.Add(single entry)
++        | ClockBatch _ -> invalidArg "entries" "clock batches must be expanded before folding"
+         | StateEvent _ | ModalMatch _ | ObservationAbandoned _ | ObservationAbandonedAt _ | LateObservationResponse _ ->
+             flush ()
+             output.Add(single entry)
+@@ -668,6 +670,31 @@
+     flush ()
+     output |> Seq.sortBy (fun line -> sequenceOf line.Entry)
+ 
++let private foldClockReads (rows: PhysicalLine seq) = seq {
++    let batch = ResizeArray<ClockRead>()
++    let flush () =
++        let first = batch.[0]
++        let entry =
++            if batch.Count = 1 then ClockNow first
++            else
++                let offsets =
++                    batch |> Seq.skip 1
++                    |> Seq.map (fun read -> read.Seq - first.Seq, read.Value.Ticks - first.Value.Ticks)
++                    |> Seq.toList
++                ClockBatch (first, offsets)
++        batch.Clear()
++        { Entry = entry; Repeat = None; TLast = None; Timings = None }
++    for row in rows do
++        match row.Entry with
++        | ClockNow read ->
++            if batch.Count > 0 && batch.[0].Value.Offset <> read.Value.Offset then yield flush ()
++            batch.Add read
++        | _ ->
++            if batch.Count > 0 then yield flush ()
++            yield row
++    if batch.Count > 0 then yield flush ()
++}
++
+ let internal writePhysical (writer: TextWriter) header values key secretValues (events: Physical seq) =
+     if not values && (Array.length key <> 32 || header.KeyId.IsNone) then
+         invalidArg "key" "protected journals require a per-run key and key ID"
+@@ -685,7 +712,7 @@
+                                     Outcome = if values && Set.isEmpty secretValues then state.Outcome else None }
+         | ModalMatch result -> ModalMatch { result with State = redact result.State }
+         | entry -> entry
+-    for line in events |> Seq.sortBy sequenceOf |> Seq.map protect |> foldPhysical do
++    for line in events |> Seq.sortBy sequenceOf |> Seq.map protect |> foldPhysical |> foldClockReads do
+         writer.WriteLine(JsonSerializer.Serialize(line, compactJson))
+ 
+ let internal readPhysical (reader: TextReader) =
+@@ -702,11 +729,23 @@
+         let seq = sequenceOf row.Entry
+         if seq <= last then invalid "journal line sequence is not increasing"
+         last <- seq
+-        entries.Add row.Entry
+         match row.Entry, row.Repeat, row.TLast, row.Timings with
+-        | _, None, None, None -> ()
++        | ClockBatch (first, offsets), None, None, None when not offsets.IsEmpty ->
++            entries.Add(ClockNow first)
++            for seqOffset, timeOffset in offsets do
++                if seqOffset <= 0L || first.Seq > Int64.MaxValue - seqOffset then invalid "invalid clock batch sequence"
++                let seq = first.Seq + seqOffset
++                if seq <= last then invalid "invalid clock batch order"
++                let value =
++                    try first.Value.AddTicks timeOffset
++                    with :? ArgumentOutOfRangeException -> invalid "invalid clock batch timestamp"
++                entries.Add(ClockNow { Seq = seq; Value = value })
++                last <- seq
++        | ClockBatch _, _, _, _ -> invalid "invalid clock batch"
++        | entry, None, None, None -> entries.Add entry
+         | BackendCall first, Some repeat, Some tLast, Some timings
+             when not (isDispatch first.Args) && repeat >= 2 && repeat = timings.Length + 1 ->
++            entries.Add(BackendCall first)
+             let mutable previousSeq = first.Seq
+             let mutable previousTime = first.T
+             for timing in timings do

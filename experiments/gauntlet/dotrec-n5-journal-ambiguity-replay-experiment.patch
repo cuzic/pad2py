@@ -1,0 +1,85 @@
+--- a/dsl/UiaLocator.fs
++++ b/dsl/UiaLocator.fs
+@@ -6,6 +6,10 @@
+ open System.Text.Json.Serialization
+ open DotRec.Ir
+ 
++// A resolution cannot report more candidates than an untruncated UIA snapshot contains.
++let snapshotNodeBudget = 5000
++let ambiguityReason count = sprintf "ambiguous: %d candidates" count
++
+ type UNode =
+     { RuntimeId: string
+       SyntheticId: bool
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1248,6 +1248,27 @@
+                           Args = args; Result = Condition(True, None); ElapsedMs = 0L }
+                     (protect argumentOnly).Args
+                 let protectedDialogUnavailable = protectText false key id dialogButtonUnavailableReason
++                let uiaAmbiguities =
++                    lazy (
++                        [ for count in 2 .. UiaLocator.snapshotNodeBudget do
++                              let reason = UiaLocator.ambiguityReason count
++                              yield protectText false key id reason, reason ]
++                        |> Map.ofList)
++                let restoreAmbiguity (call: Call) (result: DispatchResult) =
++                    let clean =
++                        result.Target.IsNone && result.Attempt.Detail.IsNone &&
++                        result.Reason.IsNone && result.Rejected.IsNone
++                    match call.Purpose, call.Args, result.Attempt.Path, result.Attempt.Dispatch with
++                    | JournalContext.Dispatch, Dispatch(Invoke _, Pattern, _, None), UiaPattern, NotSent reason
++                    | JournalContext.Evidence, Resolve(Invoke _, Pattern, _), UiaPattern, NotSent reason
++                        when clean && call.Backend = "uia" ->
++                        Map.tryFind reason uiaAmbiguities.Value
++                    | JournalContext.Dispatch, Dispatch(Invoke(selector, _), Edit, _, None), InProcEdit, NotSent reason
++                        when clean && call.Backend = "agent" ->
++                        selName selector
++                        |> Option.map (sprintf "ambiguous: %s")
++                        |> Option.filter (fun expected -> protectText false key id expected = reason)
++                    | _ -> None
+                 let response (call: Call) =
+                     match call.Purpose, call.Args, call.Result with
+                     | JournalContext.Mask, Resolve _, Route _ ->
+@@ -1261,8 +1282,8 @@
+                     | JournalContext.Evidence, Resolve _, Route(Some result) when result.Target.IsSome ->
+                         // Evidence uses presence as a count of one without inspecting target or prose.
+                         call.Result
+-                    | JournalContext.Evidence, Eval((Enabled _ | Visible _)), Condition((True | False), _) ->
+-                        // The evidence flags use only the recorded verdict.
++                    | JournalContext.Evidence, Eval((Enabled _ | Visible _)), Condition _ ->
++                        // The evidence flags are diagnostic; an unknown reason remains protected.
+                         call.Result
+                     | JournalContext.Observe, Eval(Prop _), Condition((True | False), _) ->
+                         // The exact predicate already matched. Its observed text is diagnostic.
+@@ -1274,6 +1295,10 @@
+                         // Only the fixed dialog fallback reason is known. Other responses stay protected.
+                         Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent dialogButtonUnavailableReason } })
+                     | _, _, Dialogs(Ok _) when useRecordedMatches -> call.Result
++                    | _, _, Route(Some result) when responseHasProtectedValues call.Result ->
++                        match restoreAmbiguity call result with
++                        | Some reason -> Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent reason } })
++                        | None -> raise (ReplayStopped(ValueWithheld call.Seq))
+                     | _, _, result when responseHasProtectedValues result -> raise (ReplayStopped(ValueWithheld call.Seq))
+                     | _, _, result -> result
+                 Replay(mode, header.ClockOrigin, events, encodeArguments = encode,
+--- a/uia/Backend.fs
++++ b/uia/Backend.fs
+@@ -362,7 +362,7 @@
+               UIA_PropertyIds.UIA_ProcessIdPropertyId; UIA_PropertyIds.UIA_NativeWindowHandlePropertyId ] do
+             request.AddProperty propertyId
+ 
+-        let mutable remaining = 5000
++        let mutable remaining = UiaLocator.snapshotNodeBudget
+         let mutable truncated = false
+         let mutable duplicateRuntimeIds = 0
+         let rec read parentId position (element: IUIAutomationElement) : UNode =
+@@ -549,7 +549,7 @@
+ 
+ let private resolutionReason = function
+     | Unique _ -> invalidArg "resolution" "expected an unresolved locator"
+-    | Ambiguous nodes -> sprintf "ambiguous: %d candidates" nodes.Length
++    | Ambiguous nodes -> UiaLocator.ambiguityReason nodes.Length
+     | NotFound reason | Unsupported reason -> reason
+ 
+ type Backend() =

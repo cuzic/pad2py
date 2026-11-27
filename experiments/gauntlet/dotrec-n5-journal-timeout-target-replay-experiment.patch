@@ -1,0 +1,195 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -636,7 +636,9 @@
+ let private protectedDigest =
+     Regex(@"\Ahmac-sha256:[0-9a-f]{64}:[0-9]+\z", RegexOptions.NonBacktracking)
+ 
+-let private staleTargetHandle requireDigest (target: string) =
++let private targetedUiaFailures = [ "stale"; "timeout" ]
++
++let private protectedTargetHandle requireDigest (target: string) =
+     try
+         use doc = JsonDocument.Parse target
+         let fields = doc.RootElement
+@@ -708,11 +710,12 @@
+             | Sent -> Sent
+         let dispatch, target =
+             match values, call.Purpose, call.Backend, call.Args, result.Attempt.Path, result.Attempt.Dispatch with
+-            | false, JournalContext.Dispatch, "uia", Dispatch(Invoke _, Pattern, _, None), UiaPattern, NotSent "stale" ->
++            | false, JournalContext.Dispatch, "uia", Dispatch(Invoke _, Pattern, _, None), UiaPattern, NotSent reason
++                when List.contains reason targetedUiaFailures ->
+                 let target =
+                     result.Target |> Option.map (fun text ->
+                         let hashed = protect text
+-                        match staleTargetHandle false (redact text) with
++                        match protectedTargetHandle false (redact text) with
+                         | Some hwnd -> JsonSerializer.Serialize({| hwnd = hwnd; protectedTarget = hashed |})
+                         | None -> hashed)
+                 dispatch, target
+@@ -1348,10 +1351,13 @@
+                               let reason = UiaLocator.ambiguityReason count
+                               yield protectText false key id reason, reason ]
+                         |> Map.ofList)
+-                let knownUiaFailures =
+-                    [ "timeout"; "HRESULT 0x80004005" ]
+-                    |> List.map (fun reason -> protectText false key id reason, reason)
+-                    |> Map.ofList
++                let protectedReasons reasons =
++                    reasons |> List.map (fun reason -> protectText false key id reason, reason) |> Map.ofList
++                let knownUiaMisses = protectedReasons [ "not found"; "no matching element"; "no matching alternative" ]
++                let knownUiaFailures = protectedReasons [ "timeout"; "HRESULT 0x80004005" ]
++                let restoreUiaResolution reason =
++                    Map.tryFind reason knownUiaMisses
++                    |> Option.orElseWith (fun () -> Map.tryFind reason uiaAmbiguities.Value)
+                 let restoreNotSentReason (call: Call) (result: DispatchResult) =
+                     let clean =
+                         result.Target.IsNone && result.Attempt.Detail.IsNone &&
+@@ -1360,10 +1366,10 @@
+                     | JournalContext.Dispatch, Dispatch(Invoke _, Pattern, _, None), UiaPattern, NotSent reason
+                         when clean && call.Backend = "uia" ->
+                         Map.tryFind reason knownUiaFailures
+-                        |> Option.orElseWith (fun () -> Map.tryFind reason uiaAmbiguities.Value)
++                        |> Option.orElseWith (fun () -> restoreUiaResolution reason)
+                     | JournalContext.Evidence, Resolve(Invoke _, Pattern, _), UiaPattern, NotSent reason
+                         when clean && call.Backend = "uia" ->
+-                        Map.tryFind reason uiaAmbiguities.Value
++                        restoreUiaResolution reason
+                     | JournalContext.Dispatch, Dispatch(Invoke(selector, _), Edit, _, None), InProcEdit, NotSent reason
+                         when clean && call.Backend = "agent" ->
+                         selName selector
+@@ -1372,7 +1378,8 @@
+                     | _ -> None
+                 let protectedEmpty = protectText false key id ""
+                 let restoreEmpty text = if text = protectedEmpty then "" else text
+-                let stale = protectText false key id "stale"
++                let targetedFailures =
++                    targetedUiaFailures |> List.map (fun reason -> NotSent (protectText false key id reason), reason)
+                 let response (call: Call) =
+                     match call.Purpose, call.Args, call.Result with
+                     | JournalContext.Mask, Resolve _, Route _ ->
+@@ -1392,10 +1399,13 @@
+                         call.Result
+                     | JournalContext.Dispatch, Dispatch(Invoke _, Pattern, _, None), Route(Some result)
+                         when call.Backend = "uia" && result.Attempt.Path = UiaPattern
+-                             && result.Attempt.Dispatch = NotSent stale && result.Attempt.Detail.IsNone
++                             && result.Attempt.Detail.IsNone
+                              && result.Reason.IsNone && result.Rejected.IsNone
+-                             && (result.Target |> Option.exists (staleTargetHandle true >> Option.isSome)) ->
+-                        Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent "stale" } })
++                             && (result.Target |> Option.exists (protectedTargetHandle true >> Option.isSome)) ->
++                        match targetedFailures |> List.tryPick (fun (protectedDispatch, reason) ->
++                            if result.Attempt.Dispatch = protectedDispatch then Some reason else None) with
++                        | Some reason -> Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent reason } })
++                        | None -> raise (ReplayStopped(ValueWithheld call.Seq))
+                     | JournalContext.Dispatch, Dispatch(Invoke _, Edit, Some _, None), Route(Some result)
+                         when call.Backend = "agent" && result.Attempt.Path = InProcEdit
+                              && result.Attempt.Detail.IsNone && result.Target.IsNone
+@@ -1921,55 +1931,59 @@
+ 
+         let staleState = { state with Instr = Invoke(XName "save", [ Pattern; Edit ]); TimeoutMs = 500<ms> }
+         let staleInput = { input with Graph = { input.Graph with States = [ staleState ] } }
+-        let mutable firstUia = true
+-        let ui =
+-            { agent with
+-                Name = "uia"
+-                TryDispatch = fun _ via _ _ ->
+-                    if via <> Pattern then None
+-                    elif firstUia then
+-                        firstUia <- false
+-                        let route = maskRoute (Some """{"hwnd":42,"runtimeId":"private runtime identifier"}""") false
+-                        Some { route with Attempt = { route.Attempt with Dispatch = NotSent "stale" } }
+-                    else Some (maskRoute None false) }
+-        let staleAgent =
+-            { agent with
+-                TryDispatch = fun _ via hwnd _ ->
+-                    if via <> Edit then None
+-                    else
+-                        check "agent receives the rejected UIA window identity" (Some 42L) hwnd
+-                        let route = maskRoute None false
+-                        Some { route with
+-                                Attempt = { route.Attempt with Path = InProcEdit
+-                                                               Dispatch = NotSent "identity mismatch: uia hwnd=42 agent hwnd=43" } } }
+-        let staleRecording =
+-            recordAt (journals, keys) false audit staleInput [] Map.empty (fun _ -> [ ui; staleAgent ]) (fun backends ->
+-                executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
+-                    staleInput None None None false false)
+-        use staleReader = File.OpenText staleRecording.Path.Value
+-        let _, staleEvents = readPhysical staleReader
+-        let reasons =
+-            staleEvents |> Array.choose (function
+-                | BackendCall { Args = Dispatch _; Result = Route(Some { Attempt = { Dispatch = NotSent reason }; Target = target }) } ->
+-                    Some (reason, target)
+-                | _ -> None)
+-        check "protected stale route keeps only the structural handle" (Some 42L)
+-            (snd reasons.[0] |> Option.bind (staleTargetHandle true))
+-        check "protected stale route masks the runtime identifier and mismatch detail" true
+-            (reasons |> Array.forall (fun (reason, target) ->
+-                 not (reason.Contains("hwnd=")) &&
+-                 (target |> Option.forall (fun text -> not (text.Contains("private runtime identifier"))))))
+-        for mode in [ Strict; Regression ] do
+-            let execution, _, _, unused =
+-                runReplayAt true keys mode staleRecording.Path.Value staleInput None Map.empty None false
+-            let paths =
+-                match execution.Outcomes with
+-                | [ Confirmed trace ] -> trace.Attempts |> List.map (fun a -> a.Path)
+-                | _ -> []
+-            check (sprintf "protected %A replays stale fallback without losing the target guard" mode)
+-                ([ UiaPattern; InProcEdit; UiaPattern ], 0) (paths, unused.Length)
+-
+-        for reason, retry in [ "timeout", true; "HRESULT 0x80004005", false ] do
++        for reason in targetedUiaFailures do
++            let mutable firstUia = true
++            let ui =
++                { agent with
++                    Name = "uia"
++                    TryDispatch = fun _ via _ _ ->
++                        if via <> Pattern then None
++                        elif firstUia then
++                            firstUia <- false
++                            let route = maskRoute (Some """{"hwnd":42,"runtimeId":"private runtime identifier"}""") false
++                            Some { route with Attempt = { route.Attempt with Dispatch = NotSent reason } }
++                        else Some (maskRoute None false) }
++            let staleAgent =
++                { agent with
++                    TryDispatch = fun _ via hwnd _ ->
++                        if via <> Edit then None
++                        else
++                            check "agent receives the rejected UIA window identity" (Some 42L) hwnd
++                            let route = maskRoute None false
++                            Some { route with
++                                    Attempt = { route.Attempt with Path = InProcEdit
++                                                                   Dispatch = NotSent "identity mismatch: uia hwnd=42 agent hwnd=43" } } }
++            let staleRecording =
++                recordAt (journals, keys) false audit staleInput [] Map.empty (fun _ -> [ ui; staleAgent ]) (fun backends ->
++                    executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                        staleInput None None None false false)
++            use staleReader = File.OpenText staleRecording.Path.Value
++            let _, staleEvents = readPhysical staleReader
++            let reasons =
++                staleEvents |> Array.choose (function
++                    | BackendCall { Args = Dispatch _; Result = Route(Some { Attempt = { Dispatch = NotSent reason }; Target = target }) } ->
++                        Some (reason, target)
++                    | _ -> None)
++            check "protected stale route keeps only the structural handle" (Some 42L)
++                (snd reasons.[0] |> Option.bind (protectedTargetHandle true))
++            check "protected stale route masks the runtime identifier and mismatch detail" true
++                (reasons |> Array.forall (fun (reason, target) ->
++                     not (reason.Contains("hwnd=")) &&
++                     (target |> Option.forall (fun text -> not (text.Contains("private runtime identifier"))))))
++            for mode in [ Strict; Regression ] do
++                let execution, _, _, unused =
++                    runReplayAt true keys mode staleRecording.Path.Value staleInput None Map.empty None false
++                let paths =
++                    match execution.Outcomes with
++                    | [ Confirmed trace ] when trace.Attempts.Head.Dispatch = NotSent reason ->
++                        trace.Attempts |> List.map (fun a -> a.Path)
++                    | _ -> []
++                check (sprintf "protected %A replays %s fallback without losing the target guard" mode reason)
++                    ([ UiaPattern; InProcEdit; UiaPattern ], 0) (paths, unused.Length)
++
++        for reason, retry in
++            [ "timeout", true; "HRESULT 0x80004005", false
++              "no matching element", true; "no matching alternative", true ] do
+             let mutable first = true
+             let uia =
+                 { agent with Name = "uia"

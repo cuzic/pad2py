@@ -1,0 +1,54 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -569,19 +569,19 @@
+             if mode = Strict && index < entries.Length then
+                 raise (ReplayStopped(UnusedPhysical(entries.Length - index))))
+ 
+-let private protectText values (key: byte[]) (redact: string -> string) (value: string) =
++let private protectString values (hashText: string -> byte[]) (redact: string -> string) (value: string) =
+     if isNull value then null
+     else
+         let text = redact value
+         if values then text
+         else
+-            let hash = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes text)
+-            sprintf "hmac-sha256:%s:%d" (Convert.ToHexString(hash).ToLowerInvariant()) text.Length
++            sprintf "hmac-sha256:%s:%d" (Convert.ToHexString(hashText text).ToLowerInvariant()) text.Length
+ 
+-/// Protect string fields before writing a journal. In value mode secrets are still redacted.
+-let private protectCallWith values (key: byte[]) (redact: string -> string) (call: Call) =
+-    let protect = protectText values key redact
++let private protectText values (key: byte[]) =
++    protectString values (fun text -> HMACSHA256.HashData(key, Encoding.UTF8.GetBytes text))
+ 
++/// Protect string fields before writing a journal. In value mode secrets are still redacted.
++let private protectCallWith (redact: string -> string) (protect: string -> string) (call: Call) =
+     let rec selector = function
+         | XName value -> XName (redact value)
+         | AutomationId value -> AutomationId (redact value)
+@@ -647,7 +647,8 @@
+     { call with Args = args; Result = result; Backend = redact call.Backend }
+ 
+ let internal protectCall values key secretValues =
+-    protectCallWith values key (secretRedactor secretValues)
++    let redact = secretRedactor secretValues
++    protectCallWith redact (protectText values key redact)
+ 
+ type Header =
+     { Schema: int
+@@ -834,7 +835,14 @@
+     let headerTicks = headerSerialized - startedAt
+     outputTicks <- headerWritten - headerSerialized
+     let redact = secretRedactor secretValues
+-    let protectBackend = protectCallWith values key redact
++    // Writes are sequential and the HMAC provider is scoped to this recording.
++    use hmac =
++        if values then null
++        else IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key)
++    let hash text =
++        hmac.AppendData(Encoding.UTF8.GetBytes(text: string))
++        hmac.GetHashAndReset()
++    let protectBackend = protectCallWith redact (protectString values hash redact)
+     let protect = function
+         | BackendCall call -> BackendCall (protectBackend call)
+         | LateObservationResponse (marker, call) -> LateObservationResponse (marker, protectBackend call)
