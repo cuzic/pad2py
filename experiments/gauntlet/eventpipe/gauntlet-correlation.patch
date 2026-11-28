@@ -1,0 +1,31 @@
+diff --git a/gauntlet/MainForm.cs b/gauntlet/MainForm.cs
+--- a/gauntlet/MainForm.cs
++++ b/gauntlet/MainForm.cs
+@@ -72,6 +72,14 @@
+                 buttonTimer.Start();
+             cycleTimer?.Start();
+         };
+-        if (!modes.Contains("late-button"))
++        if (modes.Contains("correlated"))
++        {
++            new CorrelatedOperations(this, txtName, savePanel, countFile, modes, source =>
++            {
++                saveCount++;
++                WriteEvent("save", source);
++            }, () => lblStatus.Text = "Operations finished");
++        }
++        else if (!modes.Contains("late-button"))
+             AddSaveButtons();
+     }
+diff --git a/gauntlet/GauntletEvents.cs b/gauntlet/GauntletEvents.cs
+--- a/gauntlet/GauntletEvents.cs
++++ b/gauntlet/GauntletEvents.cs
+@@ -8,4 +8,8 @@
+     [Event(1, Level = EventLevel.Informational)]
+     public void SaveCommitted(int count, string value, string button)
+         => WriteEvent(1, count, value, button);
++
++    [Event(2, Level = EventLevel.Informational)]
++    public void SaveOperation(int sequence, string phase, string operation, string target, string value)
++        => WriteEvent(2, sequence, phase, operation, target, value);
+ }

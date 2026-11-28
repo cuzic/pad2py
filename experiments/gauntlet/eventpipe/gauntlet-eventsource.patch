@@ -1,0 +1,35 @@
+diff --git a/gauntlet/MainForm.cs b/gauntlet/MainForm.cs
+--- a/gauntlet/MainForm.cs
++++ b/gauntlet/MainForm.cs
+@@ -34,6 +34,7 @@
+             if (modes.Contains("sometimes-modal"))
+                 lblStatus.Text = "";
+         };
++        savePanel.Name = "savePanel";
+         savePanel.SetBounds(12, 48, 100, 32);
+         lblStatus.Location = new Point(12, 94);
+         Controls.Add(txtName);
+@@ -163,6 +164,7 @@
+         ackTimer.Stop();
+         saveCount++;
+         WriteEvent("save", source);
++        GauntletEvents.Log.SaveCommitted(saveCount, txtName.Text, source);
+ 
+         if (modes.Contains("no-ack"))
+             lblStatus.Text = "保存中…";
+diff --git a/gauntlet/GauntletEvents.cs b/gauntlet/GauntletEvents.cs
+new file mode 100644
+--- /dev/null
++++ b/gauntlet/GauntletEvents.cs
+@@ -0,0 +1,11 @@
++using System.Diagnostics.Tracing;
++
++[EventSource(Name = "Pad2Py-Gauntlet")]
++internal sealed class GauntletEvents : EventSource
++{
++    internal static readonly GauntletEvents Log = new GauntletEvents();
++
++    [Event(1, Level = EventLevel.Informational)]
++    public void SaveCommitted(int count, string value, string button)
++        => WriteEvent(1, count, value, button);
++}
