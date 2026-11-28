@@ -1,0 +1,72 @@
+{
+  "selector": "WindowToContainElement",
+  "wait_timeout_s": 4,
+  "pad": [
+    {
+      "delay_ms": 500,
+      "before_ms": 11640,
+      "finished_ms": 17203,
+      "button_ready_ms": 12172,
+      "after": true,
+      "errors": []
+    },
+    {
+      "delay_ms": 12000,
+      "before_ms": 8297,
+      "finished_ms": 14094,
+      "button_ready_ms": 20297,
+      "after": false,
+      "errors": [
+        "Wait for window content, Has error"
+      ]
+    }
+  ],
+  "generated": [
+    {
+      "delay_ms": 6500,
+      "before_ms": 1437,
+      "finished_ms": 1859,
+      "button_ready_ms": 7937,
+      "after": true,
+      "source": "visible-wait-before-fix.py",
+      "exit": 0,
+      "content_timeout": false
+    },
+    {
+      "delay_ms": 500,
+      "before_ms": 1422,
+      "finished_ms": 2078,
+      "button_ready_ms": 1922,
+      "after": true,
+      "source": "visible-wait-generated.py",
+      "exit": 0,
+      "content_timeout": false
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1328,
+      "finished_ms": 5406,
+      "button_ready_ms": 7844,
+      "after": false,
+      "source": "visible-wait-generated.py",
+      "exit": 1,
+      "content_timeout": true
+    }
+  ],
+  "designer_regression": [
+    "PASS plain wait_ms=328 saved=Yamada wrong=0",
+    "PASS late wait_ms=2547 saved=Yamada wrong=0",
+    "PASS timeout_ms=5000 button_observed_ms=10641 saves=0 wrong=0"
+  ],
+  "runtime_sha256": "9899b59c1434bbff6d6f5e0cccd643a1b984dd8235ba660298ecf840786761b7",
+  "logs_sha256": {
+    "visible-wait-pad.log": "dd1188daedf69367a7d535fa8ec5a240b50c18c023e4e1d2e6ac8574456ce0c7",
+    "visible-wait-generated.log": "6951cf093bb1c1eb36f3603881a8e20c78a101cb9b32969b86e6c694568b1073",
+    "visible-designer.log": "d6a363914355e64b118303eed9b080d072307aebcfb495f07555c60f1d823937"
+  },
+  "inputs_sha256": "840a75f4c4fae126e5bfd2c72d9bdf6f20cce3c7c124cdd3ecc2a4d67f042b9a",
+  "tests": {
+    "passed": 3047,
+    "skipped": 28
+  }
+}
