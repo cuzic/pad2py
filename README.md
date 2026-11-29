@@ -43,6 +43,12 @@ xclip -o -selection clipboard | uv run pad2py > converted.py   # Linux
 
 変換できない構文・アクション(知見18-2の関数呼び出し条件等)は例外を送出し、変換できないアクション(UI要素セレクタが必要なもの等、下記「v1スコープ」参照)は出力中に`# TODO`コメントとして残る——いずれも、架空のPython APIをでっち上げて出力することは無い。
 
+入力ファイルとパイプ経由の標準入力は UTF-8（BOM の有無を問わない）と BOM 付き UTF-16 に対応する。
+
+変換漏れがある場合に出力を止めるには `uv run pad2py --strict flow_snippet.txt -o converted.py` を使う。変換器が残した TODO の内容と生成コード上の行番号を標準エラーに表示し、終了コード1を返す。 `--strict` は標準出力への変換でも埋め込み画像を検査する。
+
+CI などで出力せず検査するには `uv run pad2py --check flow_snippet.txt` を使う。Python の構文、未変換の操作、埋め込み画像を検査する。成功時は何も出力せず終了コード0を返す。
+
 ## UI要素セレクタについて(v1時点の状況)
 
 PADのUI automationアクション(`Click UI element in window`等)は、DSLクリップボードテキスト上では`appmask['<表示名>']`というUI要素リポジトリへの名前参照でしか現れない(design/dsl_format_findings.md 知見38)。**1〜4個程度のアクションだけを個別にコピーした場合**、実際に自動化を動かすために必要なセレクタの実体はクリップボードに含まれず、PADデザイナーUI・ローカルキャッシュ・クラウド保存後のポータルのいずれからも取得できなかった(知見39・42・43)。
