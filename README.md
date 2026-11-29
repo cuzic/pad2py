@@ -67,6 +67,8 @@ PADのUI automationアクション(`Click UI element in window`等)は、DSLク�
 
 知見56で、この`Attributes`データから組み立てたpywinautoセレクタ(`Desktop(backend="uia").window(title=...).child_window(class_name=...)`)が実際に実機の対象要素を一意に特定できることを実行して確認した(1つの`ControlRepositoryEntry`自体が複数階層の内部チェーンを持つ場合——電卓のボタンで実例確認——は各階層をそれぞれ別の`.child_window(...)`として連ねる)。知見57で`GetWindow`(`UIAutomation.GetWindow.GetUseTimeout`)と`CloseWindow`(by instance/handle、`UIAutomation.CloseWindow.CloseByInstanceOrHandle`)の実機DSLを確認し、「window instance」がDSL上ただの裸の変数参照であることが判明した。知見58で`[ConditionAction]`カテゴリ最後の未検証項目「If image」(`UIAutomation.IfImage.ExistsOnScreen`)を確認し、知見44以来ずっと空だった`imgrepo`シンボルの初の実データと、角括弧リスト構文(`[imgrepo['...']]`)を発見した。知見59で`VariableTrailer`(知見55)最後の未検証項目「Slice構文」を確認し、Pythonのスライス構文`[start:end]`と字面上完全に一致することを確認した。知見60で、知見51のLOOP range確認と同じ実機実行による検証手法で、`[Index]`/Slice構文が**0始まり・終端排除というPythonと寸分違わぬ意味論**であることを決着させた。これを受けて`pad_codegen.py`は、一括コピーの入力に`# [ControlRepository][PowerAutomateDesktop]`セクションが含まれる場合、UI要素アクションの`# TODO`コメントに検証済みのセレクタ式を**提案として追記する**ようになった(`_build_pywinauto_selector_expr()`)。あくまで`# TODO`コメント内の提案であり、生成される実行コード自体を変えることは無い——リポジトリに情報が無い・使える属性が1つも無い場合は何も付け足さず、でっち上げたセレクタ文字列を埋め込むことは無い(詳細は知見56)。
 
+Windows の対話セッションで、WinForms のボタンを切り替え、`WaitForWindowContent.WindowToContainElementInState` から生成した Python の有効・無効待機を確認した。両方向とも3秒の指定で完了した。有効化を待つ0.2秒の試行はタイムアウトし、後続の処理に進まなかった。UIA の照会時間を含む実測は約0.45秒だった。
+
 ## 主要ドキュメント
 
 | ドキュメント | 内容 |
