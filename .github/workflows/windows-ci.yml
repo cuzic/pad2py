@@ -18,12 +18,25 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --all-groups
+        run: uv sync --locked --all-groups --extra desktop-input
+
+      - name: Check desktop input imports
+        run: uv run --no-sync python -c "import pyautogui; from dump_daemon.pad_action_lib import keyboard_actions, ui_selector_actions"
+
+      - name: Check Gauntlet conversion
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync pad2py --check experiments/gauntlet/flow-from-designer.txt
+
+      - name: Check embedded-image conversion
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync pad2py --check tests/fixtures/if_image_exists_on_screen_with_end.txt
 
       - name: Run verification tests
         env:
           PYTHONUTF8: "1"
-        run: uv run pytest -v -s -rA --junitxml=test-results.xml
+        run: uv run --no-sync pytest -v -s -rA --junitxml=test-results.xml
 
       - name: Upload test results
         if: always()
