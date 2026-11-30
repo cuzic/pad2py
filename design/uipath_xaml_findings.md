@@ -14191,6 +14191,44 @@ Scope 欠落3件は Full の先頭にすでに `<html>` があり、うち2件�
 この標本からは「Scope が無い」という条件で安全に補完できる根拠が
 得られなかったため、ADR のセレクタ動作は維持した。
 
+## 295. ローカル Object Repository の Reference をプロジェクト変換で解決
+
+2026-11-30 取得。GitHub Code Search の `path:.objects` と Git Trees API で
+実際のファイル階層を確認した。UiPath 公式は Application → Version → Screen →
+UI Element と、ローカルの記述子や NuGet の UI Library 依存を説明する。
+ディスク上の対応は固定コミットの実例で確定した。
+[Object Repository の構造](https://docs.uipath.com/studio/standalone/2026.10/user-guide/about-object-repository)、
+[記述子の実行時解決](https://docs.uipath.com/studio/standalone/2026.10/user-guide/creating-an-object-repository)。
+
+| 実例 | XAML とディスクの照合 |
+| --- | --- |
+| [MinorProject_NewsHeadlineScrapper](https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/Main.xaml) | `rvyCOaprb0O7HYZFoFHM9A/0dQUY9ZyKki_p68QZVE3AQ`。ルート JSON と [要素の .metadata](https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/.objects/HlHB/M3bE/z2V2/0dQU/.metadata) の ID に一致。ラッパー内に Scope と Full があり XAML と一致。 |
+| [UipathSelectorHealing](https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/Main.xaml) | `LfrtGoURm0CIQpr3LPQWHA/Fm8ZOsgLEUmD_A_GP62miw`。ルートと要素の ID に一致し、[内容ファイル](https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/.objects/ilpv/DdVp/9yaE/Fm8Z/.data/ObjectRepositoryTargetData/.content) のラッパーにも同じ Reference と Scope/Full が入る。 |
+| [DermalogicaProject](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/Dermalogica_Websites/GetPriceFromWeb.xaml) | `r3jqcW5wj0SvHD4YMQ6Cww/2Gg43cUV1EeuE7V_WyCwRQ`。ローカル ID に一致するが [内容ファイル](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/.objects/ahib/BtzD/ii7_/2Gg4/.data/ObjectRepositoryTargetData/.content) も Fuzzy のみで Full は無い。 |
+| [ACMESystem1.Activities](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/UpdateWorkItem.xaml) | UI Library プロジェクト。短い要素ディレクトリは `iOBu`、要素 ID は `iOBu5r9T5kOTWhKz3VDQig`。[旧形式の内容](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/.objects/tgWP/A4rs/rbD8/iOBu/.data/TargetAnchorable/.content) は直接 `TargetAnchorable`。 |
+| [linkedin-job-scraper](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) | 同じ2節の Reference（先頭は `ljmz25pgpE2gc3jk2ec7Ig`）があるが、このコミットのプロジェクトには .objects がない。ID だけでは配布元や依存パッケージを確定できない。 |
+
+`.objects/.metadata` は BOM 付き UTF-8 JSON で `Type: Library` と `Id` を持つ。
+その下の階層の `.metadata` には App、AppVersion、Screen、Element の Type
+と各 ID がある。Reference は **ルート Id / Element の Id** で、短いパスや
+`ContentHash` ではない。要素内容は `.data/ObjectRepositoryTargetData/.content`
+の `ObjectRepositoryTargetData.Data/TargetAnchorable`、旧版は
+`.data/TargetAnchorable/.content` のルートに入る。Git Blob API でも、実際は
+UTF-8 バイトだが XML 宣言が `utf-16` の例を確認した。Scope、Full、Fuzzy、
+SearchSteps の属性だけを読み、別ファイルの画像参照や Base64 は取り込まない。
+
+`generate_project_python` と `generate_project_from_json` はプロジェクトの
+ローカル ID を照合し、足りない厳密セレクタ片を補う。両方のインライン片が
+ある場合は優先順位の衝突を確定できていないので、インラインを使って警告する。
+片側だけがあり記述子と衝突する場合、式や変数付きの記述子、厳密セレクタ無効、
+ID 重複、参照切れ、単体変換での不足は TODO。Fuzzy はメタデータとして記録し、
+実行には使わない。状態を ModernTargetInfo に残す。
+
+別プロジェクトの UI Library は公式には NuGet 依存として配布されるが、上記の
+未収録参照と特定の .nupkg を結ぶ情報は得られなかった。パッケージ取得、
+スクリーン参照を使ったカード解決、厳密セレクタの Fuzzy/CV 代替は保留。
+[UI Library 依存の説明](https://docs.uipath.com/studio/standalone/2025.10/user-guide/reusing-objects-ui-libraries)。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

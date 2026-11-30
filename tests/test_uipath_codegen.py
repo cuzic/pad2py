@@ -17778,3 +17778,90 @@ def test_vb_math_floor_helper_preserves_overload_type_and_special_values():
     assert type(value) is Decimal and value == Decimal("-123456790")
     with pytest.raises(TypeError, match="Double or finite Decimal"):
         floor("1.25")
+
+
+def test_modern_object_repository_resolves_only_in_project_conversion():
+    root = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    entry = root / "Workflows" / "Main.xaml"
+    project = generate_project_from_json(root)
+    assert project == generate_project_python(entry)
+    assert "Object Repository target resolved locally: 'LocalLibraryId/AddressFieldId'" in project
+    assert ".child_window(title='Address').click_input()" in project
+    assert "# Fuzzy selector (not used): <ctrl name='Addr*' />" in project
+    assert "Object Repository target 'LocalLibraryId/MissingElementId': local descriptor unavailable" in project
+    assert "using inline selector for Object Repository target" in project
+    assert ".child_window(title='Inline').click_input()" in project
+    assert "TEST_ONLY_BASE64" not in project
+    assert "following child retained" in project
+    _compiles(project)
+
+    standalone = generate_python(parse_workflow_file(entry))
+    assert "Object Repository target 'LocalLibraryId/AddressFieldId': local descriptor unavailable" in standalone
+    assert ".child_window(title='Address').click_input()" not in standalone
+    assert ".child_window(title='Inline').click_input()" in standalone
+    _compiles(standalone)
+
+
+def test_modern_object_repository_legacy_descriptor_validates_identity(tmp_path):
+    import shutil
+
+    fixture = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    root = tmp_path / "repo"
+    shutil.copytree(fixture, root)
+    element = root / ".objects" / "aaaa" / "bbbb" / "cccc" / "dddd" / ".data"
+    (element / "ObjectRepositoryTargetData" / ".content").unlink()
+    legacy = element / "TargetAnchorable"
+    legacy.mkdir()
+    xml = (
+        '<?xml version="1.0" encoding="utf-16"?>'
+        '<TargetAnchorable xmlns="http://schemas.uipath.com/workflow/activities/uix" '
+        'Reference="LocalLibraryId/AddressFieldId" ScopeSelectorArgument="&lt;wnd cls=\'ExampleWindow\' /&gt;" '
+        'FullSelectorArgument="&lt;ctrl name=\'Legacy\' /&gt;"/>'
+    )
+    content = legacy / ".content"
+    content.write_text(xml, encoding="utf-16")
+    code = generate_project_from_json(root)
+    assert ".child_window(title='Legacy').click_input()" in code
+    _compiles(code)
+    content.write_text(xml.replace("LocalLibraryId", "ExternalLibraryId"), encoding="utf-16")
+    code = generate_project_from_json(root)
+    assert ".child_window(title='Legacy').click_input()" not in code
+    assert "local descriptor unavailable" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("change", "diagnostic"),
+    [
+        ("fuzzy-only", "descriptor has no complete strict selector"),
+        ("conflict", "inline selector disagrees with descriptor"),
+        ("foreign", "local descriptor unavailable"),
+    ],
+)
+def test_modern_object_repository_rejects_unsafe_fallback(tmp_path, change, diagnostic):
+    import shutil
+
+    source = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    root = tmp_path / "repo"
+    shutil.copytree(source, root)
+    entry = root / "Workflows" / "Main.xaml"
+    if change == "fuzzy-only":
+        content = next((root / ".objects").rglob(".content"))
+        xml = content.read_text(encoding="utf-8")
+        content.write_text(
+            xml.replace('FullSelectorArgument="&lt;ctrl name=\'Address\' /&gt;"', ""),
+            encoding="utf-8",
+        )
+    else:
+        xml = entry.read_text(encoding="utf-8")
+        if change == "conflict":
+            xml = xml.replace("cls='ExampleWindow'", "cls='AnotherApp'", 1)
+        else:
+            xml = xml.replace("LocalLibraryId/AddressFieldId", "ForeignLibraryId/AddressFieldId", 1)
+        entry.write_text(xml, encoding="utf-8")
+    code = generate_project_from_json(root)
+    assert diagnostic in code
+    assert ".child_window(title='Address').click_input()" not in code
+    assert ".child_window(title='Inline').click_input()" in code
+    assert "following child retained" in code
+    _compiles(code)

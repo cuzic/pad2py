@@ -704,6 +704,8 @@ class ModernTargetInfo:
     design_time_attributes: list[str] = field(default_factory=list)
     unsupported_options: list[str] = field(default_factory=list)
     has_verify_options: bool = False
+    object_reference: str | None = None
+    object_repository_status: str | None = None
 
 
 @dataclass

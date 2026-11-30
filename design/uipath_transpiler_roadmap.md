@@ -271,6 +271,8 @@ Phase 7本来の目的自体は、既に`tests/test_uipath_dsl.py`・
   の部分は design/adr-uipath-modern-ui.md で撤回し、`uix:NApplicationCard`/
   `uix:NClick` を段階Aとして対応範囲へ加えた(知見286)。`.objects/` の解決・
   FuzzySelector の近似・アプリの起動は引き続き範囲外のまま据え置く。
+  **後続段階(知見295)**: プロジェクト変換でローカル `.objects/` の記述子から
+  厳密セレクタを補完する。外部 UI Library と Fuzzy/CV の実行は保留。
 - **State Machine**: Phase 1でスコープに含めると決めた場合のみ着手
 - **Orchestratorのキュー/アセット/トリガー連携**: 実際のOrchestrator
   接続を伴い共有状態への副作用リスクがある(`uipath_migration_priorities.md`

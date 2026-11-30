@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import math
 import re
+from contextvars import ContextVar
 from pathlib import Path
 
 from lxml import etree
 
+from .object_repository import ObjectRepository, UIX_NS
 from .types import (
     ActivateNode,
     AddDataColumnNode,
@@ -252,7 +254,9 @@ SAP_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
 # の名前空間。design/adr-uipath-modern-ui.md 段階Aで `NApplicationCard` と
 # `NClick` だけを `_DISPATCH` に登録し、そのほかの `uix:` 活動はこれまで
 # どおり `UnknownActivityNode` のまま残す。
-UIX_NS = "http://schemas.uipath.com/workflow/activities/uix"
+_OBJECT_REPOSITORY: ContextVar[ObjectRepository | None] = ContextVar(
+    "uipath_object_repository", default=None
+)
 # 知見193・知見200: `UiPath.PDF.Activities`パッケージのうち
 # `GetPDFPageCount`/`JoinPDF`/`ExtractPDFPageRange`等のPDFファイル
 # 操作系活動群だけが使う、本調査で初めて遭遇した非`http://schemas.
@@ -1035,6 +1039,7 @@ _MODERN_TARGET_KNOWN_ATTRS = frozenset(
         "FullSelectorArgument",
         "FuzzySelectorArgument",
         "ScopeSelectorArgument",
+        "Reference",
         "SearchSteps",
         "ImageBase64",
         "InformativeScreenshot",
@@ -1100,13 +1105,35 @@ def _parse_modern_target(
     friendly_name: str | None = None
     design_time_attributes: list[str] = []
     target_unknowns: list[str] = []
+    reference = None
+    repository_status = None
     if target_anchor is not None:
-        scope = _modern_selector_part(_attr(target_anchor, "ScopeSelectorArgument"))
-        full = _modern_selector_part(_attr(target_anchor, "FullSelectorArgument"))
-        if scope is not None and full is not None:
-            selector = scope + full
+        raw_scope = _attr_or_none(target_anchor, "ScopeSelectorArgument")
+        raw_full = _attr_or_none(target_anchor, "FullSelectorArgument")
+        scope = _modern_selector_part(raw_scope)
+        full = _modern_selector_part(raw_full)
         fuzzy_selector = _attr_or_none(target_anchor, "FuzzySelectorArgument")
         search_steps = _attr_or_none(target_anchor, "SearchSteps")
+        reference = _attr_or_none(target_anchor, "Reference")
+        if reference:
+            if scope is not None and full is not None:
+                repository_status = "inline"
+            else:
+                repo = _OBJECT_REPOSITORY.get()
+                descriptor = repo.target(reference) if repo is not None else None
+                if descriptor is None:
+                    repository_status = "local descriptor unavailable"
+                else:
+                    repo_steps = descriptor.get("SearchSteps")
+                    fuzzy_selector = fuzzy_selector or descriptor.get("FuzzySelectorArgument")
+                    recovered, repository_status = _recover_repository_selector(
+                        raw_scope, raw_full, search_steps, descriptor
+                    )
+                    search_steps = search_steps or repo_steps
+                    if recovered is not None:
+                        scope, full = recovered
+        if scope is not None and full is not None:
+            selector = scope + full
         element_type = _attr_or_none(target_anchor, "ElementType")
         friendly_name = _attr_or_none(target_anchor, "FriendlyName")
         design_time_attributes = sorted(
@@ -1124,8 +1151,42 @@ def _parse_modern_target(
         unknown_attributes=sorted(set(activity_unknowns) | set(target_unknowns)),
         design_time_attributes=design_time_attributes,
         has_verify_options=_find_property_element(elem, "VerifyOptions") is not None,
+        object_reference=reference,
+        object_repository_status=repository_status,
     )
     return selector, modern
+
+
+def _recover_repository_selector(
+    raw_scope: str | None,
+    raw_full: str | None,
+    search_steps: str | None,
+    descriptor: dict[str, str],
+) -> tuple[tuple[str, str] | None, str]:
+    """Fill absent selector parts without replacing expressions or mixing targets."""
+    scope = _modern_selector_part(descriptor.get("ScopeSelectorArgument"))
+    full = _modern_selector_part(descriptor.get("FullSelectorArgument"))
+    if scope is None or full is None:
+        return None, "descriptor has no complete strict selector"
+    for steps in (search_steps, descriptor.get("SearchSteps")):
+        if steps and "Selector" not in {part.strip() for part in steps.split(",")}:
+            return None, "strict selector disabled"
+    for inline, stored in ((raw_scope, scope), (raw_full, full)):
+        if inline and inline.strip() and _modern_selector_part(inline) != stored:
+            return None, "inline selector disagrees with descriptor or is an expression"
+    if any(marker in part for part in (scope, full) for marker in ("{{", "}}")):
+        return None, "parameterized descriptor"
+    try:
+        for part in (scope, full):
+            root = etree.fromstring(
+                f"<selector>{part}</selector>".encode("utf-8"),
+                parser=etree.XMLParser(resolve_entities=False, no_network=True),
+            )
+            if len(root) == 0 or any(not isinstance(child.tag, str) for child in root):
+                return None, "invalid strict selector"
+    except etree.XMLSyntaxError:
+        return None, "invalid strict selector"
+    return (scope, full), "resolved"
 
 
 def _parse_modern_click(elem: etree._Element) -> ClickNode:
@@ -4634,7 +4695,18 @@ def _normalize_identifier_case_in_tree(root: etree._Element, canonical: dict[str
                     elem.text = f"[{normalized}]"
 
 
-def parse_workflow_file(path: str | Path) -> WorkflowFile:
+def parse_workflow_file(
+    path: str | Path, *, object_repository: ObjectRepository | None = None
+) -> WorkflowFile:
+    """Parse a workflow, optionally using an explicit project-local repository."""
+    token = _OBJECT_REPOSITORY.set(object_repository)
+    try:
+        return _parse_workflow_file(path)
+    finally:
+        _OBJECT_REPOSITORY.reset(token)
+
+
+def _parse_workflow_file(path: str | Path) -> WorkflowFile:
     """`.xaml`ファイル1つをパースして`WorkflowFile`を返す公開エントリポイント。
 
     対象はProcessプロジェクトの通常ワークフロー(`x:Class`付き、ルートが

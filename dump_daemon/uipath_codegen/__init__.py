@@ -278,6 +278,7 @@ from ..uipath_dsl.types import (
     GetXMLNodeAttributesNode,
     WriteLineNode,
 )
+from ..uipath_dsl.object_repository import ObjectRepository
 from ..uipath_dsl.xaml_tree import parse_workflow_file
 from lxml.etree import XMLSyntaxError
 
@@ -2860,6 +2861,15 @@ def _modern_target_comment_lines(
         # 知見141と同種の防御: 万一改行を含む場合でも単一行のコメントに。
         fuzzy = modern.fuzzy_selector.replace("\n", "\\n")
         lines.append(f"{prefix}# Fuzzy selector (not used): {fuzzy}")
+    if modern.object_reference:
+        reference = repr(modern.object_reference)
+        status = modern.object_repository_status
+        if status == "resolved":
+            lines.append(f"{prefix}# NOTE: Object Repository target resolved locally: {reference}")
+        elif status == "inline":
+            lines.append(f"{prefix}# WARNING: using inline selector for Object Repository target {reference}")
+        else:
+            lines.append(f"{prefix}# TODO: Object Repository target {reference}: {status}")
     if modern.unknown_attributes:
         lines.append(
             f"{prefix}# WARNING: unconfirmed Modern target attributes ignored: "
@@ -11314,7 +11324,8 @@ def _iter_invoke_nodes_for_root(root):
 
 
 def _discover_workflow_files(
-    path: Path, cache: dict[Path, WorkflowFile], order: list[Path]
+    path: Path, cache: dict[Path, WorkflowFile], order: list[Path],
+    project_dir: Path, repository: ObjectRepository,
 ) -> None:
     """`path`から`Invoke Workflow File`で到達可能な`.xaml`をBFS的に発見し、
     `cache`/`order`へ積む。参照先が実在しない(相対パス解決の誤り、または
@@ -11323,13 +11334,15 @@ def _discover_workflow_files(
     倒れる)。"""
     if path in cache:
         return
-    wf = parse_workflow_file(path)
+    wf = parse_workflow_file(
+        path, object_repository=repository if path.is_relative_to(project_dir) else None
+    )
     cache[path] = wf
     order.append(path)
     for inv in _iter_invoke_nodes_for_root(wf.root):
         target = (path.parent / inv.workflow_file).resolve()
         if target.is_file():
-            _discover_workflow_files(target, cache, order)
+            _discover_workflow_files(target, cache, order, project_dir, repository)
 
 
 def _unique_func_names(order: list[Path], cache: dict[Path, WorkflowFile]) -> dict[Path, str]:
@@ -11379,7 +11392,9 @@ def _build_out_arg_resolver(
     return resolver
 
 
-def generate_project_python(entry_path: str | Path) -> str:
+def generate_project_python(
+    entry_path: str | Path, *, project_dir: str | Path | None = None
+) -> str:
     """`entry_path`から`Invoke Workflow File`で到達可能な全`.xaml`を
     1つのPythonモジュール(複数の`def`を並べたソース文字列)へ変換する。
 
@@ -11388,9 +11403,13 @@ def generate_project_python(entry_path: str | Path) -> str:
     `generate_python()`単体呼び出しと同じく`# TODO`に倒れる)。
     """
     entry = Path(entry_path).resolve()
+    root = Path(project_dir).resolve() if project_dir is not None else next(
+        (parent for parent in entry.parents if (parent / "project.json").is_file()),
+        entry.parent,
+    )
     cache: dict[Path, WorkflowFile] = {}
     order: list[Path] = []
-    _discover_workflow_files(entry, cache, order)
+    _discover_workflow_files(entry, cache, order, root, ObjectRepository(root))
     func_names = _unique_func_names(order, cache)
 
     parts = []
@@ -11435,4 +11454,4 @@ def generate_project_from_json(project_dir: str | Path) -> str:
     if not main:
         raise ValueError(f"project.json has no 'main' entry point: {project_json_path}")
 
-    return generate_project_python(project_dir / main)
+    return generate_project_python(project_dir / main, project_dir=project_dir)
