@@ -1,0 +1,134 @@
+{
+  "pad": [
+    {
+      "mode": "contains",
+      "instant": true,
+      "window_absent": true,
+      "before_ms": 16515,
+      "interval_ms": 6828,
+      "branch": "missing",
+      "errors": []
+    },
+    {
+      "mode": "lacks",
+      "instant": true,
+      "window_absent": true,
+      "before_ms": 13000,
+      "interval_ms": 7969,
+      "branch": "missing",
+      "errors": []
+    },
+    {
+      "mode": "contains",
+      "instant": false,
+      "window_absent": true,
+      "before_ms": 13656,
+      "interval_ms": 12297,
+      "branch": "missing",
+      "errors": []
+    },
+    {
+      "mode": "lacks",
+      "instant": false,
+      "window_absent": true,
+      "before_ms": 10469,
+      "interval_ms": 13265,
+      "branch": "missing",
+      "errors": []
+    }
+  ],
+  "generated": [
+    {
+      "mode": "contains",
+      "instant": true,
+      "fixture": "absent",
+      "interval_ms": 63,
+      "branch": "missing"
+    },
+    {
+      "mode": "contains",
+      "instant": false,
+      "fixture": "absent",
+      "interval_ms": 6049,
+      "branch": "missing"
+    },
+    {
+      "mode": "lacks",
+      "instant": true,
+      "fixture": "absent",
+      "interval_ms": 62,
+      "branch": "missing"
+    },
+    {
+      "mode": "lacks",
+      "instant": false,
+      "fixture": "absent",
+      "interval_ms": 6002,
+      "branch": "missing"
+    },
+    {
+      "mode": "contains",
+      "instant": true,
+      "fixture": "plain",
+      "interval_ms": 392,
+      "branch": "found"
+    },
+    {
+      "mode": "contains",
+      "instant": false,
+      "fixture": "plain",
+      "interval_ms": 236,
+      "branch": "found"
+    },
+    {
+      "mode": "lacks",
+      "instant": true,
+      "fixture": "plain",
+      "interval_ms": 236,
+      "branch": "missing"
+    },
+    {
+      "mode": "lacks",
+      "instant": false,
+      "fixture": "plain",
+      "interval_ms": 236,
+      "branch": "missing"
+    },
+    {
+      "mode": "contains",
+      "instant": true,
+      "fixture": "late-button",
+      "interval_ms": 237,
+      "branch": "missing"
+    },
+    {
+      "mode": "contains",
+      "instant": false,
+      "fixture": "late-button",
+      "interval_ms": 235,
+      "branch": "missing"
+    },
+    {
+      "mode": "lacks",
+      "instant": true,
+      "fixture": "late-button",
+      "interval_ms": 220,
+      "branch": "found"
+    },
+    {
+      "mode": "lacks",
+      "instant": false,
+      "fixture": "late-button",
+      "interval_ms": 220,
+      "branch": "found"
+    }
+  ],
+  "runtime_sha256": "c0d2e7208e1a611bd5335d666fc72200e905b824fc3b10ac1ac3afefb7fcf3ca",
+  "pad_initial_import_failure": "Designer Actions list was not ready; retried the missing case",
+  "logs_sha256": {
+    "parent.log": "086cbd5039f8a99b66399ebbbd361001a7057f480bc86be80248ee38b65be856",
+    "parent-retry.log": "9b99246082f2786bcd0356e389c74f56cabf206045c1f062f036565e06345ab3",
+    "parent-generated.log": "fec4e69b617c4cad5444c042a01bad49e7c64b1614b15fefa0c4a1498991aa82"
+  },
+  "inputs_sha256": "c943041ff177bd8a1e5cf9d68a0e894ac43cb2462f7c346040b0012f6a68bff8"
+}

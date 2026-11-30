@@ -1,0 +1,53 @@
+{
+  "selector": "WindowToContainElementInState",
+  "state": "Disabled",
+  "wait_timeout_s": 4,
+  "pad": [
+    {
+      "delay_ms": 500,
+      "before_ms": 12203,
+      "finished_ms": 18188,
+      "after": true,
+      "errors": [],
+      "button_disabled_ms": 12875
+    },
+    {
+      "delay_ms": 12000,
+      "before_ms": 7000,
+      "finished_ms": 14187,
+      "after": false,
+      "errors": [
+        "Wait for window content, Has error"
+      ],
+      "button_disabled_ms": 19000
+    }
+  ],
+  "generated": [
+    {
+      "delay_ms": 500,
+      "before_ms": 2187,
+      "finished_ms": 3125,
+      "after": true,
+      "source": "state-disabled-generated.py",
+      "exit": 0,
+      "content_timeout": false,
+      "button_disabled_ms": 2812
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1297,
+      "finished_ms": 5469,
+      "after": false,
+      "source": "state-disabled-generated.py",
+      "exit": 1,
+      "content_timeout": true,
+      "button_disabled_ms": 7844
+    }
+  ],
+  "runtime_sha256": "e2f3f07603d6af00e96b75b300c2b062aba43a6d3a49910a442d90b3b058277c",
+  "logs_sha256": {
+    "state-disabled-pad.log": "d84e7ae818a2ffd64defc90a22a4c5e70b5a12838d65be15f27c84308f7a7704",
+    "state-disabled-generated.log": "468a1496408122992fa8841fdcfbe617d434d2bf4656f40a42281455e2f3bc37"
+  },
+  "inputs_sha256": "f8f097138fdb9f9696fee142509dcf9a3f01b304e5bbec4c21d1bf49559c93b3"
+}

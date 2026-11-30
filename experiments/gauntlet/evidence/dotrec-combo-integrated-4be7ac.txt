@@ -1,0 +1,12 @@
+PASS provider-timeout elapsed_ms=2560 returned_at=2026-11-23T17:21:41.8658738+00:00 dispatch=NotSent "timeout"
+{"before": "\u901a\u5e38", "after": "\u901a\u5e38", "collapsed": true, "events": [["2026-11-23T17:21:39.0043442+00:00", "ready"], ["2026-11-23T17:21:39.5141620+00:00", "open-start"], ["2026-11-23T17:21:43.5258047+00:00", "open-end"], ["2026-11-23T17:21:43.6664275+00:00", "closed"]]}
+open exit=0
+PASS provider-commit-timeout elapsed_ms=2622 returned_at=2026-11-23T17:21:50.9847128+00:00 dispatch=MaybeSent "timeout"
+{"before": "\u901a\u5e38", "after": "\u81f3\u6025", "collapsed": true, "events": [["2026-11-23T17:21:48.1438795+00:00", "ready"], ["2026-11-23T17:21:48.6000068+00:00", "open-start"], ["2026-11-23T17:21:48.6155725+00:00", "open-end"], ["2026-11-23T17:21:48.7561803+00:00", "selection-start"], ["2026-11-23T17:21:52.7815403+00:00", "selection-end"], ["2026-11-23T17:21:53.0008107+00:00", "closed"]]}
+selection exit=0
+PASS graph-uncapped elapsed_ms=2985 dispatch=Sent agent_requests=1
+{"before": "\u901a\u5e38", "after": "\u81f3\u6025", "collapsed": true, "events": [["2026-11-23T17:21:57.1833513+00:00", "ready"], ["2026-11-23T17:21:59.0539097+00:00", "open-start"], ["2026-11-23T17:21:59.9611493+00:00", "open-end"], ["2026-11-23T17:22:00.0402117+00:00", "selection-changed"], ["2026-11-23T17:22:00.2140669+00:00", "closed"]]}
+graph-uncapped exit=0
+PASS graph-capped elapsed_ms=2868 dispatch=NotSent "timeout" agent_requests=1
+{"before": "\u901a\u5e38", "after": "\u901a\u5e38", "collapsed": true, "events": [["2026-11-23T17:22:04.3297211+00:00", "ready"], ["2026-11-23T17:22:06.2105738+00:00", "open-start"], ["2026-11-23T17:22:07.1334275+00:00", "open-end"], ["2026-11-23T17:22:07.2989324+00:00", "closed"]]}
+graph-capped exit=0

@@ -1,0 +1,229 @@
+{
+  "capture": {
+    "start": "2026-11-23T23:58:51.4085309Z",
+    "end": "2026-11-24T00:00:52.6280743Z",
+    "binary_sha256": {
+      "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+      "dotrec-dsl.dll": "9889a5edfac26dba47cd42e70bcb433823096a9bbbd719e53d8629d69ae574c0",
+      "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+      "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+    }
+  },
+  "capture_log_sha256": "7b7df67d5039afdd689e9517fe7dc7fceeb231a7a0112b0842eb903c1be05b51",
+  "previous_replay_log_sha256": "bab61b9bc9eb4670039292a786c78d3359aed7a29999e4819dc871fdc316611f",
+  "replay_log_sha256": "bfd9da0942811578bab98ac0406ef0c7e51bef0c5e209e12d5004fc6ef487f4d",
+  "replay_dsl_sha256": "9df551452469ab4906ab69fbc2526895a2ce7c529967186616d9c98e50853b01",
+  "previous_passed": {
+    "strict": 6,
+    "regression": 6
+  },
+  "replay_passed": {
+    "strict": 10,
+    "regression": 10
+  },
+  "captures_with_timeout_target": 0,
+  "linux_selftests_passed": 156,
+  "linux_focused_tests": [
+    "OK protected Strict replays timeout fallback without losing the target guard",
+    "OK protected Regression replays timeout fallback without losing the target guard",
+    "OK protected Strict preserves UIA failure no matching element",
+    "OK protected Regression preserves UIA failure no matching element",
+    "OK protected Strict preserves UIA failure no matching alternative",
+    "OK protected Regression preserves UIA failure no matching alternative"
+  ],
+  "cases": [
+    {
+      "repetition": 1,
+      "journal_sha256": "7b647aaa575d3b4982652ad862f0526485221d3cb3e35b995f9a8f0dd7746926",
+      "save": 1,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 7,
+        "identity mismatch": 7,
+        "no matching alternative": 1
+      },
+      "previous_replay_exit": {
+        "strict": 1,
+        "regression": 1
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 2,
+      "journal_sha256": "fd343d210ce305c5c957f3cebe86eda1a84f9c81c352d64a8314b02a50d0d2fa",
+      "save": 1,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 10,
+        "identity mismatch": 10,
+        "HRESULT 0x80004005": 1
+      },
+      "previous_replay_exit": {
+        "strict": 0,
+        "regression": 0
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 3,
+      "journal_sha256": "29185b0003c85a9bdc2a773e9bc70902e80a78383481c17b219a8250c6db1cc5",
+      "save": 0,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 12,
+        "identity mismatch": 12
+      },
+      "previous_replay_exit": {
+        "strict": 0,
+        "regression": 0
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 4,
+      "journal_sha256": "7c9310cf70a2f7379c6e9084df3bbc77bcf22cc741f24d8dea4d371575da263d",
+      "save": 0,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 8,
+        "identity mismatch": 8
+      },
+      "previous_replay_exit": {
+        "strict": 0,
+        "regression": 0
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 5,
+      "journal_sha256": "7b8d88054469435861a29b5ceca87176f201a3424b55954d76f8798d051fe038",
+      "save": 0,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 12,
+        "identity mismatch": 11,
+        "deadline reached before dispatch": 4
+      },
+      "previous_replay_exit": {
+        "strict": 0,
+        "regression": 0
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 6,
+      "journal_sha256": "b53c6ebdda98fbc9802626b4e64dbf0de815737be50651feef3e3ce45afd6adf",
+      "save": 1,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 5,
+        "identity mismatch": 5,
+        "no matching alternative": 1
+      },
+      "previous_replay_exit": {
+        "strict": 1,
+        "regression": 1
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 7,
+      "journal_sha256": "ea5aa669bfc6d5a50af6febc4773d700dca69baced40f4ef12636638a424064f",
+      "save": 1,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 5,
+        "identity mismatch": 5,
+        "no matching alternative": 1
+      },
+      "previous_replay_exit": {
+        "strict": 1,
+        "regression": 1
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 8,
+      "journal_sha256": "7ec350a68937f5f78c9a23fc05baf89d0dd8cf35f8e364597a54c6c4236f542b",
+      "save": 0,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 7,
+        "identity mismatch": 7,
+        "timeout": 1,
+        "deadline reached before dispatch": 4
+      },
+      "previous_replay_exit": {
+        "strict": 0,
+        "regression": 0
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 9,
+      "journal_sha256": "9aaf391da2603f1d4820b9aaa825fcae8ae34b6a6de6b184324aaa3530019e08",
+      "save": 1,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 4,
+        "identity mismatch": 4,
+        "no matching alternative": 1
+      },
+      "previous_replay_exit": {
+        "strict": 1,
+        "regression": 1
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    },
+    {
+      "repetition": 10,
+      "journal_sha256": "b7ef5b431bd3b51edcbca0cfabf2ee92ade120432cb12c61de73b26a647ce451",
+      "save": 1,
+      "wrong": 0,
+      "attempt_reasons": {
+        "stale": 4,
+        "identity mismatch": 4,
+        "HRESULT 0x80004005": 1
+      },
+      "previous_replay_exit": {
+        "strict": 0,
+        "regression": 0
+      },
+      "replay_exit": {
+        "strict": 0,
+        "regression": 0
+      }
+    }
+  ],
+  "value_recording_replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

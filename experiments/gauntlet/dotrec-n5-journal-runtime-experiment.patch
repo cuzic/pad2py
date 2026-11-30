@@ -1,0 +1,84 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -1488,11 +1488,16 @@
+                 | Final outcome ->
+                     match outcome with
+                     | NotDispatched (reason, _) when
+-                        transientNotSentPrefixes |> List.exists (fun prefix -> reason.StartsWith(prefix, StringComparison.Ordinal)) ->
++                        (attempt.Path = UiaPattern && (reason = "no matching alternative" || reason = "no matching element")) ||
++                        (transientNotSentPrefixes |> List.exists (fun prefix -> reason.StartsWith(prefix, StringComparison.Ordinal))) ->
+                         let left = timeout - ((elapsed ()) - dispatchElapsed)
+                         if left > 0L then sleep(int (min 100L left))
+                         if (elapsed ()) - dispatchElapsed < timeout then
+-                            let nextAttempts, next, nextRoute = tryRoutes None None state.Instr
++                            let nextAttempts, next, nextRoute =
++                                use _deadline =
++                                    JournalContext.withDeadline (fun () ->
++                                        int (max 0L (timeout - ((elapsed ()) - dispatchElapsed))))
++                                tryRoutes None None state.Instr
+                             dispatch (nextAttempts @ attempts) next nextRoute remaining
+                                 current.Redispatch current.Recoveries current.ModalProbes
+                         else
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1023,6 +1023,60 @@
+     check "strict state replay reproduces outcome" outcome replayOutcome
+     offlineStrict.VerifyComplete()
+ 
++    for miss in [ "no matching alternative"; "no matching element" ] do
++        let first = NotSent miss
++        let cases =
++            [ "found", [ first; Sent ]
++              "ambiguous", [ first; NotSent "ambiguous: 2 candidates" ]
++              "unknown", [ first; MaybeSent "timeout" ]
++              "deadline", [ first; first ]
++              "dispatch timeout", [ first; NotSent "timeout" ] ]
++        for scenario, expected in cases do
++            let mutable retryTime = origin
++            let retryClock =
++                { Now = fun () -> retryTime
++                  Sleep = fun ms -> retryTime <- retryTime.AddMilliseconds(float ms) }
++            let budgets = ResizeArray<int option>()
++            let uia =
++                { backend with
++                    Name = "uia"
++                    TryDispatch = fun _ _ _ _ ->
++                        let budget = JournalContext.remainingMilliseconds ()
++                        let dispatch = List.item budgets.Count expected
++                        budgets.Add budget
++                        if scenario = "dispatch timeout" && dispatch = NotSent "timeout" then
++                            retryClock.Sleep (Option.get budget)
++                        Some { Attempt = { Path = UiaPattern; Dispatch = dispatch; At = retryTime; Detail = None }
++                               Target = None; Rejected = None; Reason = None; Masked = false }
++                    Eval = fun _ -> True, None
++                    Modal = fun () -> Ok [] }
++            let retryState =
++                { state with Instr = Invoke(XName "save", [ Pattern ]); TimeoutMs = 200<ms>
++                             Post = if scenario = "unknown" then [] else state.Post }
++            let physical = ResizeArray<Physical>()
++            let live = Capture(retryClock, physical.Add)
++            let outcome = withClock live.Clock (fun () -> runState [ live.Wrap uia ] retryState)
++            let label = "UIA retry journal: " + miss + " / " + scenario
++            let trace =
++                match outcome with
++                | Confirmed trace | NotDispatched (_, trace) | OutcomeUnknown trace -> trace
++                | _ -> failwithf "%s: unexpected outcome %A" label outcome
++            check (label + " budgets") [ None; Some 100 ] (List.ofSeq budgets)
++            check (label + " dispatches") expected (trace.Attempts |> List.map (fun attempt -> attempt.Dispatch))
++            match scenario, outcome with
++            | "found", Confirmed _
++            | "ambiguous", NotDispatched ("ambiguous: 2 candidates", _)
++            | "unknown", OutcomeUnknown _ -> ()
++            | "dispatch timeout", NotDispatched ("timeout", _) ->
++                check (label + " deadline") 200L trace.ElapsedMs
++            | "deadline", NotDispatched (reason, _) ->
++                check (label + " deadline") (miss, 200L) (reason, trace.ElapsedMs)
++            | _ -> failwithf "%s: unexpected outcome %A" label outcome
++            let replay = Replay(Strict, origin, physical)
++            let replayed = withClock replay.Clock (fun () -> runState [ replay.Backend uia.Name ] retryState)
++            check (label + " strict replay") outcome replayed
++            replay.VerifyComplete()
++
+     let temporary = Directory.CreateTempSubdirectory("dotrec-journal-selftest-")
+     try
+         let journals = Path.Combine(temporary.FullName, "journals")

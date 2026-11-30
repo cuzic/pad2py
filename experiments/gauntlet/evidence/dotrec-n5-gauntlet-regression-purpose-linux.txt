@@ -1,0 +1,14 @@
+diagnostic_flush blocked=timeout released=recorded
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression in_window=complete
+regression before_window=UnrecordedRead
+regression shifted_offset=UnrecordedRead
+regression cross_purpose=UnrecordedRead matching_purpose=complete
+last Observe sample seq=335 used 12 times at offsets 4716..5747 ms
+regression call: purpose=Evidence epoch=2 offsetMs=5748 sampleSeq=347 elapsedMs=1
+regression abandonment mismatch: site=evidence.detail ordinal=0 epoch=2 offsetMs=5749 recordedOffsetMs=4713 timeoutMs=1000 recordedTimeoutMs=1000
+regression read miss: backend=uia purpose=Evidence epoch=2 offsetMs=5749 recordedOffsetsMs=[||]

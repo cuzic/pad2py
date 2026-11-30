@@ -8,6 +8,7 @@ PADクリップボードDSLのテキスト構文(`pad_dsl`)とは完全に独立
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import PureWindowsPath
 from typing import Any
 
 @dataclass(frozen=True)
@@ -41,6 +42,19 @@ class ImageRepositoryEntry:
     screenshot_base64: str
     screenshot_path: str
 
+    @property
+    def filename(self) -> str:
+        """Return a single filename usable on both Windows and Linux."""
+        name = self.name
+        filename = f"{name}.png"
+        if (
+            not name.strip()
+            or any(char in '<>:"/\\|?*' or ord(char) < 32 for char in name)
+            or PureWindowsPath(filename).is_reserved()
+        ):
+            raise ValueError(f"画像名をファイル名に変換できません: {name!r}")
+        return filename
+
 
 @dataclass(frozen=True)
 class ControlRepositoryEntry:
@@ -53,4 +67,18 @@ class ControlRepositoryEntry:
     name: str
     element_type_name: str
     selectors: list[list[ControlRepositorySelectorElement]]
+    automation_protocol: str | None = None
 
+
+
+class ControlRepositoryEntries(dict[str, ControlRepositoryEntry]):
+    """Flat entries for existing callers, with exact paths for DSL references."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.by_path: dict[tuple[str, ...], ControlRepositoryEntry | None] = {}
+
+    def add(self, path: tuple[str, ...], entry: ControlRepositoryEntry | None) -> None:
+        if entry is not None:
+            self[entry.name] = entry
+        self.by_path[path] = None if path in self.by_path else entry

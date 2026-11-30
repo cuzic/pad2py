@@ -1,0 +1,7 @@
+dotrec.dll=90e1132f8e57d874a94aca298dd7be9017af5571a88157d996c80cf2344eedf8
+dotrec-dsl.dll=4b31ad985eebf5fa953cecf10acf77e985a5950a2b76daa860c4fbe17cd632c2
+PASS events=402 original=69003 packed=7726
+PASS events=233 original=40939 packed=6051
+deadline: 7726 bytes; 3863 bytes/operation median; Regression exit=1
+reply-timeout: 6051 bytes; 3025.5 bytes/operation median; Regression exit=0
+truncated block declined: exit=1

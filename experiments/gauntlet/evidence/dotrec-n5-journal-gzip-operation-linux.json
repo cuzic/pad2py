@@ -1,0 +1,58 @@
+[
+  {
+    "journal": "experiments/gauntlet/evidence/dotrec-n5-real-agent-journal-706cd/deadline/failed-replay.journal.jsonl",
+    "bytes": 69003,
+    "operation_bytes": [
+      4551,
+      64452
+    ],
+    "gzip_base64": [
+      {
+        "level": 1,
+        "bytes": 9826,
+        "operation_bytes": [
+          1929,
+          7897
+        ],
+        "median_operation_bytes": 4913.0
+      },
+      {
+        "level": 9,
+        "bytes": 7742,
+        "operation_bytes": [
+          1785,
+          5957
+        ],
+        "median_operation_bytes": 3871.0
+      }
+    ]
+  },
+  {
+    "journal": "experiments/gauntlet/evidence/dotrec-n5-real-agent-journal-706cd/reply-timeout/failed-replay.journal.jsonl",
+    "bytes": 40939,
+    "operation_bytes": [
+      4551,
+      36388
+    ],
+    "gzip_base64": [
+      {
+        "level": 1,
+        "bytes": 7002,
+        "operation_bytes": [
+          1925,
+          5077
+        ],
+        "median_operation_bytes": 3501.0
+      },
+      {
+        "level": 9,
+        "bytes": 5890,
+        "operation_bytes": [
+          1793,
+          4097
+        ],
+        "median_operation_bytes": 2945.0
+      }
+    ]
+  }
+]

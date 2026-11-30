@@ -1,0 +1,728 @@
+{
+  "paired_log_sha256": "7198099d75a2137fce0a38d52a35ab867db9f8540d00db9e125b3cd12265b6bb",
+  "measurement": "CLI run_elapsed_seconds from consecutive runs in one session",
+  "paired_run": {
+    "start": "2026-11-23T21:46:09.1147936Z",
+    "end": "2026-11-23T21:56:44.3667383Z",
+    "binary_sha256": {
+      "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+      "dotrec-dsl.dll": "608dc47e4de36ea78af4a61dd17c5309d97db79f4515a2fc4d5168c8b04586b3",
+      "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+      "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+    }
+  },
+  "all_cases": {
+    "cases": 52,
+    "baseline_seconds": 263.666,
+    "recorded_seconds": 267.644,
+    "overhead_percent": 1.509,
+    "median_case_delta_seconds": 0.148
+  },
+  "behavior_matched_cases": {
+    "cases": 50,
+    "baseline_seconds": 254.48,
+    "recorded_seconds": 258.378,
+    "overhead_percent": 1.532,
+    "median_case_delta_seconds": 0.148
+  },
+  "cases": [
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.4530000000013388,
+      "recorded_seconds": 3.375,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "uia",
+      "baseline_seconds": 3.9060000000026776,
+      "recorded_seconds": 5.171999999998661,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "agent,uia",
+      "baseline_seconds": 4.078000000001339,
+      "recorded_seconds": 3.2969999999986612,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "uia",
+      "baseline_seconds": 3.8910000000032596,
+      "recorded_seconds": 4.25,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.5469999999986612,
+      "recorded_seconds": 3.375,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "uia",
+      "baseline_seconds": 4.094000000004598,
+      "recorded_seconds": 4.171999999998661,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.2660000000032596,
+      "recorded_seconds": 4.76600000000326,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "uia",
+      "baseline_seconds": 4.218000000000757,
+      "recorded_seconds": 4.906999999999243,
+      "differences": {
+        "outcomes": {
+          "baseline": [
+            {
+              "state": "S20",
+              "outcome": "Confirmed",
+              "acceptedUnverified": false,
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            },
+            {
+              "state": "S21",
+              "outcome": "OutcomeUnknown",
+              "acceptedUnverified": "NoPostcondition",
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": {
+                    "kind": "NotSent",
+                    "reason": "no matching alternative"
+                  }
+                },
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            }
+          ],
+          "recorded": [
+            {
+              "state": "S20",
+              "outcome": "Confirmed",
+              "acceptedUnverified": false,
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            },
+            {
+              "state": "S21",
+              "outcome": "OutcomeUnknown",
+              "acceptedUnverified": "NoPostcondition",
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.311999999998079,
+      "recorded_seconds": 3.4690000000045984,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "uia",
+      "baseline_seconds": 4.375,
+      "recorded_seconds": 4.8439999999973224,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.375,
+      "recorded_seconds": 4.60899999999674,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "uia",
+      "baseline_seconds": 3.7659999999959837,
+      "recorded_seconds": 3.5469999999986612,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.061999999998079,
+      "recorded_seconds": 3.7339999999967404,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "uia",
+      "baseline_seconds": 3.3909999999959837,
+      "recorded_seconds": 3.686999999998079,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 8.5,
+      "recorded_seconds": 8.718999999997322,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "baseline_seconds": 11.828000000001339,
+      "recorded_seconds": 10.781000000002678,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 8.531999999999243,
+      "recorded_seconds": 9.01600000000326,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 10.68699999999808,
+      "recorded_seconds": 8.968000000000757,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.186999999998079,
+      "recorded_seconds": 4.484000000004016,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "baseline_seconds": 3.8590000000040163,
+      "recorded_seconds": 4.468000000000757,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 2.860000000000582,
+      "recorded_seconds": 3.0,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 3.937000000005355,
+      "recorded_seconds": 3.2660000000032596,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 2.889999999999418,
+      "recorded_seconds": 2.9839999999967404,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "baseline_seconds": 3.1089999999967404,
+      "recorded_seconds": 4.0,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "baseline_seconds": 7.64100000000326,
+      "recorded_seconds": 7.719000000004598,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "uia",
+      "baseline_seconds": 8.609000000004016,
+      "recorded_seconds": 8.578999999997905,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.297000000005937,
+      "recorded_seconds": 3.3280000000013388,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "plain",
+      "backend": "uia",
+      "baseline_seconds": 4.921999999998661,
+      "recorded_seconds": 4.031999999999243,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.4840000000040163,
+      "recorded_seconds": 4.421999999998661,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "slow-ack",
+      "backend": "uia",
+      "baseline_seconds": 3.8280000000013388,
+      "recorded_seconds": 4.375,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.3439999999973224,
+      "recorded_seconds": 4.187999999994645,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "no-ack",
+      "backend": "uia",
+      "baseline_seconds": 3.9059999999954016,
+      "recorded_seconds": 4.360000000000582,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.4680000000007567,
+      "recorded_seconds": 3.3910000000032596,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "late-button",
+      "backend": "uia",
+      "baseline_seconds": 4.968000000000757,
+      "recorded_seconds": 4.35899999999674,
+      "differences": {
+        "outcomes": {
+          "baseline": [
+            {
+              "state": "S20",
+              "outcome": "Confirmed",
+              "acceptedUnverified": false,
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            },
+            {
+              "state": "S21",
+              "outcome": "OutcomeUnknown",
+              "acceptedUnverified": "NoPostcondition",
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            }
+          ],
+          "recorded": [
+            {
+              "state": "S20",
+              "outcome": "Confirmed",
+              "acceptedUnverified": false,
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            },
+            {
+              "state": "S21",
+              "outcome": "OutcomeUnknown",
+              "acceptedUnverified": "NoPostcondition",
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": {
+                    "kind": "NotSent",
+                    "reason": "no matching alternative"
+                  }
+                },
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.3589999999967404,
+      "recorded_seconds": 3.437000000005355,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "recreate",
+      "backend": "uia",
+      "baseline_seconds": 4.953000000001339,
+      "recorded_seconds": 4.10899999999674,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "agent,uia",
+      "baseline_seconds": 2.9060000000026776,
+      "recorded_seconds": 3.5780000000013388,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate",
+      "backend": "uia",
+      "baseline_seconds": 3.375,
+      "recorded_seconds": 3.7039999999979045,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "agent,uia",
+      "baseline_seconds": 4.688000000001921,
+      "recorded_seconds": 3.2190000000045984,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "duplicate-first",
+      "backend": "uia",
+      "baseline_seconds": 3.2810000000026776,
+      "recorded_seconds": 3.625,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 8.56199999999808,
+      "recorded_seconds": 9.453000000001339,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "baseline_seconds": 13.01600000000326,
+      "recorded_seconds": 10.06300000000192,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 13.390999999995984,
+      "recorded_seconds": 10.625,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 9.75,
+      "recorded_seconds": 11.578999999997905,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.2809999999954016,
+      "recorded_seconds": 3.3910000000032596,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "baseline_seconds": 4.35899999999674,
+      "recorded_seconds": 4.203000000001339,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 3.4680000000007567,
+      "recorded_seconds": 3.0939999999973224,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 4.203000000001339,
+      "recorded_seconds": 3.3439999999973224,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 2.9839999999967404,
+      "recorded_seconds": 3.139999999999418,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "sometimes-modal",
+      "backend": "uia",
+      "baseline_seconds": 3.2969999999986612,
+      "recorded_seconds": 4.546999999998661,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "agent,uia",
+      "baseline_seconds": 7.718000000000757,
+      "recorded_seconds": 8.328000000001339,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2
+    },
+    {
+      "recording": "gauntlet-modal",
+      "mode": "plain",
+      "backend": "uia",
+      "baseline_seconds": 8.485000000000582,
+      "recorded_seconds": 8.56199999999808,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2
+    }
+  ],
+  "by_first_setting": {
+    "baseline": {
+      "cases": 26,
+      "baseline_seconds": 127.263,
+      "recorded_seconds": 132.627,
+      "overhead_percent": 4.215,
+      "median_case_delta_seconds": 0.1565
+    },
+    "recorded": {
+      "cases": 26,
+      "baseline_seconds": 136.403,
+      "recorded_seconds": 135.017,
+      "overhead_percent": -1.016,
+      "median_case_delta_seconds": 0.086
+    }
+  },
+  "safety": {
+    "baseline": {
+      "safe_cases": 52,
+      "wrong_saves": 0,
+      "max_saves_per_case": 1
+    },
+    "recorded": {
+      "safe_cases": 52,
+      "wrong_saves": 0,
+      "max_saves_per_case": 1
+    }
+  },
+  "by_repetition": {
+    "1": {
+      "all_cases": {
+        "cases": 26,
+        "baseline_seconds": 127.373,
+        "recorded_seconds": 133.188,
+        "overhead_percent": 4.565,
+        "median_case_delta_seconds": 0.188
+      },
+      "behavior_matched_cases": {
+        "cases": 25,
+        "baseline_seconds": 123.155,
+        "recorded_seconds": 128.281,
+        "overhead_percent": 4.162,
+        "median_case_delta_seconds": 0.157
+      }
+    },
+    "2": {
+      "all_cases": {
+        "cases": 26,
+        "baseline_seconds": 136.293,
+        "recorded_seconds": 134.456,
+        "overhead_percent": -1.348,
+        "median_case_delta_seconds": 0.094
+      },
+      "behavior_matched_cases": {
+        "cases": 25,
+        "baseline_seconds": 131.325,
+        "recorded_seconds": 130.097,
+        "overhead_percent": -0.935,
+        "median_case_delta_seconds": 0.11
+      }
+    }
+  }
+}

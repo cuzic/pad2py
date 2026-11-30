@@ -1,0 +1,15 @@
+{
+  "wheel_sha256": "3437f85d6c7beeeaecfc8b9a1aeca33b689b4fb4066674c0b7eee601f758bd11",
+  "windows_generated_sha256": "e8aaf8b3f311d487dba7b0f668ac22ffa4cda45bfacc9c693d8e24c69b112a81",
+  "linux_generated_sha256": "fb61ac7f269cca7fde8a6dfe8ba7cc695fa03ced95bc244d31b135c92eefb852",
+  "generated_text_equal_after_newline_normalization": true,
+  "windows_cases": [
+    "PASS plain wait_ms=235 saved=Yamada wrong=0",
+    "PASS late wait_ms=2844 saved=Yamada wrong=0",
+    "PASS timeout_ms=5000 button_observed_ms=10984 saves=0 wrong=0"
+  ],
+  "windows_python": "3.12.7",
+  "initial_attempts": "no-deps install omitted psutil; reuse of previous UI dependencies omitted pyzipper",
+  "log_sha256": "bc98a062b72bc08570d6ed8db29df7d14f867f76eac1227c4520c7991eaa08e4",
+  "inputs_sha256": "1108423e3abfc80f6740048fea44f9bce20f0dec00881df6954800a8339db6ae"
+}

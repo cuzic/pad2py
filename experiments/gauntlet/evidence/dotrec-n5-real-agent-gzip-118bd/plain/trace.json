@@ -1,0 +1,53 @@
+[{
+  "outcome": "Confirmed",
+  "action": "value_change txtName conf=sameElement",
+  "target": "{\"ref\":\"c1\",\"type\":\"System.Windows.Forms.TextBox\",\"name\":\"txtName\",\"form\":\"MainForm\",\"hwnd\":4391894}",
+  "attempts": [
+    {
+      "path": "InProcModel",
+      "dispatch": "Sent",
+      "at": "2026-11-23T20:21:31.4705605+00:00"
+    }
+  ],
+  "conditions": [
+    {
+      "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=Yamada",
+      "value": "True",
+      "last": "Yamada",
+      "at": "2026-11-23T20:21:31.6392202+00:00",
+      "status": "Inferred"
+    }
+  ],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 298,
+  "basis": "Inferred"
+},{
+  "outcome": "OutcomeUnknown",
+  "reason": "NoPostcondition",
+  "action": "click 保存",
+  "target": "{\"ref\":\"c2\",\"type\":\"System.Windows.Forms.Button\",\"name\":\"btnSave\",\"form\":\"MainForm\",\"hwnd\":6685656}",
+  "attempts": [
+    {
+      "path": "InProcEdit",
+      "dispatch": "Sent",
+      "at": "2026-11-23T20:21:31.7431702+00:00"
+    }
+  ],
+  "conditions": [],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 556,
+  "evidence": {
+    "modals": [],
+    "target": {
+      "locator": "btnSave",
+      "matches": 1,
+      "enabled": "True",
+      "visible": "True"
+    },
+    "at": "2026-11-23T20:21:32.3144661+00:00"
+  },
+  "acceptedUnverified": "NoPostcondition"
+}
+]

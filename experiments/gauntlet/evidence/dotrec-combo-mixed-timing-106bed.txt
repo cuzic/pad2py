@@ -1,0 +1,6 @@
+PASS graph-uncapped elapsed_ms=3011 dispatch=Sent agent_requests=1 latest_deadline_at=2026-11-23T17:25:27.5357594+00:00 uia_returned_at=2026-11-23T17:25:28.5164792+00:00
+{"before": "\u901a\u5e38", "after": "\u81f3\u6025", "collapsed": true, "events": [["2026-11-23T17:25:25.3670090+00:00", "ready"], ["2026-11-23T17:25:27.2947082+00:00", "open-start"], ["2026-11-23T17:25:28.2053553+00:00", "open-end"], ["2026-11-23T17:25:28.2678389+00:00", "selection-changed"], ["2026-11-23T17:25:28.4709685+00:00", "closed"]]}
+graph-uncapped exit=0
+PASS graph-capped elapsed_ms=2762 dispatch=NotSent "timeout" agent_requests=1 latest_deadline_at=2026-11-23T17:25:34.6276520+00:00 uia_returned_at=2026-11-23T17:25:34.6512083+00:00
+{"before": "\u901a\u5e38", "after": "\u901a\u5e38", "collapsed": true, "events": [["2026-11-23T17:25:32.4543008+00:00", "ready"], ["2026-11-23T17:25:34.3576074+00:00", "open-start"], ["2026-11-23T17:25:35.2657466+00:00", "open-end"], ["2026-11-23T17:25:35.4239729+00:00", "closed"]]}
+graph-capped exit=0

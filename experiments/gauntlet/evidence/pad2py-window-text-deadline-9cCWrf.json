@@ -1,0 +1,39 @@
+{
+  "probe": {
+    "timeout_ms": 100,
+    "elapsed_ms": 265,
+    "new_queries_after_lookup": 0,
+    "timed_out": true
+  },
+  "generated_regression": [
+    {
+      "delay_ms": 500,
+      "before_ms": 1235,
+      "finished_ms": 2188,
+      "button_ready_ms": 1782,
+      "after": true,
+      "exit": 0,
+      "text_timeout": false
+    },
+    {
+      "delay_ms": 6500,
+      "before_ms": 1203,
+      "finished_ms": 5282,
+      "button_ready_ms": 7750,
+      "after": false,
+      "exit": 1,
+      "text_timeout": true
+    }
+  ],
+  "fault_injection": "200 ms delay after real UIA window lookup",
+  "runtime_sha256": "73484405abd4a4805f338927c46c865198110825d6fe6b2f5f3bd840eaba2c82",
+  "logs_sha256": {
+    "text-deadline-probe.log": "1af3241b9c2a113a77c438347977b67d1a728bf31c7aa4e716208f866464a071",
+    "text-deadline-regression.log": "9eb7b974ff181e9ff5ff66374cd24a4ee4d633f6fdf2774140a0943d985ea503"
+  },
+  "inputs_sha256": "fd450000d01d81399c8e2c68da29d01faa720a3d3628c58b31daa536ee754e8b",
+  "tests": {
+    "passed": 3052,
+    "skipped": 28
+  }
+}

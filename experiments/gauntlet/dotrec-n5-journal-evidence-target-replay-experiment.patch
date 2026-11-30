@@ -1,0 +1,57 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1258,6 +1258,12 @@
+                              && result.Reason.IsNone && result.Rejected.IsNone ->
+                         // A sent input or invoke has no target-based fallback; retain the protected target for diagnostics.
+                         call.Result
++                    | JournalContext.Evidence, Resolve _, Route(Some result) when result.Target.IsSome ->
++                        // Evidence uses presence as a count of one without inspecting target or prose.
++                        call.Result
++                    | JournalContext.Evidence, Eval((Enabled _ | Visible _)), Condition((True | False), _) ->
++                        // The evidence flags use only the recorded verdict.
++                        call.Result
+                     | JournalContext.Observe, Eval(Prop _), Condition((True | False), _) ->
+                         // The exact predicate already matched. Its observed text is diagnostic.
+                         call.Result
+@@ -1662,6 +1668,41 @@
+                       [ trace.Target; trace.Attempts.Head.Detail ]
+                       |> List.forall (Option.exists (fun text -> text.StartsWith("hmac-sha256:")))
+                   | _ -> false))
++        let evidenceState = { state with Post = [] }
++        let evidenceInput = { input with Graph = { input.Graph with States = [ evidenceState ] } }
++        let recordEvidence target =
++            let backend =
++                { agent with
++                    Eval = function
++                        | Enabled _ -> True, Some "private enabled reply"
++                        | Visible _ -> False, Some "private visible reply"
++                        | expect -> agent.Eval expect
++                    TryResolve = fun _ _ _ ->
++                        let route = maskRoute target false
++                        Some { route with Attempt = { route.Attempt with Dispatch = NotSent "private evidence detail" } } }
++            recordAt (journals, keys) false audit evidenceInput [] Map.empty (fun _ -> [ backend ]) (fun backends ->
++                executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                    evidenceInput None None None false false)
++        let locatedEvidence = recordEvidence (Some "private evidence target")
++        let hiddenEvidence = recordEvidence None
++        for mode in [ Strict; Regression ] do
++            let result, _, _, unused = runReplayAt true keys mode locatedEvidence.Path.Value evidenceInput None Map.empty None false
++            let target =
++                match result.Outcomes with
++                | [ OutcomeUnknown trace ] ->
++                    trace.Evidence |> Option.bind (fun e -> e.Target)
++                    |> Option.map (fun target -> target.Matches, target.Enabled, target.Visible)
++                | _ -> None
++            check (sprintf "protected %A replays evidence target presence and flags" mode)
++                (Some (Some 1, Some "True", Some "False"), 0) (target, unused.Length)
++            let refused =
++                try
++                    runReplayAt true keys mode hiddenEvidence.Path.Value evidenceInput None Map.empty None false |> ignore
++                    false
++                with :? ReplayStopped as stopped ->
++                    match stopped.Divergence with ValueWithheld _ -> true | _ -> false
++            check (sprintf "protected %A withholds unknown target count" mode) true refused
++
+         let observedPath = recordProtected { agent with Eval = fun _ -> True, Some "private reply" }
+         for mode in [ Strict; Regression ] do
+             let result, _, _, unused = runReplayAt true keys mode observedPath protectedInput None Map.empty None false

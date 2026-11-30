@@ -1,0 +1,52 @@
+[{
+  "outcome": "Confirmed",
+  "action": "value_change txtName conf=sameElement",
+  "target": "{\"hwnd\":9634686,\"runtimeId\":\"42.9634686\"}",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": "Sent",
+      "at": "2026-11-23T12:54:24.133052+00:00"
+    }
+  ],
+  "conditions": [
+    {
+      "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=Yamada",
+      "value": "True",
+      "last": "Yamada",
+      "at": "2026-11-23T12:54:24.9913498+00:00"
+    }
+  ],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 1202
+},{
+  "outcome": "NotDispatched",
+  "reason": "ambiguous: 2 candidates",
+  "action": "click 保存",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "ambiguous: 2 candidates"
+      },
+      "at": "2026-11-23T12:54:25.0377917+00:00"
+    }
+  ],
+  "conditions": [],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 243,
+  "evidence": {
+    "modals": [],
+    "target": {
+      "locator": "btnSave",
+      "matches": 2,
+      "enabled": "Unknown(uia: Ambiguous (2 candidates))",
+      "visible": "Unknown(uia: Ambiguous (2 candidates))"
+    },
+    "at": "2026-11-23T12:54:25.2966901+00:00"
+  }
+}
+]

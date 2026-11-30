@@ -1,0 +1,57 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1250,10 +1250,13 @@
+                     | JournalContext.Mask, Resolve _, Route _ ->
+                         // inputMasked consumes only the boolean; protected target strings are unnecessary.
+                         call.Result
+-                    | JournalContext.Dispatch, Dispatch(SetValue _, _, _, _), Route(Some result)
+-                        when result.Attempt.Dispatch = Sent
+-                             && result.Attempt.Detail.IsNone && result.Reason.IsNone && result.Rejected.IsNone ->
+-                        // A sent input has no target-based fallback; retain the protected target for diagnostics.
++                    | JournalContext.Dispatch, Dispatch((SetValue _ | Invoke _), _, _, _), Route(Some result)
++                        when result.Attempt.Dispatch = Sent && not (defaultArg header.DryRun false)
++                             && result.Reason.IsNone && result.Rejected.IsNone ->
++                        // A sent input or invoke has no target-based fallback; retain the protected target for diagnostics.
++                        call.Result
++                    | JournalContext.Observe, Eval(Prop _), Condition((True | False), _) ->
++                        // The exact predicate already matched. Its observed text is diagnostic.
+                         call.Result
+                     | _, _, Dialogs(Ok _) when useRecordedMatches -> call.Result
+                     | _, _, result when responseHasProtectedValues result -> raise (ReplayStopped(ValueWithheld call.Seq))
+@@ -1633,7 +1636,35 @@
+                 with :? ReplayStopped as stopped ->
+                     match stopped.Divergence with ValueWithheld _ -> true | _ -> false
+             check (sprintf "protected %A still withholds unsent input target" mode) true refused
+-        let hiddenPath = recordProtected { agent with Eval = fun _ -> True, Some "private reply" }
++        let invokeBackend =
++            let backend = targetBackend Sent
++            { backend with
++                TryDispatch = fun instr via hwnd target ->
++                    backend.TryDispatch instr via hwnd target
++                    |> Option.map (fun result ->
++                        { result with Attempt = { result.Attempt with Detail = Some "private pattern" } }) }
++        let invokePath = recordProtected invokeBackend
++        for mode in [ Strict; Regression ] do
++            let result, _, _, unused = runReplayAt true keys mode invokePath protectedInput None Map.empty None false
++            check (sprintf "protected %A replays sent invoke with hashed target" mode) true
++                (unused.Length = 0 &&
++                 (match result.Outcomes with
++                  | [ Confirmed trace ] ->
++                      [ trace.Target; trace.Attempts.Head.Detail ]
++                      |> List.forall (Option.exists (fun text -> text.StartsWith("hmac-sha256:")))
++                  | _ -> false))
++        let observedPath = recordProtected { agent with Eval = fun _ -> True, Some "private reply" }
++        for mode in [ Strict; Regression ] do
++            let result, _, _, unused = runReplayAt true keys mode observedPath protectedInput None Map.empty None false
++            check (sprintf "protected %A replays property verdict with hashed observation" mode) true
++                (unused.Length = 0 &&
++                 (match result.Outcomes with
++                  | [ Confirmed trace ] ->
++                      trace.Conditions |> List.exists (fun condition ->
++                          condition.Value = True &&
++                          (condition.Last |> Option.exists (fun text -> text.StartsWith("hmac-sha256:"))))
++                  | _ -> false))
++        let hiddenPath = recordProtected { agent with Eval = fun _ -> Unknown "private reason", Some "private reply" }
+         let stoppedAtObservation =
+             try
+                 replayAt keys Regression hiddenPath protectedInput Map.empty None false |> ignore

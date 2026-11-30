@@ -7,6 +7,11 @@ from __future__ import annotations
 
 import re
 
+from collections.abc import Iterator
+from io import StringIO
+from keyword import iskeyword
+import tokenize
+
 from ..pad_dsl import DpapiSensitiveLiteral, EnumRef, VarRef
 from ..pad_expr import Atom, BinOp, ExprNode, FuncCall, Paren, UnaryOp
 
@@ -30,12 +35,19 @@ _OPERATOR_MAP = {
 _VAR_MARKER_RE = re.compile(r"%([A-Za-z_][A-Za-z0-9_]*)%")
 
 
+def iter_conversion_todos(code: str) -> Iterator[tuple[int, str]]:
+    """Yield generated TODO comments and their line numbers from valid Python."""
+    for token in tokenize.generate_tokens(StringIO(code).readline):
+        if token.type == tokenize.COMMENT and token.string.startswith("# TODO:"):
+            yield token.start[0], token.string
+
+
 def render_text_template(text: str) -> str:
     """`%VarName%`マーカーを含む文字列値をf-stringに変換する(design/dsl_format_findings.md 知見16)。
 
     マーカーを含まない文字列は通常の`repr()`と変わらない。マーカーを含む場合は
     トリプルダブルクォートのf-string(改行を含む値でも壊れないように)に変換し、
-    `%VarName%`を`{VarName}`に置き換える。リテラル部分のバックスラッシュ・3連続の
+    `%VarName%`を`{VarName}`に置き換える。リテラル部分のバックスラッシュ・
     ダブルクォート・波括弧はf-string内で問題を起こさないようエスケープする。
     """
     if not _VAR_MARKER_RE.search(text):
@@ -52,10 +64,26 @@ def render_text_template(text: str) -> str:
 
 
 def _escape_fstring_literal(segment: str) -> str:
-    escaped = segment.replace("\\", "\\\\")
-    escaped = escaped.replace('"""', '\\"\\"\\"')
-    escaped = escaped.replace("{", "{{").replace("}", "}}")
-    return escaped
+    return segment.translate(str.maketrans({
+        "\\": r"\\", '"': r'\"', "{": "{{", "}": "}}", "\r": r"\r", "\x00": r"\x00",
+    }))
+
+
+def render_simple_var_ref(value: VarRef) -> str | None:
+    """Render a bare or percent-delimited PAD variable as a Python identifier."""
+    name = value.name
+    if name.startswith("%") and name.endswith("%"):
+        name = name[1:-1]
+    return name if name.isidentifier() and not iskeyword(name) else None
+
+
+def render_selector_value(value: object) -> str | None:
+    """Render selector text only when each variable can be emitted as a Python name."""
+    if isinstance(value, VarRef):
+        return render_simple_var_ref(value)
+    if isinstance(value, str) and not any(iskeyword(name) for name in _VAR_MARKER_RE.findall(value)):
+        return render_text_template(value)
+    return None
 
 
 def render_value(value: object) -> str:

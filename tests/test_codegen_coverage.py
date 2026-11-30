@@ -21,3 +21,18 @@ def test_codegen_coverage_is_at_least_82_percent() -> None:
     total_ok = sum(b.ok for b in buckets.values())
     assert total > 0
     assert total_ok / total >= 0.82
+
+
+def test_codegen_coverage_counts_invalid_python_as_error(tmp_path) -> None:
+    fixture = tmp_path / "invalid.txt"
+    fixture.write_text("SET class TO True\n", encoding="utf-8")
+    [bucket] = collect_report([fixture]).values()
+    assert (bucket.ok, bucket.todo, bucket.error) == (0, 0, 1)
+    assert bucket.sample_detail.startswith("SyntaxError:")
+
+
+def test_codegen_coverage_ignores_todo_text_inside_generated_string(tmp_path) -> None:
+    fixture = tmp_path / "text.txt"
+    fixture.write_text("SET Value TO $'''%Name%\n# TODO: literal text'''\n", encoding="utf-8")
+    [bucket] = collect_report([fixture]).values()
+    assert (bucket.ok, bucket.todo, bucket.error) == (1, 0, 0)

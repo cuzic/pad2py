@@ -1,0 +1,14 @@
+AgentPipeBudgetProbe.dll=5d9d1e8e61ea1de657299ba06d4241310e0b898d881e9aa3222d715c4dc35040
+dotrec.dll=6a5c09480231c3753ce256397ca8bf875e6656da01f702212e133958a353e7f6
+dotrec-dsl.dll=cef3b846058626f3f80b6c1b153dc1b6cca5e8e2c34a003c8e9dde232b149c18
+dotrec-uia.dll=e4c796311cd2725f6bcd725d4e9fd5d00ab6249d378244f496e761ba253aab2c
+PASS expired-at-entry elapsed_ms=8 request_received=false dispatch=NotSent "timeout"
+PASS connection-timeout elapsed_ms=301 request_received=false dispatch=NotSent "timeout"
+PASS reply-timeout elapsed_ms=490 request_received=true dispatch=MaybeSent "timeout"
+PASS reply-in-time elapsed_ms=0 request_received=true dispatch=Sent
+PASS workflow-reply-timeout elapsed_ms=1179 request_received=true dispatch=MaybeSent "timeout"
+OutcomeUnknown probe dispatch=maybe_sent path=InProcEdit conds=0/0
+  dispatch: timeout
+  reason: NoPostcondition
+== done: 0 confirmed, 1 failed ==
+PASS CLI elapsed_ms=1716 outcome=OutcomeUnknown retry_dispatch=MaybeSent timeout click_requests=2

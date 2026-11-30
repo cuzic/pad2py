@@ -1,0 +1,58 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -987,6 +987,26 @@
+ 
+ let private checkpointDigest (bytes: byte[]) = Convert.ToHexString(SHA256.HashData bytes).ToLowerInvariant()
+ 
++let private warmJournalJson header =
++    JsonSerializer.Serialize(header, compactJson) |> ignore
++    let selector = FirstOf [ AutomationId "example"; Uia "/Edit" ]
++    let at = DateTimeOffset.UnixEpoch
++    let resolve =
++        { Attempt = { Path = InProcModel; Dispatch = NotSent "dry-run"; At = at; Detail = Some "dry-run" }
++          Target = Some "{}"; Rejected = None; Reason = None; Masked = false }
++    let call purpose args result =
++        BackendCall
++            { Seq = 0L; T = 0L; ReplayT = Some 0L; Backend = "sample"; Purpose = purpose
++              Args = args; Result = result; ElapsedMs = 0L }
++    let entries =
++        [ StateEvent (stateRead 0L (JournalContext.Started "sample"))
++          call JournalContext.Mask (Resolve(SetValue(selector, Lit "sample", [ Model ]), Model, None)) (Route (Some resolve))
++          call JournalContext.Observe (Eval(Prop(selector, "Text", Lit "sample"))) (Condition(True, Some "sample"))
++          call JournalContext.Observe Modal (Dialogs (Ok []))
++          ClockBatch ({ Seq = 0L; Value = at }, [ 1L, 1L ]) ]
++    for entry in entries do
++        JsonSerializer.Serialize({ Entry = entry; Repeat = None; TLast = None; Timings = None }, compactJson) |> ignore
++
+ let private recordAtWithStart (journalDirectory, keys) values (audit: Audit.Context) (input: GraphInput) recoveries variables from resume redispatchPending acceptUnverified
+     (backends: State -> Backend list) (execute: (State -> Backend list) -> 'Result) =
+     let profile = Environment.GetEnvironmentVariable("DOTREC_JOURNAL_TIMING") = "1"
+@@ -1063,10 +1083,28 @@
+         use _modalObserver = JournalContext.withModalObserver capture.ObserveModalMatch
+         use _startObserver = JournalContext.withStartFailureObserver (fun reason ->
+             startFailure <- Some (startFailureHash (if values then None else Some key) reason))
++        let warmup =
++            if Environment.GetEnvironmentVariable("DOTREC_JOURNAL_PREWARM") = "1" then
++                Some (System.Threading.Tasks.Task.Run(fun () ->
++                    let clock = Stopwatch.StartNew()
++                    let available =
++                        try
++                            warmJournalJson header
++                            true
++                        with
++                        | :? JsonException | :? NotSupportedException -> false
++                    available, clock.Elapsed.TotalMilliseconds))
++            else None
+         let executionStarted = stamp ()
+         let result = capture.WithObservationCapture(fun () -> withClock capture.Clock (fun () -> execute wrapped))
+         let executionEnded = stamp ()
+         try
++            warmup |> Option.iter (fun work ->
++                let waiting = Stopwatch.StartNew()
++                let available, elapsed = work.GetAwaiter().GetResult()
++                if profile then
++                    let timing = {| warmupSucceeded = available; warmupMs = elapsed; waitMs = waiting.Elapsed.TotalMilliseconds |}
++                    eprintfn "journal-warmup-timing: %s" (JsonSerializer.Serialize(timing, compactJson)))
+             save executionStarted executionEnded
+             { Path = Some path; Error = None; Result = result }
+         with

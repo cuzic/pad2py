@@ -19,15 +19,23 @@ research_notes/の調査・design/dsl_format_findings.md 知見43の通り、そ
 from __future__ import annotations
 
 import argparse
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
+import os
+import stat
 import sys
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from .control_repository import decode_screenshot_png, parse_control_repository, parse_image_repository
 from .pad_codegen import generate_python
+from .pad_codegen.render import iter_conversion_todos
 from .pad_dsl import build_block_tree, parse_dsl
 
 
-def convert(dsl_text: str) -> str:
+def convert(
+    dsl_text: str, *, experimental_ui_dispatch: bool = False, experimental_fcis: bool = False,
+) -> str:
     """クリップボードDSLテキストをPythonソースへ変換する(ライブラリとしても使える薄い関数)。
 
     知見44の通り、対象アクションを含む範囲を一括選択してコピーした入力には
@@ -44,7 +52,10 @@ def convert(dsl_text: str) -> str:
     tree = build_block_tree(records)
     repository = parse_control_repository(dsl_text)
     image_repository = parse_image_repository(dsl_text)
-    return generate_python(tree, repository=repository, image_repository=image_repository)
+    return generate_python(
+        tree, repository=repository, image_repository=image_repository,
+        experimental_ui_dispatch=experimental_ui_dispatch, experimental_fcis=experimental_fcis,
+    )
 
 
 def extract_images(dsl_text: str) -> dict[str, bytes]:
@@ -52,23 +63,156 @@ def extract_images(dsl_text: str) -> dict[str, bytes]:
     (design/dsl_format_findings.md 知見58・206)。戻り値は`{"<表示名>.png": PNGバイナリ}`
     ——`main()`が出力スクリプトと同じディレクトリの`images/`サブディレクトリへ書き出す。
     """
-    return {
-        f"{entry.name}.png": decode_screenshot_png(entry)
-        for entry in parse_image_repository(dsl_text).values()
-    }
+    images: dict[str, bytes] = {}
+    seen_filenames: set[str] = set()
+    for entry in parse_image_repository(dsl_text).values():
+        filename = entry.filename
+        folded = filename.casefold()
+        if folded in seen_filenames:
+            raise ValueError(f"画像の出力ファイル名が重複しています: {filename!r}")
+        seen_filenames.add(folded)
+        images[filename] = decode_screenshot_png(entry)
+    return images
 
 
 def _read_input(path: str | None) -> str:
     if path is None or path == "-":
-        return sys.stdin.read()
-    return Path(path).read_text(encoding="utf-8")
+        stdin_buffer = getattr(sys.stdin, "buffer", None)
+        if stdin_buffer is None or sys.stdin.isatty():
+            return sys.stdin.read().removeprefix("\ufeff")
+        data = stdin_buffer.read()
+    else:
+        data = Path(path).read_bytes()
+    encoding = "utf-16" if data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)) else "utf-8-sig"
+    return data.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _write_output(path: str | None, code: str) -> None:
     if path is None or path == "-":
         sys.stdout.write(code)
         return
-    Path(path).write_text(code, encoding="utf-8")
+    _write_file(Path(path), code.encode("utf-8"))
+
+
+def _resolve_output_path(path: Path) -> Path:
+    try:
+        return path.resolve(strict=True)
+    except FileNotFoundError:
+        return path.resolve()
+    except RuntimeError as exc:
+        # Python 3.12 and earlier report a symlink loop as RuntimeError.
+        raise OSError(f"出力先を解決できません: {path}: {exc}") from exc
+
+
+def _write_file(path: Path, content: bytes, *, timestamps: tuple[int, int] | None = None) -> None:
+    target = _resolve_output_path(path)
+    if target.exists() and not target.is_file():
+        target.write_bytes(content)
+        return
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=target.parent, delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(content)
+        if timestamps is not None:
+            os.utime(temporary_path, ns=timestamps)
+        if target.is_file():
+            temporary_path.chmod(target.stat().st_mode & 0o777)
+        else:
+            # mkstemp creates 0600; give new outputs the usual umask-based mode.
+            temporary_path.chmod(0o666 & ~_current_umask())
+        temporary_path.replace(target)
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except PermissionError:
+                if os.name != "nt":
+                    raise
+                # The temporary file may have inherited the destination's read-only attribute.
+                temporary_path.chmod(stat.S_IWRITE)
+                temporary_path.unlink(missing_ok=True)
+
+
+def _current_umask() -> int:
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+@contextmanager
+def _image_output_lock(directory: Path):
+    # Keep one lock file per shared images directory. The OS releases the
+    # lock when the handle closes, including after an interrupted process.
+    lock_path = directory / ".pad2py-images.lock"
+    with lock_path.open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise OSError(f"画像の出力ロックを取得できません: {lock_path}: {exc}") from exc
+        yield
+
+
+def _publish_outputs(path: str | None, code: str, images: dict[str, bytes]) -> None:
+    if not images or path is None or path == "-":
+        _write_output(path, code)
+        return
+
+    output = _resolve_output_path(Path(path))
+    images_dir = _resolve_output_path(output.parent / "images")
+    with _image_output_lock(images_dir.parent):
+        _publish_images_and_script(output, images_dir, code, images)
+
+
+def _publish_images_and_script(output: Path, images_dir: Path, code: str, images: dict[str, bytes]) -> None:
+    images_dir.mkdir(parents=True, exist_ok=True)
+    targets: dict[Path, tuple[bytes, tuple[bytes, tuple[int, int]] | None]] = {}
+    for filename, data in images.items():
+        target = _resolve_output_path(images_dir / filename)
+        if target == output or target in targets:
+            raise OSError(f"画像の出力先が別の出力ファイルと重複しています: {target}")
+        previous = None
+        if target.is_file():
+            try:
+                with target.open("rb") as stream:
+                    metadata = os.fstat(stream.fileno())
+                    previous = (stream.read(), (metadata.st_atime_ns, metadata.st_mtime_ns))
+            except FileNotFoundError:
+                pass
+        if previous is None and target.exists():
+            raise OSError(f"画像の出力先が通常のファイルではありません: {target}")
+        targets[target] = (data, previous)
+    published: list[Path] = []
+    try:
+        for target, (data, _) in targets.items():
+            _write_file(target, data)
+            published.append(target)
+        _write_output(str(output), code)
+    except OSError as exc:
+        restore_errors = []
+        for target in reversed(published):
+            _, previous = targets[target]
+            try:
+                if previous is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    data, timestamps = previous
+                    _write_file(target, data, timestamps=timestamps)
+            except OSError as restore_error:
+                restore_errors.append(f"{target}: {restore_error}")
+        if restore_errors:
+            raise OSError(f"{exc} (画像の復元に失敗: {', '.join(restore_errors)})") from exc
+        raise
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -91,31 +235,82 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="出力Pythonファイルのパス。省略または '-' で標準出力へ書く。",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="未変換の操作や無効な埋め込み画像があれば出力せず、原因を報告する。",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="厳格モードで変換と埋め込み画像を検査し、ファイルも Python コードも出力しない。",
+    )
+    experiments = parser.add_mutually_exclusive_group()
+    experiments.add_argument("--experimental-ui-dispatch", action="store_true",
+                        help="同じボタンへの連続した存在待機と UIA クリックを単一の期限で試行する。")
+    experiments.add_argument("--experimental-fcis", action="store_true",
+                             help="対応する短い UI フローを再生可能な実験用計画に変換する。")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.check and args.output is not None:
+        parser.error("--check と --output は同時に指定できません")
 
-    dsl_text = _read_input(args.input)
+    try:
+        dsl_text = _read_input(args.input)
+    except (OSError, UnicodeError) as exc:
+        print(f"pad2py: DSL を読み込めません: {exc}", file=sys.stderr)
+        return 1
     if not dsl_text.strip():
         print("pad2py: 入力が空です(DSLテキストが渡されませんでした)", file=sys.stderr)
         return 1
 
-    code = convert(dsl_text)
-    _write_output(args.output, code)
+    try:
+        if args.experimental_fcis:
+            code = convert(dsl_text, experimental_fcis=True)
+        elif args.experimental_ui_dispatch:
+            code = convert(dsl_text, experimental_ui_dispatch=True)
+        else:
+            code = convert(dsl_text)
+    except NotImplementedError as exc:
+        print(f"pad2py: 未対応の DSL: {exc}", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"pad2py: DSL を変換できません: {exc}", file=sys.stderr)
+        return 1
+    try:
+        compile(code, "<pad2py generated>", "exec")
+    except SyntaxError as exc:
+        print(
+            f"pad2py: 生成した Python の構文エラー (生成コード {exc.lineno} 行): {exc.msg}",
+            file=sys.stderr,
+        )
+        return 1
+    if args.strict or args.check:
+        todos = list(iter_conversion_todos(code))
+        if todos:
+            for line, detail in todos:
+                print(f"pad2py: 未変換 (生成コード {line} 行): {detail}", file=sys.stderr)
+            return 1
+    # Decode every image before publishing any of the conversion outputs.
+    validate_images = args.check or args.strict or args.output not in (None, "-")
+    try:
+        images = extract_images(dsl_text) if validate_images else {}
+    except ValueError as exc:
+        print(f"pad2py: 画像を取り出せません: {exc}", file=sys.stderr)
+        return 1
 
-    # design/dsl_format_findings.md 知見58・206: 出力が実ファイルの場合のみ、生成コードが
-    # 参照する画像(`images/<表示名>.png`)を同じディレクトリへ書き出す——標準出力への
-    # 出力時はファイルシステム上の置き場所が定まらないため書き出さない。
-    if args.output and args.output != "-":
-        images = extract_images(dsl_text)
-        if images:
-            images_dir = Path(args.output).parent / "images"
-            images_dir.mkdir(parents=True, exist_ok=True)
-            for filename, data in images.items():
-                (images_dir / filename).write_bytes(data)
+    if args.check:
+        return 0
+
+    try:
+        _publish_outputs(args.output, code, images)
+    except OSError as exc:
+        print(f"pad2py: 出力を書き込めません: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

@@ -1,0 +1,475 @@
+{
+  "version": 1,
+  "trials": [
+    {
+      "scenario": "recreate",
+      "engine": "pad",
+      "archive": "pad-native-recreate-947e6eba.zip",
+      "artifacts": {
+        "count.tsv": "reported-count.tsv"
+      },
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      }
+    },
+    {
+      "scenario": "duplicate-first",
+      "engine": "pad",
+      "archive": "pad-native-duplicate-first-dfd7d584.zip",
+      "artifacts": {
+        "count.tsv": "reported-count.tsv"
+      },
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      }
+    },
+    {
+      "scenario": "plain",
+      "engine": "pad2py",
+      "archive": "pad2py-current-wheel-2am1y7.zip",
+      "artifacts": {
+        "count.tsv": "plain-count.tsv",
+        "trial.log": "trial.log",
+        "converted.py": "converted.py"
+      },
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      }
+    },
+    {
+      "scenario": "late-button",
+      "engine": "pad2py",
+      "archive": "pad2py-current-wheel-2am1y7.zip",
+      "artifacts": {
+        "count.tsv": "late-count.tsv",
+        "trial.log": "trial.log",
+        "converted.py": "converted.py"
+      },
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      }
+    },
+    {
+      "scenario": "deadline",
+      "engine": "pad2py",
+      "archive": "pad2py-current-wheel-2am1y7.zip",
+      "artifacts": {
+        "count.tsv": "deadline-count.tsv",
+        "trial.log": "trial.log",
+        "converted.py": "converted.py"
+      },
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "score_options": [
+        "--expect-no-save"
+      ]
+    },
+    {
+      "scenario": "late-button",
+      "engine": "dotrec",
+      "archive": "dotrec-console-provenance-TcnJEn.zip",
+      "artifacts": {
+        "report.json": "delay-4000/report.json",
+        "count.tsv": "delay-4000/count.tsv",
+        "trace.json": "delay-4000/trace.json",
+        "console.log": "delay-4000/console.log",
+        "count.tsv.button-events.tsv": "delay-4000/count.tsv.button-events.tsv"
+      },
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "score_options": [
+        "--require-artifact-hashes",
+        "--require-recorded-uia-replay",
+        "--require-dotrec-input-confirmation",
+        "--require-dotrec-retry",
+        "--require-dotrec-save-correlation"
+      ],
+      "ir": "dotrec-uia-path-7bfe40cf/gauntlet-yamada.ir.json"
+    },
+    {
+      "scenario": "deadline",
+      "engine": "dotrec",
+      "archive": "dotrec-console-provenance-TcnJEn.zip",
+      "artifacts": {
+        "report.json": "delay-9000/report.json",
+        "count.tsv": "delay-9000/count.tsv",
+        "trace.json": "delay-9000/trace.json",
+        "console.log": "delay-9000/console.log",
+        "count.tsv.button-events.tsv": "delay-9000/count.tsv.button-events.tsv"
+      },
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "score_options": [
+        "--require-artifact-hashes",
+        "--require-recorded-uia-replay",
+        "--require-dotrec-input-confirmation",
+        "--expect-dotrec-timeout-ms",
+        "5000",
+        "--min-observed-after-ms",
+        "5000",
+        "--require-post-replay-button"
+      ],
+      "ir": "dotrec-uia-path-7bfe40cf/gauntlet-yamada.ir.json"
+    },
+    {
+      "scenario": "recreate",
+      "engine": "dotrec",
+      "archive": "dotrec-recreate1250-ZOj691.zip",
+      "artifacts": {
+        "report.json": "report.json",
+        "count.tsv": "count.tsv",
+        "trace.json": "trace.json",
+        "console.log": "console.log"
+      },
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "score_options": [
+        "--require-artifact-hashes",
+        "--require-recorded-uia-replay",
+        "--require-dotrec-input-confirmation",
+        "--require-dotrec-save-correlation"
+      ],
+      "ir": "dotrec-uia-path-7bfe40cf/gauntlet-yamada.ir.json"
+    },
+    {
+      "scenario": "duplicate-first",
+      "engine": "dotrec",
+      "archive": "dotrec-duplicate-comparison-YIWAe3.zip",
+      "artifacts": {
+        "report.json": "report.json",
+        "count.tsv": "count.tsv",
+        "trace.json": "trace.json",
+        "console.log": "console.log"
+      },
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "score_options": [
+        "--require-artifact-hashes",
+        "--require-recorded-uia-replay",
+        "--require-dotrec-input-confirmation",
+        "--expect-dotrec-ambiguous",
+        "2"
+      ],
+      "ir": "dotrec-uia-path-7bfe40cf/gauntlet-duplicate.ir.json"
+    },
+    {
+      "scenario": "recreate",
+      "engine": "pad2py",
+      "archive": "pad2py-save-after-recreate-1mOhxM.zip",
+      "artifacts": {
+        "observation.json": "report.json"
+      },
+      "count_events_field": "save_events",
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      }
+    },
+    {
+      "scenario": "duplicate-first",
+      "engine": "pad2py",
+      "archive": "pad2py-duplicate-first-3aND7d.zip",
+      "artifacts": {
+        "observation.json": "report.json"
+      },
+      "count_events_field": "count_events",
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "score_options": [
+        "--expect-no-save"
+      ]
+    },
+    {
+      "scenario": "missing-parent",
+      "engine": "pad2py",
+      "archive": "pad2py-missing-explicit-parent-VJB2MY.zip",
+      "artifacts": {
+        "observation.json": "report.json"
+      },
+      "count_events_field": "count_events",
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "score_options": [
+        "--expect-no-save"
+      ]
+    },
+    {
+      "scenario": "missing-parent",
+      "engine": "dotrec",
+      "archive": "dotrec-missing-explicit-parent-5aQZhF.zip",
+      "artifacts": {
+        "report.json": "report.json",
+        "trace.json": "trace.json",
+        "count.tsv": "count.tsv",
+        "console.log": "console.log"
+      },
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "score_options": [
+        "--require-artifact-hashes",
+        "--require-recorded-uia-replay",
+        "--require-dotrec-input-confirmation",
+        "--expect-dotrec-timeout-ms",
+        "5000",
+        "--max-dotrec-save-elapsed-ms",
+        "5500"
+      ]
+    }
+  ],
+  "pilot_trials": [
+    {
+      "scenario": "plain",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-pilot-wdpQsH.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "converted.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "plain",
+      "count_events_field": "events",
+      "post_deadline_button": false,
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "sent",
+        "reason": null,
+        "stage": null,
+        "candidates": null
+      },
+      "score_options": []
+    },
+    {
+      "scenario": "late-button",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-pilot-wdpQsH.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "converted.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "late",
+      "count_events_field": "events",
+      "post_deadline_button": false,
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "sent",
+        "reason": null,
+        "stage": null,
+        "candidates": null
+      },
+      "score_options": []
+    },
+    {
+      "scenario": "deadline",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-pilot-wdpQsH.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "converted.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "deadline",
+      "count_events_field": "events",
+      "post_deadline_button": true,
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "not_sent",
+        "reason": "deadline",
+        "stage": 2,
+        "candidates": null
+      },
+      "score_options": [
+        "--expect-no-save"
+      ]
+    },
+    {
+      "scenario": "duplicate-first",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-pilot-wdpQsH.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "converted.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "ambiguous",
+      "count_events_field": "events",
+      "post_deadline_button": false,
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "not_sent",
+        "reason": "ambiguous",
+        "stage": 2,
+        "candidates": 2
+      },
+      "score_options": [
+        "--expect-no-save"
+      ]
+    },
+    {
+      "scenario": "recreate",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-edge.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "converted.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "recreate",
+      "count_events_field": "events",
+      "post_deadline_button": null,
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "sent",
+        "reason": null,
+        "stage": null,
+        "candidates": null
+      },
+      "physical_sends": 1,
+      "score_options": []
+    },
+    {
+      "scenario": "lost-response",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-edge.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "converted.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "lost-response",
+      "count_events_field": "events",
+      "post_deadline_button": null,
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "unknown",
+        "reason": "injected response loss after Invoke",
+        "stage": 3,
+        "candidates": null
+      },
+      "physical_sends": 1,
+      "score_options": []
+    },
+    {
+      "scenario": "explicit-parent",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-edge.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "scoped.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "explicit-parent",
+      "count_events_field": "events",
+      "post_deadline_button": null,
+      "expected": {
+        "saved_values": [
+          "Yamada"
+        ],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "sent",
+        "reason": null,
+        "stage": null,
+        "candidates": null
+      },
+      "physical_sends": 1,
+      "score_options": []
+    },
+    {
+      "scenario": "missing-parent",
+      "engine": "pad2py",
+      "implementation": "structured_dispatch",
+      "archive": "pad2py-structured-dispatch-edge.zip",
+      "artifacts": {
+        "observation.json": "report.json",
+        "converted.py": "missing.py",
+        "run.log": "run.log"
+      },
+      "observation_mode": "missing-parent",
+      "count_events_field": "events",
+      "post_deadline_button": null,
+      "expected": {
+        "saved_values": [],
+        "wrong": 0
+      },
+      "expected_dispatch": {
+        "status": "not_sent",
+        "reason": "deadline",
+        "stage": 2,
+        "candidates": null
+      },
+      "physical_sends": 0,
+      "score_options": [
+        "--expect-no-save"
+      ]
+    }
+  ]
+}

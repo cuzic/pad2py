@@ -1,0 +1,121 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -318,7 +318,13 @@
+         | Some NoDialogWindow, Ok (("keys" | "click" | "control.set") :: _) -> Error "dialog closed"
+         | Some _, Ok ("control.set" :: _) -> Error "agent does not set values inside a pinned dialog"
+         | _ -> command
+-    let dispatch () = dispatchInstr send (path, command)
++    let dispatch command =
++        let command =
++            match command with
++            | Ok _ when JournalContext.inSearchRetry () && JournalContext.remainingMilliseconds () = Some 0 ->
++                Error "timeout"
++            | _ -> command
++        dispatchInstr send (path, command)
+     match uiaHwnd, command with
+     | Some expected, Ok ((("click" | "control.set") as operation) :: name :: args) ->
+         match resolveIdentity send name with
+@@ -326,11 +332,11 @@
+             let reason = sprintf "identity mismatch: uia hwnd=%d agent hwnd=%d" expected hwnd
+             dispatchInstr send (path, Error reason)
+         | Some (_, Some targetRef) when expected <> 0L && Regex.IsMatch(targetRef, @"\Ac[0-9]+\z") ->
+-            dispatchInstr send (path, Ok (operation :: ("#" + targetRef) :: args))
++            dispatch (Ok (operation :: ("#" + targetRef) :: args))
+         | Some _ when expected <> 0L ->
+             dispatchInstr send (path, Error "identity match has no valid agent ref")
+-        | _ -> { dispatch () with Reason = Some "identity unverified" }
+-    | _ -> dispatch ()
++        | _ -> { dispatch command with Reason = Some "identity unverified" }
++    | _ -> dispatch command
+ 
+ let private preview path target error =
+     { Attempt = { Path = path; Dispatch = NotSent (defaultArg error "dry-run")
+@@ -1494,6 +1500,7 @@
+                         if left > 0L then sleep(int (min 100L left))
+                         if (elapsed ()) - dispatchElapsed < timeout then
+                             let nextAttempts, next, nextRoute =
++                                use _retry = JournalContext.withSearchRetry ()
+                                 use _deadline =
+                                     JournalContext.withDeadline (fun () ->
+                                         int (max 0L (timeout - ((elapsed ()) - dispatchElapsed))))
+--- a/dsl/JournalContext.fs
++++ b/dsl/JournalContext.fs
+@@ -17,6 +17,7 @@
+ 
+ let private purpose = AsyncLocal<Purpose option>()
+ let private deadline = AsyncLocal<(unit -> int) option>()
++let private searchRetry = AsyncLocal<bool>()
+ let private physicalCall = AsyncLocal<bool>()
+ 
+ let private scoped (slot: AsyncLocal<'T>) value =
+@@ -27,6 +28,8 @@
+ 
+ let withPurpose value = scoped purpose (Some value)
+ let withDeadline remainingMilliseconds = scoped deadline (Some remainingMilliseconds)
++let internal withSearchRetry () = scoped searchRetry true
++let internal inSearchRetry () = searchRetry.Value
+ let currentPurpose () = defaultArg purpose.Value Observe
+ let remainingMilliseconds () = deadline.Value |> Option.map (fun remaining -> remaining ())
+ 
+--- a/dsl/Pipe.fs
++++ b/dsl/Pipe.fs
+@@ -10,25 +10,39 @@
+ /// No Claude, no network — just a local pipe to a legacy .NET process.
+ let send (pid:int) (line:string) : string =
+     let dispatch = JournalContext.currentPurpose () = JournalContext.Dispatch
+-    let timeout = if dispatch then 2000 else defaultArg (JournalContext.remainingMilliseconds ()) 5000
+-    if timeout <= 0 then raise (TimeoutException("pipe timeout"))
+-    use cancellation = new CancellationTokenSource(timeout)
+-    let token = cancellation.Token
+-    use pipe = new NamedPipeClientStream(".", sprintf "dotrec_%d" pid, PipeDirection.InOut, PipeOptions.Asynchronous)
+-    use reader = new StreamReader(pipe, UTF8Encoding(false), false, 4096, leaveOpen = true)
+-    try
+-        pipe.ConnectAsync(min timeout 5000, token).GetAwaiter().GetResult()
+-        let request = Encoding.UTF8.GetBytes(line + Environment.NewLine)
+-        // Pipe I/O can return a pending ValueTask backed by a pooled completion source.
+-        pipe.WriteAsync(request.AsMemory(), token).AsTask().GetAwaiter().GetResult()
+-        pipe.FlushAsync(token).GetAwaiter().GetResult()
+-        match reader.ReadLineAsync(token).AsTask().GetAwaiter().GetResult() with
+-        | null -> ""
+-        | response -> response
+-    with
+-    | :? OperationCanceledException when token.IsCancellationRequested ->
+-        raise (TimeoutException("pipe timeout"))
+-    | :? TimeoutException ->
+-        raise (TimeoutException("pipe timeout"))
++    let scopedDispatch = dispatch && JournalContext.inSearchRetry ()
++    let remaining () = JournalContext.remainingMilliseconds ()
++    let timeout =
++        if scopedDispatch then min 2000 (defaultArg (remaining ()) 2000)
++        elif dispatch then 2000
++        else defaultArg (remaining ()) 5000
++    let mutable writeStarted = false
++    let timeoutResult () =
++        if not scopedDispatch then raise (TimeoutException("pipe timeout"))
++        elif writeStarted then """{"dispatch":"maybe_sent","error":"timeout"}"""
++        else """{"dispatch":"not_sent","error":"timeout"}"""
++    if timeout <= 0 then timeoutResult ()
++    else
++        use cancellation = new CancellationTokenSource(timeout)
++        let token = cancellation.Token
++        use pipe = new NamedPipeClientStream(".", sprintf "dotrec_%d" pid, PipeDirection.InOut, PipeOptions.Asynchronous)
++        use reader = new StreamReader(pipe, UTF8Encoding(false), false, 4096, leaveOpen = true)
++        try
++            pipe.ConnectAsync(min timeout 5000, token).GetAwaiter().GetResult()
++            let request = Encoding.UTF8.GetBytes(line + Environment.NewLine)
++            if scopedDispatch && (token.IsCancellationRequested || remaining () = Some 0) then
++                raise (TimeoutException("pipe timeout"))
++            writeStarted <- true
++            // Pipe I/O can return a pending ValueTask backed by a pooled completion source.
++            pipe.WriteAsync(request.AsMemory(), token).AsTask().GetAwaiter().GetResult()
++            pipe.FlushAsync(token).GetAwaiter().GetResult()
++            match reader.ReadLineAsync(token).AsTask().GetAwaiter().GetResult() with
++            | null -> ""
++            | response -> response
++        with
++        | :? OperationCanceledException when token.IsCancellationRequested ->
++            timeoutResult ()
++        | :? TimeoutException ->
++            timeoutResult ()
+ 
+ let tab (parts: string list) = System.String.Join("\t", parts)

@@ -1,0 +1,18 @@
+{
+  "case": {
+    "parent_live": true,
+    "old_child_live": false,
+    "replacement_live": true,
+    "wait_succeeded": true,
+    "child_lookups": 2,
+    "saves": 0
+  },
+  "runtime_sha256": "9a6e087032fb539040fa41adf630f9c345a3fc2a57e6ec479d1b7e6e618cccc0",
+  "log_sha256": "bc43a2cbcc63e7518670b5b286fc3aca49f9704c9b146bd8fd71ba3c609fe38b",
+  "inputs_sha256": "e5655155b2063f1f2b71d151b44a6e628659ad22f0bb4d3932e6d141a5d96b21",
+  "fault_injection": "access denial after verified real child handle destruction",
+  "tests": {
+    "passed": 3055,
+    "skipped": 28
+  }
+}

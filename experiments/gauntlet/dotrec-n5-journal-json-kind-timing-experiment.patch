@@ -1,0 +1,62 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -746,6 +746,20 @@
+         line <- reader.ReadLine()
+ }
+ 
++let private jsonRowKind = function
++    | StateEvent { Status = None } -> "stateStart"
++    | StateEvent _ -> "stateFinish"
++    | ClockNow _ -> "clock"
++    | ClockBatch _ -> "clockBatch"
++    | BackendCall { Args = Dispatch _ } -> "backendDispatch"
++    | BackendCall { Args = Resolve _ } -> "backendResolve"
++    | BackendCall { Args = Eval _ } -> "backendEval"
++    | BackendCall { Args = Quiet _ } -> "backendQuiet"
++    | BackendCall { Args = Modal } -> "backendModal"
++    | ModalMatch _ -> "modalMatch"
++    | ObservationAbandoned _ | ObservationAbandonedAt _ -> "observationAbandoned"
++    | LateObservationResponse _ -> "lateObservation"
++
+ let internal writePhysical (writer: TextWriter) header values key secretValues (events: Physical seq) =
+     if not values && (Array.length key <> 32 || header.KeyId.IsNone) then
+         invalidArg "key" "protected journals require a per-run key and key ID"
+@@ -759,6 +773,7 @@
+     let mutable restRowTicks = 0L
+     let mutable slowestLaterRowTicks = 0L
+     let mutable jsonRows = 0
++    let byKind = Collections.Generic.Dictionary<string, int * int64 * int64 * int64>()
+     let mutable gzipTicks = 0L
+     let mutable outputTicks = 0L
+     writer.NewLine <- "\n"
+@@ -817,6 +832,11 @@
+             else
+                 restRowTicks <- restRowTicks + elapsed
+                 slowestLaterRowTicks <- max slowestLaterRowTicks elapsed
++            let kind = jsonRowKind row.Entry
++            match byKind.TryGetValue kind with
++            | true, (count, first, total, slowest) ->
++                byKind.[kind] <- (count + 1, first, total + elapsed, max slowest elapsed)
++            | _ -> byKind.Add(kind, (1, elapsed, elapsed, elapsed))
+             jsonRows <- jsonRows + 1
+         if stateStart row.Entry then
+             flush ()
+@@ -832,11 +852,17 @@
+     flush ()
+     if profile then
+         let ms ticks = float ticks * 1000.0 / float Stopwatch.Frequency
++        let jsonKinds =
++            byKind |> Seq.map (fun item ->
++                let count, first, total, slowest = item.Value
++                {| kind = item.Key; rows = count; firstMs = ms first; totalMs = ms total; maxMs = ms slowest |})
++            |> Seq.sortBy (fun timing -> timing.kind)
++            |> Seq.toArray
+         let timing =
+             {| shapeMs = ms shapeTicks; jsonMs = ms (headerTicks + firstRowTicks + restRowTicks)
+                jsonHeaderMs = ms headerTicks; jsonFirstRowMs = ms firstRowTicks
+                jsonLaterRowsMs = ms restRowTicks; jsonSlowestLaterRowMs = ms slowestLaterRowTicks
+-               jsonRows = jsonRows; gzipMs = ms gzipTicks; outputMs = ms outputTicks; measuredWriteMs = ms (stamp () - startedAt) |}
++               jsonRows = jsonRows; jsonKinds = jsonKinds; gzipMs = ms gzipTicks; outputMs = ms outputTicks; measuredWriteMs = ms (stamp () - startedAt) |}
+         eprintfn "journal-write-timing: %s" (JsonSerializer.Serialize(timing, compactJson))
+ 
+ let internal readPhysical (reader: TextReader) =

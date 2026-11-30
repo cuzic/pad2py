@@ -94,15 +94,10 @@ UiPathトラック(`design/uipath_transpiler_roadmap.md`等)とは別管理。�
   image_exists_on_screen()`——`pyautogui.locateOnScreen()`への委譲、PADのTolerance値は
   線形近似でconfidenceへ変換する旨を明記した非厳密対応)。複数画像・`FindAllImages: True`・
   他アルゴリズムは引き続き未確認のため`NotImplementedError`のまま。
-  ✅ **訂正・結線完了(知見196・199)**: 当初ここに一緒に挙げていた
-  `UIAutomation.IfWindowContains.WindowContainsElement`は、「RDP必要」という本項目の判断が
-  誤りだったと判明——`IfWindowContainsAction`は`WaitForWindowContentAction`と全く同じ
-  `WindowContainsActionBase`を共有し、`Control`(`Click.Click`の`Element`と同じ既知の
-  `UiElementRef`機構)のセレクタ解決さえできれば`exists()`へ1対1対応するだけで、RPC不透明な
-  `CheckForWindowContent()`の内部実装理解は不要だった(知見196の論法をそのまま適用)。
-  `WindowDoesNotContainElement`/`WindowContainsElementInState`も含め結線済み、残る
-  `WindowContainsText`/`WindowDoesNotContainText`のみ依然見送り(テキストマッチの
-  意味論が実機未確認)。
+  ✅ **ウィンドウ内容の条件と待機**。UI 要素でウィンドウを指定するテキスト条件と待機は、
+  WinForms の UIA 実機で変換と実行を確認済み。要素の条件では `InstantCheck` に応じて
+  親ウィンドウを探索し、親が解決したときだけ子を照会する。テキスト照合は Java・SAP の
+  追加抽出やスクロールを伴うコントロールでは未検証。[実機結果](../experiments/gauntlet/README.md#0秒の要素待機とフォーカス状態待ち)
 - [x] 💻 **新規発見(知見160、`tools/pad_selector_audit.py`でUIAutomation.Actions.dll全体を
   再監査して判明)した8系統を精査・1件結線(知見161)**: decompileで精査した結果、
   `TakeScreenshotOfUIElement`(兄弟セレクタ2件)は`Control`プロパティが`UIAutomation.
@@ -261,17 +256,13 @@ UiPathトラック(`design/uipath_transpiler_roadmap.md`等)とは別管理。�
       `ToBecomeFocused`/`ToLoseFocus` × `ByInstanceOrHandle`/`ByTitleClass`。
       `conditions.py`の`IfWindow`側ロジックを`selectors.py`の
       `_window_expr_by_instance_or_title_class()`へ抽出し`wait.py`と共有する形で実装した。
-      残り4件は別種のギャップ: `WaitForWindowContent`の
-      `WindowToContainElementInState`/`WindowToContainText`/`WindowToNotContainElement`/
-      `WindowToNotContainText`は単純なByリネームではなく判定条件自体が異なる
-      (テキストマッチ・要素状態・否定系)。
-      ✅ **このうち2件を結線完了(知見196)**: `WindowToNotContainElement`
-      (`WindowToContainElement`の単純な否定)・`WindowToContainElementInState`
-      (`State`列挙値が`Enabled`/`Disabled`の2値のみと確定、pywinautoの
-      `.is_enabled()`と対応付け、タイムアウト指定無しの場合のみ対応)。
-      **残り2件(`WindowToContainText`/`WindowToNotContainText`)は依然未解決**:
-      テキストマッチの正確な意味論(部分一致/完全一致・大小文字区別・検索範囲)が
-      実機未確認のため見送り。
+      ✅ **`WaitForWindowContent`の4件も結線済み**。
+      `WindowToContainElementInState` は `Enabled`/`Disabled` を照合し、
+      `WindowToNotContainElement` は親ウィンドウ内で要素が見えなくなるのを待つ。
+      両方とも期限指定に対応した。
+      `WindowToContainText` と `WindowToNotContainText` は、Windows の可視 UIA テキストを照合し、
+      期限内の出現・消失と期限切れを PAD と生成 Python で確認した。
+      [実機比較と照合範囲](../experiments/gauntlet/README.md#0秒の要素待機とフォーカス状態待ち)
   - [x] 💻 **`Services`は知見165の監査対象リストに含まれていなかったと判明・新規4アクション
     結線完了(知見187)**: `Microsoft.Flow.RPA.Desktop.Modules.Services.Actions.dll`を
     新規取得・decompileし、`Services.Start`/`Stop`/`Pause`/`Resume`(フラットなaction、

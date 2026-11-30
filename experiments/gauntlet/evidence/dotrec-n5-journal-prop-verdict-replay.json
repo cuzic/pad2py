@@ -1,0 +1,57 @@
+{
+  "candidate_dsl_sha256": "1bcf92ee596a83a96daa600f36857c6ff8675051eb70a0594b33f00433b7b125",
+  "linux_selftests_passed": 115,
+  "linux_focused_tests": [
+    "OK protected Strict still withholds unsent input target",
+    "OK protected Regression still withholds unsent input target",
+    "OK protected Strict replays sent invoke with hashed target",
+    "OK protected Regression replays sent invoke with hashed target",
+    "OK protected Strict replays property verdict with hashed observation",
+    "OK protected Regression replays property verdict with hashed observation",
+    "OK protected replay locates withheld response"
+  ],
+  "windows_protected_replay": [
+    {
+      "backend": "agent-uia",
+      "mode": "strict",
+      "exit": 1,
+      "states": 0,
+      "unused": 0,
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 42
+      },
+      "call": "Dispatch Invoke recovery NotSent"
+    },
+    {
+      "backend": "agent-uia",
+      "mode": "regression",
+      "exit": 1,
+      "states": 0,
+      "unused": 0,
+      "divergence": {
+        "kind": "ValueWithheld",
+        "seq": 42
+      },
+      "call": "Dispatch Invoke recovery NotSent"
+    },
+    {
+      "backend": "uia",
+      "mode": "strict",
+      "exit": 0,
+      "states": 2,
+      "unused": 0
+    },
+    {
+      "backend": "uia",
+      "mode": "regression",
+      "exit": 0,
+      "states": 2,
+      "unused": 0
+    }
+  ],
+  "value_recording_replay_passed": {
+    "strict": 52,
+    "regression": 52
+  }
+}

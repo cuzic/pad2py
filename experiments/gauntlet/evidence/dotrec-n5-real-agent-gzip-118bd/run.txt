@@ -1,0 +1,45 @@
+dotrec.dll=90e1132f8e57d874a94aca298dd7be9017af5571a88157d996c80cf2344eedf8
+agent-gauntlet.json=f863579cd90f4f24943f304013502aa950921b3e55f55f24e7d422e2076ed560
+Gauntlet.dll=9247d74ce29d97e7be1891022b5291d50bd12ab10772f515f93438146f14edf2
+DotRec.Agent.dll=b94f9e2c07fc9afe4dea5e32e5caa304c616bdec026dc27e19bb468e6808352a
+Confirmed value_change txtName conf=sameElement dispatch=sent path=InProcModel conds=1/1
+OutcomeUnknown click ?? dispatch=sent path=InProcEdit conds=0/0
+  reason: NoPostcondition
+== done: 1 confirmed, 1 unverified, 0 failed ==
+strict journal replay matched 2 states with no unused dispatches
+{"mode": "plain", "exit": 0, "attempts": 1, "run_elapsed_seconds": 2.639999999999418, "journal_verified": true, "returned_at": "2026-11-23T20:21:32.716418+00:00", "saved_at": "2026-11-23T20:21:31.7566298+00:00", "saves": 1, "wrong": 0, "journal_bytes": 3784, "clock_batches": 0, "gzip_operations": 2, "median_operation_bytes": 1892}
+plain probe_exit=0
+dotrec.dll=90e1132f8e57d874a94aca298dd7be9017af5571a88157d996c80cf2344eedf8
+agent-gauntlet.json=f863579cd90f4f24943f304013502aa950921b3e55f55f24e7d422e2076ed560
+Gauntlet.dll=9247d74ce29d97e7be1891022b5291d50bd12ab10772f515f93438146f14edf2
+DotRec.Agent.dll=b94f9e2c07fc9afe4dea5e32e5caa304c616bdec026dc27e19bb468e6808352a
+Confirmed value_change txtName conf=sameElement dispatch=sent path=InProcModel conds=1/1
+OutcomeUnknown click ?? dispatch=sent path=InProcEdit conds=0/0
+  reason: NoPostcondition
+== done: 1 confirmed, 1 unverified, 0 failed ==
+strict journal replay matched 2 states with no unused dispatches
+{"mode": "late", "exit": 0, "attempts": 20, "run_elapsed_seconds": 4.703000000001339, "journal_verified": true, "returned_at": "2026-11-23T20:21:40.709957+00:00", "saved_at": "2026-11-23T20:21:39.3801128+00:00", "saves": 1, "wrong": 0, "journal_bytes": 6059, "clock_batches": 0, "gzip_operations": 2, "median_operation_bytes": 3029.5}
+late probe_exit=0
+dotrec.dll=90e1132f8e57d874a94aca298dd7be9017af5571a88157d996c80cf2344eedf8
+agent-gauntlet.json=f863579cd90f4f24943f304013502aa950921b3e55f55f24e7d422e2076ed560
+Gauntlet.dll=9247d74ce29d97e7be1891022b5291d50bd12ab10772f515f93438146f14edf2
+DotRec.Agent.dll=b94f9e2c07fc9afe4dea5e32e5caa304c616bdec026dc27e19bb468e6808352a
+Confirmed value_change txtName conf=sameElement dispatch=sent path=InProcModel conds=1/1
+NotDispatched click ?? dispatch=not_sent path=InProcEdit conds=0/0
+  dispatch: not found: btnSave
+== done: 1 confirmed, 1 failed ==
+strict journal replay matched 2 states with no unused dispatches
+{"mode": "deadline", "exit": 1, "attempts": 36, "run_elapsed_seconds": 5.453000000001339, "journal_verified": true, "returned_at": "2026-11-23T20:21:49.947615+00:00", "last_missing_at": "2026-11-23T20:21:53.488564+00:00", "button_observed_at": "2026-11-23T20:21:53.881633+00:00", "observation_finished_at": "2026-11-23T20:21:54.884041+00:00", "saves": 0, "wrong": 0, "journal_bytes": 7388, "clock_batches": 0, "gzip_operations": 2, "median_operation_bytes": 3694}
+deadline probe_exit=0
+dotrec.dll=90e1132f8e57d874a94aca298dd7be9017af5571a88157d996c80cf2344eedf8
+agent-gauntlet.json=adeb60ed6e52fb12ed9d92f73bb19088e78f9e17fb110371f8574a02c939983e
+Gauntlet.dll=9247d74ce29d97e7be1891022b5291d50bd12ab10772f515f93438146f14edf2
+DotRec.Agent.dll=59ee50a8ad023613181491d4d45cf430005b3a4c8abebdab87cae1eeeafb1564
+Confirmed value_change txtName conf=sameElement dispatch=sent path=InProcModel conds=1/1
+OutcomeUnknown click ?? dispatch=maybe_sent path=InProcEdit conds=0/0
+  dispatch: timeout
+  reason: NoPostcondition
+== done: 1 confirmed, 1 failed ==
+strict journal replay matched 2 states with no unused dispatches
+{"mode": "reply-timeout", "exit": 1, "attempts": 20, "run_elapsed_seconds": 5.484000000004016, "journal_verified": true, "returned_at": "2026-11-23T20:22:04.261330+00:00", "saved_at": "2026-11-23T20:22:02.1723334+00:00", "saves": 1, "wrong": 0, "journal_bytes": 6001, "clock_batches": 0, "gzip_operations": 2, "median_operation_bytes": 3000.5}
+reply-timeout probe_exit=0

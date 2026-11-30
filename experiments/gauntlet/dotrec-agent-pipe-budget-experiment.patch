@@ -1,0 +1,87 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -380,15 +380,22 @@
+         query [ "resolve.keys"; keys ] (fun target -> preview path (Some (target.GetRawText())) None)
+     | Ok _ -> failed "unsupported resolution"
+ 
+-let agentBackend send =
++let agentBackendWithBudget send (sendWithin: Func<string, Func<int>, string>) =
+     { Name = "agent"
+       TryDispatch = fun instr via uiaHwnd recoveryTarget retryBudget ->
+-          instruction instr via |> Option.map (dispatchAgent send uiaHwnd recoveryTarget retryBudget)
++          let dispatchSend =
++              match retryBudget with
++              | Some remaining -> fun line -> sendWithin.Invoke(line, Func<int>(remaining))
++              | None -> send
++          instruction instr via |> Option.map (dispatchAgent dispatchSend uiaHwnd recoveryTarget retryBudget)
+       TryResolve = fun instr via uiaHwnd -> instruction instr via |> Option.map (resolveAgent send uiaHwnd)
+       Eval = observe send
+       Quiet = checkQuiet send
+       Modal = fun () -> readModal send }
+ 
++let agentBackend send =
++    agentBackendWithBudget send (Func<string, Func<int>, string>(fun line _ -> send line))
++
+ let rec private firstKnown tri evaluate last = function
+     | [] -> last
+     | backend :: rest ->
+--- a/cli/Program.cs
++++ b/cli/Program.cs
+@@ -87,6 +87,44 @@
+         });
+     }
+ 
++    internal static string SendToWithin(int pid, string line, Func<int> remaining) =>
++        SendToWithinAsync(pid, line, remaining).GetAwaiter().GetResult();
++
++    static async Task<string> SendToWithinAsync(int pid, string line, Func<int> remaining)
++    {
++        const string unsent = """{"dispatch":"not_sent","error":"timeout"}""";
++        const string uncertain = """{"dispatch":"maybe_sent","error":"timeout"}""";
++        int budget = remaining();
++        if (budget <= 0)
++            return unsent;
++
++        using var cancellation = new CancellationTokenSource(budget);
++        var token = cancellation.Token;
++        using var pipe = new NamedPipeClientStream(".", "dotrec_" + pid, PipeDirection.InOut, PipeOptions.Asynchronous);
++        try
++        {
++            await pipe.ConnectAsync(Math.Min(5000, budget), token).ConfigureAwait(false);
++        }
++        catch (Exception error) when (error is OperationCanceledException or TimeoutException)
++        {
++            return unsent;
++        }
++
++        byte[] request = Encoding.UTF8.GetBytes(line + Environment.NewLine);
++        if (remaining() <= 0 || token.IsCancellationRequested)
++            return unsent;
++        try
++        {
++            await pipe.WriteAsync(request.AsMemory(), token).ConfigureAwait(false);
++            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 4096, leaveOpen: true);
++            return await reader.ReadLineAsync(token).ConfigureAwait(false) ?? "";
++        }
++        catch (OperationCanceledException)
++        {
++            return uncertain;
++        }
++    }
++
+     static void Print(string json)
+     {
+         try { Console.WriteLine(JsonSerializer.Serialize(JsonDocument.Parse(json).RootElement, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })); }
+--- a/cli/RunGraphCommand.cs
++++ b/cli/RunGraphCommand.cs
+@@ -99,7 +99,9 @@
+                         using var ping = JsonDocument.Parse(Program.SendTo(pid, "ping"));
+                         if (!ping.RootElement.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+                             throw new InvalidOperationException("ping failed");
+-                        var agent = RunGraph.agentBackend(FSharpFunc<string, string>.FromConverter(line => Program.SendTo(pid, line)));
++                        var agent = RunGraph.agentBackendWithBudget(
++                            FSharpFunc<string, string>.FromConverter(line => Program.SendTo(pid, line)),
++                            (line, remaining) => Program.SendToWithin(pid, line, remaining));
+                         backends.Add(_ => agent);
+                     }
+                     catch (Exception e)

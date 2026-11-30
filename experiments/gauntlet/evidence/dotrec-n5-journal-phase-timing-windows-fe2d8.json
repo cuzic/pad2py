@@ -1,0 +1,109 @@
+{
+  "cli_sha256": "5db8601f763b818c9734fc3eefe00f76e11b476f83e1dd7bf3da1d79fe4882c5",
+  "results": {
+    "plain": {
+      "mode": "plain",
+      "exit": 0,
+      "attempts": 1,
+      "run_elapsed_seconds": 2.4530000000013388,
+      "journal_verified": true,
+      "returned_at": "2026-11-23T20:32:49.633962+00:00",
+      "saved_at": "2026-11-23T20:32:48.6613763+00:00",
+      "saves": 1,
+      "wrong": 0,
+      "journal_bytes": 3815,
+      "clock_batches": 0,
+      "journal_timing_ms": {
+        "diagnosticWaitMs": 0.322,
+        "durableFlushMs": 3.0394,
+        "executeMs": 1102.3758,
+        "prepareSaveMs": 3.7296,
+        "publishMs": 5.5831,
+        "setupMs": 24.7199,
+        "writeMs": 319.4989
+      },
+      "gzip_operations": 2,
+      "median_operation_bytes": 1907.5,
+      "recording_outside_execute_ms": 356.8929
+    },
+    "late": {
+      "mode": "late",
+      "exit": 0,
+      "attempts": 20,
+      "run_elapsed_seconds": 4.25,
+      "journal_verified": true,
+      "returned_at": "2026-11-23T20:32:56.454799+00:00",
+      "saved_at": "2026-11-23T20:32:55.5736793+00:00",
+      "saves": 1,
+      "wrong": 0,
+      "journal_bytes": 6058,
+      "clock_batches": 0,
+      "journal_timing_ms": {
+        "diagnosticWaitMs": 0.3031,
+        "durableFlushMs": 3.9607,
+        "executeMs": 3322.8153,
+        "prepareSaveMs": 2.8964,
+        "publishMs": 1.3628,
+        "setupMs": 25.66,
+        "writeMs": 214.8094
+      },
+      "gzip_operations": 2,
+      "median_operation_bytes": 3029,
+      "recording_outside_execute_ms": 248.9924
+    },
+    "deadline": {
+      "mode": "deadline",
+      "exit": 1,
+      "attempts": 36,
+      "run_elapsed_seconds": 5.5,
+      "journal_verified": true,
+      "returned_at": "2026-11-23T20:33:05.954143+00:00",
+      "last_missing_at": "2026-11-23T20:33:09.486390+00:00",
+      "button_observed_at": "2026-11-23T20:33:09.862372+00:00",
+      "observation_finished_at": "2026-11-23T20:33:10.865795+00:00",
+      "saves": 0,
+      "wrong": 0,
+      "journal_bytes": 7391,
+      "clock_batches": 0,
+      "journal_timing_ms": {
+        "diagnosticWaitMs": 0.347,
+        "durableFlushMs": 3.5351,
+        "executeMs": 4571.2371,
+        "prepareSaveMs": 2.1851,
+        "publishMs": 1.2752,
+        "setupMs": 29.0931,
+        "writeMs": 211.7941
+      },
+      "gzip_operations": 2,
+      "median_operation_bytes": 3695.5,
+      "recording_outside_execute_ms": 248.22959999999998
+    },
+    "reply-timeout": {
+      "mode": "reply-timeout",
+      "exit": 1,
+      "attempts": 13,
+      "run_elapsed_seconds": 5.625,
+      "journal_verified": true,
+      "returned_at": "2026-11-23T20:33:19.048814+00:00",
+      "saved_at": "2026-11-23T20:33:16.7410987+00:00",
+      "saves": 1,
+      "wrong": 0,
+      "cli_returned_before_reply": true,
+      "reply_end_at": "2026-11-23T20:33:19.239974+00:00",
+      "journal_bytes": 5264,
+      "clock_batches": 0,
+      "journal_timing_ms": {
+        "diagnosticWaitMs": 0.3075,
+        "durableFlushMs": 4.2327,
+        "executeMs": 4625.4875,
+        "prepareSaveMs": 2.2975,
+        "publishMs": 1.3065,
+        "setupMs": 54.24,
+        "writeMs": 218.9868
+      },
+      "gzip_operations": 2,
+      "median_operation_bytes": 2632,
+      "recording_outside_execute_ms": 281.371
+    }
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "selector": "IfWindowContains.WindowContainsElement",
+  "cases": {
+    "pad": {
+      "log_sha256": "bf929983c459ff1f8ed1189ca207fdcd6a4650b8bdf7ec0b21a7b595429f8ad7",
+      "cases": [
+        {
+          "flag": "False",
+          "delay_ms": 0,
+          "ready_ms": 1031,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 1172,
+          "button_ms": 1172,
+          "before_ms": 14969,
+          "after_ms": 19703,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        },
+        {
+          "flag": "False",
+          "delay_ms": 13000,
+          "ready_ms": 1359,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 1672,
+          "before_ms": 9781,
+          "after_ms": 13265,
+          "button_ms": 14297,
+          "branch": "missing",
+          "count_rows": 0,
+          "appearance": "after_last_marker"
+        },
+        {
+          "flag": "False",
+          "delay_ms": 6500,
+          "ready_ms": 188,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 250,
+          "button_ms": 7032,
+          "before_ms": 7594,
+          "after_ms": 11266,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        },
+        {
+          "flag": "True",
+          "delay_ms": 0,
+          "ready_ms": 359,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 1172,
+          "button_ms": 1172,
+          "before_ms": 12890,
+          "after_ms": 18093,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        },
+        {
+          "flag": "True",
+          "delay_ms": 13000,
+          "ready_ms": 797,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 1015,
+          "before_ms": 7203,
+          "after_ms": 11515,
+          "button_ms": 13625,
+          "branch": "missing",
+          "count_rows": 0,
+          "appearance": "after_last_marker"
+        },
+        {
+          "flag": "True",
+          "delay_ms": 6500,
+          "ready_ms": 609,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 1422,
+          "button_ms": 7484,
+          "before_ms": 7891,
+          "after_ms": 11469,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        }
+      ]
+    },
+    "generated": {
+      "log_sha256": "9a7fe2d647ccb4ceb1ab24ba91da742d94be14f9669cfddd6cc96616d1621cc7",
+      "cases": [
+        {
+          "flag": "False",
+          "delay_ms": 0,
+          "ready_ms": 188,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 250,
+          "button_ms": 313,
+          "before_ms": 4782,
+          "after_ms": 5110,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        },
+        {
+          "flag": "False",
+          "delay_ms": 1600,
+          "ready_ms": 250,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 250,
+          "before_ms": 1312,
+          "after_ms": 1578,
+          "button_ms": 1859,
+          "branch": "missing",
+          "count_rows": 0,
+          "appearance": "after_last_marker"
+        },
+        {
+          "flag": "False",
+          "delay_ms": 500,
+          "ready_ms": 187,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 219,
+          "button_ms": 812,
+          "before_ms": 1297,
+          "after_ms": 1547,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        },
+        {
+          "flag": "True",
+          "delay_ms": 0,
+          "ready_ms": 187,
+          "at_dispatch_visible": true,
+          "dispatch_ms": 359,
+          "button_ms": 406,
+          "before_ms": 2187,
+          "after_ms": 2609,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        },
+        {
+          "flag": "True",
+          "delay_ms": 1600,
+          "ready_ms": 250,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 250,
+          "before_ms": 1344,
+          "after_ms": 1563,
+          "button_ms": 1969,
+          "branch": "missing",
+          "count_rows": 0,
+          "appearance": "after_last_marker"
+        },
+        {
+          "flag": "True",
+          "delay_ms": 500,
+          "ready_ms": 203,
+          "at_dispatch_visible": false,
+          "dispatch_ms": 203,
+          "button_ms": 828,
+          "before_ms": 1313,
+          "after_ms": 1563,
+          "branch": "found",
+          "count_rows": 0,
+          "appearance": "before_first_marker"
+        }
+      ]
+    }
+  },
+  "runtime_zip_sha256": "15edba1b4578f551d6827733b57ac35cc46ab19c9e5d8f4df412f9131b3b528a",
+  "inputs_sha256": "5e22226660726526cb1b86de8ce8efd23bf3208f9e3a0358b2eae17ad8a31f76"
+}

@@ -1,0 +1,1151 @@
+{
+  "capture": {
+    "start": "2026-11-23T23:38:34.1123059Z",
+    "end": "2026-11-23T23:40:42.1235275Z",
+    "binary_sha256": {
+      "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+      "dotrec-dsl.dll": "4d860e0e0a3b136eb0554e10df3f12690347e5a88f9a7021f980a49e0dd206b5",
+      "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+      "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+    }
+  },
+  "capture_log_sha256": "fe35c9efb6404e564a9ec3a5d6500871b2ed4f20ca32b7990f73dfa1f93e490f",
+  "replay_log_sha256": "ee2de77ae852c38472d3a4fa5354cdfdc60c8975620487211201709dab664e37",
+  "captures": 16,
+  "stored_handles": 44,
+  "matching_agent_rejections": 44,
+  "captures_with_stale_handles": 11,
+  "replay_passed": {
+    "strict": 14,
+    "regression": 13
+  },
+  "replay_failures": {
+    "strict": {
+      "ValueWithheld": 2
+    },
+    "regression": {
+      "ValueWithheld": 2,
+      "UnrecordedDispatch": 1
+    }
+  },
+  "saved": 11,
+  "wrong": 0,
+  "cases": [
+    {
+      "repetition": 1,
+      "delay_ms": 80,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 4,
+      "matching_agent_rejections": 4,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "6a4d5e09ca5c5fbbf2af7f3066bb9dfbac787bbda8dd9922cac8bb008c661379",
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 118,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 118,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        }
+      }
+    },
+    {
+      "repetition": 2,
+      "delay_ms": 140,
+      "save": 0,
+      "wrong": 0,
+      "stored_handles": 12,
+      "matching_agent_rejections": 12,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "65dfe830a70300a7bce30a66a8488d4ade6c83776e0d464e739ace21ec7ee6d0",
+      "replay": {
+        "strict": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 318,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "ValueWithheld",
+          "sequence": 318,
+          "call": {
+            "event": "BackendCall",
+            "purpose": "Dispatch",
+            "backend": "uia",
+            "arguments": "Dispatch",
+            "instruction": "Invoke",
+            "via": "Pattern",
+            "response": "Route",
+            "dispatch": "NotSent"
+          }
+        }
+      }
+    },
+    {
+      "repetition": 3,
+      "delay_ms": 230,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 1,
+      "matching_agent_rejections": 1,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "ae5dd6fc098f8f1683ba4e5a596c7aa6b3049d1b54875a2a9720964cce83ef8f",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 4,
+      "delay_ms": 350,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 0,
+      "matching_agent_rejections": 0,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "37adaa3ab17ac0c4e809e68e1c38a7881f26018e387f1c1ad171fe2829045bfe",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 5,
+      "delay_ms": 500,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 0,
+      "matching_agent_rejections": 0,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "03d9b10529379b9a2019e2bb774189bc351b508972107cf7c7d0cabdc7e60d0b",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 6,
+      "delay_ms": 750,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 1,
+      "matching_agent_rejections": 1,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "f2a774cf5e706d53e18cb2b8cf6d2c413eca09806aacbae161a300ba31d3c3f9",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 7,
+      "delay_ms": 1000,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 1,
+      "matching_agent_rejections": 1,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "7d6ee4d492845686e7e3b3b13113ee9045564939f180a280fbb6dd3f471ee514",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 8,
+      "delay_ms": 1500,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 0,
+      "matching_agent_rejections": 0,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "b547a823dc3c9a4bfb74b068a30e6bf8b8a6f8fcdbb2e5df4b657248bd405d73",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 9,
+      "delay_ms": 80,
+      "save": 0,
+      "wrong": 0,
+      "stored_handles": 7,
+      "matching_agent_rejections": 7,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcModel",
+              "dispatch": "NotSent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "ab4043887114e344e09097d9ccb1c50683bf7d07140be91bbdbcc432c569d04b",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 10,
+      "delay_ms": 140,
+      "save": 0,
+      "wrong": 0,
+      "stored_handles": 12,
+      "matching_agent_rejections": 12,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "NotDispatched",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "e13c5f65ca78737a3499bf702b32840e88798450a061808ab45de9ea19f48c2e",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "UnrecordedDispatch"
+        }
+      }
+    },
+    {
+      "repetition": 11,
+      "delay_ms": 230,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 3,
+      "matching_agent_rejections": 3,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "6f8c1a62cba959d1f28fb056189d1d7a3c0490074da83ca4284f87cbd8fa78e3",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 12,
+      "delay_ms": 350,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 0,
+      "matching_agent_rejections": 0,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "212e3dc0dcdc61dc0759bee94f779c65d13f8d67cf3a37a54cbb9436874d7cb3",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 13,
+      "delay_ms": 500,
+      "save": 0,
+      "wrong": 0,
+      "stored_handles": 1,
+      "matching_agent_rejections": 1,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "MaybeSent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "1dfab0ee9ac10ad7eb2835c704d6243211ef92b901250029fabb3217e950b0ec",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 14,
+      "delay_ms": 750,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 1,
+      "matching_agent_rejections": 1,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "48fdcf5d6d1d977017725f081e1f6a59761dec8d3c40da2ab9c9387eb99d335f",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 15,
+      "delay_ms": 1000,
+      "save": 1,
+      "wrong": 0,
+      "stored_handles": 1,
+      "matching_agent_rejections": 1,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": "NoPostcondition",
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "InProcEdit",
+              "dispatch": "NotSent"
+            },
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "cdb9a167c7740a23bcc8bd4e79aab32ffb3483e7d9ae2aa24f8443eea8a6b011",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 16,
+      "delay_ms": 1500,
+      "save": 0,
+      "wrong": 0,
+      "stored_handles": 0,
+      "matching_agent_rejections": 0,
+      "states": [
+        {
+          "state": "S20",
+          "outcome": "Confirmed",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "Sent"
+            }
+          ]
+        },
+        {
+          "state": "S21",
+          "outcome": "OutcomeUnknown",
+          "acceptedUnverified": false,
+          "attempts": [
+            {
+              "path": "UiaPattern",
+              "dispatch": "MaybeSent"
+            }
+          ]
+        }
+      ],
+      "journal_sha256": "dbe724c2e5486466365d1b18955e1a272e29d8ed00dd7ae5b583e93d15587a09",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    }
+  ]
+}

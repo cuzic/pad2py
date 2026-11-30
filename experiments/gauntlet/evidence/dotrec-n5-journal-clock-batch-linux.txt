@@ -1,0 +1,6 @@
+deadline: 69003 -> 44009 bytes; 22004.5 bytes/operation median
+deadline: Regression matched exit=1; result=UnrecordedDispatch
+reply-timeout: 40939 -> 27240 bytes; 13620 bytes/operation median
+reply-timeout: Regression matched exit=0; result=completed
+Unknown case for union type DotRec.Journal+Physical: ClockBatch
+old_reader_compacted_exit=2

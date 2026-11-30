@@ -1,0 +1,1378 @@
+{
+  "paired_log_sha256": "cddc68eb760490b5935f6da1b161a88db326e37c98238911bd435abeeda278ec",
+  "measurement": "CLI run_elapsed_seconds from consecutive runs in one session",
+  "paired_run": {
+    "start": "2026-11-23T21:40:41.3712859Z",
+    "end": "2026-11-23T21:44:17.6444320Z",
+    "binary_sha256": {
+      "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+      "dotrec-dsl.dll": "608dc47e4de36ea78af4a61dd17c5309d97db79f4515a2fc4d5168c8b04586b3",
+      "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+      "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+    }
+  },
+  "all_cases": {
+    "cases": 12,
+    "baseline_seconds": 94.373,
+    "recorded_seconds": 97.5,
+    "overhead_percent": 3.313,
+    "median_case_delta_seconds": 0.2345
+  },
+  "behavior_matched_cases": {
+    "cases": 12,
+    "baseline_seconds": 94.373,
+    "recorded_seconds": 97.5,
+    "overhead_percent": 3.313,
+    "median_case_delta_seconds": 0.2345
+  },
+  "cases": [
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 9.125,
+      "recorded_seconds": 8.703000000001339,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1,
+      "phases": {
+        "baseline_state_ms": 6686,
+        "recorded_state_ms": 6711,
+        "baseline_outside_states_ms": 2439.0,
+        "recorded_outside_states_ms": 1992.0000000013388,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.4817,
+          "durableFlushMs": 4.061,
+          "executeMs": 7978.2936,
+          "prepareSaveMs": 23.0533,
+          "publishMs": 1.275,
+          "setupMs": 34.5242,
+          "writeMs": 51.8825
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 5.3185,
+          "jsonFirstRowMs": 0.099,
+          "jsonHeaderMs": 1.9881,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0409,
+              "kind": "backendDispatch",
+              "maxMs": 0.086,
+              "rows": 4,
+              "totalMs": 0.238
+            },
+            {
+              "firstMs": 0.0571,
+              "kind": "backendEval",
+              "maxMs": 0.0571,
+              "rows": 1,
+              "totalMs": 0.0571
+            },
+            {
+              "firstMs": 0.0519,
+              "kind": "backendModal",
+              "maxMs": 0.1976,
+              "rows": 98,
+              "totalMs": 2.4892
+            },
+            {
+              "firstMs": 0.0966,
+              "kind": "backendResolve",
+              "maxMs": 0.1781,
+              "rows": 6,
+              "totalMs": 0.6189
+            },
+            {
+              "firstMs": 0.1603,
+              "kind": "clock",
+              "maxMs": 0.1603,
+              "rows": 5,
+              "totalMs": 0.3269
+            },
+            {
+              "firstMs": 0.117,
+              "kind": "clockBatch",
+              "maxMs": 0.117,
+              "rows": 53,
+              "totalMs": 1.0313
+            },
+            {
+              "firstMs": 2.4168,
+              "kind": "observationAbandoned",
+              "maxMs": 2.4168,
+              "rows": 1,
+              "totalMs": 2.4168
+            },
+            {
+              "firstMs": 0.0409,
+              "kind": "stateFinish",
+              "maxMs": 0.0723,
+              "rows": 2,
+              "totalMs": 0.1132
+            },
+            {
+              "firstMs": 0.099,
+              "kind": "stateStart",
+              "maxMs": 0.099,
+              "rows": 2,
+              "totalMs": 0.1057
+            }
+          ],
+          "jsonLaterRowsMs": 7.2981,
+          "jsonMs": 9.3852,
+          "jsonRows": 172,
+          "jsonSlowestLaterRowMs": 2.4168,
+          "measuredWriteMs": 41.3176,
+          "outputMs": 0.3965,
+          "shapeMs": 19.3041
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1021,
+          "warmupMs": 262.2054,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 10.703000000001339,
+      "recorded_seconds": 10.89100000000326,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 1,
+      "phases": {
+        "baseline_state_ms": 6801,
+        "recorded_state_ms": 6876,
+        "baseline_outside_states_ms": 3902.000000001339,
+        "recorded_outside_states_ms": 4015.0000000032596,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 18.993,
+          "durableFlushMs": 3.7233,
+          "executeMs": 8138.2907,
+          "prepareSaveMs": 13.6678,
+          "publishMs": 1.5953,
+          "setupMs": 33.9261,
+          "writeMs": 51.9516
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.2302,
+          "jsonFirstRowMs": 0.1073,
+          "jsonHeaderMs": 2.0203,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0636,
+              "kind": "backendDispatch",
+              "maxMs": 0.1739,
+              "rows": 2,
+              "totalMs": 0.2375
+            },
+            {
+              "firstMs": 0.0653,
+              "kind": "backendEval",
+              "maxMs": 0.0653,
+              "rows": 1,
+              "totalMs": 0.0653
+            },
+            {
+              "firstMs": 0.0538,
+              "kind": "backendModal",
+              "maxMs": 3.501,
+              "rows": 3,
+              "totalMs": 3.6143
+            },
+            {
+              "firstMs": 0.1475,
+              "kind": "backendResolve",
+              "maxMs": 0.1475,
+              "rows": 3,
+              "totalMs": 0.237
+            },
+            {
+              "firstMs": 0.1139,
+              "kind": "clock",
+              "maxMs": 0.1139,
+              "rows": 6,
+              "totalMs": 0.2508
+            },
+            {
+              "firstMs": 0.1427,
+              "kind": "clockBatch",
+              "maxMs": 0.2992,
+              "rows": 6,
+              "totalMs": 0.5118
+            },
+            {
+              "firstMs": 0.1349,
+              "kind": "lateObservation",
+              "maxMs": 0.1349,
+              "rows": 3,
+              "totalMs": 0.1836
+            },
+            {
+              "firstMs": 1.8599,
+              "kind": "observationAbandoned",
+              "maxMs": 1.8599,
+              "rows": 2,
+              "totalMs": 1.8703
+            },
+            {
+              "firstMs": 0.0526,
+              "kind": "stateFinish",
+              "maxMs": 0.063,
+              "rows": 2,
+              "totalMs": 0.1156
+            },
+            {
+              "firstMs": 0.1073,
+              "kind": "stateStart",
+              "maxMs": 0.1073,
+              "rows": 2,
+              "totalMs": 0.1131
+            }
+          ],
+          "jsonLaterRowsMs": 7.092,
+          "jsonMs": 9.2196,
+          "jsonRows": 30,
+          "jsonSlowestLaterRowMs": 3.501,
+          "measuredWriteMs": 42.6658,
+          "outputMs": 0.2801,
+          "shapeMs": 24.3236
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1691,
+          "warmupMs": 267.4149,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "baseline_seconds": 3.9060000000026776,
+      "recorded_seconds": 4.031999999999243,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 1,
+      "phases": {
+        "baseline_state_ms": 2265,
+        "recorded_state_ms": 2322,
+        "baseline_outside_states_ms": 1641.0000000026776,
+        "recorded_outside_states_ms": 1709.9999999992433,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.2902,
+          "durableFlushMs": 3.0921,
+          "executeMs": 3217.7003,
+          "prepareSaveMs": 11.0505,
+          "publishMs": 5.7865,
+          "setupMs": 32.5865,
+          "writeMs": 50.6992
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.2613,
+          "jsonFirstRowMs": 0.105,
+          "jsonHeaderMs": 2.1971,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0685,
+              "kind": "backendDispatch",
+              "maxMs": 0.1315,
+              "rows": 2,
+              "totalMs": 0.2
+            },
+            {
+              "firstMs": 0.0637,
+              "kind": "backendEval",
+              "maxMs": 0.0637,
+              "rows": 3,
+              "totalMs": 0.1688
+            },
+            {
+              "firstMs": 0.0555,
+              "kind": "backendModal",
+              "maxMs": 3.1377,
+              "rows": 2,
+              "totalMs": 3.1932
+            },
+            {
+              "firstMs": 0.1579,
+              "kind": "backendResolve",
+              "maxMs": 0.1579,
+              "rows": 4,
+              "totalMs": 0.3629
+            },
+            {
+              "firstMs": 0.1298,
+              "kind": "clock",
+              "maxMs": 0.1298,
+              "rows": 6,
+              "totalMs": 0.2959
+            },
+            {
+              "firstMs": 0.1569,
+              "kind": "clockBatch",
+              "maxMs": 0.1569,
+              "rows": 6,
+              "totalMs": 0.2635
+            },
+            {
+              "firstMs": 0.0444,
+              "kind": "stateFinish",
+              "maxMs": 0.0444,
+              "rows": 2,
+              "totalMs": 0.0789
+            },
+            {
+              "firstMs": 0.105,
+              "kind": "stateStart",
+              "maxMs": 0.105,
+              "rows": 2,
+              "totalMs": 0.1125
+            }
+          ],
+          "jsonLaterRowsMs": 4.5707,
+          "jsonMs": 6.8728,
+          "jsonRows": 27,
+          "jsonSlowestLaterRowMs": 3.1377,
+          "measuredWriteMs": 39.8576,
+          "outputMs": 0.092,
+          "shapeMs": 24.0519
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1708,
+          "warmupMs": 266.5963,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 8.5,
+      "recorded_seconds": 8.593000000000757,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2,
+      "phases": {
+        "baseline_state_ms": 6686,
+        "recorded_state_ms": 6655,
+        "baseline_outside_states_ms": 1814.0,
+        "recorded_outside_states_ms": 1938.0000000007567,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.3547,
+          "durableFlushMs": 3.9349,
+          "executeMs": 7921.6254,
+          "prepareSaveMs": 12.2172,
+          "publishMs": 6.1491,
+          "setupMs": 33.3701,
+          "writeMs": 51.0951
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.5225,
+          "jsonFirstRowMs": 0.0973,
+          "jsonHeaderMs": 2.2838,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0268,
+              "kind": "backendDispatch",
+              "maxMs": 0.0929,
+              "rows": 4,
+              "totalMs": 0.2194
+            },
+            {
+              "firstMs": 0.0561,
+              "kind": "backendEval",
+              "maxMs": 0.0561,
+              "rows": 1,
+              "totalMs": 0.0561
+            },
+            {
+              "firstMs": 0.05,
+              "kind": "backendModal",
+              "maxMs": 0.0991,
+              "rows": 94,
+              "totalMs": 1.964
+            },
+            {
+              "firstMs": 0.0988,
+              "kind": "backendResolve",
+              "maxMs": 0.0988,
+              "rows": 6,
+              "totalMs": 0.3776
+            },
+            {
+              "firstMs": 0.1453,
+              "kind": "clock",
+              "maxMs": 0.1453,
+              "rows": 5,
+              "totalMs": 0.2628
+            },
+            {
+              "firstMs": 0.1445,
+              "kind": "clockBatch",
+              "maxMs": 0.1445,
+              "rows": 51,
+              "totalMs": 0.8935
+            },
+            {
+              "firstMs": 2.3078,
+              "kind": "observationAbandoned",
+              "maxMs": 2.3078,
+              "rows": 1,
+              "totalMs": 2.3078
+            },
+            {
+              "firstMs": 0.0494,
+              "kind": "stateFinish",
+              "maxMs": 0.0604,
+              "rows": 2,
+              "totalMs": 0.1098
+            },
+            {
+              "firstMs": 0.0973,
+              "kind": "stateStart",
+              "maxMs": 0.0973,
+              "rows": 2,
+              "totalMs": 0.1033
+            }
+          ],
+          "jsonLaterRowsMs": 6.197,
+          "jsonMs": 8.5781,
+          "jsonRows": 166,
+          "jsonSlowestLaterRowMs": 2.3078,
+          "measuredWriteMs": 39.5541,
+          "outputMs": 0.2807,
+          "shapeMs": 20.0294
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1209,
+          "warmupMs": 265.6209,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 9.530999999995402,
+      "recorded_seconds": 10.969000000004598,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 2,
+      "phases": {
+        "baseline_state_ms": 7546,
+        "recorded_state_ms": 6910,
+        "baseline_outside_states_ms": 1984.9999999954016,
+        "recorded_outside_states_ms": 4059.0000000045984,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 28.5209,
+          "durableFlushMs": 3.3282,
+          "executeMs": 8246.3102,
+          "prepareSaveMs": 13.4605,
+          "publishMs": 2.5138,
+          "setupMs": 36.7267,
+          "writeMs": 53.754
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.6277,
+          "jsonFirstRowMs": 0.2564,
+          "jsonHeaderMs": 1.9052,
+          "jsonKinds": [
+            {
+              "firstMs": 0.1241,
+              "kind": "backendDispatch",
+              "maxMs": 0.1379,
+              "rows": 2,
+              "totalMs": 0.262
+            },
+            {
+              "firstMs": 0.071,
+              "kind": "backendEval",
+              "maxMs": 0.071,
+              "rows": 1,
+              "totalMs": 0.071
+            },
+            {
+              "firstMs": 0.0577,
+              "kind": "backendModal",
+              "maxMs": 3.4954,
+              "rows": 3,
+              "totalMs": 3.6134
+            },
+            {
+              "firstMs": 0.1527,
+              "kind": "backendResolve",
+              "maxMs": 0.1527,
+              "rows": 3,
+              "totalMs": 0.2249
+            },
+            {
+              "firstMs": 0.1457,
+              "kind": "clock",
+              "maxMs": 0.1457,
+              "rows": 6,
+              "totalMs": 0.3228
+            },
+            {
+              "firstMs": 0.1294,
+              "kind": "clockBatch",
+              "maxMs": 0.2825,
+              "rows": 6,
+              "totalMs": 0.4816
+            },
+            {
+              "firstMs": 0.1075,
+              "kind": "lateObservation",
+              "maxMs": 0.1075,
+              "rows": 1,
+              "totalMs": 0.1075
+            },
+            {
+              "firstMs": 3.0874,
+              "kind": "observationAbandoned",
+              "maxMs": 3.0874,
+              "rows": 2,
+              "totalMs": 3.0984
+            },
+            {
+              "firstMs": 0.0901,
+              "kind": "stateFinish",
+              "maxMs": 0.0901,
+              "rows": 2,
+              "totalMs": 0.1643
+            },
+            {
+              "firstMs": 0.2564,
+              "kind": "stateStart",
+              "maxMs": 0.2564,
+              "rows": 2,
+              "totalMs": 0.2625
+            }
+          ],
+          "jsonLaterRowsMs": 8.352,
+          "jsonMs": 10.5136,
+          "jsonRows": 28,
+          "jsonSlowestLaterRowMs": 3.4954,
+          "measuredWriteMs": 45.5589,
+          "outputMs": 0.2934,
+          "shapeMs": 23.5183
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1792,
+          "warmupMs": 297.2341,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "baseline_seconds": 3.9219999999986612,
+      "recorded_seconds": 4.203000000001339,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 2,
+      "phases": {
+        "baseline_state_ms": 2333,
+        "recorded_state_ms": 2420,
+        "baseline_outside_states_ms": 1588.9999999986612,
+        "recorded_outside_states_ms": 1783.0000000013388,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.2665,
+          "durableFlushMs": 3.936,
+          "executeMs": 3337.5372,
+          "prepareSaveMs": 13.9537,
+          "publishMs": 1.3044,
+          "setupMs": 33.7213,
+          "writeMs": 49.6115
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.0106,
+          "jsonFirstRowMs": 0.1052,
+          "jsonHeaderMs": 2.0456,
+          "jsonKinds": [
+            {
+              "firstMs": 0.1006,
+              "kind": "backendDispatch",
+              "maxMs": 0.1174,
+              "rows": 2,
+              "totalMs": 0.218
+            },
+            {
+              "firstMs": 0.0678,
+              "kind": "backendEval",
+              "maxMs": 0.0678,
+              "rows": 3,
+              "totalMs": 0.1537
+            },
+            {
+              "firstMs": 0.0478,
+              "kind": "backendModal",
+              "maxMs": 2.7956,
+              "rows": 2,
+              "totalMs": 2.8434
+            },
+            {
+              "firstMs": 0.2478,
+              "kind": "backendResolve",
+              "maxMs": 0.2478,
+              "rows": 4,
+              "totalMs": 0.5532
+            },
+            {
+              "firstMs": 0.1436,
+              "kind": "clock",
+              "maxMs": 0.1436,
+              "rows": 6,
+              "totalMs": 0.2565
+            },
+            {
+              "firstMs": 0.0993,
+              "kind": "clockBatch",
+              "maxMs": 0.0993,
+              "rows": 6,
+              "totalMs": 0.2142
+            },
+            {
+              "firstMs": 0.0457,
+              "kind": "stateFinish",
+              "maxMs": 0.0698,
+              "rows": 2,
+              "totalMs": 0.1155
+            },
+            {
+              "firstMs": 0.1052,
+              "kind": "stateStart",
+              "maxMs": 0.1052,
+              "rows": 2,
+              "totalMs": 0.1121
+            }
+          ],
+          "jsonLaterRowsMs": 4.3614,
+          "jsonMs": 6.5122,
+          "jsonRows": 27,
+          "jsonSlowestLaterRowMs": 2.7956,
+          "measuredWriteMs": 39.8449,
+          "outputMs": 0.0558,
+          "shapeMs": 23.3166
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.2167,
+          "warmupMs": 291.0191,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 9.046999999998661,
+      "recorded_seconds": 9.421999999998661,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 3,
+      "phases": {
+        "baseline_state_ms": 7187,
+        "recorded_state_ms": 6720,
+        "baseline_outside_states_ms": 1859.9999999986612,
+        "recorded_outside_states_ms": 2701.999999998661,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.286,
+          "durableFlushMs": 10.5097,
+          "executeMs": 8037.6868,
+          "prepareSaveMs": 16.2334,
+          "publishMs": 8.0799,
+          "setupMs": 36.4796,
+          "writeMs": 88.6132
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 8.5192,
+          "jsonFirstRowMs": 0.1493,
+          "jsonHeaderMs": 5.485,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0415,
+              "kind": "backendDispatch",
+              "maxMs": 0.1193,
+              "rows": 4,
+              "totalMs": 0.3171
+            },
+            {
+              "firstMs": 0.0761,
+              "kind": "backendEval",
+              "maxMs": 0.0761,
+              "rows": 1,
+              "totalMs": 0.0761
+            },
+            {
+              "firstMs": 0.0633,
+              "kind": "backendModal",
+              "maxMs": 1.0636,
+              "rows": 88,
+              "totalMs": 4.7541
+            },
+            {
+              "firstMs": 0.125,
+              "kind": "backendResolve",
+              "maxMs": 0.1405,
+              "rows": 6,
+              "totalMs": 0.6308
+            },
+            {
+              "firstMs": 0.1309,
+              "kind": "clock",
+              "maxMs": 0.1309,
+              "rows": 5,
+              "totalMs": 0.2899
+            },
+            {
+              "firstMs": 0.1976,
+              "kind": "clockBatch",
+              "maxMs": 0.6631,
+              "rows": 48,
+              "totalMs": 2.0277
+            },
+            {
+              "firstMs": 4.2339,
+              "kind": "observationAbandoned",
+              "maxMs": 4.2339,
+              "rows": 1,
+              "totalMs": 4.2339
+            },
+            {
+              "firstMs": 0.0804,
+              "kind": "stateFinish",
+              "maxMs": 0.0861,
+              "rows": 2,
+              "totalMs": 0.1665
+            },
+            {
+              "firstMs": 0.1493,
+              "kind": "stateStart",
+              "maxMs": 0.1493,
+              "rows": 2,
+              "totalMs": 0.159
+            }
+          ],
+          "jsonLaterRowsMs": 12.5058,
+          "jsonMs": 18.1401,
+          "jsonRows": 157,
+          "jsonSlowestLaterRowMs": 4.2339,
+          "measuredWriteMs": 74.0148,
+          "outputMs": 0.3193,
+          "shapeMs": 36.7925
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1116,
+          "warmupMs": 286.2226,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 11.171999999998661,
+      "recorded_seconds": 13.546000000002095,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 3,
+      "phases": {
+        "baseline_state_ms": 6921,
+        "recorded_state_ms": 8420,
+        "baseline_outside_states_ms": 4250.999999998661,
+        "recorded_outside_states_ms": 5126.0000000020955,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 20.8742,
+          "durableFlushMs": 4.0091,
+          "executeMs": 9734.7565,
+          "prepareSaveMs": 12.6896,
+          "publishMs": 1.447,
+          "setupMs": 355.9474,
+          "writeMs": 50.8046
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.4269,
+          "jsonFirstRowMs": 0.0926,
+          "jsonHeaderMs": 1.916,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0815,
+              "kind": "backendDispatch",
+              "maxMs": 0.1687,
+              "rows": 2,
+              "totalMs": 0.2502
+            },
+            {
+              "firstMs": 0.119,
+              "kind": "backendEval",
+              "maxMs": 0.119,
+              "rows": 1,
+              "totalMs": 0.119
+            },
+            {
+              "firstMs": 0.1702,
+              "kind": "backendModal",
+              "maxMs": 3.5352,
+              "rows": 3,
+              "totalMs": 3.7686
+            },
+            {
+              "firstMs": 0.1329,
+              "kind": "backendResolve",
+              "maxMs": 0.1329,
+              "rows": 3,
+              "totalMs": 0.2039
+            },
+            {
+              "firstMs": 0.1136,
+              "kind": "clock",
+              "maxMs": 0.1136,
+              "rows": 6,
+              "totalMs": 0.2534
+            },
+            {
+              "firstMs": 0.1364,
+              "kind": "clockBatch",
+              "maxMs": 0.3262,
+              "rows": 6,
+              "totalMs": 0.5508
+            },
+            {
+              "firstMs": 0.1477,
+              "kind": "lateObservation",
+              "maxMs": 0.1477,
+              "rows": 3,
+              "totalMs": 0.2367
+            },
+            {
+              "firstMs": 1.8657,
+              "kind": "observationAbandoned",
+              "maxMs": 1.8657,
+              "rows": 2,
+              "totalMs": 1.8782
+            },
+            {
+              "firstMs": 0.0441,
+              "kind": "stateFinish",
+              "maxMs": 0.0523,
+              "rows": 2,
+              "totalMs": 0.0964
+            },
+            {
+              "firstMs": 0.0926,
+              "kind": "stateStart",
+              "maxMs": 0.0926,
+              "rows": 2,
+              "totalMs": 0.0985
+            }
+          ],
+          "jsonLaterRowsMs": 7.3631,
+          "jsonMs": 9.3717,
+          "jsonRows": 30,
+          "jsonSlowestLaterRowMs": 3.5352,
+          "measuredWriteMs": 42.1245,
+          "outputMs": 0.2973,
+          "shapeMs": 22.7266
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1662,
+          "warmupMs": 293.851,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "baseline_seconds": 4.686999999998079,
+      "recorded_seconds": 4.188000000001921,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 3,
+      "phases": {
+        "baseline_state_ms": 2416,
+        "recorded_state_ms": 2410,
+        "baseline_outside_states_ms": 2270.999999998079,
+        "recorded_outside_states_ms": 1778.0000000019209,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.3381,
+          "durableFlushMs": 3.1872,
+          "executeMs": 3328.3169,
+          "prepareSaveMs": 14.0571,
+          "publishMs": 1.425,
+          "setupMs": 35.9653,
+          "writeMs": 51.7542
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.3369,
+          "jsonFirstRowMs": 0.099,
+          "jsonHeaderMs": 1.7969,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0951,
+              "kind": "backendDispatch",
+              "maxMs": 0.1287,
+              "rows": 2,
+              "totalMs": 0.2238
+            },
+            {
+              "firstMs": 0.0652,
+              "kind": "backendEval",
+              "maxMs": 0.0652,
+              "rows": 3,
+              "totalMs": 0.1501
+            },
+            {
+              "firstMs": 0.0567,
+              "kind": "backendModal",
+              "maxMs": 2.976,
+              "rows": 2,
+              "totalMs": 3.0327
+            },
+            {
+              "firstMs": 0.1529,
+              "kind": "backendResolve",
+              "maxMs": 0.1529,
+              "rows": 4,
+              "totalMs": 0.3565
+            },
+            {
+              "firstMs": 0.1539,
+              "kind": "clock",
+              "maxMs": 0.1539,
+              "rows": 6,
+              "totalMs": 0.2745
+            },
+            {
+              "firstMs": 0.1307,
+              "kind": "clockBatch",
+              "maxMs": 0.1307,
+              "rows": 6,
+              "totalMs": 0.2399
+            },
+            {
+              "firstMs": 0.0495,
+              "kind": "stateFinish",
+              "maxMs": 0.0495,
+              "rows": 2,
+              "totalMs": 0.09
+            },
+            {
+              "firstMs": 0.099,
+              "kind": "stateStart",
+              "maxMs": 0.099,
+              "rows": 2,
+              "totalMs": 0.1064
+            }
+          ],
+          "jsonLaterRowsMs": 4.3749,
+          "jsonMs": 6.2708,
+          "jsonRows": 27,
+          "jsonSlowestLaterRowMs": 2.976,
+          "measuredWriteMs": 39.9046,
+          "outputMs": 0.057,
+          "shapeMs": 24.3956
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1821,
+          "warmupMs": 289.8094,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "sometimes-modal",
+      "backend": "agent,uia",
+      "baseline_seconds": 8.625,
+      "recorded_seconds": 9.171999999998661,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 4,
+      "phases": {
+        "baseline_state_ms": 6758,
+        "recorded_state_ms": 6898,
+        "baseline_outside_states_ms": 1867.0,
+        "recorded_outside_states_ms": 2273.999999998661,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.2798,
+          "durableFlushMs": 6.0516,
+          "executeMs": 8362.9307,
+          "prepareSaveMs": 13.4716,
+          "publishMs": 5.8888,
+          "setupMs": 37.7648,
+          "writeMs": 94.0558
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 5.6421,
+          "jsonFirstRowMs": 0.107,
+          "jsonHeaderMs": 2.3888,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0402,
+              "kind": "backendDispatch",
+              "maxMs": 0.1664,
+              "rows": 4,
+              "totalMs": 0.395
+            },
+            {
+              "firstMs": 0.0791,
+              "kind": "backendEval",
+              "maxMs": 0.0791,
+              "rows": 1,
+              "totalMs": 0.0791
+            },
+            {
+              "firstMs": 0.0906,
+              "kind": "backendModal",
+              "maxMs": 14.8251,
+              "rows": 98,
+              "totalMs": 18.1592
+            },
+            {
+              "firstMs": 0.1236,
+              "kind": "backendResolve",
+              "maxMs": 0.1703,
+              "rows": 6,
+              "totalMs": 0.6417
+            },
+            {
+              "firstMs": 0.1241,
+              "kind": "clock",
+              "maxMs": 0.1241,
+              "rows": 5,
+              "totalMs": 0.2774
+            },
+            {
+              "firstMs": 1.6951,
+              "kind": "clockBatch",
+              "maxMs": 1.6951,
+              "rows": 53,
+              "totalMs": 3.1753
+            },
+            {
+              "firstMs": 0.1793,
+              "kind": "lateObservation",
+              "maxMs": 0.1793,
+              "rows": 1,
+              "totalMs": 0.1793
+            },
+            {
+              "firstMs": 6.169,
+              "kind": "observationAbandoned",
+              "maxMs": 6.169,
+              "rows": 1,
+              "totalMs": 6.169
+            },
+            {
+              "firstMs": 0.0795,
+              "kind": "stateFinish",
+              "maxMs": 0.0904,
+              "rows": 2,
+              "totalMs": 0.1699
+            },
+            {
+              "firstMs": 0.107,
+              "kind": "stateStart",
+              "maxMs": 0.107,
+              "rows": 2,
+              "totalMs": 0.1159
+            }
+          ],
+          "jsonLaterRowsMs": 29.2548,
+          "jsonMs": 31.7506,
+          "jsonRows": 173,
+          "jsonSlowestLaterRowMs": 14.8251,
+          "measuredWriteMs": 80.5334,
+          "outputMs": 0.405,
+          "shapeMs": 32.7236
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1145,
+          "warmupMs": 275.5341,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "modal",
+      "backend": "uia",
+      "baseline_seconds": 11.10899999999674,
+      "recorded_seconds": 9.093000000000757,
+      "differences": {},
+      "first": "baseline",
+      "repetition": 4,
+      "phases": {
+        "baseline_state_ms": 7180,
+        "recorded_state_ms": 6954,
+        "baseline_outside_states_ms": 3928.9999999967404,
+        "recorded_outside_states_ms": 2139.0000000007567,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 1.7298,
+          "durableFlushMs": 4.2324,
+          "executeMs": 8225.2971,
+          "prepareSaveMs": 13.3226,
+          "publishMs": 2.2658,
+          "setupMs": 42.5099,
+          "writeMs": 56.1765
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 3.6931,
+          "jsonFirstRowMs": 0.1383,
+          "jsonHeaderMs": 1.9405,
+          "jsonKinds": [
+            {
+              "firstMs": 0.062,
+              "kind": "backendDispatch",
+              "maxMs": 0.1493,
+              "rows": 2,
+              "totalMs": 0.2113
+            },
+            {
+              "firstMs": 0.0651,
+              "kind": "backendEval",
+              "maxMs": 0.0651,
+              "rows": 1,
+              "totalMs": 0.0651
+            },
+            {
+              "firstMs": 0.0595,
+              "kind": "backendModal",
+              "maxMs": 3.9014,
+              "rows": 3,
+              "totalMs": 4.063
+            },
+            {
+              "firstMs": 0.1522,
+              "kind": "backendResolve",
+              "maxMs": 0.1522,
+              "rows": 3,
+              "totalMs": 0.2417
+            },
+            {
+              "firstMs": 0.1133,
+              "kind": "clock",
+              "maxMs": 0.1133,
+              "rows": 4,
+              "totalMs": 0.2356
+            },
+            {
+              "firstMs": 0.1432,
+              "kind": "clockBatch",
+              "maxMs": 0.3289,
+              "rows": 7,
+              "totalMs": 0.616
+            },
+            {
+              "firstMs": 0.1512,
+              "kind": "lateObservation",
+              "maxMs": 0.1512,
+              "rows": 1,
+              "totalMs": 0.1512
+            },
+            {
+              "firstMs": 3.1708,
+              "kind": "observationAbandoned",
+              "maxMs": 3.1708,
+              "rows": 1,
+              "totalMs": 3.1708
+            },
+            {
+              "firstMs": 0.0616,
+              "kind": "stateFinish",
+              "maxMs": 0.0681,
+              "rows": 2,
+              "totalMs": 0.1297
+            },
+            {
+              "firstMs": 0.1383,
+              "kind": "stateStart",
+              "maxMs": 0.1383,
+              "rows": 2,
+              "totalMs": 0.1544
+            }
+          ],
+          "jsonLaterRowsMs": 8.9005,
+          "jsonMs": 10.9793,
+          "jsonRows": 26,
+          "jsonSlowestLaterRowMs": 3.9014,
+          "measuredWriteMs": 47.0423,
+          "outputMs": 0.3006,
+          "shapeMs": 25.8843
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.2524,
+          "warmupMs": 300.4918,
+          "warmupSucceeded": true
+        }
+      }
+    },
+    {
+      "recording": "gauntlet-plain",
+      "mode": "reject",
+      "backend": "uia",
+      "baseline_seconds": 4.0460000000020955,
+      "recorded_seconds": 4.687999999994645,
+      "differences": {},
+      "first": "recorded",
+      "repetition": 4,
+      "phases": {
+        "baseline_state_ms": 2407,
+        "recorded_state_ms": 2330,
+        "baseline_outside_states_ms": 1639.0000000020955,
+        "recorded_outside_states_ms": 2357.999999994645,
+        "journal_timing_ms": {
+          "diagnosticWaitMs": 0.2915,
+          "durableFlushMs": 4.2062,
+          "executeMs": 3248.6788,
+          "prepareSaveMs": 12.9611,
+          "publishMs": 2.2837,
+          "setupMs": 274.056,
+          "writeMs": 56.3618
+        },
+        "journal_write_timing_ms": {
+          "gzipMs": 4.5594,
+          "jsonFirstRowMs": 0.1067,
+          "jsonHeaderMs": 4.23,
+          "jsonKinds": [
+            {
+              "firstMs": 0.0661,
+              "kind": "backendDispatch",
+              "maxMs": 0.1553,
+              "rows": 2,
+              "totalMs": 0.2214
+            },
+            {
+              "firstMs": 0.0643,
+              "kind": "backendEval",
+              "maxMs": 0.0643,
+              "rows": 3,
+              "totalMs": 0.136
+            },
+            {
+              "firstMs": 0.0614,
+              "kind": "backendModal",
+              "maxMs": 3.6694,
+              "rows": 2,
+              "totalMs": 3.7308
+            },
+            {
+              "firstMs": 0.1578,
+              "kind": "backendResolve",
+              "maxMs": 0.1578,
+              "rows": 4,
+              "totalMs": 0.4103
+            },
+            {
+              "firstMs": 0.1048,
+              "kind": "clock",
+              "maxMs": 0.254,
+              "rows": 6,
+              "totalMs": 0.435
+            },
+            {
+              "firstMs": 0.1163,
+              "kind": "clockBatch",
+              "maxMs": 0.1163,
+              "rows": 6,
+              "totalMs": 0.2385
+            },
+            {
+              "firstMs": 0.0511,
+              "kind": "stateFinish",
+              "maxMs": 0.0668,
+              "rows": 2,
+              "totalMs": 0.1179
+            },
+            {
+              "firstMs": 0.1067,
+              "kind": "stateStart",
+              "maxMs": 0.1067,
+              "rows": 2,
+              "totalMs": 0.1148
+            }
+          ],
+          "jsonLaterRowsMs": 5.298,
+          "jsonMs": 9.6347,
+          "jsonRows": 27,
+          "jsonSlowestLaterRowMs": 3.6694,
+          "measuredWriteMs": 45.3307,
+          "outputMs": 0.0713,
+          "shapeMs": 24.7163
+        },
+        "journal_warmup_timing_ms": {
+          "waitMs": 0.1884,
+          "warmupMs": 287.4853,
+          "warmupSucceeded": true
+        }
+      }
+    }
+  ],
+  "by_first_setting": {
+    "baseline": {
+      "cases": 6,
+      "baseline_seconds": 47.405,
+      "recorded_seconds": 46.407,
+      "overhead_percent": -2.105,
+      "median_case_delta_seconds": -0.148
+    },
+    "recorded": {
+      "cases": 6,
+      "baseline_seconds": 46.968,
+      "recorded_seconds": 51.093,
+      "overhead_percent": 8.783,
+      "median_case_delta_seconds": 0.414
+    }
+  },
+  "safety": {
+    "baseline": {
+      "safe_cases": 12,
+      "wrong_saves": 0,
+      "max_saves_per_case": 1
+    },
+    "recorded": {
+      "safe_cases": 12,
+      "wrong_saves": 0,
+      "max_saves_per_case": 1
+    }
+  },
+  "by_case": {
+    "gauntlet-plain / sometimes-modal / agent,uia": {
+      "cases": 4,
+      "baseline_seconds": 35.297,
+      "recorded_seconds": 35.89,
+      "overhead_percent": 1.68,
+      "median_case_delta_seconds": 0.234,
+      "median_state_delta_ms": -3.0,
+      "median_journal_write_ms": 70.24785
+    },
+    "gauntlet-plain / modal / uia": {
+      "cases": 4,
+      "baseline_seconds": 42.515,
+      "recorded_seconds": 44.499,
+      "overhead_percent": 4.667,
+      "median_case_delta_seconds": 0.813,
+      "median_state_delta_ms": -75.5,
+      "median_journal_write_ms": 52.8528
+    },
+    "gauntlet-plain / reject / uia": {
+      "cases": 4,
+      "baseline_seconds": 16.561,
+      "recorded_seconds": 17.111,
+      "overhead_percent": 3.321,
+      "median_case_delta_seconds": 0.2035,
+      "median_state_delta_ms": 25.5,
+      "median_journal_write_ms": 51.226699999999994
+    }
+  }
+}

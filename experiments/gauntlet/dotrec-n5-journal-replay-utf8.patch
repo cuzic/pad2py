@@ -1,0 +1,14 @@
+--- a/cli/Program.cs
++++ b/cli/Program.cs
+@@ -53,7 +53,10 @@
+                 case "record2": return Record2Command.Run(rest, _pid);
+                 case "run": return await Run(rest.ElementAtOrDefault(1) ?? "flow.json");
+                 case "journal-stats": return Journal.statsCli(rest.Skip(1).ToArray());
+-                case "replay": return Journal.cli(rest.Skip(1).ToArray());
++                case "replay":
++                    if (Console.IsOutputRedirected)
++                        Console.OutputEncoding = new UTF8Encoding(false);
++                    return Journal.cli(rest.Skip(1).ToArray());
+                 case "run-graph": return RunGraphCommand.Run(rest, _pid);
+                 case "mcp-selftest": return McpAction.Selftest();
+                 case "agent-selftest": return AgentSelftest.Run(rest.ElementAtOrDefault(1));

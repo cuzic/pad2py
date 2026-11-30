@@ -64,10 +64,48 @@ _FAMILIES = (
 )
 
 
+# Skipping these UI actions can leave subsequent operations using stale state or focus.
+_REQUIRED_UI_ACTIONS = {
+    "FocusTextField": "UI focus action",
+    "PressButton": "UI button action",
+    "PopulateTextField": "UI text entry action",
+    "DragAndDropElement": "UI drag and drop action",
+    "HoverOnElement": "UI hover action",
+    "SelectTab": "UI control state action",
+    "SelectRadioButton": "UI control state action",
+    "SetCheckboxState": "UI control state action",
+    "GetUIControl": "UI control acquisition",
+    "TakeScreenshotOfUIElement": "UI screenshot action",
+}
+
+_REQUIRED_UI_ACTION_FAMILIES = {
+    "FocusWindow": "UI focus action",
+    "Click": "UI click action",
+    "GetWindow": "window acquisition",
+    "TakeScreenshotOfUIElement": "UI screenshot action",
+    "CloseWindow": "window close action",
+    "MoveWindow": "window geometry action",
+    "ResizeWindow": "window geometry action",
+    "SetWindowState": "window state action",
+    "SetWindowVisibility": "window state action",
+}
+
+
 def generate_action(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str]:
     for family in _FAMILIES:
         result = family.generate(node, indent, ctx)
         if result is not None:
             return result
     prefix = INDENT * indent
-    return [f"{prefix}# TODO: map PAD action: {node.action_id}{_ui_element_hint(node, ctx)}"]
+    action_id = node.action_id
+    lines = [f"{prefix}# TODO: map PAD action: {action_id}{_ui_element_hint(node, ctx)}"]
+    namespace, _, name = action_id.partition(".")
+    if namespace == "UIAutomation":
+        family_name, separator, _ = name.partition(".")
+        category = _REQUIRED_UI_ACTION_FAMILIES.get(family_name) if separator else _REQUIRED_UI_ACTIONS.get(name)
+        if category is not None:
+            message = f"Could not convert PAD {category}: {action_id}"
+            lines.append(f"{prefix}raise NotImplementedError({message!r})")
+    if action_id == "MouseAndKeyboard.SendKeys.FocusAndSendKeys":
+        lines.append(f"{prefix}raise NotImplementedError('Could not convert PAD Send Keys text to pyautogui')")
+    return lines

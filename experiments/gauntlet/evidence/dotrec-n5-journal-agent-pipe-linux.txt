@@ -1,0 +1,8 @@
+dotrec.dll=27e083a60b22aefec375041131d4dcc0aee33b408b8385929ef3998fa0aad3ef
+dotrec-dsl.dll=0fb449287dd845683c15bc63208a8a9bfe625457de4116123478079cbb2a15ca
+OutcomeUnknown probe dispatch=maybe_sent path=InProcEdit conds=0/0
+  dispatch: timeout
+  reason: NoPostcondition
+== done: 0 confirmed, 1 failed ==
+PASS strict journal replay reproduced the live trace with no unused dispatches
+PASS CLI elapsed_ms=1558 outcome=OutcomeUnknown retry_dispatch=MaybeSent timeout click_requests=2 state_elapsed_ms=1015

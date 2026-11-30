@@ -6,9 +6,10 @@
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord, EnumRef, VarRef
+from ...pad_dsl import ActionRecord, EnumRef
 from ..context import CodegenContext
-from ..render import INDENT, render_value
+from ..render import INDENT
+from ..selectors import _window_expr_by_instance_or_title_class
 from ._window_state import VISIBILITY_VALUE_TO_BOOL as _VISIBILITY_VALUE_TO_BOOL
 from ._window_state import WINDOW_STATE_TO_PYWINAUTO_METHOD as _WINDOW_STATE_TO_PYWINAUTO_METHOD
 from ._window_state import render_move_or_resize, render_set_visibility
@@ -30,15 +31,15 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         window_expr = _window_lookup_expr(node)
         x = node.params.get("X")
         y = node.params.get("Y")
-        if window_expr and isinstance(x, (int, float)) and isinstance(y, (int, float)):
-            return render_move_or_resize(prefix, window_expr, x=render_value(x), y=render_value(y))
+        if window_expr:
+            return render_move_or_resize(prefix, window_expr, x=x, y=y)
     if node.action_id == "UIAutomation.ResizeWindow.ResizeByTitleClass":
         window_expr = _window_lookup_expr(node)
         width = node.params.get("Width")
         height = node.params.get("Height")
-        if window_expr and isinstance(width, (int, float)) and isinstance(height, (int, float)):
+        if window_expr:
             return render_move_or_resize(
-                prefix, window_expr, width=render_value(width), height=render_value(height)
+                prefix, window_expr, width=width, height=height
             )
     if node.action_id == "UIAutomation.FocusWindow.FocusByTitleClass":
         # design/dsl_format_findings.md 知見27(実機確認済み、SetWindowState等と同じ
@@ -60,37 +61,33 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         # 設計のため、同じ変数へ`.close()`を呼ぶだけで良い——knowledge75系の「window
         # instanceは単なる変数参照」という知見をそのまま活かせる、他のInstance系アクション
         # (Excel/Word/PowerPoint、知見79・80)と同種の結線。
-        window_instance = node.params.get("WindowInstance")
-        if isinstance(window_instance, VarRef):
-            return [f"{prefix}{render_value(window_instance)}.close()"]
+        window_expr = _window_expr_by_instance_or_title_class(node.params, "ByInstanceOrHandle")
+        if window_expr is not None:
+            return [f"{prefix}{window_expr}.close()"]
     if node.action_id == "UIAutomation.FocusWindow.FocusByInstanceOrHandle":
         # design/dsl_format_findings.md 知見117の追記(decompile確認済み): `CloseWindow.
         # CloseByInstanceOrHandle`と全く同じ構造の兄弟セレクタ(`FocusWindow`側)。
-        window_instance = node.params.get("WindowInstance")
-        if isinstance(window_instance, VarRef):
-            return [f"{prefix}{render_value(window_instance)}.set_focus()"]
+        window_expr = _window_expr_by_instance_or_title_class(node.params, "ByInstanceOrHandle")
+        if window_expr is not None:
+            return [f"{prefix}{window_expr}.set_focus()"]
     if node.action_id == "UIAutomation.MoveWindow.MoveByInstanceOrHandle":
         # design/dsl_format_findings.md 知見119(decompile確認済み): `MoveWindow`/
         # `ResizeWindow`/`SetWindowState`も`GetWindow`/`CloseWindow`/`FocusWindow`と
         # 全く同じ3セレクタ構造を持つ——`WindowInstance`ベースの兄弟セレクタ。
-        window_instance = node.params.get("WindowInstance")
+        window_expr = _window_expr_by_instance_or_title_class(node.params, "ByInstanceOrHandle")
         x = node.params.get("X")
         y = node.params.get("Y")
-        if isinstance(window_instance, VarRef) and isinstance(x, (int, float)) and isinstance(y, (int, float)):
+        if window_expr is not None:
             return render_move_or_resize(
-                prefix, render_value(window_instance), x=render_value(x), y=render_value(y)
+                prefix, window_expr, x=x, y=y
             )
     if node.action_id == "UIAutomation.ResizeWindow.ResizeByInstanceOrHandle":
-        window_instance = node.params.get("WindowInstance")
+        window_expr = _window_expr_by_instance_or_title_class(node.params, "ByInstanceOrHandle")
         width = node.params.get("Width")
         height = node.params.get("Height")
-        if (
-            isinstance(window_instance, VarRef)
-            and isinstance(width, (int, float))
-            and isinstance(height, (int, float))
-        ):
+        if window_expr is not None:
             return render_move_or_resize(
-                prefix, render_value(window_instance), width=render_value(width), height=render_value(height)
+                prefix, window_expr, width=width, height=height
             )
     if node.action_id == "UIAutomation.SetWindowVisibility.SetVisibilityByTitleClass":
         # design/dsl_format_findings.md 知見120(decompile+実機確認済み): `UIAutomation.
@@ -102,38 +99,28 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
         if window_expr and isinstance(visibility, EnumRef) and visibility.value in _VISIBILITY_VALUE_TO_BOOL:
             return render_set_visibility(prefix, window_expr, visible=_VISIBILITY_VALUE_TO_BOOL[visibility.value])
     if node.action_id == "UIAutomation.SetWindowVisibility.SetVisibilityByInstanceOrHandle":
-        window_instance = node.params.get("WindowInstance")
+        window_expr = _window_expr_by_instance_or_title_class(node.params, "ByInstanceOrHandle")
         visibility = node.params.get("Visibility")
         if (
-            isinstance(window_instance, VarRef)
+            window_expr is not None
             and isinstance(visibility, EnumRef)
             and visibility.value in _VISIBILITY_VALUE_TO_BOOL
         ):
             return render_set_visibility(
-                prefix, render_value(window_instance), visible=_VISIBILITY_VALUE_TO_BOOL[visibility.value]
+                prefix, window_expr, visible=_VISIBILITY_VALUE_TO_BOOL[visibility.value]
             )
     if node.action_id == "UIAutomation.SetWindowState.SetStateByInstanceOrHandle":
-        window_instance = node.params.get("WindowInstance")
+        window_expr = _window_expr_by_instance_or_title_class(node.params, "ByInstanceOrHandle")
         state = node.params.get("State")
         if (
-            isinstance(window_instance, VarRef)
+            window_expr is not None
             and isinstance(state, EnumRef)
             and state.value in _WINDOW_STATE_TO_PYWINAUTO_METHOD
         ):
             method = _WINDOW_STATE_TO_PYWINAUTO_METHOD[state.value]
-            return [f"{prefix}{render_value(window_instance)}.{method}()"]
+            return [f"{prefix}{window_expr}.{method}()"]
     return None
 
 
 def _window_lookup_expr(node: ActionRecord) -> str | None:
-    """`Title`/`Class`パラメータから`Desktop(backend='uia').window(title=...)`式を組み立てる。
-
-    `Window class`を併用した組み合わせ(知見24で未検証のまま)では`None`を返し、
-    呼び出し元に架空の変換をさせない。`Title`/`Class`の両方を持つ`UIAutomation.*ByTitleClass`
-    系アクション(SetWindowState/MoveWindow/ResizeWindow)で共通して使うヘルパー。
-    """
-    title = node.params.get("Title")
-    window_class = node.params.get("Class")
-    if isinstance(title, str) and window_class == "":
-        return f"Desktop(backend='uia').window(title={render_value(title)})"
-    return None
+    return _window_expr_by_instance_or_title_class(node.params, "ByTitleClass")

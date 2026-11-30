@@ -23,6 +23,7 @@ class FakeWin32Registry:
     def __init__(self) -> None:
         self.rects: dict[int, tuple[int, int, int, int]] = {}
         self.foreground_hwnd = 0
+        self.window_processes: dict[int, int] = {}
         self.calls: list[tuple[object, ...]] = []
 
     def set_rect(self, hwnd: int, left: int, top: int, right: int, bottom: int) -> None:
@@ -61,6 +62,16 @@ def _make_win32con_module() -> types.ModuleType:
     return mod
 
 
+def _make_win32process_module(registry: FakeWin32Registry) -> types.ModuleType:
+    mod = types.ModuleType("win32process")
+
+    def GetWindowThreadProcessId(hwnd: int) -> tuple[int, int]:
+        return 0, registry.window_processes.get(hwnd, 0)
+
+    mod.GetWindowThreadProcessId = GetWindowThreadProcessId
+    return mod
+
+
 @contextmanager
 def fake_win32_modules(registry: FakeWin32Registry) -> Iterator[None]:
     """`win32gui`/`win32con`を`sys.modules`上でフェイクに差し替える(ブロックを抜けたら
@@ -69,6 +80,7 @@ def fake_win32_modules(registry: FakeWin32Registry) -> Iterator[None]:
     names_and_modules = {
         "win32gui": _make_win32gui_module(registry),
         "win32con": _make_win32con_module(),
+        "win32process": _make_win32process_module(registry),
     }
     saved: dict[str, types.ModuleType | None] = {
         name: sys.modules.get(name) for name in names_and_modules

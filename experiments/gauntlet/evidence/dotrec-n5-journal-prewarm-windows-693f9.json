@@ -1,0 +1,829 @@
+{
+  "cli_sha256": "c5602b32f1c675972943f0f945d3c7df2a73bfd83097e95bafc0b3f93c6e30e1",
+  "results": {
+    "plain": {
+      "pairs": [
+        {
+          "off": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 2.438000000001921,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:45:26.345650+00:00",
+            "saved_at": "2026-11-23T20:45:25.4241029+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 3822,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.4274,
+              "durableFlushMs": 3.2754,
+              "executeMs": 1173.8432,
+              "prepareSaveMs": 1.7804,
+              "publishMs": 1.5892,
+              "setupMs": 25.0767,
+              "writeMs": 287.4896
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 4.1944,
+              "jsonFirstRowMs": 20.6497,
+              "jsonHeaderMs": 22.5365,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.1768,
+                  "kind": "backendDispatch",
+                  "maxMs": 0.2112,
+                  "rows": 2,
+                  "totalMs": 0.388
+                },
+                {
+                  "firstMs": 47.182,
+                  "kind": "backendEval",
+                  "maxMs": 47.182,
+                  "rows": 3,
+                  "totalMs": 47.2999
+                },
+                {
+                  "firstMs": 24.4868,
+                  "kind": "backendModal",
+                  "maxMs": 24.4868,
+                  "rows": 2,
+                  "totalMs": 30.118
+                },
+                {
+                  "firstMs": 79.7773,
+                  "kind": "backendResolve",
+                  "maxMs": 79.7773,
+                  "rows": 2,
+                  "totalMs": 79.9495
+                },
+                {
+                  "firstMs": 2.995,
+                  "kind": "clock",
+                  "maxMs": 2.995,
+                  "rows": 6,
+                  "totalMs": 3.2762
+                },
+                {
+                  "firstMs": 20.6942,
+                  "kind": "clockBatch",
+                  "maxMs": 20.6942,
+                  "rows": 6,
+                  "totalMs": 21.0239
+                },
+                {
+                  "firstMs": 0.0638,
+                  "kind": "stateFinish",
+                  "maxMs": 0.0992,
+                  "rows": 2,
+                  "totalMs": 0.163
+                },
+                {
+                  "firstMs": 20.6497,
+                  "kind": "stateStart",
+                  "maxMs": 20.6497,
+                  "rows": 2,
+                  "totalMs": 20.6612
+                }
+              ],
+              "jsonLaterRowsMs": 182.23,
+              "jsonMs": 225.4162,
+              "jsonRows": 25,
+              "jsonSlowestLaterRowMs": 79.7773,
+              "measuredWriteMs": 267.1205,
+              "outputMs": 0.0458,
+              "shapeMs": 28.9588
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 1911
+          },
+          "on": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 1.937000000005355,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:45:30.850909+00:00",
+            "saved_at": "2026-11-23T20:45:30.1535390+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 3809,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.3506,
+              "durableFlushMs": 3.3825,
+              "executeMs": 1161.916,
+              "prepareSaveMs": 13.0848,
+              "publishMs": 6.8457,
+              "setupMs": 31.0678,
+              "writeMs": 54.7555
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 4.3331,
+              "jsonFirstRowMs": 0.119,
+              "jsonHeaderMs": 3.2019,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.053,
+                  "kind": "backendDispatch",
+                  "maxMs": 0.1315,
+                  "rows": 2,
+                  "totalMs": 0.1845
+                },
+                {
+                  "firstMs": 0.1329,
+                  "kind": "backendEval",
+                  "maxMs": 0.1329,
+                  "rows": 3,
+                  "totalMs": 0.2165
+                },
+                {
+                  "firstMs": 0.059,
+                  "kind": "backendModal",
+                  "maxMs": 3.4737,
+                  "rows": 2,
+                  "totalMs": 3.5327
+                },
+                {
+                  "firstMs": 0.1466,
+                  "kind": "backendResolve",
+                  "maxMs": 0.1466,
+                  "rows": 2,
+                  "totalMs": 0.288
+                },
+                {
+                  "firstMs": 0.1201,
+                  "kind": "clock",
+                  "maxMs": 0.1201,
+                  "rows": 6,
+                  "totalMs": 0.2682
+                },
+                {
+                  "firstMs": 0.1333,
+                  "kind": "clockBatch",
+                  "maxMs": 0.1333,
+                  "rows": 6,
+                  "totalMs": 0.2953
+                },
+                {
+                  "firstMs": 0.0421,
+                  "kind": "stateFinish",
+                  "maxMs": 0.0518,
+                  "rows": 2,
+                  "totalMs": 0.0939
+                },
+                {
+                  "firstMs": 0.119,
+                  "kind": "stateStart",
+                  "maxMs": 0.119,
+                  "rows": 2,
+                  "totalMs": 0.1269
+                }
+              ],
+              "jsonLaterRowsMs": 4.887,
+              "jsonMs": 8.2079,
+              "jsonRows": 25,
+              "jsonSlowestLaterRowMs": 3.4737,
+              "measuredWriteMs": 43.736,
+              "outputMs": 0.0393,
+              "shapeMs": 25.0102
+            },
+            "journal_warmup_timing_ms": {
+              "waitMs": 0.1125,
+              "warmupMs": 261.1449,
+              "warmupSucceeded": true
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 1904.5
+          }
+        },
+        {
+          "on": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 2.1719999999986612,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:45:36.163868+00:00",
+            "saved_at": "2026-11-23T20:45:35.3017787+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 3813,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.2889,
+              "durableFlushMs": 7.7014,
+              "executeMs": 1274.2301,
+              "prepareSaveMs": 14.0451,
+              "publishMs": 8.4977,
+              "setupMs": 26.197,
+              "writeMs": 85.5595
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 5.3321,
+              "jsonFirstRowMs": 0.1546,
+              "jsonHeaderMs": 4.3123,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.1225,
+                  "kind": "backendDispatch",
+                  "maxMs": 0.2369,
+                  "rows": 2,
+                  "totalMs": 0.3594
+                },
+                {
+                  "firstMs": 0.1808,
+                  "kind": "backendEval",
+                  "maxMs": 0.1808,
+                  "rows": 3,
+                  "totalMs": 0.307
+                },
+                {
+                  "firstMs": 0.0787,
+                  "kind": "backendModal",
+                  "maxMs": 5.0734,
+                  "rows": 2,
+                  "totalMs": 5.1521
+                },
+                {
+                  "firstMs": 0.254,
+                  "kind": "backendResolve",
+                  "maxMs": 0.254,
+                  "rows": 2,
+                  "totalMs": 0.4312
+                },
+                {
+                  "firstMs": 0.1514,
+                  "kind": "clock",
+                  "maxMs": 0.1514,
+                  "rows": 6,
+                  "totalMs": 0.3674
+                },
+                {
+                  "firstMs": 0.1621,
+                  "kind": "clockBatch",
+                  "maxMs": 0.1621,
+                  "rows": 6,
+                  "totalMs": 0.4225
+                },
+                {
+                  "firstMs": 0.059,
+                  "kind": "stateFinish",
+                  "maxMs": 0.0855,
+                  "rows": 2,
+                  "totalMs": 0.1445
+                },
+                {
+                  "firstMs": 0.1546,
+                  "kind": "stateStart",
+                  "maxMs": 0.1546,
+                  "rows": 2,
+                  "totalMs": 0.1796
+                }
+              ],
+              "jsonLaterRowsMs": 7.2091,
+              "jsonMs": 11.676,
+              "jsonRows": 25,
+              "jsonSlowestLaterRowMs": 5.0734,
+              "measuredWriteMs": 71.1445,
+              "outputMs": 0.0494,
+              "shapeMs": 42.1359
+            },
+            "journal_warmup_timing_ms": {
+              "waitMs": 0.12,
+              "warmupMs": 244.6422,
+              "warmupSucceeded": true
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 1906.5
+          },
+          "off": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 2.0780000000013388,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:45:42.282396+00:00",
+            "saved_at": "2026-11-23T20:45:41.3786092+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 3818,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.2975,
+              "durableFlushMs": 3.6092,
+              "executeMs": 1100.8059,
+              "prepareSaveMs": 2.7077,
+              "publishMs": 1.2372,
+              "setupMs": 24.6572,
+              "writeMs": 270.7886
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 4.8531,
+              "jsonFirstRowMs": 21.6632,
+              "jsonHeaderMs": 20.8458,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.1998,
+                  "kind": "backendDispatch",
+                  "maxMs": 0.1998,
+                  "rows": 2,
+                  "totalMs": 0.3855
+                },
+                {
+                  "firstMs": 39.369,
+                  "kind": "backendEval",
+                  "maxMs": 39.369,
+                  "rows": 3,
+                  "totalMs": 39.5124
+                },
+                {
+                  "firstMs": 22.0222,
+                  "kind": "backendModal",
+                  "maxMs": 22.0222,
+                  "rows": 2,
+                  "totalMs": 26.1664
+                },
+                {
+                  "firstMs": 76.7317,
+                  "kind": "backendResolve",
+                  "maxMs": 76.7317,
+                  "rows": 2,
+                  "totalMs": 76.9123
+                },
+                {
+                  "firstMs": 1.7323,
+                  "kind": "clock",
+                  "maxMs": 1.7323,
+                  "rows": 6,
+                  "totalMs": 1.976
+                },
+                {
+                  "firstMs": 20.5268,
+                  "kind": "clockBatch",
+                  "maxMs": 20.5268,
+                  "rows": 6,
+                  "totalMs": 20.7907
+                },
+                {
+                  "firstMs": 0.0605,
+                  "kind": "stateFinish",
+                  "maxMs": 0.0816,
+                  "rows": 2,
+                  "totalMs": 0.1421
+                },
+                {
+                  "firstMs": 21.6632,
+                  "kind": "stateStart",
+                  "maxMs": 21.6632,
+                  "rows": 2,
+                  "totalMs": 21.6737
+                }
+              ],
+              "jsonLaterRowsMs": 165.8959,
+              "jsonMs": 208.4049,
+              "jsonRows": 25,
+              "jsonSlowestLaterRowMs": 76.7317,
+              "measuredWriteMs": 249.6915,
+              "outputMs": 0.0487,
+              "shapeMs": 27.5961
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 1909
+          }
+        }
+      ],
+      "totals": {
+        "off": {
+          "cli_ms": 4516.00000000326,
+          "execute_ms": 2274.6491,
+          "write_ms": 558.2782,
+          "resolve_json_ms": 156.86180000000002
+        },
+        "on": {
+          "cli_ms": 4109.000000004016,
+          "execute_ms": 2436.1461,
+          "write_ms": 140.315,
+          "resolve_json_ms": 0.7192000000000001
+        }
+      }
+    },
+    "deadline": {
+      "pairs": [
+        {
+          "off": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 35,
+            "run_elapsed_seconds": 5.51600000000326,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:45:50.763742+00:00",
+            "last_missing_at": "2026-11-23T20:45:54.202651+00:00",
+            "button_observed_at": "2026-11-23T20:45:54.595717+00:00",
+            "observation_finished_at": "2026-11-23T20:45:55.599198+00:00",
+            "saves": 0,
+            "wrong": 0,
+            "journal_bytes": 7306,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.3397,
+              "durableFlushMs": 5.5911,
+              "executeMs": 4574.2398,
+              "prepareSaveMs": 2.1613,
+              "publishMs": 1.2611,
+              "setupMs": 26.058,
+              "writeMs": 222.8108
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 4.4799,
+              "jsonFirstRowMs": 17.5275,
+              "jsonHeaderMs": 20.483,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.1125,
+                  "kind": "backendDispatch",
+                  "maxMs": 0.133,
+                  "rows": 36,
+                  "totalMs": 1.825
+                },
+                {
+                  "firstMs": 27.9488,
+                  "kind": "backendEval",
+                  "maxMs": 27.9488,
+                  "rows": 3,
+                  "totalMs": 28.0388
+                },
+                {
+                  "firstMs": 16.8862,
+                  "kind": "backendModal",
+                  "maxMs": 16.8862,
+                  "rows": 2,
+                  "totalMs": 16.9238
+                },
+                {
+                  "firstMs": 61.2623,
+                  "kind": "backendResolve",
+                  "maxMs": 61.2623,
+                  "rows": 2,
+                  "totalMs": 61.3085
+                },
+                {
+                  "firstMs": 1.4902,
+                  "kind": "clock",
+                  "maxMs": 1.4902,
+                  "rows": 5,
+                  "totalMs": 1.638
+                },
+                {
+                  "firstMs": 13.0876,
+                  "kind": "clockBatch",
+                  "maxMs": 13.0876,
+                  "rows": 40,
+                  "totalMs": 13.8958
+                },
+                {
+                  "firstMs": 0.0547,
+                  "kind": "stateFinish",
+                  "maxMs": 0.2165,
+                  "rows": 2,
+                  "totalMs": 0.2712
+                },
+                {
+                  "firstMs": 17.5275,
+                  "kind": "stateStart",
+                  "maxMs": 17.5275,
+                  "rows": 2,
+                  "totalMs": 17.5354
+                }
+              ],
+              "jsonLaterRowsMs": 123.909,
+              "jsonMs": 161.9195,
+              "jsonRows": 92,
+              "jsonSlowestLaterRowMs": 61.2623,
+              "measuredWriteMs": 201.5626,
+              "outputMs": 0.3198,
+              "shapeMs": 26.155
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 3653
+          },
+          "on": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 36,
+            "run_elapsed_seconds": 5.39100000000326,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:46:03.435938+00:00",
+            "last_missing_at": "2026-11-23T20:46:06.962243+00:00",
+            "button_observed_at": "2026-11-23T20:46:07.378712+00:00",
+            "observation_finished_at": "2026-11-23T20:46:08.388588+00:00",
+            "saves": 0,
+            "wrong": 0,
+            "journal_bytes": 7429,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.3174,
+              "durableFlushMs": 4.9509,
+              "executeMs": 4621.5153,
+              "prepareSaveMs": 12.8297,
+              "publishMs": 1.2498,
+              "setupMs": 28.0145,
+              "writeMs": 50.8937
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 4.0059,
+              "jsonFirstRowMs": 0.0935,
+              "jsonHeaderMs": 2.5245,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.0421,
+                  "kind": "backendDispatch",
+                  "maxMs": 1.0435,
+                  "rows": 37,
+                  "totalMs": 2.2838
+                },
+                {
+                  "firstMs": 0.0729,
+                  "kind": "backendEval",
+                  "maxMs": 0.0729,
+                  "rows": 3,
+                  "totalMs": 0.1241
+                },
+                {
+                  "firstMs": 0.0507,
+                  "kind": "backendModal",
+                  "maxMs": 0.0507,
+                  "rows": 2,
+                  "totalMs": 0.0787
+                },
+                {
+                  "firstMs": 0.1308,
+                  "kind": "backendResolve",
+                  "maxMs": 0.1308,
+                  "rows": 2,
+                  "totalMs": 0.1568
+                },
+                {
+                  "firstMs": 0.1314,
+                  "kind": "clock",
+                  "maxMs": 0.1314,
+                  "rows": 5,
+                  "totalMs": 0.2213
+                },
+                {
+                  "firstMs": 0.0917,
+                  "kind": "clockBatch",
+                  "maxMs": 0.0917,
+                  "rows": 41,
+                  "totalMs": 0.59
+                },
+                {
+                  "firstMs": 0.0442,
+                  "kind": "stateFinish",
+                  "maxMs": 0.2007,
+                  "rows": 2,
+                  "totalMs": 0.2449
+                },
+                {
+                  "firstMs": 0.0935,
+                  "kind": "stateStart",
+                  "maxMs": 0.0935,
+                  "rows": 2,
+                  "totalMs": 0.0977
+                }
+              ],
+              "jsonLaterRowsMs": 3.7038,
+              "jsonMs": 6.3218,
+              "jsonRows": 94,
+              "jsonSlowestLaterRowMs": 1.0435,
+              "measuredWriteMs": 41.2507,
+              "outputMs": 0.2751,
+              "shapeMs": 24.269
+            },
+            "journal_warmup_timing_ms": {
+              "waitMs": 0.1132,
+              "warmupMs": 242.7117,
+              "warmupSucceeded": true
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 3714.5
+          }
+        },
+        {
+          "on": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 36,
+            "run_elapsed_seconds": 5.546999999998661,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:46:17.123229+00:00",
+            "last_missing_at": "2026-11-23T20:46:20.654945+00:00",
+            "button_observed_at": "2026-11-23T20:46:21.047517+00:00",
+            "observation_finished_at": "2026-11-23T20:46:22.049967+00:00",
+            "saves": 0,
+            "wrong": 0,
+            "journal_bytes": 7401,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.3708,
+              "durableFlushMs": 4.3929,
+              "executeMs": 4619.2267,
+              "prepareSaveMs": 13.3117,
+              "publishMs": 1.3136,
+              "setupMs": 31.561,
+              "writeMs": 55.3496
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 4.4436,
+              "jsonFirstRowMs": 0.0923,
+              "jsonHeaderMs": 2.769,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.0399,
+                  "kind": "backendDispatch",
+                  "maxMs": 1.6772,
+                  "rows": 37,
+                  "totalMs": 3.0578
+                },
+                {
+                  "firstMs": 0.1169,
+                  "kind": "backendEval",
+                  "maxMs": 0.1169,
+                  "rows": 3,
+                  "totalMs": 0.1771
+                },
+                {
+                  "firstMs": 0.0769,
+                  "kind": "backendModal",
+                  "maxMs": 0.0769,
+                  "rows": 2,
+                  "totalMs": 0.1121
+                },
+                {
+                  "firstMs": 0.1485,
+                  "kind": "backendResolve",
+                  "maxMs": 0.1485,
+                  "rows": 2,
+                  "totalMs": 0.18
+                },
+                {
+                  "firstMs": 0.0882,
+                  "kind": "clock",
+                  "maxMs": 0.0882,
+                  "rows": 5,
+                  "totalMs": 0.1864
+                },
+                {
+                  "firstMs": 0.1125,
+                  "kind": "clockBatch",
+                  "maxMs": 0.1125,
+                  "rows": 41,
+                  "totalMs": 0.8174
+                },
+                {
+                  "firstMs": 0.0561,
+                  "kind": "stateFinish",
+                  "maxMs": 0.2255,
+                  "rows": 2,
+                  "totalMs": 0.2816
+                },
+                {
+                  "firstMs": 0.0923,
+                  "kind": "stateStart",
+                  "maxMs": 0.0923,
+                  "rows": 2,
+                  "totalMs": 0.0979
+                }
+              ],
+              "jsonLaterRowsMs": 4.818,
+              "jsonMs": 7.6793,
+              "jsonRows": 94,
+              "jsonSlowestLaterRowMs": 1.6772,
+              "measuredWriteMs": 45.0423,
+              "outputMs": 0.275,
+              "shapeMs": 26.019
+            },
+            "journal_warmup_timing_ms": {
+              "waitMs": 0.101,
+              "warmupMs": 243.9943,
+              "warmupSucceeded": true
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 3700.5
+          },
+          "off": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 36,
+            "run_elapsed_seconds": 6.0460000000020955,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:46:31.231974+00:00",
+            "last_missing_at": "2026-11-23T20:46:34.398843+00:00",
+            "button_observed_at": "2026-11-23T20:46:34.762720+00:00",
+            "observation_finished_at": "2026-11-23T20:46:35.768496+00:00",
+            "saves": 0,
+            "wrong": 0,
+            "journal_bytes": 7437,
+            "clock_batches": 0,
+            "journal_timing_ms": {
+              "diagnosticWaitMs": 0.2972,
+              "durableFlushMs": 4.2794,
+              "executeMs": 4572.7523,
+              "prepareSaveMs": 2.3179,
+              "publishMs": 1.3536,
+              "setupMs": 36.0228,
+              "writeMs": 229.1419
+            },
+            "journal_write_timing_ms": {
+              "gzipMs": 3.6967,
+              "jsonFirstRowMs": 17.5131,
+              "jsonHeaderMs": 21.9293,
+              "jsonKinds": [
+                {
+                  "firstMs": 0.1325,
+                  "kind": "backendDispatch",
+                  "maxMs": 0.1449,
+                  "rows": 37,
+                  "totalMs": 1.443
+                },
+                {
+                  "firstMs": 22.2846,
+                  "kind": "backendEval",
+                  "maxMs": 22.2846,
+                  "rows": 3,
+                  "totalMs": 22.3515
+                },
+                {
+                  "firstMs": 17.2135,
+                  "kind": "backendModal",
+                  "maxMs": 17.2135,
+                  "rows": 2,
+                  "totalMs": 17.2416
+                },
+                {
+                  "firstMs": 71.9738,
+                  "kind": "backendResolve",
+                  "maxMs": 71.9738,
+                  "rows": 2,
+                  "totalMs": 72.0059
+                },
+                {
+                  "firstMs": 1.6623,
+                  "kind": "clock",
+                  "maxMs": 1.6623,
+                  "rows": 5,
+                  "totalMs": 1.7866
+                },
+                {
+                  "firstMs": 17.1908,
+                  "kind": "clockBatch",
+                  "maxMs": 17.1908,
+                  "rows": 41,
+                  "totalMs": 17.8485
+                },
+                {
+                  "firstMs": 0.0507,
+                  "kind": "stateFinish",
+                  "maxMs": 0.207,
+                  "rows": 2,
+                  "totalMs": 0.2577
+                },
+                {
+                  "firstMs": 17.5131,
+                  "kind": "stateStart",
+                  "maxMs": 17.5131,
+                  "rows": 2,
+                  "totalMs": 17.5184
+                }
+              ],
+              "jsonLaterRowsMs": 132.9401,
+              "jsonMs": 172.3825,
+              "jsonRows": 94,
+              "jsonSlowestLaterRowMs": 71.9738,
+              "measuredWriteMs": 212.3199,
+              "outputMs": 0.2716,
+              "shapeMs": 28.2517
+            },
+            "gzip_operations": 2,
+            "median_operation_bytes": 3718.5
+          }
+        }
+      ],
+      "totals": {
+        "off": {
+          "cli_ms": 11562.000000005355,
+          "execute_ms": 9146.9921,
+          "write_ms": 451.9527,
+          "resolve_json_ms": 133.3144
+        },
+        "on": {
+          "cli_ms": 10938.00000000192,
+          "execute_ms": 9240.742,
+          "write_ms": 106.2433,
+          "resolve_json_ms": 0.3368
+        }
+      }
+    }
+  }
+}

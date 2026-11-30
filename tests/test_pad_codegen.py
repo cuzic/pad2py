@@ -20,11 +20,15 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import sys
+from types import SimpleNamespace
 import tempfile
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+
+from dump_daemon.pad_action_lib.ui_selector_actions import ProcessPredicate, WindowHandlePredicate
 
 from dump_daemon.control_repository import parse_control_repository, parse_image_repository
 from dump_daemon.pad_codegen import (
@@ -209,6 +213,13 @@ def test_render_text_template_doubles_literal_braces_in_fstring() -> None:
     result = render_text_template("value {x} here %Var%")
     assert result == 'f"""value {{x}} here {Var}"""'
     compile(result, "<test>", "eval")
+
+
+@pytest.mark.parametrize("suffix", ['"', '""', '""""', "\r\n", "\x00", '\\"{tail}"'])
+def test_render_text_template_preserves_quoted_and_control_characters(suffix: str) -> None:
+    template = 'Label "%Value%' + suffix
+    code = render_text_template(template)
+    assert eval(code, {"Value": "保存"}) == 'Label "保存' + suffix
 
 
 def test_render_text_template_actually_substitutes_variable_values_at_runtime() -> None:
@@ -405,32 +416,28 @@ def test_generate_python_converts_if_window_is_open_when_selector_resolves() -> 
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "if Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists():" in code
+    assert "if ui_selector_actions.window_exists_after_search(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))):" in code
     assert "NotImplementedError" not in code
 
 
 @pytest.mark.parametrize(
     ("mode", "expected_condition"),
     [
-        ("IsOpen", "Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists()"),
-        ("IsNotOpen", "not Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists()"),
+        ("IsOpen", "ui_selector_actions.window_exists_after_search(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')))"),
+        ("IsNotOpen", "not ui_selector_actions.window_exists_after_search(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')))"),
         (
             "IsFocused",
-            "(Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists() and "
-            "Desktop(backend=\"uia\").window(title='Untitled - Notepad').wrapper_object().is_active())",
+            "ui_selector_actions.window_matches_initial_foreground(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')), instant_check=False)",
         ),
         (
             "IsNotFocused",
-            "not (Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists() and "
-            "Desktop(backend=\"uia\").window(title='Untitled - Notepad').wrapper_object().is_active())",
+            "not ui_selector_actions.window_matches_initial_foreground(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')), instant_check=False)",
         ),
     ],
 )
-def test_generate_python_converts_all_four_if_window_modes(mode: str, expected_condition: str) -> None:
+@pytest.mark.parametrize("omit_instant", [False, True])
+def test_generate_python_converts_all_four_if_window_modes(mode: str, expected_condition: str, omit_instant: bool) -> None:
     # 4つのWindowModeそれぞれの変換を確認する。
-    # IsFocused/IsNotFocusedは、ウィンドウが存在しない場合にwrapper_object()が例外を
-    # 投げてしまうのを避けるための防御的なexists()ガードを合成している(_render_if_window_
-    # condition()のコメント参照)。
     text = (FIXTURES_DIR / "looptest_whole_subflow_with_if_window.txt").read_text(
         encoding="utf-8"
     )
@@ -443,6 +450,8 @@ def test_generate_python_converts_all_four_if_window_modes(mode: str, expected_c
         "Notepad\\''] InstantCheck: False) THEN"
     )
     assert original_dsl in text
+    if omit_instant:
+        modified_dsl = modified_dsl.replace(" InstantCheck: False", "", 1)
     text = text.replace(original_dsl, modified_dsl)
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
@@ -467,7 +476,7 @@ def test_generate_python_converts_all_four_if_window_modes(mode: str, expected_c
     ],
 )
 def test_generate_python_if_window_modes_evaluate_correctly_against_fake_pywinauto(
-    mode: str, window_exists: bool, window_active: bool, expected_result: bool
+    mode: str, window_exists: bool, window_active: bool, expected_result: bool, monkeypatch
 ) -> None:
     # design/common_rpa_framework_roadmap.md 層7(b): 上の4テストは生成された条件式の
     # *文字列*しか検査していなかった——この条件式の本体は`pass`のみ(実機キャプチャに
@@ -491,12 +500,22 @@ def test_generate_python_if_window_modes_evaluate_correctly_against_fake_pywinau
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
-    condition_source = code.splitlines()[2].removeprefix("if ").removesuffix(":")
+    condition_source = next(line for line in code.splitlines() if line.startswith("if ")).removeprefix("if ").removesuffix(":")
+
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    clock = [0.0]
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(ui_selector_actions, "sleep", lambda duration: clock.__setitem__(0, clock[0] + duration))
 
     registry = FakeRegistry()
     if window_exists:
-        registry.register_window(title="Untitled - Notepad")
-        registry.set_active([{"title": "Untitled - Notepad"}], window_active)
+        registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"), handle=42)
+        registry.set_active([{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], window_active)
+    monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(
+        GetForegroundWindow=lambda: 42 if window_active else 99,
+        IsWindow=lambda hwnd: hwnd == 42,
+    ))
     with fake_pywinauto_desktop(registry):
         namespace: dict[str, object] = {}
         exec(code, namespace)
@@ -506,15 +525,15 @@ def test_generate_python_if_window_modes_evaluate_correctly_against_fake_pywinau
 @pytest.mark.parametrize(
     ("mode", "expected_condition"),
     [
-        ("IsOpenByInstanceOrHandle", "AutomationWindow2.exists()"),
-        ("IsNotOpenByInstanceOrHandle", "not AutomationWindow2.exists()"),
+        ("IsOpenByInstanceOrHandle", "ui_selector_actions.element_exists(ui_selector_actions.resolve_window_instance(AutomationWindow2))"),
+        ("IsNotOpenByInstanceOrHandle", "not ui_selector_actions.element_exists(ui_selector_actions.resolve_window_instance(AutomationWindow2))"),
         (
             "IsFocusedByInstanceOrHandle",
-            "(AutomationWindow2.exists() and AutomationWindow2.wrapper_object().is_active())",
+            "ui_selector_actions.window_is_active(ui_selector_actions.resolve_window_instance(AutomationWindow2))",
         ),
         (
             "IsNotFocusedByInstanceOrHandle",
-            "not (AutomationWindow2.exists() and AutomationWindow2.wrapper_object().is_active())",
+            "not ui_selector_actions.window_is_active(ui_selector_actions.resolve_window_instance(AutomationWindow2))",
         ),
     ],
 )
@@ -554,38 +573,37 @@ def test_generate_python_if_window_by_instance_or_handle_modes_evaluate_correctl
     # `test_generate_python_if_window_modes_evaluate_correctly_against_fake_pywinauto`は
     # `Window: appmask[...]`(Control/リポジトリ経由)の経路しか検証していなかった——
     # `WindowInstance`変数ベースの兄弟セレクタ4モードも同じ10パターンで真偽値まで検証する。
-    from fake_pywinauto import FakeControl, FakeRegistry
+    from fake_pywinauto import FakeControl, FakeRegistry, fake_pywinauto_desktop
 
     dsl = f"IF (UIAutomation.IfWindow.{mode} WindowInstance: AutomationWindow2) THEN\nSET X TO 1\nEND"
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
-    condition_source = code.splitlines()[0].removeprefix("if ").removesuffix(":")
+    condition_source = next(line for line in code.splitlines() if line.startswith("if ")).removeprefix("if ").removesuffix(":")
 
     registry = FakeRegistry()
-    criteria = {"title": "Untitled - Notepad"}
+    criteria = {"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}
     if window_exists:
         registry.register_window(**criteria)
         registry.set_active([criteria], window_active)
     fake_window = FakeControl(registry, criteria)
     namespace: dict[str, object] = {"AutomationWindow2": fake_window}
-    exec(code, namespace)
-    assert eval(condition_source, namespace) is expected_result
+    with fake_pywinauto_desktop(registry):
+        exec(code, namespace)
+        assert eval(condition_source, namespace) is expected_result
 
 
 @pytest.mark.parametrize(
     ("mode", "expected_condition"),
     [
-        ("IsOpenByTitleClass", "Desktop(backend='uia').window(title='Notepad').exists()"),
-        ("IsNotOpenByTitleClass", "not Desktop(backend='uia').window(title='Notepad').exists()"),
+        ("IsOpenByTitleClass", "ui_selector_actions.element_exists(Desktop(backend='uia').window(title='Notepad'))"),
+        ("IsNotOpenByTitleClass", "not ui_selector_actions.element_exists(Desktop(backend='uia').window(title='Notepad'))"),
         (
             "IsFocusedByTitleClass",
-            "(Desktop(backend='uia').window(title='Notepad').exists() and "
-            "Desktop(backend='uia').window(title='Notepad').wrapper_object().is_active())",
+            "ui_selector_actions.window_is_active(Desktop(backend='uia').window(title='Notepad'))",
         ),
         (
             "IsNotFocusedByTitleClass",
-            "not (Desktop(backend='uia').window(title='Notepad').exists() and "
-            "Desktop(backend='uia').window(title='Notepad').wrapper_object().is_active())",
+            "not ui_selector_actions.window_is_active(Desktop(backend='uia').window(title='Notepad'))",
         ),
     ],
 )
@@ -607,6 +625,8 @@ def test_generate_python_converts_if_window_by_title_class_modes(mode: str, expe
         ("IsNotOpenByTitleClass", True, True, False),
         ("IsNotOpenByTitleClass", False, False, True),
         ("IsFocusedByTitleClass", True, True, True),
+        ("IsFocusedByTitleClass", True, None, False),
+        ("IsNotFocusedByTitleClass", True, None, True),
         ("IsFocusedByTitleClass", True, False, False),
         ("IsFocusedByTitleClass", False, False, False),
         ("IsNotFocusedByTitleClass", True, True, False),
@@ -615,11 +635,11 @@ def test_generate_python_converts_if_window_by_title_class_modes(mode: str, expe
     ],
 )
 def test_generate_python_if_window_by_title_class_modes_evaluate_correctly(
-    mode: str, window_exists: bool, window_active: bool, expected_result: bool
+    mode: str, window_exists: bool, window_active: bool | None, expected_result: bool, monkeypatch
 ) -> None:
     # design/common_rpa_framework_roadmap.md 層7(b)の拡張: `Title`+`Class`ベースの兄弟
     # セレクタ4モードも、Control/WindowInstanceベースと同じ10パターンで真偽値まで検証する。
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
 
     dsl = f"IF (UIAutomation.IfWindow.{mode} Title: $'''Notepad''' Class: $'''''') THEN\nSET X TO 1\nEND"
     tree = build_block_tree(parse_dsl(dsl))
@@ -628,9 +648,15 @@ def test_generate_python_if_window_by_title_class_modes_evaluate_correctly(
     condition_source = if_line.removeprefix("if ").removesuffix(":")
 
     registry = FakeRegistry()
+    if window_active is None:
+        def disappeared(control):
+            raise FakeElementNotFoundError("window closed after exists()")
+
+        monkeypatch.setattr(FakeControl, "wrapper_object", disappeared)
     if window_exists:
         registry.register_window(title="Notepad")
-        registry.set_active([{"title": "Notepad"}], window_active)
+        if window_active is not None:
+            registry.set_active([{"title": "Notepad"}], window_active)
     with fake_pywinauto_desktop(registry):
         namespace: dict[str, object] = {}
         exec(code, namespace)
@@ -651,6 +677,9 @@ def test_generate_python_from_real_if_window_contains_element_whole_subflow_capt
         generate_python(tree)
 
 
+_NOTEPAD_SELECTOR = 'Desktop(backend="uia").window(title=\'Untitled - Notepad\', predicate_func=ui_selector_actions.ProcessPredicate(\'notepad\'))'
+
+
 def test_generate_python_from_real_if_window_contains_element_converts_with_repository() -> None:
     # design/dsl_format_findings.md 知見199: `IfWindowContainsAction`は知見196で解決した
     # `WaitForWindowContentAction`と同じ`WindowContainsActionBase`を共有すると判明——
@@ -663,29 +692,19 @@ def test_generate_python_from_real_if_window_contains_element_converts_with_repo
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
     assert (
-        "if Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".child_window(class_name='Edit').exists():" in code
+        f"if ui_selector_actions.window_content_matches({_NOTEPAD_SELECTOR}, "
+        f"{_NOTEPAD_SELECTOR}.child_window(class_name='Edit'), instant_check=False):" in code
     )
     assert "NotImplementedError" not in code
 
 
 @pytest.mark.parametrize(
-    ("new_action_id", "expected_condition"),
-    [
-        (
-            "WindowContainsElement",
-            "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-            ".child_window(class_name='Edit').exists()",
-        ),
-        (
-            "WindowDoesNotContainElement",
-            "not Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-            ".child_window(class_name='Edit').exists()",
-        ),
-    ],
+    ("new_action_id", "options"),
+    [("WindowContainsElement", ""), ("WindowDoesNotContainElement", ", present=False")],
 )
+@pytest.mark.parametrize("omit_instant", [False, True])
 def test_generate_python_converts_if_window_contains_element_modes(
-    new_action_id: str, expected_condition: str
+    new_action_id: str, options: str, omit_instant: bool
 ) -> None:
     # design/dsl_format_findings.md 知見199: 実機キャプチャ(`WindowContainsElement`)の
     # action_id行を文字列置換して兄弟セレクタを再利用する(知見196と同じ手法)。
@@ -695,22 +714,29 @@ def test_generate_python_converts_if_window_contains_element_modes(
         FIXTURES_DIR / "looptest_whole_subflow_with_if_window_contains_element.txt"
     ).read_text(encoding="utf-8")
     text = text.replace("WindowContainsElement", new_action_id, 1)
+    if omit_instant:
+        text = text.replace(" InstantCheck: False", "", 1)
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert f"if {expected_condition}:" in code
+    assert (
+        f"if ui_selector_actions.window_content_matches({_NOTEPAD_SELECTOR}, "
+        f"{_NOTEPAD_SELECTOR}.child_window(class_name='Edit'), instant_check=False{options}):" in code
+    )
     assert "NotImplementedError" not in code
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
 
 
 @pytest.mark.parametrize("state", ["Enabled", "Disabled"])
-def test_generate_python_converts_if_window_contains_element_in_state(state: str) -> None:
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+@pytest.mark.parametrize("disappears", [False, True])
+def test_generate_python_converts_if_window_contains_element_in_state(state, disappears, monkeypatch) -> None:
+    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
 
     text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_if_window_contains_element.txt"
@@ -725,19 +751,29 @@ def test_generate_python_converts_if_window_contains_element_in_state(state: str
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
     desired = state == "Enabled"
-    sel = "Desktop(backend=\"uia\").window(title='Untitled - Notepad').child_window(class_name='Edit')"
-    assert f"if ({sel}.exists() and {sel}.wrapper_object().is_enabled() == {desired}):" in code
+    sel = "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')).child_window(class_name='Edit')"
+    condition = (
+        f"ui_selector_actions.window_content_matches({_NOTEPAD_SELECTOR}, {sel}, "
+        f"instant_check=False, enabled={desired})"
+    )
+    assert f"if {condition}:" in code
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
-    registry.set_enabled([{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], desired)
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
+    registry.set_enabled([{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], desired)
+    if disappears:
+        def missing(self):
+            raise FakeElementNotFoundError("element disappeared after exists()")
+
+        monkeypatch.setattr(FakeControl, "wrapper_object", missing)
+    namespace = {}
     with fake_pywinauto_desktop(registry):
-        exec(code, {})
+        exec(code, namespace)
+        assert eval(condition, namespace) is (not disappears)
 
 
-def test_generate_python_keeps_if_window_contains_text_as_todo() -> None:
-    # design/dsl_format_findings.md 知見199: テキストマッチの正確な意味論が実機未確認
-    # のため`WindowContainsText`/`WindowDoesNotContainText`は依然見送り。
+def test_window_text_condition_requires_repository_window_selector() -> None:
     dsl = (
         "IF (UIAutomation.IfWindowContains.WindowContainsText Window: AutomationWindow2 "
         "Text: $'''hello''') THEN\nSET X TO 1\nEND"
@@ -778,14 +814,17 @@ def test_generate_python_from_real_wait_for_window_become_focused_whole_subflow_
     assert "UIAutomation.WaitForWindow.ToBecomeFocused" in code
 
 
-def test_generate_python_from_wait_for_window_become_focused_actually_waits_against_fake_pywinauto() -> None:
+def test_generate_python_from_wait_for_window_become_focused_actually_waits_against_fake_pywinauto(monkeypatch) -> None:
     # design/common_rpa_framework_roadmap.md 層7(b)の拡張: 上のテストはリポジトリ無し
     # (TODOフォールバック)経路しか見ていなかった——`ToBecomeFocused`/`ToLoseFocus`/
     # `ToClose`の実コード生成経路(リポジトリあり)は、`codegen_coverage.py`の自動
     # フィクスチャ走査では[OK]と判定されるにもかかわらず、`test_pad_codegen.py`側には
     # 一度もexec検証が無かった実在の穴だった。ウィンドウが既にフォーカス済みの状態で
     # execし、ループが即座に(ハングせず)抜けることまで検証する。
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+    import sys
+    from types import SimpleNamespace
+
+    from fake_pywinauto import FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
 
     text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_wait_for_window_become_focused.txt"
@@ -793,15 +832,14 @@ def test_generate_python_from_wait_for_window_become_focused_actually_waits_agai
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
-    assert (
-        "while not (Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists() "
-        "and Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".wrapper_object().is_active()):" in code
-    )
+    assert "while not ui_selector_actions.window_is_active(" in code
+    monkeypatch.setitem(sys.modules, "pywinauto.findwindows", SimpleNamespace(
+        ElementNotFoundError=FakeElementNotFoundError,
+    ))
 
     registry = FakeRegistry()
-    registry.register_window(title="Untitled - Notepad")
-    registry.set_active([{"title": "Untitled - Notepad"}], True)
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    registry.set_active([{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], True)
     with fake_pywinauto_desktop(registry):
         exec(code, {})  # 既にフォーカス済みなので即座に終了するはず
 
@@ -816,10 +854,12 @@ def test_generate_python_from_real_wait_for_window_lose_focus_whole_subflow_capt
     assert "UIAutomation.WaitForWindow.ToLoseFocus" in code
 
 
-def test_generate_python_from_wait_for_window_lose_focus_actually_waits_against_fake_pywinauto() -> None:
-    # 上と対になるテスト: ウィンドウが既にフォーカスを失っている(存在しない)状態でexecし、
-    # ループが即座に抜けることを検証する。
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+def test_generate_python_from_wait_for_window_lose_focus_actually_waits_against_fake_pywinauto(monkeypatch) -> None:
+    # 存在確認の直後にウィンドウが閉じた場合も待機を終了する。
+    import sys
+    from types import SimpleNamespace
+
+    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
 
     text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_wait_for_window_lose_focus.txt"
@@ -827,13 +867,18 @@ def test_generate_python_from_wait_for_window_lose_focus_actually_waits_against_
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
-    assert (
-        "while (Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists() "
-        "and Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".wrapper_object().is_active()):" in code
-    )
+    assert "while ui_selector_actions.window_is_active(" in code
+    monkeypatch.setitem(sys.modules, "pywinauto.findwindows", SimpleNamespace(
+        ElementNotFoundError=FakeElementNotFoundError,
+    ))
 
-    registry = FakeRegistry()  # ウィンドウ未登録=存在しない(=フォーカスも無い)状態
+    registry = FakeRegistry()
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+
+    def disappeared(control):
+        raise FakeElementNotFoundError("window closed after exists()")
+
+    monkeypatch.setattr(FakeControl, "wrapper_object", disappeared)
     with fake_pywinauto_desktop(registry):
         exec(code, {})  # 既にフォーカスを失っているので即座に終了するはず
 
@@ -865,7 +910,7 @@ def test_generate_python_from_wait_for_window_to_close_actually_waits_against_fa
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
-    assert "while Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists():" in code
+    assert "while ui_selector_actions.element_exists(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))):" in code
 
     registry = FakeRegistry()  # ウィンドウ未登録=既に閉じている状態
     # このフィクスチャも`Scripting.RunPythonScript`でハードコードされたWindowsパスへの
@@ -947,8 +992,7 @@ def test_generate_python_maps_set_window_state_to_pywinauto() -> None:
     assert registry.calls == [("maximize", [{"title": "Power Automate | g1g2_test"}], {})]
 
 
-def test_generate_python_leaves_set_window_state_as_todo_when_class_is_used() -> None:
-    # Window classを併用するケース(未検証)は推測でマッピングしないこと。
+def test_generate_python_sets_window_state_by_title_and_class() -> None:
     dsl = (
         "UIAutomation.SetWindowState.SetStateByTitleClass "
         "Title: $'''Notepad''' Class: $'''Notepad''' "
@@ -956,8 +1000,7 @@ def test_generate_python_leaves_set_window_state_as_todo_when_class_is_used() ->
     )
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
-    assert "# TODO: map PAD action: UIAutomation.SetWindowState.SetStateByTitleClass" in code
-    assert "Desktop(" not in code
+    assert "window(title='Notepad', class_name='Notepad').maximize()" in code
 
 
 # 実機で「Move window」「Resize window」(いずれもFind window mode=By title and/or class,
@@ -983,13 +1026,13 @@ def test_generate_python_maps_move_window_to_win32gui_move_window() -> None:
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
     assert "from pywinauto import Desktop" in code
-    assert "import win32gui" in code
-    assert "_hwnd = Desktop(backend='uia').window(title='Power Automate | g1g2_test').wrapper_object().handle" in code
-    assert "_rect = win32gui.GetWindowRect(_hwnd)" in code
-    assert "win32gui.MoveWindow(_hwnd, 100, 50, _rect[2] - _rect[0], _rect[3] - _rect[1], True)" in code
+    assert "from dump_daemon.pad_action_lib import ui_selector_actions" in code
+    assert "ui_selector_actions.move_or_resize_window(Desktop(backend='uia').window(title='Power Automate | g1g2_test')," in code
+    assert ", x=100, y=50)" in code
 
 
-def test_generate_python_from_move_window_actually_moves_against_fake_win32() -> None:
+@pytest.mark.parametrize("x_value", [None, "-100", "True"])
+def test_generate_python_from_move_window_actually_moves_against_fake_win32(x_value) -> None:
     # design/common_rpa_framework_roadmap.md 層7(c): 上のテストは生成コードの文字列しか
     # 検査していなかった——`tests/fake_pywinauto.py`+`tests/fake_win32.py`を組み合わせて
     # 実際に`exec()`し、`win32gui.MoveWindow()`が正しい引数(既存の`GetWindowRect()`から
@@ -997,7 +1040,11 @@ def test_generate_python_from_move_window_actually_moves_against_fake_win32() ->
     from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
-    tree = build_block_tree(parse_dsl(MOVE_WINDOW_DSL))
+    dsl = MOVE_WINDOW_DSL
+    if x_value is not None:
+        dsl = f"SET _hwnd TO {x_value}\n" + dsl.replace("X: 100", "X: %_hwnd%")
+    dsl = "SET _rect TO 42\n" + dsl
+    tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
 
@@ -1006,10 +1053,30 @@ def test_generate_python_from_move_window_actually_moves_against_fake_win32() ->
     win32_registry = FakeWin32Registry()
     win32_registry.set_rect(0, 10, 20, 810, 620)  # 既存の幅800・高さ600を保持する想定
 
+    namespace = {}
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
-        exec(code, {})
+        if x_value == "True":
+            with pytest.raises(ValueError, match="window geometry requires a 32-bit integer"):
+                exec(code, namespace)
+        else:
+            exec(code, namespace)
 
-    assert win32_registry.calls == [("MoveWindow", 0, 100, 50, 800, 600, True)]
+    expected = [] if x_value == "True" else [("MoveWindow", 0, int(x_value or 100), 50, 800, 600, True)]
+    assert win32_registry.calls == expected
+    assert namespace["_rect"] == 42
+    if x_value is not None:
+        assert namespace["_hwnd"] == (True if x_value == "True" else int(x_value))
+
+
+@pytest.mark.parametrize(("action", "old_value", "invalid_value"), [
+    (MOVE_WINDOW_DSL, "X: 100", "X: 100.5"),
+    (MOVE_WINDOW_DSL, "X: 100", "X: -2147483649"),
+    (RESIZE_WINDOW_DSL, "Width: 1024", "Width: 2147483648"),
+])
+def test_invalid_literal_window_geometry_is_rejected(action, old_value, invalid_value):
+    tree = build_block_tree(parse_dsl(action.replace(old_value, invalid_value)))
+    with pytest.raises(ValueError, match="window geometry requires a 32-bit integer"):
+        generate_python(tree)
 
 
 def test_generate_python_maps_resize_window_to_win32gui_move_window() -> None:
@@ -1018,7 +1085,7 @@ def test_generate_python_maps_resize_window_to_win32gui_move_window() -> None:
     tree = build_block_tree(parse_dsl(RESIZE_WINDOW_DSL))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "win32gui.MoveWindow(_hwnd, _rect[0], _rect[1], 1024, 768, True)" in code
+    assert ", width=1024, height=768)" in code
 
 
 def test_generate_python_from_resize_window_actually_resizes_against_fake_win32() -> None:
@@ -1044,12 +1111,11 @@ def test_generate_python_from_resize_window_actually_resizes_against_fake_win32(
     assert win32_registry.calls == [("MoveWindow", 0, 10, 20, 1024, 768, True)]
 
 
-def test_generate_python_leaves_move_window_as_todo_when_class_is_used() -> None:
+def test_generate_python_moves_window_by_title_and_class() -> None:
     dsl = "UIAutomation.MoveWindow.MoveByTitleClass Title: $'''Notepad''' Class: $'''Notepad''' X: 0 Y: 0"
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
-    assert "# TODO: map PAD action: UIAutomation.MoveWindow.MoveByTitleClass" in code
-    assert "Desktop(" not in code
+    assert "window(title='Notepad', class_name='Notepad'), x=0, y=0)" in code
 
 
 def test_generate_python_maps_focus_window_to_pywinauto_set_focus() -> None:
@@ -1084,12 +1150,15 @@ def test_generate_python_maps_close_window_to_pywinauto_close() -> None:
     assert registry.calls == [("close", [{"title": "Notepad"}], {})]
 
 
-def test_generate_python_leaves_focus_window_as_todo_when_class_is_used() -> None:
+def test_generate_python_focuses_window_by_title_and_class() -> None:
     dsl = "UIAutomation.FocusWindow.FocusByTitleClass Title: $'''Notepad''' Class: $'''Notepad''' "
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
-    assert "# TODO: map PAD action: UIAutomation.FocusWindow.FocusByTitleClass" in code
-    assert "Desktop(" not in code
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    with fake_pywinauto_desktop() as registry:
+        exec(compile(code, "<generated>", "exec"), {})
+    assert registry.calls == [("set_focus", [{"title": "Notepad", "class_name": "Notepad"}], {})]
 
 
 def test_generate_python_renders_comment_record_as_python_comment() -> None:
@@ -1217,7 +1286,7 @@ def test_generate_python_converts_named_on_error_arm_to_known_tag_exception() ->
     # `CopyFileError`(`InvalidDestinationFolderError`等ではなく)を発生させた上で
     # 本当にexcept節が捕捉してハンドラを実行することまで確認する。
     dest_dir = tempfile.mkdtemp()
-    code_with_real_dest = code.replace("__DEST_DIR__", dest_dir)
+    code_with_real_dest = code.replace("'__DEST_DIR__'", repr(dest_dir))
     namespace: dict[str, object] = {}
     exec(code_with_real_dest, namespace)
     assert namespace["NewVar2"] == "failed"
@@ -1353,14 +1422,17 @@ def test_generate_python_converts_click_click_to_click_input_when_selector_resol
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').click_input()" in code
     )
     assert "# TODO: map PAD action: UIAutomation.Click.Click" not in code
     assert "appmask" not in code
 
 
-def test_generate_python_from_click_click_actually_clicks_against_fake_pywinauto() -> None:
+@pytest.mark.parametrize(("click_type", "options"), [
+    ("LeftClick", {}), ("RightClick", {"button": "right"}), ("DoubleClick", {"double": True}),
+])
+def test_generate_python_from_click_click_actually_clicks_against_fake_pywinauto(click_type, options) -> None:
     # design/common_rpa_framework_roadmap.md 層7(検証基盤・シミュレータ)の第一歩:
     # 上の`test_generate_python_converts_click_click_to_click_input_when_selector_resolves`は
     # 生成コードを文字列として検査するだけだった——これは実際に`exec()`し、`tests/fake_pywinauto.py`
@@ -1375,13 +1447,14 @@ def test_generate_python_from_click_click_actually_clicks_against_fake_pywinauto
     text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
     ).read_text(encoding="utf-8")
+    text = text.replace("UIAutomation.ClickType.LeftClick", f"UIAutomation.ClickType.{click_type}")
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     # このフィクスチャは`Scripting.RunPythonScript`でハードコードされたWindowsパス
     # (`C:\Users\...`)へのファイル書き込みも含む(知見14等のループ検証用の副産物)。
     # Linux上では`\`がパス区切りとして解釈されず、cwdに奇妙な名前のファイルが
@@ -1398,7 +1471,7 @@ def test_generate_python_from_click_click_actually_clicks_against_fake_pywinauto
     # 「少なくとも1回、正しいセレクタ・正しい操作で呼ばれた」ことを検証する。
     assert registry.calls
     assert all(
-        call == ("click_input", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {})
+        call == ("click_input", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], options)
         for call in registry.calls
     )
 
@@ -1428,24 +1501,48 @@ def test_generate_python_from_take_screenshot_of_ui_element_and_save_to_file_con
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').capture_as_image().save('C:\\\\out.png', format='PNG')" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         namespace: dict[str, object] = {}
         exec(code, namespace)
     assert namespace["SavedPath"] == "C:\\out.png"
     assert registry.calls == [
-        ("capture_as_image", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("capture_as_image", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
         (
             "capture_as_image.save",
-            [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}],
+            [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}],
             {"fp": "C:\\out.png", "format": "PNG"},
         ),
     ]
+
+
+@pytest.mark.parametrize(("path", "image_format", "converted"), [
+    ("%OutputPath%", "UIAutomation.ImageFormat.Png", True),
+    ("False", "UIAutomation.ImageFormat.Png", False),
+    ("$'''out.png'''", "UIAutomation.ImageFormat.Unknown", False),
+    ("$'''out.png'''", "Other.ImageFormat.Png", False),
+])
+def test_codegen_validates_ui_screenshot_path_and_format(path, image_format, converted):
+    fixture = FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
+    capture = fixture.read_text(encoding="utf-8")
+    repository = parse_control_repository(capture)
+    dsl = (
+        "UIAutomation.TakeScreenshotOfUIElement.TakeScreenshotOfUIElementAndSaveToFile "
+        "Control: appmask['Window \\'Untitled - Notepad\\'']['Document \\'Text Editor\\''] "
+        f"ImageFilePath: {path} ImageFormat: {image_format} ImageFile=> SavedPath"
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)), repository=repository)
+    compile(code, "<generated>", "exec")
+    if converted:
+        assert ".capture_as_image().save(OutputPath, format='PNG')" in code
+    else:
+        assert ".capture_as_image().save(" not in code
+        assert "Could not convert PAD UI screenshot action" in code
 
 
 def test_generate_python_from_focus_text_field_converts() -> None:
@@ -1472,16 +1569,16 @@ def test_generate_python_from_focus_text_field_converts() -> None:
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').set_focus()" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
-        ("set_focus", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("set_focus", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
     ]
 
 
@@ -1508,16 +1605,16 @@ def test_generate_python_from_press_button_invokes_by_default() -> None:
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').invoke()" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
-        ("invoke", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("invoke", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
     ]
 
 
@@ -1542,16 +1639,16 @@ def test_generate_python_from_press_button_simulate_true_clicks() -> None:
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').click_input()" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
-        ("click_input", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("click_input", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
     ]
 
 
@@ -1578,18 +1675,18 @@ def test_generate_python_from_hover_on_element_moves_mouse_without_clicking() ->
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').click_input(button='move')" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
         (
             "click_input",
-            [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}],
+            [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}],
             {"button": "move"},
         ),
     ]
@@ -1617,16 +1714,16 @@ def test_generate_python_from_select_tab_in_window_selects() -> None:
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').select()" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
-        ("select", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("select", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
     ]
 
 
@@ -1651,16 +1748,16 @@ def test_generate_python_from_select_radio_button_in_window_selects() -> None:
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').select()" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
-        ("select", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("select", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
     ]
 
 
@@ -1689,20 +1786,20 @@ def test_generate_python_from_set_checkbox_state_checked_toggles_when_currently_
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "if Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "if Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').get_toggle_state() != 1:" in code
     )
     assert (
-        "    Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "    Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit').toggle()" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
-        ("toggle", [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], {}),
+        ("toggle", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], {}),
     ]
 
 
@@ -1727,7 +1824,7 @@ def test_generate_python_from_set_checkbox_state_skips_toggle_when_already_in_ta
     assert "# TODO" not in code
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == []
@@ -1760,24 +1857,26 @@ def test_generate_python_from_drag_and_drop_element_in_verified_combination() ->
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
-    window_expr = "Desktop(backend=\"uia\").window(title='Untitled - Notepad').child_window(class_name='Edit')"
-    assert f"{window_expr}.drag_mouse_input(dst={window_expr})" in code
+    window_expr = "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')).child_window(class_name='Edit')"
+    assert f"{window_expr}.drag_mouse_input(dst={window_expr}.wrapper_object())" in code
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})
     assert registry.calls == [
         (
             "drag_mouse_input",
-            [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}],
-            {"dst": [{"title": "Untitled - Notepad"}, {"class_name": "Edit"}]},
+            [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}],
+            {"dst": [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}]},
         ),
     ]
 
 
-def test_generate_python_keeps_drag_and_drop_as_todo_when_click_type_unverified() -> None:
-    # 知見170: `ClickType=RightClick`は実機未検証のため安全にTODOへ倒す。
+@pytest.mark.parametrize(("click_type", "offset"), [("RightClick", "0"), ("LeftClick", "False")])
+def test_generate_python_keeps_unsupported_drag_and_drop_as_todo(click_type, offset) -> None:
+    from fake_pywinauto import fake_pywinauto_desktop
+
     fixture_text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
     ).read_text(encoding="utf-8")
@@ -1787,16 +1886,22 @@ def test_generate_python_keeps_drag_and_drop_as_todo_when_click_type_unverified(
     dsl = (
         "UIAutomation.DragAndDropElement "
         f"ControlToDrag: {element} ControlToDropOver: {element} "
-        "ClickType: UIAutomation.DragAndDropClickType.RightClick "
-        "MouseDownOffsetX: 0 MouseDownOffsetY: 0 MouseUpOffsetX: 0 MouseUpOffsetY: 0 "
+        f"ClickType: UIAutomation.DragAndDropClickType.{click_type} "
+        f"MouseDownOffsetX: {offset} MouseDownOffsetY: 0 MouseUpOffsetX: 0 MouseUpOffsetY: 0 "
         "RectangleEdgePointForMouseDown: UIAutomation.RectangleEdgePoint.MiddleCenter "
-        "RectangleEdgePointForMouseUp: UIAutomation.RectangleEdgePoint.MiddleCenter\n\n"
+        "RectangleEdgePointForMouseUp: UIAutomation.RectangleEdgePoint.MiddleCenter\n"
+        "SET ReachedNextAction TO True\n\n"
         + control_repository_block
     )
     tree = build_block_tree(parse_dsl(dsl))
     repository = parse_control_repository(dsl)
     code = generate_python(tree, repository=repository)
     assert "# TODO: map PAD action: UIAutomation.DragAndDropElement" in code
+    assert ".drag_mouse_input(" not in code
+    namespace = {}
+    with fake_pywinauto_desktop(), pytest.raises(NotImplementedError, match="Could not convert PAD UI drag and drop action"):
+        exec(compile(code, "<generated>", "exec"), namespace)
+    assert "ReachedNextAction" not in namespace
 
 
 def test_generate_python_from_get_ui_control_echoes_resolved_selector() -> None:
@@ -1823,12 +1928,12 @@ def test_generate_python_from_get_ui_control_echoes_resolved_selector() -> None:
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        "CapturedControl = Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "CapturedControl = Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".child_window(class_name='Edit')" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     namespace: dict[str, object] = {}
     with fake_pywinauto_desktop(registry):
         exec(code, namespace)
@@ -1853,9 +1958,18 @@ def test_generate_python_keeps_click_click_as_todo_when_click_type_unverified() 
     assert "click_input" not in code
 
 
-def test_generate_python_keeps_get_window_use_timeout_as_todo_when_bring_to_front_true() -> None:
-    # 知見57: `BringWindowToFront: True`時の正確な意味論(`.set_focus()`相当か等)は
-    # 実機未検証のため、セレクタが解決できてもTODOのままにする。
+def test_generate_python_get_window_waits_before_focusing_and_binding(monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(IsWindow=lambda hwnd: hwnd == 42))
+
+    from fake_pywinauto import FakeControl, FakeRegistry, FakeWrapperObject, fake_pywinauto_desktop
+    from pywinauto.timings import TimeoutError as UiTimeoutError
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
+
     fixture_text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
     ).read_text(encoding="utf-8")
@@ -1866,10 +1980,122 @@ def test_generate_python_keeps_get_window_use_timeout_as_todo_when_bring_to_fron
     )
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree, repository=repository)
-    assert "# TODO: map PAD action: UIAutomation.GetWindow.GetUseTimeout" in code
+    namespace = {}
+    def unexpected_lookup(self):
+        pytest.fail("GetWindow must use the wrapper returned by the wait")
+
+    monkeypatch.setattr(FakeControl, "wrapper_object", unexpected_lookup)
+    monkeypatch.setattr(FakeControl, "set_focus", unexpected_lookup)
+    monkeypatch.setitem(sys.modules, "win32process", SimpleNamespace(GetWindowThreadProcessId=lambda hwnd: (1, 17)))
+    with fake_pywinauto_desktop() as registry:
+        registry.register_window(
+            title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"), handle=42, process_id=17,
+        )
+        exec(compile(code, "<generated>", "exec"), namespace)
+    assert [call[0] for call in registry.calls] == ["wait", "set_focus"]
+    assert registry.calls[0][2] == {"criteria": "exists", "timeout": 5}
+    assert isinstance(namespace["AutomationWindow2"], FakeControl)
+    assert registry.calls[1][1] == registry.calls[0][1]
+
+    acquired = namespace["AutomationWindow2"]
+    replacement = FakeRegistry()
+    replacement.register_window(
+        title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"), handle=84,
+    )
+    predicate = acquired.criteria["predicate_func"]
+    assert predicate == WindowHandlePredicate(42, process_id=17)
+    assert predicate(SimpleNamespace(handle=42, process_id=17))
+    assert not predicate(SimpleNamespace(handle=42, process_id=18))
+    assert not predicate(SimpleNamespace(handle=84, process_id=17))
+    assert not replacement.exists([acquired.criteria])
+
+    def fail_wait(self, criteria, timeout):
+        raise TimeoutError("window did not appear")
+
+    monkeypatch.setattr(FakeControl, "wait", fail_wait)
+    namespace = {}
+    with fake_pywinauto_desktop() as registry:
+        with pytest.raises(TimeoutError):
+            exec(code, namespace)
+    assert registry.calls == []
+    assert "AutomationWindow2" not in namespace
+
+    monkeypatch.setattr(FakeControl, "wait", lambda self, criteria, timeout: FakeWrapperObject(handle=42))
+    clock = iter([0.0, 5.1])
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: next(clock))
+    with fake_pywinauto_desktop() as registry:
+        with pytest.raises(UiTimeoutError, match="PAD UI wait timed out"):
+            exec(code, namespace)
+    assert registry.calls == []
+    assert "AutomationWindow2" not in namespace
 
 
-def test_generate_python_keeps_click_click_as_todo_when_offset_unverified() -> None:
+@pytest.mark.parametrize(("focus", "timeout", "error", "message"), [
+    ("False", "%Invalid%", ValueError, "finite, nonnegative number"),
+    ("%Invalid%", "5", TypeError, "BringWindowToFront must be a boolean"),
+])
+def test_generate_python_get_window_validates_arguments_before_building_selector(
+    monkeypatch, focus, timeout, error, message,
+):
+    import pywinauto
+
+    fixture = FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
+    repository = parse_control_repository(fixture.read_text(encoding="utf-8"))
+    dsl = (
+        "SET Invalid TO -1\n"
+        r"UIAutomation.GetWindow.GetUseTimeout Control: appmask['Window \'Untitled - Notepad\''] "
+        f"BringWindowToFront: {focus} Timeout: {timeout} WindowInstance=> AutomationWindow2"
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)), repository=repository)
+
+    def unexpected_desktop(*args, **kwargs):
+        pytest.fail("invalid arguments must be detected before building the selector")
+
+    monkeypatch.setattr(pywinauto, "Desktop", unexpected_desktop, raising=False)
+    namespace = {}
+    with pytest.raises(error, match=message):
+        exec(compile(code, "<generated>", "exec"), namespace)
+    assert "AutomationWindow2" not in namespace
+
+
+@pytest.mark.parametrize("variant", ["Get", "GetUseTimeout"])
+@pytest.mark.parametrize("focus", ["True", "False", "1"])
+def test_generate_python_get_window_uses_runtime_bring_to_front(variant, focus, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(IsWindow=lambda hwnd: hwnd == 42))
+
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    monkeypatch.setitem(sys.modules, "win32process", SimpleNamespace(GetWindowThreadProcessId=lambda hwnd: (1, 17)))
+    fixture = FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
+    repository = parse_control_repository(fixture.read_text(encoding="utf-8"))
+    dsl = (
+        f"SET ShouldFocus TO {focus}\n"
+        f"UIAutomation.GetWindow.{variant} Control: appmask['Window \\'Untitled - Notepad\\''] "
+        "BringWindowToFront: %ShouldFocus% WindowInstance=> AutomationWindow2"
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)), repository=repository)
+    namespace = {}
+    with fake_pywinauto_desktop() as registry:
+        registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"), handle=42, process_id=17)
+        if focus == "1":
+            with pytest.raises(TypeError, match="BringWindowToFront must be a boolean"):
+                exec(code, namespace)
+            assert "AutomationWindow2" not in namespace
+            assert registry.calls == []
+        else:
+            exec(code, namespace)
+            assert namespace["AutomationWindow2"].criteria["predicate_func"] == WindowHandlePredicate(42, process_id=17)
+            expected = ["wait"]
+            if focus == "True":
+                expected.append("set_focus")
+            assert [call[0] for call in registry.calls] == expected
+
+
+@pytest.mark.parametrize("offset", ["5", "False"])
+def test_generate_python_keeps_click_click_as_todo_when_offset_unverified(offset) -> None:
     # design/dsl_format_findings.md 知見38のDSLキャプチャ全件で確認済みなのは
     # OffsetX/OffsetY: 0のみ。非ゼロオフセットの実機挙動(pywinautoのcoords=指定が
     # 対応するか等)は未検証のため、セレクタが解決できてもTODOのままにする。
@@ -1877,16 +2103,22 @@ def test_generate_python_keeps_click_click_as_todo_when_offset_unverified() -> N
         "UIAutomation.Click.Click Element: appmask['Window \\'Untitled - Notepad\\'']"
         "['Document \\'Text Editor\\''] ClickType: UIAutomation.ClickType.LeftClick "
         "MousePositionRelativeToElement: UIAutomation.RectangleEdgePoint.MiddleCenter "
-        "OffsetX: 5 OffsetY: 0"
+        f"OffsetX: {offset} OffsetY: 0"
     )
     tree = build_block_tree(parse_dsl(dsl))
-    code = generate_python(tree)
+    fixture = FIXTURES_DIR / "looptest_whole_subflow_with_notepad_control_selector.txt"
+    repository = parse_control_repository(fixture.read_text(encoding="utf-8"))
+    code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
     assert "# TODO: map PAD action: UIAutomation.Click.Click" in code
     assert "click_input" not in code
 
 
-def test_generate_python_converts_wait_for_window_to_real_wait_when_timeout_given() -> None:
+def test_generate_python_converts_wait_for_window_to_real_wait_when_timeout_given(monkeypatch) -> None:
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
+
     # design/dsl_format_findings.md 知見50・56: セレクタがリポジトリから解決でき、かつ
     # 「Fail with timeout error」がONでタイムアウト秒数が実際に分かっている場合に限り、
     # pywinautoの`.wait("exists", timeout=...)`という実行コードを生成するようにした。
@@ -1899,8 +2131,8 @@ def test_generate_python_converts_wait_for_window_to_real_wait_when_timeout_give
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     assert (
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".wait('exists', timeout=5)" in code
+        "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
+        ", 'exists', desired=True, timeout=5)" in code
     )
     assert "# TODO: map PAD wait action: UIAutomation.WaitForWindow.ToOpen" not in code
 
@@ -1912,7 +2144,7 @@ def test_generate_python_converts_wait_for_window_to_real_wait_when_timeout_give
     import os
 
     registry = FakeRegistry()
-    registry.register_window(title="Untitled - Notepad")
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     original_cwd = Path.cwd()
     with tempfile.TemporaryDirectory() as tmp, fake_pywinauto_desktop(registry):
         try:
@@ -1922,7 +2154,7 @@ def test_generate_python_converts_wait_for_window_to_real_wait_when_timeout_give
             os.chdir(original_cwd)
     wait_calls = [c for c in registry.calls if c[0] == "wait"]
     assert wait_calls == [
-        ("wait", [{"title": "Untitled - Notepad"}], {"criteria": "exists", "timeout": 5})
+        ("wait", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], {"criteria": "exists", "timeout": 5})
     ]
 
 
@@ -1942,7 +2174,7 @@ def test_generate_python_converts_wait_for_window_to_unbounded_poll_when_timeout
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     assert (
-        "while not Desktop(backend=\"uia\").window(title='Untitled - Notepad').exists():"
+        "while not ui_selector_actions.element_exists(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))):"
         in code
     )
     assert "    time.sleep(0.05)" in code
@@ -1955,7 +2187,7 @@ def test_generate_python_converts_wait_for_window_to_unbounded_poll_when_timeout
     import os
 
     registry = FakeRegistry()
-    registry.register_window(title="Untitled - Notepad")
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     original_cwd = Path.cwd()
     with tempfile.TemporaryDirectory() as tmp, fake_pywinauto_desktop(registry):
         try:
@@ -2237,12 +2469,12 @@ def test_generate_python_from_wait_for_window_content_actually_waits_against_fak
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     assert (
-        "while not Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".child_window(class_name='Edit').exists():" in code
+        f"ui_selector_actions.wait_for_window_element({_NOTEPAD_SELECTOR}, "
+        f"{_NOTEPAD_SELECTOR}.child_window(class_name='Edit'), present=True, timeout=None)" in code
     )
 
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
     with fake_pywinauto_desktop(registry):
         exec(code, {})  # ループ条件が最初からFalseなので即座に終了するはず
     assert registry.calls == []  # exists()自体はcallsに記録されない呼び出し
@@ -2261,22 +2493,48 @@ def test_generate_python_from_wait_for_window_content_not_contain_element_conver
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     assert (
-        "while Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".child_window(class_name='Edit').exists():" in code
+        f"ui_selector_actions.wait_for_window_element({_NOTEPAD_SELECTOR}, "
+        f"{_NOTEPAD_SELECTOR}.child_window(class_name='Edit'), present=False, timeout=None)" in code
     )
 
     registry = FakeRegistry()
-    # 対象の子孫コントロールが存在しない状態からスタート——`not exists()`は真なので
-    # `WindowToContainElement`なら無限ループするところ、`WindowToNotContainElement`は
-    # 「存在しない」を待つので最初から条件(ループ継続条件)が偽で即座に終了するはず。
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     with fake_pywinauto_desktop(registry):
         exec(code, {})
 
 
-def test_generate_python_from_wait_for_window_content_in_state_converts() -> None:
+@pytest.mark.parametrize(("action", "present"), [
+    ("WindowToContainElement", True),
+    ("WindowToNotContainElement", False),
+])
+def test_wait_for_window_content_with_window_only_element_waits_for_window(action, present) -> None:
+    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+
+    text = (
+        FIXTURES_DIR / "looptest_whole_subflow_with_wait_for_window_content.txt"
+    ).read_text(encoding="utf-8")
+    text = text.replace("WindowToContainElement", action).replace(
+        "['Document \\'Text Editor\\'']", "", 1,
+    )
+    code = generate_python(build_block_tree(parse_dsl(text)), repository=parse_control_repository(text))
+    assert "NotImplementedError" not in code
+    assert "wait_for_window_element(" not in code
+
+    registry = FakeRegistry()
+    if present:
+        registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    with fake_pywinauto_desktop(registry):
+        exec(code, {})
+
+
+def test_generate_python_from_wait_for_window_content_in_state_converts(monkeypatch) -> None:
     # design/dsl_format_findings.md 知見196(decompile確認済み): `State`列挙値は
     # `Enabled`/`Disabled`の2値のみ——pywinautoの`.is_enabled()`と対応付けた。
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+    import sys
+    from types import SimpleNamespace
+
+    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
+    from dump_daemon.pad_action_lib import ui_selector_actions
 
     text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_wait_for_window_content.txt"
@@ -2289,18 +2547,32 @@ def test_generate_python_from_wait_for_window_content_in_state_converts() -> Non
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     assert "# TODO" not in code
-    assert (
-        "while not (Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".child_window(class_name='Edit').exists() and "
-        "Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
-        ".child_window(class_name='Edit').wrapper_object().is_enabled() == True):" in code
-    )
+    assert "ui_selector_actions.wait_for_window_element(" in code
+    assert ".child_window(class_name='Edit'), present=True, timeout=None, enabled=True)" in code
 
+    sleeps = []
+    monkeypatch.setattr(ui_selector_actions, "sleep", sleeps.append)
+    monkeypatch.setitem(sys.modules, "pywinauto.findwindows", SimpleNamespace(
+        ElementNotFoundError=FakeElementNotFoundError,
+    ))
+    original_wrapper = FakeControl.wrapper_object
+    disappeared = False
+
+    def wrapper_object(control):
+        nonlocal disappeared
+        if not disappeared:
+            disappeared = True
+            raise FakeElementNotFoundError("element disappeared after exists()")
+        return original_wrapper(control)
+
+    monkeypatch.setattr(FakeControl, "wrapper_object", wrapper_object)
     registry = FakeRegistry()
-    registry.register_descendant({"title": "Untitled - Notepad"}, {"class_name": "Edit"})
-    registry.set_enabled([{"title": "Untitled - Notepad"}, {"class_name": "Edit"}], True)
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    registry.register_descendant({"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"})
+    registry.set_enabled([{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}, {"class_name": "Edit"}], True)
     with fake_pywinauto_desktop(registry):
-        exec(code, {})  # 存在してEnabled=Trueなのでループ条件は最初から偽、即座に終了するはず
+        exec(code, {})
+    assert sleeps == [0.05]
 
 
 def test_generate_python_from_real_goto_label_whole_subflow_capture_compiles() -> None:
@@ -2314,9 +2586,12 @@ def test_generate_python_from_real_goto_label_whole_subflow_capture_compiles() -
     assert "# TODO: unmapped keyword: GOTO MyLabel" in code
 
 
-def test_generate_python_from_real_get_window_use_timeout_capture_converts_to_window_lookup() -> (
-    None
-):
+def test_generate_python_from_real_get_window_use_timeout_capture_converts_to_window_lookup(monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "win32process", SimpleNamespace(GetWindowThreadProcessId=lambda hwnd: (1, 17)))
+    monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(IsWindow=lambda hwnd: hwnd == 42))
     # design/dsl_format_findings.md 知見56・57・81(実機確認済み): かつては「window
     # instance」の表現方法が未解決のため`GetWindow.GetUseTimeout`はTODO+セレクタ提案の
     # ヒント止まりだったが、知見81の作業中に「window instanceはPAD側では単なる変数名
@@ -2329,7 +2604,7 @@ def test_generate_python_from_real_get_window_use_timeout_capture_converts_to_wi
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "AutomationWindow2 = Desktop(backend=\"uia\").window(title='Untitled - Notepad')" in code
+    assert "AutomationWindow2 = ui_selector_actions.bind_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))" in code
     assert "# TODO: map PAD action: UIAutomation.GetWindow.GetUseTimeout" not in code
 
     # design/common_rpa_framework_roadmap.md 層7(b): codegen_coverage.pyの自動走査では
@@ -2338,15 +2613,20 @@ def test_generate_python_from_real_get_window_use_timeout_capture_converts_to_wi
     from fake_pywinauto import FakeControl, FakeRegistry, fake_pywinauto_desktop
 
     registry = FakeRegistry()
-    registry.register_window(title="Untitled - Notepad")
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"), handle=42, process_id=17)
     namespace: dict[str, object] = {}
     with fake_pywinauto_desktop(registry):
         exec(code, namespace)
     assert isinstance(namespace["AutomationWindow2"], FakeControl)
-    assert namespace["AutomationWindow2"].criteria == {"title": "Untitled - Notepad"}
+    assert namespace["AutomationWindow2"].criteria == {"predicate_func": WindowHandlePredicate(42, process_id=17), "visible_only": False}
 
 
-def test_generate_python_from_get_window_get_selector_without_timeout_converts() -> None:
+def test_generate_python_from_get_window_get_selector_without_timeout_converts(monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "win32process", SimpleNamespace(GetWindowThreadProcessId=lambda hwnd: (1, 17)))
+    monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(IsWindow=lambda hwnd: hwnd == 42))
     # design/dsl_format_findings.md 知見117(decompile確認済み): `.Get`は`.GetUseTimeout`
     # の兄弟セレクタ(`UseTimeout: False`固定、`Timeout`パラメータ自体が存在しない)で、
     # 実機キャプチャは無いが知見57・81で確立済みの結線がそのまま使える——`.GetUseTimeout`
@@ -2365,17 +2645,29 @@ def test_generate_python_from_get_window_get_selector_without_timeout_converts()
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "AutomationWindow2 = Desktop(backend=\"uia\").window(title='Untitled - Notepad')" in code
+    assert "AutomationWindow2 = ui_selector_actions.bind_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')), bring_to_front=False, timeout=6)" in code
     assert "# TODO: map PAD action: UIAutomation.GetWindow.Get" not in code
 
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+    # PAD の `GetWindow.Get` は既定の6秒だけ探し、見つからなければ失敗する(無期限には待たない)。
+    from pywinauto.timings import TimeoutError as UiTimeoutError
 
-    registry = FakeRegistry()
-    registry.register_window(title="Untitled - Notepad")
+    from dump_daemon.pad_action_lib import ui_selector_actions
+    from fake_pywinauto import FakeControl, fake_pywinauto_desktop
+
+    waits = []
+
+    def missing_window(self, criteria, timeout):
+        waits.append(timeout)
+        raise UiTimeoutError("window did not appear")
+
+    monkeypatch.setattr(FakeControl, "wait", missing_window)
     namespace: dict[str, object] = {}
-    with fake_pywinauto_desktop(registry):
-        exec(code, namespace)
-    assert namespace["AutomationWindow2"].criteria == {"title": "Untitled - Notepad"}
+    with fake_pywinauto_desktop() as registry:
+        with pytest.raises(UiTimeoutError):
+            exec(code, namespace)
+    assert waits and waits[0] <= 6
+    assert registry.calls == []
+    assert "AutomationWindow2" not in namespace
 
 
 def test_generate_python_from_close_window_close_selector_converts() -> None:
@@ -2395,14 +2687,14 @@ def test_generate_python_from_close_window_close_selector_converts() -> None:
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "Desktop(backend=\"uia\").window(title='Untitled - Notepad').close()" in code
+    assert "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')).close()" in code
     assert "# TODO: map PAD action: UIAutomation.CloseWindow.Close" not in code
 
     from fake_pywinauto import fake_pywinauto_desktop
 
     with fake_pywinauto_desktop() as registry:
         exec(code, {})
-    assert registry.calls == [("close", [{"title": "Untitled - Notepad"}], {})]
+    assert registry.calls == [("close", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], {})]
 
 
 def test_generate_python_from_focus_window_focus_selector_converts() -> None:
@@ -2419,14 +2711,14 @@ def test_generate_python_from_focus_window_focus_selector_converts() -> None:
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "Desktop(backend=\"uia\").window(title='Untitled - Notepad').set_focus()" in code
+    assert "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')).set_focus()" in code
     assert "# TODO: map PAD action: UIAutomation.FocusWindow.Focus" not in code
 
     from fake_pywinauto import fake_pywinauto_desktop
 
     with fake_pywinauto_desktop() as registry:
         exec(code, {})
-    assert registry.calls == [("set_focus", [{"title": "Untitled - Notepad"}], {})]
+    assert registry.calls == [("set_focus", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], {})]
 
 
 def test_generate_python_from_focus_window_by_instance_or_handle_converts() -> None:
@@ -2436,14 +2728,14 @@ def test_generate_python_from_focus_window_by_instance_or_handle_converts() -> N
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "AutomationWindow2.set_focus()" in code
+    assert "ui_selector_actions.resolve_window_instance(AutomationWindow2).set_focus()" in code
 
     from fake_pywinauto import FakeControl, FakeRegistry
 
     registry = FakeRegistry()
-    fake_window = FakeControl(registry, {"title": "Untitled - Notepad"})
+    fake_window = FakeControl(registry, {"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")})
     exec(code, {"AutomationWindow2": fake_window})
-    assert registry.calls == [("set_focus", [{"title": "Untitled - Notepad"}], {})]
+    assert registry.calls == [("set_focus", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], {})]
     assert "# TODO" not in code
 
 
@@ -2453,8 +2745,8 @@ def test_generate_python_from_move_window_by_instance_or_handle_converts() -> No
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "_hwnd = AutomationWindow2.wrapper_object().handle" in code
-    assert "win32gui.MoveWindow(_hwnd, 10, 20, _rect[2] - _rect[0], _rect[3] - _rect[1], True)" in code
+    assert "ui_selector_actions.move_or_resize_window(ui_selector_actions.resolve_window_instance(AutomationWindow2)," in code
+    assert ", x=10, y=20)" in code
     assert "# TODO" not in code
 
     # design/common_rpa_framework_roadmap.md 層7(b)(c)の拡張: `WindowInstance`変数を
@@ -2463,8 +2755,8 @@ def test_generate_python_from_move_window_by_instance_or_handle_converts() -> No
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
-    ui_registry.register_window(title="Untitled - Notepad")
-    fake_window = FakeControl(ui_registry, {"title": "Untitled - Notepad"})
+    ui_registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    fake_window = FakeControl(ui_registry, {"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")})
     win32_registry = FakeWin32Registry()
     win32_registry.set_rect(0, 100, 200, 900, 800)  # 既存の幅800・高さ600を保持する想定
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
@@ -2477,15 +2769,15 @@ def test_generate_python_from_resize_window_by_instance_or_handle_converts() -> 
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "win32gui.MoveWindow(_hwnd, _rect[0], _rect[1], 640, 480, True)" in code
+    assert ", width=640, height=480)" in code
     assert "# TODO" not in code
 
     from fake_pywinauto import FakeControl, FakeRegistry, fake_pywinauto_desktop
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
-    ui_registry.register_window(title="Untitled - Notepad")
-    fake_window = FakeControl(ui_registry, {"title": "Untitled - Notepad"})
+    ui_registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    fake_window = FakeControl(ui_registry, {"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")})
     win32_registry = FakeWin32Registry()
     win32_registry.set_rect(0, 100, 200, 900, 800)  # 既存のX=100・Y=200を保持する想定
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
@@ -2501,7 +2793,7 @@ def test_generate_python_from_set_window_state_by_instance_or_handle_converts() 
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "AutomationWindow2.maximize()" in code
+    assert "ui_selector_actions.resolve_window_instance(AutomationWindow2).maximize()" in code
     assert "# TODO" not in code
 
     # design/common_rpa_framework_roadmap.md 層7(b)の拡張: `WindowInstance`はPAD側では
@@ -2511,10 +2803,10 @@ def test_generate_python_from_set_window_state_by_instance_or_handle_converts() 
     from fake_pywinauto import FakeControl, FakeRegistry, fake_pywinauto_desktop
 
     registry = FakeRegistry()
-    fake_window = FakeControl(registry, {"title": "Untitled - Notepad"})
+    fake_window = FakeControl(registry, {"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")})
     with fake_pywinauto_desktop(registry):
         exec(code, {"AutomationWindow2": fake_window})
-    assert registry.calls == [("maximize", [{"title": "Untitled - Notepad"}], {})]
+    assert registry.calls == [("maximize", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], {})]
 
 
 def test_generate_python_from_set_window_visibility_by_instance_or_handle_converts() -> None:
@@ -2529,7 +2821,7 @@ def test_generate_python_from_set_window_visibility_by_instance_or_handle_conver
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "win32gui.ShowWindow(AutomationWindow2.wrapper_object().handle, win32con.SW_HIDE)" in code
+    assert "win32gui.ShowWindow(ui_selector_actions.resolve_window_instance(AutomationWindow2).wrapper_object().handle, win32con.SW_HIDE)" in code
     assert "import win32con" in code
     assert "# TODO" not in code
 
@@ -2537,8 +2829,8 @@ def test_generate_python_from_set_window_visibility_by_instance_or_handle_conver
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
-    ui_registry.register_window(title="Untitled - Notepad")
-    fake_window = FakeControl(ui_registry, {"title": "Untitled - Notepad"})
+    ui_registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    fake_window = FakeControl(ui_registry, {"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")})
     win32_registry = FakeWin32Registry()
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
         exec(code, {"AutomationWindow2": fake_window})
@@ -2584,7 +2876,7 @@ def test_generate_python_from_set_window_visibility_control_based_converts() -> 
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
     assert (
-        "win32gui.ShowWindow(Desktop(backend=\"uia\").window(title='Untitled - Notepad')"
+        "win32gui.ShowWindow(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))"
         ".wrapper_object().handle, win32con.SW_HIDE)" in code
     )
     assert "# TODO: map PAD action: UIAutomation.SetWindowVisibility.SetVisibility" not in code
@@ -2596,7 +2888,7 @@ def test_generate_python_from_set_window_visibility_control_based_converts() -> 
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
-    ui_registry.register_window(title="Untitled - Notepad")
+    ui_registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     win32_registry = FakeWin32Registry()
 
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
@@ -2619,15 +2911,15 @@ def test_generate_python_from_move_window_control_based_converts() -> None:
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "_hwnd = Desktop(backend=\"uia\").window(title='Untitled - Notepad').wrapper_object().handle" in code
-    assert "win32gui.MoveWindow(_hwnd, 10, 20, _rect[2] - _rect[0], _rect[3] - _rect[1], True)" in code
+    assert "ui_selector_actions.move_or_resize_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))," in code
+    assert ", x=10, y=20)" in code
     assert "# TODO: map PAD action: UIAutomation.MoveWindow.Move" not in code
 
     from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
-    ui_registry.register_window(title="Untitled - Notepad")
+    ui_registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     win32_registry = FakeWin32Registry()
     win32_registry.set_rect(0, 100, 200, 900, 800)  # 既存の幅800・高さ600を保持する想定
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
@@ -2653,15 +2945,15 @@ def test_generate_python_from_resize_window_control_based_converts() -> None:
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "_hwnd = Desktop(backend=\"uia\").window(title='Untitled - Notepad').wrapper_object().handle" in code
-    assert "win32gui.MoveWindow(_hwnd, _rect[0], _rect[1], 1024, 768, True)" in code
+    assert "ui_selector_actions.move_or_resize_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))," in code
+    assert ", width=1024, height=768)" in code
     assert "# TODO: map PAD action: UIAutomation.ResizeWindow.Resize" not in code
 
     from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
-    ui_registry.register_window(title="Untitled - Notepad")
+    ui_registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     win32_registry = FakeWin32Registry()
     win32_registry.set_rect(0, 100, 200, 900, 800)  # 既存のX=100・Y=200を保持する想定
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
@@ -2683,7 +2975,7 @@ def test_generate_python_from_set_window_state_control_based_converts() -> None:
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "Desktop(backend=\"uia\").window(title='Untitled - Notepad').minimize()" in code
+    assert "Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')).minimize()" in code
 
     # design/common_rpa_framework_roadmap.md 層7(b)の拡張: `Control`ベースの経路
     # (Title/Classベースとは別のセレクタ解決ロジック)でも`.minimize()`が実際に
@@ -2693,7 +2985,7 @@ def test_generate_python_from_set_window_state_control_based_converts() -> None:
     registry = FakeRegistry()
     with fake_pywinauto_desktop(registry):
         exec(code, {})
-    assert registry.calls == [("minimize", [{"title": "Untitled - Notepad"}], {})]
+    assert registry.calls == [("minimize", [{"title": "Untitled - Notepad", "predicate_func": ProcessPredicate("notepad")}], {})]
     assert "# TODO: map PAD action: UIAutomation.SetWindowState.SetState" not in code
 
 
@@ -2790,7 +3082,8 @@ def test_generate_python_from_cryptography_encrypt_decrypt_file_without_dpapi_ke
         assert dest_dir.read_bytes() == b"secret bytes"
 
 
-def test_generate_python_converts_start_button_pseudo_selector_to_win_key_press() -> None:
+@pytest.mark.parametrize("ignored", [False, True])
+def test_generate_python_converts_start_button_pseudo_selector_to_win_key_press(ignored) -> None:
     # design/dsl_format_findings.md 知見44: 「Start Button」のような特殊な擬似セレクタ
     # (`CustomValue: ":startbutton"`、`Attributes: []`)は、使える属性が1つも無いため
     # 通常のpywinautoセレクタ式(`_build_pywinauto_selector_expr()`)は組み立てられない。
@@ -2802,9 +3095,14 @@ def test_generate_python_converts_start_button_pseudo_selector_to_win_key_press(
     )
     tree = build_block_tree(parse_dsl(text))
     repository = parse_control_repository(text)
+    if ignored:
+        from dataclasses import replace
+
+        selector = repository["appmask"]["Start Button"].selectors[0]
+        selector[0] = replace(selector[0], ignore=True)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "pyautogui.press('win')" in code
+    assert ("pyautogui.press('win')" in code) is not ignored
 
 
 def test_generate_python_chains_all_elements_of_a_multi_element_internal_selector() -> None:
@@ -2831,12 +3129,12 @@ def test_generate_python_chains_all_elements_of_a_multi_element_internal_selecto
     # 正しいセレクタ式を使った実行コード(.click_input())として生成されるようになった
     # (以前はTODOコメント中の提案止まりだった——詳細は_generate_action()のコメント参照)。
     assert (
-        'Desktop(backend="uia").window(title=\'Calculator\')'
-        ".child_window(class_name='CalcFrame').child_window(class_name='Button', title='7')"
+        'Desktop(backend="uia").window(title=\'Calculator\', predicate_func=ui_selector_actions.ProcessPredicate(\'win32calc\'))'
+        ".child_window(class_name='CalcFrame').child_window(class_name='Button', title='7', control_type='Button')"
         ".click_input()" in code
     )
     # バグがあった頃の誤った(中間のpane止まりの)式が生成されていないことも確認する。
-    assert 'window(title=\'Calculator\').child_window(class_name=\'CalcFrame\'))' not in code
+    assert 'window(title=\'Calculator\', predicate_func=ui_selector_actions.ProcessPredicate(\'win32calc\')).child_window(class_name=\'CalcFrame\'))' not in code
 
 
 def test_generate_python_from_calculator_button_actually_clicks_full_chain_against_fake_pywinauto() -> None:
@@ -2857,7 +3155,7 @@ def test_generate_python_from_calculator_button_actually_clicks_full_chain_again
     code = generate_python(tree, repository=repository)
 
     registry = FakeRegistry()
-    registry.register_window(title="Untitled - Notepad")
+    registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
     # このフィクスチャも`Scripting.RunPythonScript`でハードコードされたWindowsパスへの
     # 書き込みを含むため、一時ディレクトリへ退避してからexec()する。
     original_cwd = Path.cwd()
@@ -2869,9 +3167,9 @@ def test_generate_python_from_calculator_button_actually_clicks_full_chain_again
             os.chdir(original_cwd)
 
     expected_path = [
-        {"title": "Calculator"},
+        {"title": "Calculator", "predicate_func": ProcessPredicate("win32calc")},
         {"class_name": "CalcFrame"},
-        {"class_name": "Button", "title": "7"},
+        {"class_name": "Button", "title": "7", "control_type": "Button"},
     ]
     click_calls = [c for c in registry.calls if c[0] == "click_input"]
     assert click_calls == [("click_input", expected_path, {})] * 2  # ループ2回分
@@ -2890,6 +3188,57 @@ def test_generate_python_from_real_get_window_whole_subflow_capture_compiles() -
     assert "# TODO: map PAD action: UIAutomation.GetWindow.GetUseTimeout" in code
 
 
+@pytest.mark.parametrize(
+    ("action", "error"),
+    [
+        ("UIAutomation.GetWindow.GetUseTimeout Control: appmask['Missing window'] "
+         "BringWindowToFront: True Timeout: 5 WindowInstance=> AutomationWindow2",
+         "Could not convert PAD window acquisition"),
+        ("UIAutomation.FocusWindow.Focus Control: appmask['Missing window']",
+         "Could not convert PAD UI focus action"),
+        ("UIAutomation.PopulateTextField TextField: appmask['Missing control'] Text: $'''Yamada'''",
+         "Could not convert PAD UI text entry action"),
+        ("UIAutomation.GetUIControl Control: appmask['Missing control'] UIControl=> CapturedControl",
+         "Could not convert PAD UI control acquisition"),
+        ("UIAutomation.TakeScreenshotOfUIElement.TakeScreenshotOfUIElementAndSaveToFile "
+         "Control: appmask['Missing control'] ImageFile=> CapturedImage",
+         "Could not convert PAD UI screenshot action"),
+        ("UIAutomation.CloseWindow.Close Control: appmask['Missing window']",
+         "Could not convert PAD window close action"),
+        ("UIAutomation.MoveWindow.Move Control: appmask['Missing window'] X: 20 Y: 10",
+         "Could not convert PAD window geometry action"),
+        ("UIAutomation.ResizeWindow.Resize Control: appmask['Missing window'] Width: 800 Height: 600",
+         "Could not convert PAD window geometry action"),
+        ("UIAutomation.SetWindowState.SetState Control: appmask['Missing window']",
+         "Could not convert PAD window state action"),
+        ("UIAutomation.SetWindowVisibility.SetVisibility Control: appmask['Missing window']",
+         "Could not convert PAD window state action"),
+        ("UIAutomation.Click.Click Element: appmask['Missing control'] "
+         "ClickType: UIAutomation.MouseClickType.LeftClick "
+         "MousePositionRelativeToElement: UIAutomation.RectangleEdgePoint.MiddleCenter OffsetX: 0 OffsetY: 0",
+         "Could not convert PAD UI click action"),
+        ("UIAutomation.Click.SimulateClick Element: appmask['Missing control']",
+         "Could not convert PAD UI click action"),
+        ("UIAutomation.HoverOnElement Element: appmask['Missing control']",
+         "Could not convert PAD UI hover action"),
+        ("UIAutomation.SelectTab Tab: appmask['Missing control']",
+         "Could not convert PAD UI control state action"),
+        ("UIAutomation.SelectRadioButton RadioButton: appmask['Missing control']",
+         "Could not convert PAD UI control state action"),
+        ("UIAutomation.SetCheckboxState Checkbox: appmask['Missing control']",
+         "Could not convert PAD UI control state action"),
+    ],
+)
+def test_unconverted_desktop_action_stops_before_following_action(action, error):
+    dsl = f"{action}\nSET Continued TO True\n"
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+    namespace = {}
+    with pytest.raises(NotImplementedError, match=error):
+        exec(code, namespace)
+    assert "AutomationWindow2" not in namespace
+    assert "Continued" not in namespace
+
+
 def test_generate_python_from_real_close_window_by_instance_handle_capture_converts() -> None:
     # design/dsl_format_findings.md 知見57・81: `WindowInstance`は裸の変数参照として
     # 直列化されると実機確認済み(GetWindow.GetUseTimeoutの出力変数と同じ変数名を参照する
@@ -2899,7 +3248,7 @@ def test_generate_python_from_real_close_window_by_instance_handle_capture_conve
     tree = build_block_tree(parse_dsl(text))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "AutomationWindow2.close()" in code
+    assert "ui_selector_actions.resolve_window_instance(AutomationWindow2).close()" in code
     assert "# TODO: map PAD action: UIAutomation.CloseWindow.CloseByInstanceOrHandle" not in code
 
     from fake_pywinauto import FakeControl, FakeRegistry
@@ -2910,7 +3259,42 @@ def test_generate_python_from_real_close_window_by_instance_handle_capture_conve
     assert registry.calls == [("close", [{"title": "Untitled - Notepad"}], {})]
 
 
-def test_generate_python_from_get_window_foreground_mode_with_two_output_vars_compiles() -> None:
+@pytest.mark.parametrize(("capture_title", "capture_window"), [(True, False), (False, True), (True, True)])
+def test_get_foreground_window_keeps_the_initial_handle(monkeypatch, capture_title, capture_window):
+    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+    from fake_win32 import FakeWin32Registry, fake_win32_modules
+
+    dsl = "UIAutomation.GetWindow.GetForegroundWindow"
+    if capture_title:
+        dsl += " WindowTitle=> CapturedTitle"
+    if capture_window:
+        dsl += " WindowInstance=> CapturedWindow"
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+
+    ui_registry = FakeRegistry()
+    for handle, title in [(42, "Original"), (84, "Replacement")]:
+        ui_registry.register_window(handle=handle)
+        ui_registry.set_window_text(
+            [{"predicate_func": WindowHandlePredicate(handle, process_id=handle + 1), "visible_only": False}], title,
+        )
+    foreground = iter([42, 84])
+    namespace = {}
+    win32_registry = FakeWin32Registry()
+    win32_registry.window_processes.update({42: 43, 84: 85})
+    with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
+        import win32gui
+
+        monkeypatch.setattr(win32gui, "GetForegroundWindow", lambda: next(foreground))
+        exec(code, namespace)
+    assert next(foreground) == 84
+    assert namespace.get("CapturedTitle") == ("Original" if capture_title else None)
+    if capture_window:
+        assert namespace["CapturedWindow"].criteria["predicate_func"] == WindowHandlePredicate(42, process_id=43)
+    else:
+        assert "CapturedWindow" not in namespace
+
+
+def test_generate_python_from_get_window_foreground_mode_with_two_output_vars_compiles(monkeypatch) -> None:
     # design/dsl_format_findings.md 知見117(decompile+実機確認済み): `UIAutomation.
     # Actions.dll`を逆コンパイルし`GetForegroundWindow`が`Control`を使わない第3の
     # セレクタだと確認、`win32gui.GetForegroundWindow()`+`Desktop(backend="uia").
@@ -2921,24 +3305,52 @@ def test_generate_python_from_get_window_foreground_mode_with_two_output_vars_co
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
-    assert "AutomationWindow2 = Desktop(backend=\"uia\").window(handle=win32gui.GetForegroundWindow())" in code
-    assert "WindowTitle2 = AutomationWindow2.window_text()" in code
+    assert "AutomationWindow2, WindowTitle2 = ui_selector_actions.foreground_window(with_title=True)" in code
 
     # design/common_rpa_framework_roadmap.md 層7(b)(c)の拡張: `.window_text()`を
     # fake_pywinautoに追加し、実際に`exec()`してフォアグラウンドウィンドウのハンドル解決
     # ・タイトル取得まで一通り検証する。
-    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
     from fake_win32 import FakeWin32Registry, fake_win32_modules
 
     ui_registry = FakeRegistry()
     ui_registry.register_window(handle=42)
-    ui_registry.set_window_text([{"handle": 42}], "Untitled - Notepad")
+    criteria = {"predicate_func": WindowHandlePredicate(42, process_id=17), "visible_only": False}
+    ui_registry.set_window_text([criteria], "Untitled - Notepad")
     win32_registry = FakeWin32Registry()
+    win32_registry.window_processes[42] = 17
     win32_registry.set_foreground(42)
     namespace: dict[str, object] = {}
     with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
         exec(code, namespace)
     assert namespace["WindowTitle2"] == "Untitled - Notepad"
+    assert namespace["AutomationWindow2"].criteria == criteria
+
+    win32_registry.set_foreground(0)
+    namespace = {}
+    with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
+        with pytest.raises(ValueError, match="requires a positive integer native handle"):
+            exec(code, namespace)
+    assert "AutomationWindow2" not in namespace
+    assert "WindowTitle2" not in namespace
+
+    win32_registry.set_foreground(99)
+    with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
+        with pytest.raises(RuntimeError, match="before its process could be identified"):
+            exec(code, namespace)
+    assert "AutomationWindow2" not in namespace
+    assert "WindowTitle2" not in namespace
+
+    def disappeared(self):
+        raise FakeElementNotFoundError("window closed while obtaining the title")
+
+    win32_registry.set_foreground(42)
+    monkeypatch.setattr(FakeControl, "window_text", disappeared)
+    with fake_pywinauto_desktop(ui_registry), fake_win32_modules(win32_registry):
+        with pytest.raises(FakeElementNotFoundError):
+            exec(code, namespace)
+    assert "AutomationWindow2" not in namespace
+    assert "WindowTitle2" not in namespace
 
 
 def test_generate_python_from_real_if_image_exists_on_screen_capture_raises_without_image_repository() -> None:
@@ -3069,7 +3481,10 @@ def test_generate_python_from_real_if_image_exists_on_screen_converts() -> None:
     assert set(image_repository) == {"Image"}
     code = generate_python(tree, repository=repository, image_repository=image_repository)
     compile(code, "<generated>", "exec")
-    assert "if ui_image_actions.image_exists_on_screen('images/Image.png', tolerance=10):" in code
+    assert (
+        "if ui_image_actions.image_exists_on_screen('images/Image.png', tolerance=10, "
+        "script_file=globals().get('__file__')):" in code
+    )
     assert "from dump_daemon.pad_action_lib import ui_image_actions" in code
     assert "# TODO" not in code
     assert "NotImplementedError" not in code
@@ -3862,7 +4277,7 @@ def test_generate_python_from_word_insert_image_document_start_and_end_converts(
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        f"word_actions.insert_image_to_word(WordInstance, '{image_path}', "
+        f"word_actions.insert_image_to_word(WordInstance, {str(image_path)!r}, "
         "insert_image_mode='EndOfDocument')" in code
     )
 
@@ -4417,8 +4832,8 @@ def test_generate_python_from_compression_zip_unzip_without_password_converts() 
         compile(code, "<generated>", "exec")
         assert "# TODO" not in code
         assert (
-            f"ZipFile = compression_actions.zip_files('{archive_path}', "
-            f"('{src_file}' if isinstance('{src_file}', list) else ['{src_file}']), "
+            f"ZipFile = compression_actions.zip_files({str(archive_path)!r}, "
+            f"({str(src_file)!r} if isinstance({str(src_file)!r}, list) else [{str(src_file)!r}]), "
             "compression_level=6, password='', archive_comment='')" in code
         )
         namespace: dict[str, object] = {}
@@ -4681,7 +5096,7 @@ def test_generate_python_from_generate_datatable_from_csv_fixed_column_widths() 
 def test_generate_python_from_file_read_csv_fixed_column_widths() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         csv_path = Path(tmp) / "fixed.txt"
-        csv_path.write_text("AAABBBBBCC\r\nDDDEEEEEFF", encoding="utf-8")
+        csv_path.write_bytes(b"AAABBBBBCC\r\nDDDEEEEEFF")
 
         dsl = (
             f"File.ReadFromCSVFile.ReadCSVWithFixedColumnWidths CSVFile: $'''{csv_path}''' "
@@ -6380,15 +6795,15 @@ def test_generate_python_renders_wait_for_service_as_polling_loop(action_id: str
 @pytest.mark.parametrize(
     ("mode", "expected_condition"),
     [
-        ("ToOpenByInstanceOrHandle", "not AutomationWindow2.exists()"),
-        ("ToCloseByInstanceOrHandle", "AutomationWindow2.exists()"),
+        ("ToOpenByInstanceOrHandle", "not ui_selector_actions.element_exists(ui_selector_actions.resolve_window_instance(AutomationWindow2))"),
+        ("ToCloseByInstanceOrHandle", "ui_selector_actions.element_exists(ui_selector_actions.resolve_window_instance(AutomationWindow2))"),
         (
             "ToBecomeFocusedByInstanceOrHandle",
-            "not (AutomationWindow2.exists() and AutomationWindow2.wrapper_object().is_active())",
+            "not ui_selector_actions.window_is_active(ui_selector_actions.resolve_window_instance(AutomationWindow2))",
         ),
         (
             "ToLoseFocusByInstanceOrHandle",
-            "(AutomationWindow2.exists() and AutomationWindow2.wrapper_object().is_active())",
+            "ui_selector_actions.window_is_active(ui_selector_actions.resolve_window_instance(AutomationWindow2))",
         ),
     ],
 )
@@ -6409,8 +6824,8 @@ def test_generate_python_converts_wait_for_window_by_instance_or_handle_modes(
 @pytest.mark.parametrize(
     ("mode", "expected_condition"),
     [
-        ("ToOpenByTitleClass", "not Desktop(backend='uia').window(title='Notepad').exists()"),
-        ("ToCloseByTitleClass", "Desktop(backend='uia').window(title='Notepad').exists()"),
+        ("ToOpenByTitleClass", "not ui_selector_actions.element_exists(Desktop(backend='uia').window(title='Notepad'))"),
+        ("ToCloseByTitleClass", "ui_selector_actions.element_exists(Desktop(backend='uia').window(title='Notepad'))"),
     ],
 )
 def test_generate_python_converts_wait_for_window_by_title_class_modes(mode: str, expected_condition: str) -> None:
@@ -6439,11 +6854,263 @@ def test_generate_python_wait_for_window_by_instance_or_handle_stops_immediately
     exec(code, namespace)
 
 
-def test_generate_python_wait_for_window_by_title_class_with_class_set_falls_back_to_todo() -> None:
-    dsl = "WAIT (UIAutomation.WaitForWindow.ToOpenByTitleClass Title: $'''Notepad''' Class: $'''Notepad''')"
-    tree = build_block_tree(parse_dsl(dsl))
-    code = generate_python(tree)
-    assert "# TODO: map PAD wait action: UIAutomation.WaitForWindow.ToOpenByTitleClass" in code
+
+
+@pytest.mark.parametrize("duration", ["", " FOR 5"])
+def test_generate_python_focuses_window_only_after_wait_succeeds(monkeypatch, duration) -> None:
+    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
+    from pywinauto.timings import TimeoutError as UiTimeoutError
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
+
+    dsl = (
+        "WAIT (UIAutomation.WaitForWindow.ToOpenByTitleClass "
+        "Title: $'''Gauntlet''' Class: $'''''' FocusWindow: True)" + duration
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+    registry = FakeRegistry()
+    registry.register_window(title="Gauntlet")
+    def unexpected_focus(self):
+        pytest.fail("focus must use the wrapper returned by the wait")
+
+    monkeypatch.setattr(FakeControl, "set_focus", unexpected_focus)
+    sleeps = []
+    if not duration:
+        lookup = FakeControl.wrapper_object
+
+        def resolve_window(self):
+            if not sleeps:
+                raise FakeElementNotFoundError("window has not opened yet")
+            return lookup(self)
+
+        monkeypatch.setattr(FakeControl, "wrapper_object", resolve_window)
+        monkeypatch.setattr(ui_selector_actions, "sleep", sleeps.append)
+    with fake_pywinauto_desktop(registry):
+        exec(compile(code, "<generated>", "exec"), {})
+    assert [call[0] for call in registry.calls] == (["wait", "set_focus"] if duration else ["set_focus"])
+    assert sleeps == ([] if duration else [0.05])
+
+    if duration:
+        original_wait = FakeControl.wait
+
+        def fail_wait(self, criteria, timeout):
+            raise TimeoutError("window did not open")
+
+        monkeypatch.setattr(FakeControl, "wait", fail_wait)
+        registry.calls.clear()
+        with fake_pywinauto_desktop(registry):
+            with pytest.raises(TimeoutError):
+                exec(code, {})
+        assert registry.calls == []
+
+        monkeypatch.setattr(FakeControl, "wait", original_wait)
+        clock = iter([0.0, 0.0, 5.1])
+        monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: next(clock))
+        with fake_pywinauto_desktop(registry):
+            with pytest.raises(UiTimeoutError, match="PAD UI wait timed out"):
+                exec(code, {})
+        assert [call[0] for call in registry.calls] == ["wait"]
+
+
+
+@pytest.mark.parametrize("value", ["True", "False", "1"])
+def test_generate_python_uses_runtime_focus_window_flag(value) -> None:
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = (
+        f"SET ShouldFocus TO {value}\n"
+        "WAIT (UIAutomation.WaitForWindow.ToOpenByTitleClass "
+        "Title: $'''Gauntlet''' Class: $'''''' FocusWindow: %ShouldFocus%) FOR 5"
+    )
+    code = compile(generate_python(build_block_tree(parse_dsl(dsl))), "<generated>", "exec")
+    with fake_pywinauto_desktop() as registry:
+        if value == "1":
+            with pytest.raises(TypeError, match="FocusWindow must be a boolean"):
+                exec(code, {})
+        else:
+            exec(code, {})
+    expected = {"True": ["wait", "set_focus"], "False": ["wait"], "1": []}
+    assert [call[0] for call in registry.calls] == expected[value]
+
+
+@pytest.mark.parametrize("duration", ["", " FOR 5"])
+def test_generate_python_validates_wait_focus_before_window_selector(duration) -> None:
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = (
+        "SET ShouldFocus TO 1\nSET TargetTitle TO 42\n"
+        "WAIT (UIAutomation.WaitForWindow.ToOpenByTitleClass "
+        f"Title: %TargetTitle% Class: $'''''' FocusWindow: %ShouldFocus%){duration}"
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+    with fake_pywinauto_desktop() as registry:
+        with pytest.raises(TypeError, match="FocusWindow must be a boolean"):
+            exec(compile(code, "<generated>", "exec"), {})
+    assert registry.calls == []
+
+
+def test_generate_python_validates_wait_timeout_before_window_selector() -> None:
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = (
+        "SET Delay TO -1\nSET TargetTitle TO 42\n"
+        "WAIT (UIAutomation.WaitForWindow.ToOpenByTitleClass Title: %TargetTitle% Class: $'''''') FOR %Delay%"
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+    with fake_pywinauto_desktop() as registry:
+        with pytest.raises(ValueError, match="finite, nonnegative number"):
+            exec(compile(code, "<generated>", "exec"), {})
+    assert registry.calls == []
+
+
+def test_generate_python_waits_for_window_by_wildcard_title_and_class(monkeypatch) -> None:
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
+
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = "WAIT (UIAutomation.WaitForWindow.ToOpenByTitleClass Title: $'''Report (?).*''' Class: $'''Notepad''') FOR 5"
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+
+    with fake_pywinauto_desktop() as registry:
+        exec(compile(code, "<generated>", "exec"), {})
+    [(method, [selector], options)] = registry.calls
+    assert method == "wait"
+    assert options == {"criteria": "exists", "timeout": 5}
+    assert selector["class_name"] == "Notepad"
+    import re
+
+    assert re.match(selector["title_re"], "Report (1).txt")
+    assert not re.match(selector["title_re"], "Other Report (1).txt")
+    assert not re.match(selector["title_re"], "Report (10).txt")
+    assert not re.match(selector["title_re"], "Report (1)-txt")
+
+
+
+@pytest.mark.parametrize("title_value", ["Report (?).*", "Report [final]"])
+def test_generate_python_uses_same_window_criteria_for_literal_and_runtime_titles(title_value) -> None:
+    import re
+
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    with fake_pywinauto_desktop() as registry:
+        for title in (title_value, "%ExpectedTitle%"):
+            dsl = (
+                f"SET ExpectedTitle TO $'''{title_value}'''\n"
+                f"UIAutomation.FocusWindow.FocusByTitleClass Title: $'''{title}''' Class: $'''Notepad'''"
+            )
+            code = compile(generate_python(build_block_tree(parse_dsl(dsl))), "<generated>", "exec")
+            exec(code, {})
+    [literal_call, runtime_call] = registry.calls
+    assert literal_call == runtime_call
+    method, [criteria], _ = runtime_call
+    assert method == "set_focus"
+    assert criteria["class_name"] == "Notepad"
+    if title_value == "Report [final]":
+        assert criteria == {"title": title_value, "class_name": "Notepad"}
+    else:
+        assert re.match(criteria["title_re"], "Report (1).txt")
+        assert not re.match(criteria["title_re"], "Report (10).txt")
+
+
+@pytest.mark.parametrize("params", [
+    "Title: 42 Class: $'''Notepad'''",
+    "Title: $'''Report''' Class: 42",
+    "Title: $'''Report %class%''' Class: $'''Notepad'''",
+    "Title: $'''Report''' Class: $'''%True%'''",
+])
+def test_generate_python_rejects_invalid_window_criteria(params) -> None:
+    dsl = f"UIAutomation.FocusWindow.FocusByTitleClass {params}"
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+
+    compile(code, "<generated>", "exec")
+    assert "# TODO: map PAD action: UIAutomation.FocusWindow.FocusByTitleClass" in code
+    assert ".set_focus(" not in code
+
+
+@pytest.mark.parametrize(("title", "window_class", "error"), [
+    ("$''''''", "$'''Notepad'''", None),
+    ("$''''''", "$''''''", ValueError),
+    ("42", "$'''Notepad'''", TypeError),
+])
+def test_generate_python_uses_runtime_window_title_and_class(title, window_class, error):
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = (
+        f"SET TargetTitle TO {title}\nSET TargetClass TO {window_class}\n"
+        "UIAutomation.FocusWindow.FocusByTitleClass Title: %TargetTitle% Class: %TargetClass%"
+    )
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+    with fake_pywinauto_desktop() as registry:
+        if error is not None:
+            with pytest.raises(error, match="PAD window"):
+                exec(code, {})
+            assert registry.calls == []
+        else:
+            exec(code, {})
+            assert registry.calls == [("set_focus", [{"class_name": "Notepad"}], {})]
+
+
+@pytest.mark.parametrize(("arguments", "criteria"), [
+    ("Title: $'''Gauntlet'''", {"title": "Gauntlet"}),
+    ("Class: $'''Notepad'''", {"class_name": "Notepad"}),
+    ("", None),
+])
+def test_focus_window_allows_one_omitted_selector_field(arguments, criteria):
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = f"UIAutomation.FocusWindow.FocusByTitleClass {arguments}".rstrip()
+    code = generate_python(build_block_tree(parse_dsl(dsl)))
+    with fake_pywinauto_desktop() as registry:
+        if criteria is None:
+            with pytest.raises(NotImplementedError, match="Could not convert PAD UI focus action"):
+                exec(code, {})
+            assert registry.calls == []
+        else:
+            exec(code, {})
+            assert registry.calls == [("set_focus", [criteria], {})]
+
+
+def test_generate_python_waits_and_focuses_by_literal_window_handle(monkeypatch) -> None:
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
+
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = (
+        "WAIT (UIAutomation.WaitForWindow.ToOpenByInstanceOrHandle WindowInstance: 42) FOR 5\n"
+        "UIAutomation.FocusWindow.FocusByInstanceOrHandle WindowInstance: 42"
+    )
+    code = compile(generate_python(build_block_tree(parse_dsl(dsl))), "<generated>", "exec")
+    with fake_pywinauto_desktop() as registry:
+        exec(code, {})
+    criteria = [{"predicate_func": WindowHandlePredicate(42), "visible_only": False}]
+    assert registry.calls == [
+        ("wait", criteria, {"criteria": "exists", "timeout": 5}),
+        ("set_focus", criteria, {}),
+    ]
+
+
+@pytest.mark.parametrize("value", ["42", "True", str(1 << 80)])
+def test_generate_python_handles_runtime_window_handle(value) -> None:
+    from fake_pywinauto import fake_pywinauto_desktop
+
+    dsl = (
+        f"SET InputHandle TO {value}\n"
+        "UIAutomation.FocusWindow.FocusByInstanceOrHandle WindowInstance: %InputHandle%"
+    )
+    code = compile(generate_python(build_block_tree(parse_dsl(dsl))), "<generated>", "exec")
+    with fake_pywinauto_desktop() as registry:
+        if value != "42":
+            with pytest.raises(ValueError, match="positive integer native handle"):
+                exec(code, {})
+        else:
+            exec(code, {})
+    expected = [("set_focus", [{"predicate_func": WindowHandlePredicate(42), "visible_only": False}], {})]
+    assert registry.calls == (expected if value == "42" else [])
 
 
 def test_generate_python_from_outlook_launch_and_close_converts() -> None:
@@ -6583,3 +7250,50 @@ def test_generate_python_from_outlook_send_email_both_selectors_converts() -> No
         "send_email_from='OtherMailbox', send_from='shared@example.com')" in code
     )
     assert "# TODO" not in code
+
+
+@pytest.mark.parametrize(
+    ("fixture", "action", "helper", "negated"),
+    [
+        ("if_window", "IsOpen", "window_is_open", False),
+        ("if_window", "IsNotOpen", "window_is_open", True),
+        ("if_window", "IsFocused", "window_matches_initial_foreground", False),
+        ("if_window", "IsNotFocused", "window_matches_initial_foreground", True),
+        ("if_window_contains_element", "WindowContainsElement", "window_content_matches", False),
+        ("if_window_contains_element", "WindowDoesNotContainElement", "window_content_matches", False),
+    ],
+)
+def test_window_condition_preserves_boolean_variable(fixture, action, helper, negated):
+    path = FIXTURES_DIR / f"looptest_whole_subflow_with_{fixture}.txt"
+    text = path.read_text(encoding="utf-8").replace("InstantCheck: False", "InstantCheck: CheckNow")
+    text = text.replace(".IsOpen " if fixture == "if_window" else ".WindowContainsElement ", f".{action} ")
+    code = generate_python(
+        build_block_tree(parse_dsl(text)), repository=parse_control_repository(text),
+    )
+    condition = next(line for line in code.splitlines() if line.startswith("if "))
+    assert condition.startswith(f"if {'not ' if negated else ''}ui_selector_actions.{helper}(")
+    assert "instant_check=CheckNow" in condition
+    compile(code, "<generated>", "exec")
+
+
+@pytest.mark.parametrize(("action", "present"), [("WindowContainsText", True), ("WindowDoesNotContainText", False)])
+def test_window_text_condition_with_repository(action, present):
+    text = (FIXTURES_DIR / "looptest_whole_subflow_with_if_window.txt").read_text(encoding="utf-8")
+    text = text.replace("UIAutomation.IfWindow.IsOpen", f"UIAutomation.IfWindowContains.{action}", 1)
+    text = text.replace("InstantCheck: False", "Text: Wanted InstantCheck: CheckNow", 1)
+    code = generate_python(build_block_tree(parse_dsl(text)), repository=parse_control_repository(text))
+    assert f"window_text_matches({_NOTEPAD_SELECTOR}, Wanted, instant_check=CheckNow, present={present})" in code
+    compile(code, "<generated>", "exec")
+
+
+@pytest.mark.parametrize(("mode", "present"), [("WindowToContainText", True), ("WindowToNotContainText", False)])
+def test_wait_window_text_preserves_polarity_and_timeout(mode, present):
+    fixture = FIXTURES_DIR / "looptest_whole_subflow_with_if_window.txt"
+    text = fixture.read_text(encoding="utf-8")
+    _, repository = text.split("# [ControlRepository]", 1)
+    condition = text.splitlines()[0]
+    wait = condition.replace("IF (UIAutomation.IfWindow.IsOpen", f"WAIT (UIAutomation.WaitForWindowContent.{mode}")
+    wait = wait.replace("InstantCheck: False) THEN", "Text: Needle) FOR 5")
+    dsl = f"{wait}\n\n# [ControlRepository]{repository}"
+    code = generate_python(build_block_tree(parse_dsl(dsl)), repository=parse_control_repository(dsl))
+    assert f"wait_for_window_text({_NOTEPAD_SELECTOR}, Needle, present={present}, timeout=5)" in code

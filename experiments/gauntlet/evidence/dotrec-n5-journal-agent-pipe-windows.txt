@@ -1,0 +1,11 @@
+AgentPipeBudgetProbe.dll=339c1e2ea5e00380fc52d06501e274fec127d816901cc20f35454247b6332704
+dotrec.dll=27e083a60b22aefec375041131d4dcc0aee33b408b8385929ef3998fa0aad3ef
+dotrec-dsl.dll=0fb449287dd845683c15bc63208a8a9bfe625457de4116123478079cbb2a15ca
+FSharp.Core.dll=be5aa1f5018b91052c36f2638322eb16376aad20e30d8b2188b30fd6e920222c
+FSharp.SystemTextJson.dll=2a342df4896438fb8b595d99d4b55ca3869015654599065fa9d76078a3713a72
+OutcomeUnknown probe dispatch=maybe_sent path=InProcEdit conds=0/0
+  dispatch: timeout
+  reason: NoPostcondition
+== done: 0 confirmed, 1 failed ==
+PASS strict journal replay reproduced the live trace with no unused dispatches
+PASS CLI elapsed_ms=2107 outcome=OutcomeUnknown retry_dispatch=MaybeSent timeout click_requests=2 state_elapsed_ms=1024

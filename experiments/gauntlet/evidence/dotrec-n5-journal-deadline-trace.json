@@ -1,0 +1,39 @@
+{
+  "diagnostic_dsl_sha256": "8a79b4429a27126d1414d30cf95c9ee5f40610a6927701b26647f874cefa7078",
+  "configured_timeout_ms": 5000,
+  "cases": [
+    {
+      "repetition": 2,
+      "journal_sha256": "65dfe830a70300a7bce30a66a8488d4ade6c83776e0d464e739ace21ec7ee6d0",
+      "first_state_clock_sequence": 24,
+      "last_dispatch_sequence": 318,
+      "live_pre_evidence_clock_sequence": 336,
+      "first_evidence_call_sequence": 337,
+      "live_pre_evidence_ms_since_state_clock": 5152.149,
+      "regression_last_dispatch_end_ms_since_first_dispatch": 4759,
+      "last_recorded_call_count": 74,
+      "divergence": {
+        "kind": "UnrecordedDispatch",
+        "backend": "agent",
+        "via": "Edit"
+      }
+    },
+    {
+      "repetition": 10,
+      "journal_sha256": "e13c5f65ca78737a3499bf702b32840e88798450a061808ab45de9ea19f48c2e",
+      "first_state_clock_sequence": 24,
+      "last_dispatch_sequence": 305,
+      "live_pre_evidence_clock_sequence": 318,
+      "first_evidence_call_sequence": 319,
+      "live_pre_evidence_ms_since_state_clock": 5029.387,
+      "regression_last_dispatch_end_ms_since_first_dispatch": 4753,
+      "last_recorded_call_count": 72,
+      "divergence": {
+        "kind": "UnrecordedDispatch",
+        "backend": "agent",
+        "via": "Pattern"
+      }
+    }
+  ],
+  "measurement_note": "Live elapsed is measured to the last ClockNow before evidence. Replay elapsed is measured to completion of the last recorded dispatch, before any extra sleep."
+}

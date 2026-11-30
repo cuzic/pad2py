@@ -1,0 +1,20 @@
+dotrec.dll=07ffdcfeb0322d21f36c60d67d621e59e3d79dc31155acbc34c49adb52f7ec6e
+dotrec-dsl.dll=1f884ff8a22889ecbe25640081f81574d3f9427ac60be44505131ee401b02dbc
+trial=1
+late_completion_timeline_shift_ms=0
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=UnrecordedRead ("delayed", Modal)
+trial=2
+late_completion_timeline_shift_ms=0
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=UnrecordedRead ("delayed", Modal)
+trial=3
+late_completion_timeline_shift_ms=0
+live=NotDispatched backend_pending_at_return=true abandoned_markers=1 late_entries=0
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=UnrecordedRead ("delayed", Modal)

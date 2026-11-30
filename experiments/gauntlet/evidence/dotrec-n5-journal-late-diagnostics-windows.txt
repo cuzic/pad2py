@@ -1,0 +1,27 @@
+ObservationTimelineProbe.dll=6fda0ed42ec5e677e75bd07c76d3aeb7784dc5227c3ca34dacb48bc5e6ed4cbc
+dotrec-dsl.dll=91d03e876172c5326e30dc7ea0b13ec9574bf0c3de582d33a890d19b12a6de4b
+FSharp.Core.dll=be5aa1f5018b91052c36f2638322eb16376aad20e30d8b2188b30fd6e920222c
+FSharp.SystemTextJson.dll=2a342df4896438fb8b595d99d4b55ca3869015654599065fa9d76078a3713a72
+trial=1
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=2
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+trial=3
+late_completion_timeline_shift_ms=0
+live=NotDispatched abandoned_markers=1 diagnostic_responses=1
+before_release replay=complete matches_live=true
+after_release replay=complete matches_live=true
+regression replay=complete matches_live_outcome=true
+regression shifted_offset=UnrecordedRead
+OK journal JSON Lines late response round trip
+OK journal late response protection

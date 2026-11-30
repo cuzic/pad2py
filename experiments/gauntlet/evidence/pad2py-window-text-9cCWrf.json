@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "mode": "contains",
+      "text": "gaUnTlet",
+      "pad": true,
+      "generated": true
+    },
+    {
+      "mode": "contains",
+      "text": "mixed + value 42",
+      "pad": true,
+      "generated": true
+    },
+    {
+      "mode": "contains",
+      "text": "mixed.*value",
+      "pad": false,
+      "generated": false
+    },
+    {
+      "mode": "contains",
+      "text": "保存",
+      "pad": true,
+      "generated": true
+    },
+    {
+      "mode": "does_not_contain",
+      "text": "unknown sentinel",
+      "pad": true,
+      "generated": true
+    },
+    {
+      "mode": "does_not_contain",
+      "text": "mixed+value",
+      "pad": false,
+      "generated": false
+    }
+  ],
+  "pad_designer_file_version": "2.73.155.26278",
+  "fixture_edit_text": "MiXeD+ Value  42",
+  "runtime_sha256": "14c46ebb267124040ee2a4cc41716535b25bb19ba8693b4874075b35351c39af",
+  "inputs_sha256": "4542650ff76685916eb0d6a1b231db034aa5c023f29e64a50970b65dd9d1cb8b",
+  "logs_sha256": {
+    "text-match.log": "43b1e1943e7accfa14982792f59fd34c93a5b212c43fc802357d2557f7d30aa7",
+    "text-generated.log": "ad732978cc6d806e98ba7623e4210502456420f911dd3c1dbe5c06bf1bbf5fc0"
+  },
+  "tests": {
+    "passed": 3012,
+    "skipped": 28
+  }
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AgentPipeCliProbe.fs" />
+    <Compile Include="AgentPipeBudgetProbe.fs" />
+    <ProjectReference Include="$(DotrecRoot)/dsl/DotRec.Dsl.fsproj" />
+  </ItemGroup>
+</Project>

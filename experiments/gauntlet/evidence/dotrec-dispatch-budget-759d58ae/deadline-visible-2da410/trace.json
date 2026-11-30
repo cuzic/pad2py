@@ -1,0 +1,172 @@
+[{
+  "outcome": "Confirmed",
+  "action": "value_change txtName conf=sameElement",
+  "target": "{\"hwnd\":10945416,\"runtimeId\":\"42.10945416\"}",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": "Sent",
+      "at": "2026-11-23T16:22:01.5134895+00:00"
+    }
+  ],
+  "conditions": [
+    {
+      "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=Yamada",
+      "value": "True",
+      "last": "Yamada",
+      "at": "2026-11-23T16:22:02.2774331+00:00"
+    }
+  ],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 1075
+},{
+  "outcome": "NotDispatched",
+  "reason": "no matching alternative",
+  "action": "click 保存",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:02.3220065+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:02.6642373+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:02.994916+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:03.3398466+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:03.6879529+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:04.0174446+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:04.3312906+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:04.6438868+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:04.9577957+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:05.2552987+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:05.5544673+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:05.8702372+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:06.1829206+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:06.4811575+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:06.7951899+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T16:22:07.1109655+00:00"
+    }
+  ],
+  "conditions": [],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 5010,
+  "evidence": {
+    "modals": [],
+    "target": {
+      "locator": "btnSave",
+      "matches": 0,
+      "enabled": "Unknown(uia: NotFound: no matching alternative)",
+      "visible": "Unknown(uia: NotFound: no matching alternative)"
+    },
+    "at": "2026-11-23T16:22:07.3488259+00:00"
+  }
+}
+]

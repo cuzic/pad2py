@@ -1,0 +1,5 @@
+# Runner reports hash the original artifact bytes, including line endings.
+**/count.tsv -text whitespace=cr-at-eol
+**/trace.json -text whitespace=cr-at-eol
+**/agent-gauntlet.json -text
+*.ir.json -text whitespace=cr-at-eol

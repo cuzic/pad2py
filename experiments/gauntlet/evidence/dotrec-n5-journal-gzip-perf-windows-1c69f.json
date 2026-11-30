@@ -1,0 +1,281 @@
+{
+  "cli_sha256": "90e1132f8e57d874a94aca298dd7be9017af5571a88157d996c80cf2344eedf8",
+  "results": {
+    "plain": {
+      "pairs": [
+        {
+          "off": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 2.1560000000026776,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:24:22.413805+00:00",
+            "saved_at": "2026-11-23T20:24:21.7479781+00:00",
+            "saves": 1,
+            "wrong": 0
+          },
+          "on": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 2.1560000000026776,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:24:25.410506+00:00",
+            "saved_at": "2026-11-23T20:24:24.4984070+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 3814,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 1907
+          }
+        },
+        {
+          "on": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 2.264999999999418,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:24:30.610459+00:00",
+            "saved_at": "2026-11-23T20:24:29.6669694+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 3826,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 1913
+          },
+          "off": {
+            "mode": "plain",
+            "exit": 0,
+            "attempts": 1,
+            "run_elapsed_seconds": 1.7810000000026776,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:24:36.602876+00:00",
+            "saved_at": "2026-11-23T20:24:35.9699018+00:00",
+            "saves": 1,
+            "wrong": 0
+          }
+        }
+      ],
+      "seconds_off": 3.937000000005355,
+      "seconds_on": 4.4210000000020955,
+      "overhead_percent": 12.293624587149665
+    },
+    "late": {
+      "pairs": [
+        {
+          "off": {
+            "mode": "late",
+            "exit": 0,
+            "attempts": 20,
+            "run_elapsed_seconds": 4.030999999995402,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:24:41.884811+00:00",
+            "saved_at": "2026-11-23T20:24:41.2121925+00:00",
+            "saves": 1,
+            "wrong": 0
+          },
+          "on": {
+            "mode": "late",
+            "exit": 0,
+            "attempts": 21,
+            "run_elapsed_seconds": 4.26600000000326,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:24:47.202915+00:00",
+            "saved_at": "2026-11-23T20:24:46.3508988+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 6137,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 3068.5
+          }
+        },
+        {
+          "on": {
+            "mode": "late",
+            "exit": 0,
+            "attempts": 20,
+            "run_elapsed_seconds": 4.218000000000757,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:24:55.746213+00:00",
+            "saved_at": "2026-11-23T20:24:54.8931978+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "journal_bytes": 6029,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 3014.5
+          },
+          "off": {
+            "mode": "late",
+            "exit": 0,
+            "attempts": 20,
+            "run_elapsed_seconds": 4.01600000000326,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:25:03.650274+00:00",
+            "saved_at": "2026-11-23T20:25:02.9603337+00:00",
+            "saves": 1,
+            "wrong": 0
+          }
+        }
+      ],
+      "seconds_off": 8.046999999998661,
+      "seconds_on": 8.484000000004016,
+      "overhead_percent": 5.430595252956727
+    },
+    "deadline": {
+      "pairs": [
+        {
+          "off": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 36,
+            "run_elapsed_seconds": 5.844000000004598,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:25:11.147114+00:00",
+            "last_missing_at": "2026-11-23T20:25:14.723472+00:00",
+            "button_observed_at": "2026-11-23T20:25:15.075505+00:00",
+            "observation_finished_at": "2026-11-23T20:25:16.077969+00:00",
+            "saves": 0,
+            "wrong": 0
+          },
+          "on": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 32,
+            "run_elapsed_seconds": 5.546999999998661,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:25:22.694897+00:00",
+            "last_missing_at": "2026-11-23T20:25:26.281388+00:00",
+            "button_observed_at": "2026-11-23T20:25:26.642771+00:00",
+            "observation_finished_at": "2026-11-23T20:25:27.647717+00:00",
+            "saves": 0,
+            "wrong": 0,
+            "journal_bytes": 7098,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 3549
+          }
+        },
+        {
+          "on": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 36,
+            "run_elapsed_seconds": 5.5,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:25:35.875972+00:00",
+            "last_missing_at": "2026-11-23T20:25:39.326268+00:00",
+            "button_observed_at": "2026-11-23T20:25:39.748612+00:00",
+            "observation_finished_at": "2026-11-23T20:25:40.750176+00:00",
+            "saves": 0,
+            "wrong": 0,
+            "journal_bytes": 7438,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 3719
+          },
+          "off": {
+            "mode": "deadline",
+            "exit": 1,
+            "attempts": 36,
+            "run_elapsed_seconds": 5.203000000001339,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:25:48.854419+00:00",
+            "last_missing_at": "2026-11-23T20:25:52.554633+00:00",
+            "button_observed_at": "2026-11-23T20:25:53.447768+00:00",
+            "observation_finished_at": "2026-11-23T20:25:54.450762+00:00",
+            "saves": 0,
+            "wrong": 0
+          }
+        }
+      ],
+      "seconds_off": 11.047000000005937,
+      "seconds_on": 11.046999999998661,
+      "overhead_percent": -6.585842982076429e-11
+    },
+    "reply-timeout": {
+      "pairs": [
+        {
+          "off": {
+            "mode": "reply-timeout",
+            "exit": 1,
+            "attempts": 17,
+            "run_elapsed_seconds": 5.48399999999674,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:29:25.036631+00:00",
+            "saved_at": "2026-11-23T20:29:22.9197154+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "cli_returned_before_reply": true,
+            "reply_end_at": "2026-11-23T20:29:25.418061+00:00"
+          },
+          "on": {
+            "mode": "reply-timeout",
+            "exit": 1,
+            "attempts": 20,
+            "run_elapsed_seconds": 5.9210000000020955,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:29:32.520547+00:00",
+            "saved_at": "2026-11-23T20:29:29.9497256+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "cli_returned_before_reply": false,
+            "reply_end_at": "2026-11-23T20:29:32.458150+00:00",
+            "journal_bytes": 6007,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 3003.5
+          }
+        },
+        {
+          "on": {
+            "mode": "reply-timeout",
+            "exit": 1,
+            "attempts": 20,
+            "run_elapsed_seconds": 5.530999999995402,
+            "journal_verified": true,
+            "returned_at": "2026-11-23T20:29:41.345821+00:00",
+            "saved_at": "2026-11-23T20:29:39.1646708+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "cli_returned_before_reply": true,
+            "reply_end_at": "2026-11-23T20:29:41.663251+00:00",
+            "journal_bytes": 5991,
+            "clock_batches": 0,
+            "gzip_operations": 2,
+            "median_operation_bytes": 2995.5
+          },
+          "off": {
+            "mode": "reply-timeout",
+            "exit": 1,
+            "attempts": 17,
+            "run_elapsed_seconds": 5.313000000001921,
+            "journal_verified": false,
+            "returned_at": "2026-11-23T20:29:50.260345+00:00",
+            "saved_at": "2026-11-23T20:29:48.3963106+00:00",
+            "saves": 1,
+            "wrong": 0,
+            "cli_returned_before_reply": true,
+            "reply_end_at": "2026-11-23T20:29:50.943969+00:00"
+          }
+        }
+      ],
+      "seconds_off": 10.796999999998661,
+      "seconds_on": 11.451999999997497,
+      "overhead_percent": 6.066499953680804
+    }
+  },
+  "overall": {
+    "seconds_off": 33.828000000008615,
+    "seconds_on": 35.40400000000227,
+    "overhead_percent": 4.6588624807652135
+  },
+  "excluded": [
+    "Two preliminary reply-timeout pairs did not meet the CLI-return ordering assertion; final pairs measured return ordering separately"
+  ]
+}

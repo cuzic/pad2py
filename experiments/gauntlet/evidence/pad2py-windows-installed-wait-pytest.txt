@@ -1,0 +1,7 @@
+$filter = 'stops_issuing_queries or text_pattern_query_after_deadline or deferred_parent_search or bind_window or window_active_wait or enabled_state_wait or installed_windows_wheel_trials or replays_windows_text_wait or wheel_check_gates'
+
+C2F964D72ED17154B0B3C17685570DD938DB3FA73A6499CA91B98D7D1D60677B
+3.12.7
+C:\dotrec\pad2py-gauntlet\pad-windows-wait-tests.wnm1Vj\site\dump_daemon\pad_action_lib\ui_selector_actions.py
+.......................................                                  [100%]
+39 passed, 369 deselected in 4.87s

@@ -1,0 +1,164 @@
+[{
+  "outcome": "Confirmed",
+  "action": "value_change txtName conf=sameElement",
+  "target": "{\"hwnd\":6685568,\"runtimeId\":\"42.6685568\"}",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": "Sent",
+      "at": "2026-11-23T15:42:42.4766447+00:00"
+    }
+  ],
+  "conditions": [
+    {
+      "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=Yamada",
+      "value": "True",
+      "last": "Yamada",
+      "at": "2026-11-23T15:42:43.2190757+00:00"
+    }
+  ],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 1064
+},{
+  "outcome": "NotDispatched",
+  "reason": "timeout",
+  "action": "click 保存",
+  "attempts": [
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:43.2640146+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:43.5906954+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:43.9196415+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:44.2664804+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:44.5975345+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:44.9290356+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:45.2277887+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:45.5575194+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:45.8717047+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:46.185381+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:46.5006744+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:46.8151187+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:47.1305281+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "no matching alternative"
+      },
+      "at": "2026-11-23T15:42:47.445109+00:00"
+    },
+    {
+      "path": "UiaPattern",
+      "dispatch": {
+        "kind": "NotSent",
+        "reason": "timeout"
+      },
+      "at": "2026-11-23T15:42:47.8243538+00:00"
+    }
+  ],
+  "conditions": [],
+  "forbidden": [],
+  "recoveries": [],
+  "elapsedMs": 5033,
+  "evidence": {
+    "modals": [],
+    "target": {
+      "locator": "btnSave",
+      "matches": 0,
+      "enabled": "Unknown(uia: NotFound: no matching alternative)"
+    },
+    "at": "2026-11-23T15:42:48.3173151+00:00",
+    "error": "observation deadline reached"
+  }
+}
+]

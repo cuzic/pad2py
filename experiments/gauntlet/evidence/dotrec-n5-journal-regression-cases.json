@@ -1,0 +1,51 @@
+[
+  {
+    "name": "Gauntlet real Agent deadline",
+    "journal": "dotrec-n5-real-agent-journal-706cd/deadline/failed-replay.journal.jsonl",
+    "graph": "dotrec-real-agent-f56d0a/agent-gauntlet.json",
+    "modes": [
+      "regression"
+    ],
+    "expectedDivergence": {
+      "regression": {
+        "kind": "UnrecordedDispatch",
+        "item1": "agent",
+        "item2": {
+          "kind": "Dispatch",
+          "item1": {
+            "kind": "Invoke",
+            "selector": {
+              "kind": "FirstOf",
+              "alternatives": [
+                {
+                  "kind": "AutomationId",
+                  "automationId": "btnSave"
+                },
+                {
+                  "kind": "XName",
+                  "name": "保存"
+                },
+                {
+                  "kind": "Uia",
+                  "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+                }
+              ]
+            },
+            "via": [
+              "Edit"
+            ]
+          },
+          "item2": "Edit"
+        }
+      }
+    }
+  },
+  {
+    "name": "Gauntlet real Agent reply-timeout",
+    "journal": "dotrec-n5-real-agent-journal-706cd/reply-timeout/failed-replay.journal.jsonl",
+    "graph": "dotrec-real-agent-late-reply-5c626d/agent-gauntlet.json",
+    "modes": [
+      "regression"
+    ]
+  }
+]

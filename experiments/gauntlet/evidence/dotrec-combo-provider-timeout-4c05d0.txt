@@ -1,0 +1,4 @@
+ACQUIRED
+PASS provider-timeout elapsed_ms=2572 returned_at=2026-11-23T16:04:02.0458460+00:00 dispatch=NotSent timeout
+{"after": "\u901a\u5e38", "collapsed": true, "provider_block_ms": 3996, "events": [["2026-11-23T16:03:59.1514428+00:00", "ready"], ["2026-11-23T16:03:59.7193128+00:00", "open-start"], ["2026-11-23T16:04:03.7158121+00:00", "open-end"], ["2026-11-23T16:04:03.9033058+00:00", "closed"]]}
+probe_exit=0

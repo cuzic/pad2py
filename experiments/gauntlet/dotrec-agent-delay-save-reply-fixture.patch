@@ -1,0 +1,18 @@
+--- a/agent/src/Agent.cs
++++ b/agent/src/Agent.cs
+@@ -63,6 +63,15 @@
+                     string outp;
+                     try { outp = Dispatch(line); }
+                     catch (Exception e) { outp = J.Ser(new { error = e.GetType().Name + ": " + e.Message }); }
++                    // Delay only the accepted save click in the isolated Gauntlet experiment.
++                    var replyLog = Environment.GetEnvironmentVariable("DOTREC_GAUNTLET_DELAY_SAVE_REPLY_LOG");
++                    if (!string.IsNullOrEmpty(replyLog) && line == "click\tbtnSave" &&
++                        outp.Contains("\"dispatch\":\"sent\""))
++                    {
++                        File.AppendAllText(replyLog, DateTimeOffset.UtcNow.ToString("O") + "\treply-delay-start" + Environment.NewLine);
++                        Thread.Sleep(2500);
++                        File.AppendAllText(replyLog, DateTimeOffset.UtcNow.ToString("O") + "\treply-delay-end" + Environment.NewLine);
++                    }
+                     w.WriteLine(outp);
+                 }
+             }

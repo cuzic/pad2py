@@ -1,0 +1,152 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -9,6 +9,7 @@
+ open System.Text
+ open System.Threading
+ open DotRec.Ir
++open System.Text.RegularExpressions
+ open DotRec.Outcome
+ open DotRec.RunGraph
+ open DotRec.RunBackend
+@@ -578,6 +579,28 @@
+             let hash = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes text)
+             sprintf "hmac-sha256:%s:%d" (Convert.ToHexString(hash).ToLowerInvariant()) text.Length
+ 
++let private identityMismatchPrefix = "identity mismatch: "
++let private identityMismatchReason =
++    Regex(@"\Aidentity mismatch: uia hwnd=-?[0-9]+ agent hwnd=-?[0-9]+\z", RegexOptions.NonBacktracking)
++let private protectedDigest =
++    Regex(@"\Ahmac-sha256:[0-9a-f]{64}:[0-9]+\z", RegexOptions.NonBacktracking)
++
++let private staleTargetHandle requireDigest (target: string) =
++    try
++        use doc = JsonDocument.Parse target
++        let fields = doc.RootElement
++        let digestRecorded =
++            not requireDigest ||
++            (match fields.TryGetProperty("protectedTarget") with
++             | true, value when value.ValueKind = JsonValueKind.String -> protectedDigest.IsMatch(value.GetString())
++             | _ -> false)
++        match fields.TryGetProperty("hwnd") with
++        | true, value when digestRecorded && value.ValueKind = JsonValueKind.Number ->
++            match value.TryGetInt64() with true, hwnd -> Some hwnd | _ -> None
++        | _ -> None
++    with
++    | :? JsonException | :? InvalidOperationException | :? ArgumentNullException -> None
++
+ /// Protect string fields before writing a journal. In value mode secrets are still redacted.
+ let private protectCallWith values (key: byte[]) (redact: string -> string) (call: Call) =
+     let protect = protectText values key redact
+@@ -632,8 +655,22 @@
+             | NotSent reason -> NotSent (protect reason)
+             | MaybeSent reason -> MaybeSent (protect reason)
+             | Sent -> Sent
++        let dispatch, target =
++            match values, call.Purpose, call.Backend, call.Args, result.Attempt.Path, result.Attempt.Dispatch with
++            | false, JournalContext.Dispatch, "uia", Dispatch(Invoke _, Pattern, _, None), UiaPattern, NotSent "stale" ->
++                let target =
++                    result.Target |> Option.map (fun text ->
++                        let hashed = protect text
++                        match staleTargetHandle false (redact text) with
++                        | Some hwnd -> JsonSerializer.Serialize({| hwnd = hwnd; protectedTarget = hashed |})
++                        | None -> hashed)
++                dispatch, target
++            | false, JournalContext.Dispatch, "agent", Dispatch(Invoke _, Edit, Some _, None), InProcEdit, NotSent reason
++                when identityMismatchReason.IsMatch reason ->
++                NotSent (identityMismatchPrefix + protect reason), Option.map protect result.Target
++            | _ -> dispatch, Option.map protect result.Target
+         { result with Attempt = { result.Attempt with Dispatch = dispatch; Detail = Option.map protect result.Attempt.Detail }
+-                      Target = Option.map protect result.Target; Reason = Option.map protect result.Reason
++                      Target = target; Reason = Option.map protect result.Reason
+                       Rejected = Option.map condition result.Rejected }
+     let dialog (entry: DialogInfo) =
+         { entry with Title = protect entry.Title; Text = protect entry.Text
+@@ -1272,6 +1309,7 @@
+                     | _ -> None
+                 let protectedEmpty = protectText false key id ""
+                 let restoreEmpty text = if text = protectedEmpty then "" else text
++                let stale = protectText false key id "stale"
+                 let response (call: Call) =
+                     match call.Purpose, call.Args, call.Result with
+                     | JournalContext.Mask, Resolve _, Route _ ->
+@@ -1289,6 +1327,22 @@
+                              && (match result.Attempt.Dispatch with MaybeSent _ -> true | _ -> false) ->
+                         // Unknown delivery blocks route fallback; its reason remains diagnostic.
+                         call.Result
++                    | JournalContext.Dispatch, Dispatch(Invoke _, Pattern, _, None), Route(Some result)
++                        when call.Backend = "uia" && result.Attempt.Path = UiaPattern
++                             && result.Attempt.Dispatch = NotSent stale && result.Attempt.Detail.IsNone
++                             && result.Reason.IsNone && result.Rejected.IsNone
++                             && (result.Target |> Option.exists (staleTargetHandle true >> Option.isSome)) ->
++                        Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent "stale" } })
++                    | JournalContext.Dispatch, Dispatch(Invoke _, Edit, Some _, None), Route(Some result)
++                        when call.Backend = "agent" && result.Attempt.Path = InProcEdit
++                             && result.Attempt.Detail.IsNone && result.Target.IsNone
++                             && result.Reason.IsNone && result.Rejected.IsNone ->
++                        match result.Attempt.Dispatch with
++                        | NotSent reason when reason.StartsWith(identityMismatchPrefix, StringComparison.Ordinal)
++                                              && protectedDigest.IsMatch(reason.Substring(identityMismatchPrefix.Length)) ->
++                            call.Result
++                        | _ when responseHasProtectedValues call.Result -> raise (ReplayStopped(ValueWithheld call.Seq))
++                        | _ -> call.Result
+                     | JournalContext.Evidence, Resolve _, Route(Some result) when result.Target.IsSome ->
+                         // Evidence uses presence as a count of one without inspecting target or prose.
+                         call.Result
+@@ -1767,6 +1821,57 @@
+                     match stopped.Divergence with ValueWithheld _ -> true | _ -> false
+             check (sprintf "protected %A withholds unknown target count" mode) true refused
+ 
++
++        let staleState = { state with Instr = Invoke(XName "save", [ Pattern; Edit ]); TimeoutMs = 500<ms> }
++        let staleInput = { input with Graph = { input.Graph with States = [ staleState ] } }
++        let mutable firstUia = true
++        let ui =
++            { agent with
++                Name = "uia"
++                TryDispatch = fun _ via _ _ ->
++                    if via <> Pattern then None
++                    elif firstUia then
++                        firstUia <- false
++                        let route = maskRoute (Some """{"hwnd":42,"runtimeId":"private runtime identifier"}""") false
++                        Some { route with Attempt = { route.Attempt with Dispatch = NotSent "stale" } }
++                    else Some (maskRoute None false) }
++        let staleAgent =
++            { agent with
++                TryDispatch = fun _ via hwnd _ ->
++                    if via <> Edit then None
++                    else
++                        check "agent receives the rejected UIA window identity" (Some 42L) hwnd
++                        let route = maskRoute None false
++                        Some { route with
++                                Attempt = { route.Attempt with Path = InProcEdit
++                                                               Dispatch = NotSent "identity mismatch: uia hwnd=42 agent hwnd=43" } } }
++        let staleRecording =
++            recordAt (journals, keys) false audit staleInput [] Map.empty (fun _ -> [ ui; staleAgent ]) (fun backends ->
++                executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                    staleInput None None None false false)
++        use staleReader = File.OpenText staleRecording.Path.Value
++        let _, staleEvents = readPhysical staleReader
++        let reasons =
++            staleEvents |> Array.choose (function
++                | BackendCall { Args = Dispatch _; Result = Route(Some { Attempt = { Dispatch = NotSent reason }; Target = target }) } ->
++                    Some (reason, target)
++                | _ -> None)
++        check "protected stale route keeps only the structural handle" (Some 42L)
++            (snd reasons.[0] |> Option.bind (staleTargetHandle true))
++        check "protected stale route masks the runtime identifier and mismatch detail" true
++            (reasons |> Array.forall (fun (reason, target) ->
++                 not (reason.Contains("hwnd=")) &&
++                 (target |> Option.forall (fun text -> not (text.Contains("private runtime identifier"))))))
++        for mode in [ Strict; Regression ] do
++            let execution, _, _, unused =
++                runReplayAt true keys mode staleRecording.Path.Value staleInput None Map.empty None false
++            let paths =
++                match execution.Outcomes with
++                | [ Confirmed trace ] -> trace.Attempts |> List.map (fun a -> a.Path)
++                | _ -> []
++            check (sprintf "protected %A replays stale fallback without losing the target guard" mode)
++                ([ UiaPattern; InProcEdit; UiaPattern ], 0) (paths, unused.Length)
++
+         let observedPath = recordProtected { agent with Eval = fun _ -> True, Some "private reply" }
+         for mode in [ Strict; Regression ] do
+             let result, _, _, unused = runReplayAt true keys mode observedPath protectedInput None Map.empty None false

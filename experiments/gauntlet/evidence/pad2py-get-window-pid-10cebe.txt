@@ -1,0 +1,7 @@
+bind-runtime.zip_sha256=a6accb885189f51bd7dbc61db693df43940d837b6fc369d5cc6b376e6e4a05c8
+bind-True.py_sha256=4e1322b975185911344f9be870bbc6523ed6c03d73cb5692300b1c8685bad58d
+bind-False.py_sha256=072e60026cd72520d9ab693934419335e44e5470d780a45dc98a4bf6bf496a1a
+PASS focus=False acquired_hwnd=5112654 foreground_hwnd=13763462 pid=7616
+PASS focus=True acquired_hwnd=5112654 foreground_hwnd=5112654 pid=7616
+PASS acquired window disappeared saves=0 wrong=0
+probe_exit=0

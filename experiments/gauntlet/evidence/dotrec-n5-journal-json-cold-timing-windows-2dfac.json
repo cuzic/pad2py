@@ -1,0 +1,79 @@
+{
+  "cli_sha256": "f7abd08c96b9d2205f162e2364d2353239413d7cbba51c6324383204a7fbaf64",
+  "results": {
+    "plain": {
+      "mode": "plain",
+      "exit": 0,
+      "attempts": 1,
+      "run_elapsed_seconds": 2.4530000000013388,
+      "journal_verified": true,
+      "returned_at": "2026-11-23T20:39:03.198715+00:00",
+      "saved_at": "2026-11-23T20:39:02.2837456+00:00",
+      "saves": 1,
+      "wrong": 0,
+      "journal_bytes": 3813,
+      "clock_batches": 0,
+      "journal_timing_ms": {
+        "diagnosticWaitMs": 0.3385,
+        "durableFlushMs": 3.6773,
+        "executeMs": 1188.0698,
+        "prepareSaveMs": 3.1725,
+        "publishMs": 1.2551,
+        "setupMs": 25.328,
+        "writeMs": 271.8252
+      },
+      "journal_write_timing_ms": {
+        "gzipMs": 5.1642,
+        "jsonFirstRowMs": 19.4073,
+        "jsonHeaderMs": 21.3279,
+        "jsonLaterRowsMs": 176.4008,
+        "jsonMs": 217.136,
+        "jsonRows": 25,
+        "jsonSlowestLaterRowMs": 81.4568,
+        "measuredWriteMs": 255.7634,
+        "outputMs": 0.049,
+        "shapeMs": 30.7905
+      },
+      "gzip_operations": 2,
+      "median_operation_bytes": 1906.5
+    },
+    "deadline": {
+      "mode": "deadline",
+      "exit": 1,
+      "attempts": 34,
+      "run_elapsed_seconds": 6.110000000000582,
+      "journal_verified": true,
+      "returned_at": "2026-11-23T20:39:12.774786+00:00",
+      "last_missing_at": "2026-11-23T20:39:15.743479+00:00",
+      "button_observed_at": "2026-11-23T20:39:16.134600+00:00",
+      "observation_finished_at": "2026-11-23T20:39:17.137499+00:00",
+      "saves": 0,
+      "wrong": 0,
+      "journal_bytes": 7269,
+      "clock_batches": 0,
+      "journal_timing_ms": {
+        "diagnosticWaitMs": 0.3748,
+        "durableFlushMs": 74.4692,
+        "executeMs": 4805.6702,
+        "prepareSaveMs": 2.9867,
+        "publishMs": 6.9278,
+        "setupMs": 24.8133,
+        "writeMs": 399.8309
+      },
+      "journal_write_timing_ms": {
+        "gzipMs": 8.2421,
+        "jsonFirstRowMs": 30.2084,
+        "jsonHeaderMs": 29.5121,
+        "jsonLaterRowsMs": 247.1932,
+        "jsonMs": 306.9137,
+        "jsonRows": 90,
+        "jsonSlowestLaterRowMs": 143.4004,
+        "measuredWriteMs": 367.2605,
+        "outputMs": 0.4577,
+        "shapeMs": 46.3297
+      },
+      "gzip_operations": 2,
+      "median_operation_bytes": 3634.5
+    }
+  }
+}

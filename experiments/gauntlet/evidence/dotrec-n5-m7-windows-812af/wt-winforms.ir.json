@@ -1,0 +1,627 @@
+{
+  "name": "events",
+  "version": 1,
+  "vars": {
+    "cmbKind": "",
+    "txtAmount": "",
+    "txtCustomer": ""
+  },
+  "states": [
+    {
+      "id": "S12",
+      "label": "value_change 金額",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "txtAmount"
+            },
+            {
+              "kind": "XName",
+              "name": "金額"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Edit[@AutomationId='txtAmount']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Var",
+          "name": "txtAmount"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "txtAmount"
+              },
+              {
+                "kind": "XName",
+                "name": "金額"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Pane/Edit[@AutomationId='txtAmount']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Var",
+            "name": "txtAmount"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S23",
+      "provenance": "rec-20261121-072744-d5aa:e1",
+      "status": {
+        "post:9143b19a7cde1a9eaa31e544d89f2a24bc3be8b75ad211e29a38496cc8b3731a": "Inferred"
+      }
+    },
+    {
+      "id": "S23",
+      "label": "key 保存",
+      "pre": [],
+      "instr": {
+        "kind": "Invoke",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "btnSave"
+            },
+            {
+              "kind": "XName",
+              "name": "保存"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Pane/Button[@AutomationId='btnSave']"
+            }
+          ]
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Answered",
+          "cond": "d1=Enter@seq27"
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S42",
+      "provenance": "rec-20261121-072744-d5aa:e4",
+      "status": {
+        "post:e76d0b9b6a921e3597aeec176e10102dc884b2fb0ccc0588682c4dde73610679": "Inferred"
+      }
+    },
+    {
+      "id": "S42",
+      "label": "value_change 顧客名 conf=sameElement",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "txtCustomer"
+            },
+            {
+              "kind": "XName",
+              "name": "顧客名"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Edit[@AutomationId='txtCustomer']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Var",
+          "name": "txtCustomer"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "txtCustomer"
+              },
+              {
+                "kind": "XName",
+                "name": "顧客名"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Pane/Edit[@AutomationId='txtCustomer']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Var",
+            "name": "txtCustomer"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S47",
+      "provenance": "rec-20261121-072744-d5aa:e2",
+      "status": {
+        "post:258b77ef33d2ca8f5cb183b806985e73e880bc6ec242060aeb6f344be87b43b7": "Inferred"
+      }
+    },
+    {
+      "id": "S47",
+      "label": "value_change 金額 conf=sameElement",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "txtAmount"
+            },
+            {
+              "kind": "XName",
+              "name": "金額"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Edit[@AutomationId='txtAmount']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Var",
+          "name": "txtAmount"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "txtAmount"
+              },
+              {
+                "kind": "XName",
+                "name": "金額"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Pane/Edit[@AutomationId='txtAmount']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Var",
+            "name": "txtAmount"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S51",
+      "provenance": "rec-20261121-072744-d5aa:e1",
+      "status": {
+        "post:9143b19a7cde1a9eaa31e544d89f2a24bc3be8b75ad211e29a38496cc8b3731a": "Inferred"
+      }
+    },
+    {
+      "id": "S51",
+      "label": "value_change 金額 conf=sameElement",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "txtAmount"
+            },
+            {
+              "kind": "XName",
+              "name": "金額"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Edit[@AutomationId='txtAmount']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Var",
+          "name": "txtAmount"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "txtAmount"
+              },
+              {
+                "kind": "XName",
+                "name": "金額"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Pane/Edit[@AutomationId='txtAmount']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Var",
+            "name": "txtAmount"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S59",
+      "provenance": "rec-20261121-072744-d5aa:e1",
+      "status": {
+        "post:9143b19a7cde1a9eaa31e544d89f2a24bc3be8b75ad211e29a38496cc8b3731a": "Inferred"
+      }
+    },
+    {
+      "id": "S59",
+      "label": "value_change 区分 conf=sameElement",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "cmbKind"
+            },
+            {
+              "kind": "XName",
+              "name": "区分"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/ComboBox[@AutomationId='cmbKind']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Var",
+          "name": "cmbKind"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "cmbKind"
+              },
+              {
+                "kind": "XName",
+                "name": "区分"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Pane/ComboBox[@AutomationId='cmbKind']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Var",
+            "name": "cmbKind"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S64",
+      "provenance": "rec-20261121-072744-d5aa:e3",
+      "status": {
+        "post:5c06a28c22813089af460109771b535a3d203cea5f261c0a539644330d94e98c": "Inferred"
+      }
+    },
+    {
+      "id": "S64",
+      "label": "key 保存",
+      "pre": [],
+      "instr": {
+        "kind": "Invoke",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "btnSave"
+            },
+            {
+              "kind": "XName",
+              "name": "保存"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Pane/Button[@AutomationId='btnSave']"
+            }
+          ]
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "When",
+          "cond": "d2=Alt+Y@seq68",
+          "expect": {
+            "kind": "PropMatch",
+            "selector": {
+              "kind": "FirstOf",
+              "alternatives": [
+                {
+                  "kind": "AutomationId",
+                  "automationId": "lblStatus"
+                },
+                {
+                  "kind": "XName",
+                  "name": "状態: 保存済み (1 件)"
+                },
+                {
+                  "kind": "Uia",
+                  "path": "/Window/Custom/Window[@AutomationId='lblStatus']"
+                }
+              ]
+            },
+            "path": "Name",
+            "regex": "^状態:\\ 保存済み\\ \\(\\d+\\ 件\\)$"
+          }
+        },
+        {
+          "kind": "Answered",
+          "cond": "d2=Alt+Y@seq68"
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S76",
+      "provenance": "rec-20261121-072744-d5aa:e4",
+      "persists": true,
+      "status": {
+        "post:24196e4ee908bb34627b8cc376e3df00274900caa6ecbea49879b6a0b4cd049c": "Inferred",
+        "post:76ef921d685dfe7ff0ef2d75306a25c86032fc7d166b0a267ef31b255994bd3b": "Inferred"
+      }
+    },
+    {
+      "id": "S76",
+      "label": "shortcut 保存",
+      "pre": [],
+      "instr": {
+        "kind": "SendKeys",
+        "keys": "F5"
+      },
+      "post": [],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S77",
+      "provenance": "rec-20261121-072744-d5aa:e4"
+    },
+    {
+      "id": "S77",
+      "label": "click 保存",
+      "pre": [],
+      "instr": {
+        "kind": "Invoke",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "btnSave"
+            },
+            {
+              "kind": "XName",
+              "name": "保存"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane/Pane/Button[@AutomationId='btnSave']"
+            }
+          ]
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "",
+      "provenance": "rec-20261121-072744-d5aa:e4"
+    }
+  ],
+  "recoveries": [
+    {
+      "name": "dialog '入力エラー' buttons=[OK] text='顧客名を入力してください'",
+      "whenState": {
+        "kind": "Modal",
+        "title": "^入力エラー$",
+        "text": ".*顧客名を入力してください.*",
+        "buttons": [
+          "OK"
+        ]
+      },
+      "actions": [
+        {
+          "kind": "SendKeys",
+          "keys": "Enter"
+        }
+      ],
+      "thenDo": "Continue",
+      "conds": [
+        "d1=Enter@seq27"
+      ]
+    },
+    {
+      "name": "dialog '確認' buttons=[Yes;No] text='保存しますか？' @S64",
+      "whenState": {
+        "kind": "Modal",
+        "title": "^確認$",
+        "text": ".*保存しますか？.*",
+        "buttons": [
+          "Yes",
+          "No"
+        ]
+      },
+      "actions": [
+        {
+          "kind": "SendKeys",
+          "keys": "Alt+Y"
+        }
+      ],
+      "thenDo": "Continue",
+      "states": [
+        "S64"
+      ],
+      "conds": [
+        "d2=Alt+Y@seq68"
+      ]
+    },
+    {
+      "name": "dialog '確認' buttons=[Yes;No] text='保存しますか？' @S77",
+      "whenState": {
+        "kind": "Modal",
+        "title": "^確認$",
+        "text": ".*保存しますか？.*",
+        "buttons": [
+          "Yes",
+          "No"
+        ]
+      },
+      "actions": [],
+      "thenDo": "Continue",
+      "states": [
+        "S77"
+      ],
+      "conds": [
+        "d3=Escape@seq81"
+      ]
+    }
+  ]
+}

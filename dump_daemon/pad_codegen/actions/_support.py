@@ -19,8 +19,9 @@
 """
 from __future__ import annotations
 
+from ...pad_action_lib.ui_selector_actions import validate_wait_timeout
 from ...pad_dsl import EnumRef, VarRef
-from ..render import render_value
+from ..render import render_simple_var_ref, render_value
 
 
 def safe_render(value: object) -> str | None:
@@ -28,6 +29,13 @@ def safe_render(value: object) -> str | None:
     if isinstance(value, VarRef) and not value.name.isidentifier():
         return None
     return render_value(value)
+
+
+def render_ui_wait_timeout(timeout: object) -> str | None:
+    if isinstance(timeout, VarRef):
+        variable = render_simple_var_ref(timeout)
+        return f"ui_selector_actions.validate_wait_timeout({variable})" if variable is not None else None
+    return render_value(validate_wait_timeout(timeout))
 
 
 def enum_last(value: object) -> str | None:

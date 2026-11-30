@@ -7,8 +7,8 @@ from fake_win32 import FakeWin32Registry, fake_win32_modules
 
 
 def test_fake_modules_are_installed_and_removed() -> None:
-    assert "win32gui" not in sys.modules
-    assert "win32con" not in sys.modules
+    # pywin32 がインストールされた Windows では、本物が既に読み込まれていることがある。
+    original = {name: sys.modules.get(name) for name in ("win32gui", "win32con")}
     registry = FakeWin32Registry()
     with fake_win32_modules(registry):
         import win32con
@@ -17,8 +17,7 @@ def test_fake_modules_are_installed_and_removed() -> None:
         assert win32con.SW_SHOW == 5
         assert win32con.SW_HIDE == 0
         assert win32gui.GetWindowRect(1) == (0, 0, 0, 0)
-    assert "win32gui" not in sys.modules
-    assert "win32con" not in sys.modules
+    assert {name: sys.modules.get(name) for name in original} == original
 
 
 def test_get_window_rect_returns_registered_value() -> None:

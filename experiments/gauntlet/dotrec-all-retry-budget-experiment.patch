@@ -1,0 +1,24 @@
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -1017,7 +1017,6 @@
+     let dispatchElapsed = if pre.IsEmpty then 0L else elapsed.ElapsedMilliseconds
+     // Keep the last sending route even if a later attempt on it returns NotSent.
+     let mutable sentRoute = pinnedDispatch |> Option.map (fun (route, _, _) -> route)
+-    let mutable capUiaRetry = false
+     let rec dispatch attempts result route remaining previousRedispatch applied modalProbes =
+         match result.Attempt.Dispatch with
+         | Sent | MaybeSent _ -> sentRoute <- route
+@@ -1155,12 +1154,8 @@
+                         let left = timeout - (elapsed.ElapsedMilliseconds - dispatchElapsed)
+                         if left > 0L then Thread.Sleep(int (min 100L left))
+                         if elapsed.ElapsedMilliseconds - dispatchElapsed < timeout then
+-                            if attempt.Path = UiaPattern && (reason = "no matching alternative" || reason = "no matching element") then
+-                                capUiaRetry <- true
+                             let retryBudget =
+-                                if capUiaRetry then
+-                                    Some (fun () -> int (max 0L (timeout - (elapsed.ElapsedMilliseconds - dispatchElapsed))))
+-                                else None
++                                Some (fun () -> int (max 0L (timeout - (elapsed.ElapsedMilliseconds - dispatchElapsed))))
+                             let nextAttempts, next, nextRoute = tryRoutes None None state.Instr retryBudget
+                             dispatch (nextAttempts @ attempts) next nextRoute remaining
+                                 current.Redispatch current.Recoveries current.ModalProbes

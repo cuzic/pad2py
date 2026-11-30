@@ -1,0 +1,64 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -915,6 +915,9 @@
+ 
+ let private recordAtWithStart (journalDirectory, keys) values (audit: Audit.Context) (input: GraphInput) recoveries variables from resume redispatchPending acceptUnverified
+     (backends: State -> Backend list) (execute: (State -> Backend list) -> 'Result) =
++    let profile = Environment.GetEnvironmentVariable("DOTREC_JOURNAL_TIMING") = "1"
++    let stamp () = if profile then Stopwatch.GetTimestamp() else 0L
++    let started = stamp ()
+     privateDirectory journalDirectory
+     cleanExpired journalDirectory keys (DateTime.UtcNow.AddDays(-(retention ())))
+     let secrets = journalSecrets recoveries variables input.Graph
+@@ -946,18 +949,37 @@
+         selected |> List.map capture.Wrap
+     let path = Path.Combine(journalDirectory, id.ToString("D") + suffix)
+     let partial = path + ".tmp"
+-    let save () =
++    let save executionStarted executionEnded =
+         try
+             if not values then writeKey keys id key
++            let mutable waitStart = 0L
++            let mutable writeStart = 0L
++            let mutable flushStart = 0L
+             do
+                 use stream = createPrivate partial
+                 use writer = new StreamWriter(stream, UTF8Encoding(false))
+                 // Allow already-started reads a short diagnostic flush before freezing the journal.
++                waitStart <- stamp ()
+                 capture.WaitForLateObservations(25) |> ignore
++                writeStart <- stamp ()
+                 writePhysical writer { header with Backends = Some routes; StartFailureHash = startFailure } values key secrets (events.ToArray())
++                flushStart <- stamp ()
+                 writer.Flush()
+                 stream.Flush(true)
++            let publishStart = stamp ()
+             File.Move(partial, path)
++            if profile then
++                let finished = stamp ()
++                let ms first last = Stopwatch.GetElapsedTime(first, last).TotalMilliseconds
++                let timing =
++                    {| setupMs = ms started executionStarted
++                       executeMs = ms executionStarted executionEnded
++                       prepareSaveMs = ms executionEnded waitStart
++                       diagnosticWaitMs = ms waitStart writeStart
++                       writeMs = ms writeStart flushStart
++                       durableFlushMs = ms flushStart publishStart
++                       publishMs = ms publishStart finished |}
++                eprintfn "journal-timing: %s" (JsonSerializer.Serialize(timing, compactJson))
+         with _ ->
+             File.Delete partial
+             if not values then File.Delete (keyPath keys id)
+@@ -967,9 +989,11 @@
+         use _modalObserver = JournalContext.withModalObserver capture.ObserveModalMatch
+         use _startObserver = JournalContext.withStartFailureObserver (fun reason ->
+             startFailure <- Some (startFailureHash (if values then None else Some key) reason))
++        let executionStarted = stamp ()
+         let result = capture.WithObservationCapture(fun () -> withClock capture.Clock (fun () -> execute wrapped))
++        let executionEnded = stamp ()
+         try
+-            save ()
++            save executionStarted executionEnded
+             { Path = Some path; Error = None; Result = result }
+         with
+         | :? IOException as error -> { Path = None; Error = Some error.Message; Result = result }

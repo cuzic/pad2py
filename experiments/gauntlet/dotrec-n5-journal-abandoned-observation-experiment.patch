@@ -1,0 +1,238 @@
+--- a/dsl/JournalContext.fs
++++ b/dsl/JournalContext.fs
+@@ -63,3 +63,15 @@
+ let internal withModalReplay replay = scoped modalReplay (Some replay)
+ let internal replayModalMatch state rule dialog hwnd =
+     modalReplay.Value |> Option.map (fun replay -> replay state rule dialog hwnd)
++
++type internal ObservationCapture =
++    { Enter: unit -> IDisposable
++      Finish: bool -> unit }
++
++let private observationCapture = AsyncLocal<(unit -> ObservationCapture) option>()
++let internal withObservationCapture factory = scoped observationCapture (Some factory)
++let internal beginObservationCapture () = observationCapture.Value |> Option.map (fun beginCapture -> beginCapture ())
++
++let private observationReplay = AsyncLocal<(unit -> bool) option>()
++let internal withObservationReplay skip = scoped observationReplay (Some skip)
++let internal skipAbandonedObservation () = observationReplay.Value |> Option.exists (fun skip -> skip ())
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -520,19 +520,32 @@
+     let left () = int (max 0L (timeout - elapsed ()))
+     use _scope = JournalContext.withDeadline left
+     let waitBudget = left ()
+-    if waitBudget = 0 then Error "observation deadline reached"
++    let timeoutError = Error "observation deadline reached"
++    if waitBudget = 0 || JournalContext.skipAbandonedObservation () then timeoutError
+     else
++        let captured = JournalContext.beginObservationCapture ()
++        let enter () =
++            match captured with
++            | Some capture -> capture.Enter ()
++            | None -> { new IDisposable with member _.Dispose() = () }
++        let finish completed = captured |> Option.iter (fun capture -> capture.Finish completed)
+         let work = Task.Run(fun () ->
+-            if left () = 0 then Error "observation deadline reached"
++            use _capture = enter ()
++            if left () = 0 then timeoutError
+             else
+                 try Ok (read ())
+                 with
+                 | :? JournalContext.ReplayFailure -> reraise ()
+                 | ex -> Error ex.Message)
+         try
+-            if work.Wait(waitBudget) && left () > 0 then work.Result
+-            else Error "observation deadline reached"
++            let completed =
++                work.Wait(waitBudget) &&
++                (use _capture = enter ()
++                 left () > 0)
++            finish completed
++            if completed then work.Result else timeoutError
+         with :? AggregateException when work.IsFaulted ->
++            finish true
+             work.GetAwaiter().GetResult()
+ 
+ let private renderTri = function
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -64,12 +64,14 @@
+     | ClockNow of ClockRead
+     | StateEvent of StateRead
+     | ModalMatch of ModalMatchRead
++    | ObservationAbandoned of seq: int64
+ 
+ let private sequenceOf = function
+     | BackendCall call -> call.Seq
+     | ClockNow read -> read.Seq
+     | StateEvent state -> state.Seq
+     | ModalMatch result -> result.Seq
++    | ObservationAbandoned seq -> seq
+ 
+ let private stateRead seq = function
+     | JournalContext.Started id -> { Seq = seq; State = id; Status = None; AcceptedUnverified = None; Outcome = None }
+@@ -94,32 +96,79 @@
+             | OutcomeUnknown trace -> trace.AcceptedUnverified |> Option.map string
+             | _ -> None))
+ 
+-/// Records calls in start order, even if the runner abandons a read that finishes later.
++type private ObservationBuffer =
++    { Publish: Physical -> unit
++      Elapsed: unit -> int64
++      Advance: int64 -> unit }
++
++/// Records completed calls in start order and marks abandoned observations.
+ type Capture(clock: Clock, emit: Physical -> unit) =
+     let started = Stopwatch.GetTimestamp()
+     let emitLock = obj ()
+-    let publish entry = lock emitLock (fun () -> emit entry)
++    let observationBuffer = AsyncLocal<ObservationBuffer option>()
++    let publish entry =
++        match observationBuffer.Value with
++        | Some buffer -> buffer.Publish entry
++        | None -> lock emitLock (fun () -> emit entry)
+     let mutable sequence = -1L
+     let mutable replayTime = 0L
++    let readReplayTime () =
++        match observationBuffer.Value with
++        | Some buffer -> buffer.Elapsed ()
++        | None -> Interlocked.Read(&replayTime)
++    let advanceReplayTime elapsed =
++        match observationBuffer.Value with
++        | Some buffer -> buffer.Advance elapsed
++        | None -> Interlocked.Add(&replayTime, elapsed) |> ignore
+     let next () = Interlocked.Increment(&sequence)
+     let milliseconds instant = Stopwatch.GetElapsedTime(instant).Ticks / TimeSpan.TicksPerMillisecond
+ 
+     let record backend args encode run =
+         let seq = next ()
+         let at = milliseconds started
+-        let replayAt = Interlocked.Read(&replayTime)
++        let replayAt = readReplayTime ()
+         let purpose = JournalContext.currentPurpose ()
+         let callStarted = Stopwatch.GetTimestamp()
+         let result =
+             use _scope = JournalContext.withinPhysicalCall ()
+             run ()
+         let elapsed = milliseconds callStarted
+-        Interlocked.Add(&replayTime, elapsed) |> ignore
++        advanceReplayTime elapsed
+         publish (BackendCall
+             { Seq = seq; T = at; ReplayT = Some replayAt; Backend = backend; Purpose = purpose
+               Args = args; Result = encode result; ElapsedMs = elapsed })
+         result
+ 
++    member _.WithObservationCapture(run: unit -> 'T) =
++        let beginCapture () : JournalContext.ObservationCapture =
++            let gate = obj ()
++            let entries = ResizeArray<Physical>()
++            let startedAt = readReplayTime ()
++            let mutable duration = 0L
++            let mutable active = true
++            let buffer =
++                { Publish = fun entry -> lock gate (fun () -> if active then entries.Add entry)
++                  Elapsed = fun () -> lock gate (fun () -> startedAt + duration)
++                  Advance = fun delta -> lock gate (fun () -> if active then duration <- duration + delta) }
++            let enter () =
++                let previous = observationBuffer.Value
++                observationBuffer.Value <- Some buffer
++                { new IDisposable with member _.Dispose() = observationBuffer.Value <- previous }
++            let finish completed =
++                let accepted, elapsed =
++                    lock gate (fun () ->
++                        active <- false
++                        let accepted = if completed then entries.ToArray() else [||]
++                        entries.Clear()
++                        accepted, duration)
++                if completed then
++                    advanceReplayTime elapsed
++                    accepted |> Array.iter publish
++                else publish (ObservationAbandoned (next ()))
++            { Enter = enter; Finish = finish }
++        use _capture = JournalContext.withObservationCapture beginCapture
++        run ()
++
+     member _.Clock =
+         let now () =
+             if JournalContext.inPhysicalCall () then clock.Now ()
+@@ -130,14 +179,14 @@
+                 value
+         let sleep ms =
+             clock.Sleep ms
+-            Interlocked.Add(&replayTime, int64 ms) |> ignore
++            advanceReplayTime (int64 ms)
+         { Now = now; Sleep = sleep }
+ 
+     member internal _.ObserveState event =
+         publish (StateEvent (stateRead (next ()) event))
+ 
+     member internal _.ObserveModalMatch result =
+-        publish (ModalMatch (modalMatchRead (next ()) (Some (Interlocked.Read(&replayTime))) result))
++        publish (ModalMatch (modalMatchRead (next ()) (Some (readReplayTime ())) result))
+ 
+     member _.Wrap(backend: Backend) =
+         let read args encode run = record backend.Name args encode run
+@@ -255,6 +304,17 @@
+                 virtualTime <- virtualTime + expected.ElapsedMs
+                 readResponse expected)
+ 
++    member _.WithObservationReplay(run: unit -> 'T) =
++        let skip () =
++            lock gate (fun () ->
++                match mode, peek () with
++                | Strict, Some (ObservationAbandoned _) ->
++                    index <- index + 1
++                    true
++                | _ -> false)
++        use _replay = JournalContext.withObservationReplay skip
++        run ()
++
+     member _.Clock =
+         let now () =
+             lock gate (fun () ->
+@@ -516,7 +576,7 @@
+     for entry in entries do
+         match entry with
+         | ClockNow _ -> output.Add(single entry)
+-        | StateEvent _ | ModalMatch _ ->
++        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ ->
+             flush ()
+             output.Add(single entry)
+         | BackendCall call when isDispatch call.Args ->
+@@ -718,7 +778,7 @@
+         use _modalObserver = JournalContext.withModalObserver capture.ObserveModalMatch
+         use _startObserver = JournalContext.withStartFailureObserver (fun reason ->
+             startFailure <- Some (startFailureHash (if values then None else Some key) reason))
+-        let result = withClock capture.Clock (fun () -> execute wrapped)
++        let result = capture.WithObservationCapture(fun () -> withClock capture.Clock (fun () -> execute wrapped))
+         try
+             save ()
+             { Path = Some path; Error = None; Result = result }
+@@ -828,10 +888,10 @@
+         let execute resumeCopy =
+             let trust = defaultArg header.Trust "inferred" |> parseTrust
+             withTrust trust (Func<_>(fun () ->
+-                withClock replay.Clock (fun () ->
++                replay.WithObservationReplay(fun () -> withClock replay.Clock (fun () ->
+                     executeInputWithRecoveries recoveries variables audit backends
+                         (fun label outcome -> reports.Add(label, outcome)) ignore input from None resumeCopy
+-                        (defaultArg header.RedispatchPending false) acceptUnverified)))
++                        (defaultArg header.RedispatchPending false) acceptUnverified))))
+         let runWithCopy () =
+             match checkpoint with
+             | None -> execute None
+@@ -1018,6 +1078,13 @@
+     let readHeader, readEvents = readPhysical reader
+     check "journal JSON Lines header round trip" header readHeader
+     check "journal JSON Lines physical round trip" (events.ToArray()) readEvents
++
++    let marker = ObservationAbandoned ((events |> Seq.map sequenceOf |> Seq.max) + 1L)
++    use abandonedWriter = new StringWriter()
++    writePhysical abandonedWriter header true Array.empty Set.empty (Seq.append events [ marker ])
++    use abandonedReader = new StringReader(abandonedWriter.ToString())
++    let _, abandonedEvents = readPhysical abandonedReader
++    check "journal JSON Lines abandoned observation round trip" marker (Array.last abandonedEvents)
+     let offlineStrict = Replay(Strict, readHeader.ClockOrigin, readEvents)
+     let replayOutcome = withClock offlineStrict.Clock (fun () -> runState [ offlineStrict.Backend agent.Name ] state)
+     check "strict state replay reproduces outcome" outcome replayOutcome

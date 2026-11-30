@@ -1,0 +1,147 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -3,6 +3,7 @@
+ open System
+ open System.Diagnostics
+ open System.IO
++open System.IO.Compression
+ open System.Text.Json
+ open System.Security.Cryptography
+ open System.Text
+@@ -695,6 +696,56 @@
+     if batch.Count > 0 then yield flush ()
+ }
+ 
++let private maxGzipOperationBytes = 4 * 1024 * 1024
++let private gzipOperationPrefix = "{\"entry\":{\"kind\":\"GzipOperation\",\"bytes\":\""
++
++let private stateStart = function
++    | StateEvent { Status = None } -> true
++    | _ -> false
++
++let private storedRows (reader: TextReader) = seq {
++    let mutable line = reader.ReadLine()
++    while not (isNull line) do
++        let storedBytes = Encoding.UTF8.GetByteCount line + 1
++        if line.StartsWith(gzipOperationPrefix, StringComparison.Ordinal) then
++            if line.Length > 2 * maxGzipOperationBytes then
++                raise (InvalidDataException("compressed journal block is too large"))
++            use envelope = JsonDocument.Parse line
++            let blob =
++                try envelope.RootElement.GetProperty("entry").GetProperty("bytes").GetBytesFromBase64()
++                with :? FormatException as ex -> raise (InvalidDataException("invalid compressed journal block", ex))
++            if blob.Length < 18 then raise (InvalidDataException("truncated compressed journal block"))
++            use input = new MemoryStream(blob)
++            use zipped = new GZipStream(input, CompressionMode.Decompress)
++            use output = new MemoryStream()
++            let buffer = Array.zeroCreate<byte> 8192
++            let mutable read = zipped.Read(buffer, 0, buffer.Length)
++            while read <> 0 do
++                if output.Length + int64 read > int64 maxGzipOperationBytes then
++                    raise (InvalidDataException("expanded journal block is too large"))
++                output.Write(buffer, 0, read)
++                read <- zipped.Read(buffer, 0, buffer.Length)
++            let expectedSize = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(ReadOnlySpan<byte>(blob, blob.Length - 4, 4))
++            if uint32 output.Length <> expectedSize then raise (InvalidDataException("invalid expanded journal block size"))
++            let content =
++                try UTF8Encoding(false, true).GetString(output.ToArray())
++                with :? DecoderFallbackException as ex -> raise (InvalidDataException("invalid journal block encoding", ex))
++            if not (content.EndsWith("\n", StringComparison.Ordinal)) then
++                raise (InvalidDataException("incomplete journal block"))
++            let rows = content.Split('\n') |> Array.takeWhile (fun value -> value.Length > 0)
++            if rows.Length = 0 || rows.Length <> (content |> Seq.filter ((=) '\n') |> Seq.length) then
++                raise (InvalidDataException("invalid journal block rows"))
++            let decoded = Array.map (fun (row: string) -> JsonSerializer.Deserialize<PhysicalLine>(row, compactJson)) rows
++            if decoded |> Array.exists (fun row -> isNull (box row) || isNull (box row.Entry)) then
++                raise (InvalidDataException("missing entry in journal block"))
++            if decoded |> Array.skip 1 |> Array.exists (fun row -> stateStart row.Entry) then
++                raise (InvalidDataException("journal block spans operations"))
++            yield storedBytes, decoded
++        else
++            yield storedBytes, [| JsonSerializer.Deserialize<PhysicalLine>(line, compactJson) |]
++        line <- reader.ReadLine()
++}
++
+ let internal writePhysical (writer: TextWriter) header values key secretValues (events: Physical seq) =
+     if not values && (Array.length key <> 32 || header.KeyId.IsNone) then
+         invalidArg "key" "protected journals require a per-run key and key ID"
+@@ -712,8 +763,33 @@
+                                     Outcome = if values && Set.isEmpty secretValues then state.Outcome else None }
+         | ModalMatch result -> ModalMatch { result with State = redact result.State }
+         | entry -> entry
+-    for line in events |> Seq.sortBy sequenceOf |> Seq.map protect |> foldPhysical |> foldClockReads do
+-        writer.WriteLine(JsonSerializer.Serialize(line, compactJson))
++    let block = StringBuilder()
++    let mutable blockBytes = 0
++    let mutable started = false
++    let flush () =
++        if blockBytes > 0 then
++            let text = block.ToString()
++            use output = new MemoryStream()
++            do
++                use compressed = new GZipStream(output, CompressionLevel.Fastest, leaveOpen = true)
++                compressed.Write(Encoding.UTF8.GetBytes(text))
++            let envelope = gzipOperationPrefix + Convert.ToBase64String(output.ToArray()) + "\"}}"
++            if Encoding.UTF8.GetByteCount envelope + 1 < blockBytes then writer.WriteLine envelope
++            else writer.Write text
++            block.Clear() |> ignore
++            blockBytes <- 0
++    for row in events |> Seq.sortBy sequenceOf |> Seq.map protect |> foldPhysical |> foldClockReads do
++        let line = JsonSerializer.Serialize(row, compactJson)
++        let bytes = Encoding.UTF8.GetByteCount line + 1
++        if stateStart row.Entry then
++            flush ()
++            started <- true
++        if started && blockBytes + bytes > maxGzipOperationBytes then flush ()
++        if started && bytes <= maxGzipOperationBytes then
++            block.Append(line).Append('\n') |> ignore
++            blockBytes <- blockBytes + bytes
++        else writer.WriteLine line
++    flush ()
+ 
+ let internal readPhysical (reader: TextReader) =
+     let invalid message = raise (InvalidDataException(message))
+@@ -723,9 +799,7 @@
+     if header.Schema <> 1 then invalid "unsupported journal schema"
+     let entries = ResizeArray<Physical>()
+     let mutable last = -1L
+-    let mutable line = reader.ReadLine()
+-    while not (isNull line) do
+-        let row = JsonSerializer.Deserialize<PhysicalLine>(line, compactJson)
++    for row in storedRows reader |> Seq.collect snd do
+         let seq = sequenceOf row.Entry
+         if seq <= last then invalid "journal line sequence is not increasing"
+         last <- seq
+@@ -756,7 +830,6 @@
+                 previousTime <- timing.T
+             if previousTime <> tLast then invalid "last repeated journal timestamp does not match"
+         | _ -> invalid "invalid repeated journal line"
+-        line <- reader.ReadLine()
+     let sorted = entries |> Seq.sortBy sequenceOf |> Seq.toArray
+     if sorted |> Array.pairwise |> Array.exists (fun (left, right) -> sequenceOf left = sequenceOf right) then
+         invalid "duplicate journal sequence"
+@@ -1060,18 +1133,14 @@
+     if isNull header then raise (InvalidDataException("missing journal header"))
+     let operations = ResizeArray<int>()
+     let mutable beforeFirst = bytes header
+-    let mutable line = reader.ReadLine()
+-    while not (isNull line) do
+-        let row = JsonSerializer.Deserialize<PhysicalLine>(line, compactJson)
+-        match row.Entry with
+-        | StateEvent { Status = None } ->
+-            operations.Add(beforeFirst + bytes line)
++    for storedBytes, rows in storedRows reader do
++        if stateStart rows.[0].Entry then
++            operations.Add(beforeFirst + storedBytes)
+             beforeFirst <- 0
+-        | _ when operations.Count = 0 -> beforeFirst <- beforeFirst + bytes line
+-        | _ ->
++        elif operations.Count = 0 then beforeFirst <- beforeFirst + storedBytes
++        else
+             let current = operations.Count - 1
+-            operations[current] <- operations[current] + bytes line
+-        line <- reader.ReadLine()
++            operations[current] <- operations[current] + storedBytes
+     operations.ToArray()
+ 
+ let statsCli paths =

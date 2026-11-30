@@ -43,6 +43,20 @@ xclip -o -selection clipboard | uv run pad2py > converted.py   # Linux
 
 変換できない構文・アクション(知見18-2の関数呼び出し条件等)は例外を送出し、変換できないアクション(UI要素セレクタが必要なもの等、下記「v1スコープ」参照)は出力中に`# TODO`コメントとして残る——いずれも、架空のPython APIをでっち上げて出力することは無い。
 
+入力ファイルとパイプ経由の標準入力は UTF-8（BOM の有無を問わない）と BOM 付き UTF-16 に対応する。
+
+変換漏れがある場合に出力を止めるには `uv run pad2py --strict flow_snippet.txt -o converted.py` を使う。変換器が残した TODO の内容と生成コード上の行番号を標準エラーに表示し、終了コード1を返す。 `--strict` は標準出力への変換でも埋め込み画像を検査する。
+
+CI などで出力せず検査するには `uv run pad2py --check flow_snippet.txt` を使う。Python の構文、未変換の操作、埋め込み画像を検査する。成功時は何も出力せず終了コード0を返す。
+
+### 画像条件を含む出力
+
+`-o` でファイルに出力すると、PAD の埋め込み画像はスクリプトの隣の `images/` に保存される。生成スクリプトは起動時の作業ディレクトリにかかわらず、この画像を参照する。 出力先がシンボリックリンクの場合は、リンク先のスクリプトと同じディレクトリに画像を置く。 同じ画像ディレクトリに別プロセスが書き出している間は、出力を変更せずロックのエラーを返す。画面キャプチャには PyAutoGUI と Pillow が必要。Windows では `desktop-input` を指定すると PyAutoGUI が入り、Pillow は pad2py の基本依存に含まれる。
+
+画像条件の `Tolerance: 0` は RGB の完全一致で確認する。許容差が正の場合、単色画像は RGB 各チャンネルの差で判定し、複数色の画像は OpenCV を使って近似照合する。後者を実行する環境には `opencv-python` も入れる。正の許容差と PAD の判定の対応は近似。
+
+2026-11-23 に Windows の対話セッションで、別ディレクトリから生成スクリプトを実行し、テスト画像を表示した場合は条件が真、非表示にした場合は偽になることを確認した。
+
 ## UI要素セレクタについて(v1時点の状況)
 
 PADのUI automationアクション(`Click UI element in window`等)は、DSLクリップボードテキスト上では`appmask['<表示名>']`というUI要素リポジトリへの名前参照でしか現れない(design/dsl_format_findings.md 知見38)。**1〜4個程度のアクションだけを個別にコピーした場合**、実際に自動化を動かすために必要なセレクタの実体はクリップボードに含まれず、PADデザイナーUI・ローカルキャッシュ・クラウド保存後のポータルのいずれからも取得できなかった(知見39・42・43)。
@@ -52,6 +66,8 @@ PADのUI automationアクション(`Click UI element in window`等)は、DSLク�
 知見46で、一般的なアプリ内コントロール(メモ帳のテキスト編集領域)の`Attributes`配列の中身も実機確認できた(`Class`/`Name`/`Process`等、pywinautoの`class_name`/`title`等にほぼ1対1対応する語彙)。対象が別ウィンドウの子孫の場合は`appmask['<祖先>']['<対象>']`のように`['...']`セグメントが複数連なる(`UiElementRef.path`で保持)。
 
 知見56で、この`Attributes`データから組み立てたpywinautoセレクタ(`Desktop(backend="uia").window(title=...).child_window(class_name=...)`)が実際に実機の対象要素を一意に特定できることを実行して確認した(1つの`ControlRepositoryEntry`自体が複数階層の内部チェーンを持つ場合——電卓のボタンで実例確認——は各階層をそれぞれ別の`.child_window(...)`として連ねる)。知見57で`GetWindow`(`UIAutomation.GetWindow.GetUseTimeout`)と`CloseWindow`(by instance/handle、`UIAutomation.CloseWindow.CloseByInstanceOrHandle`)の実機DSLを確認し、「window instance」がDSL上ただの裸の変数参照であることが判明した。知見58で`[ConditionAction]`カテゴリ最後の未検証項目「If image」(`UIAutomation.IfImage.ExistsOnScreen`)を確認し、知見44以来ずっと空だった`imgrepo`シンボルの初の実データと、角括弧リスト構文(`[imgrepo['...']]`)を発見した。知見59で`VariableTrailer`(知見55)最後の未検証項目「Slice構文」を確認し、Pythonのスライス構文`[start:end]`と字面上完全に一致することを確認した。知見60で、知見51のLOOP range確認と同じ実機実行による検証手法で、`[Index]`/Slice構文が**0始まり・終端排除というPythonと寸分違わぬ意味論**であることを決着させた。これを受けて`pad_codegen.py`は、一括コピーの入力に`# [ControlRepository][PowerAutomateDesktop]`セクションが含まれる場合、UI要素アクションの`# TODO`コメントに検証済みのセレクタ式を**提案として追記する**ようになった(`_build_pywinauto_selector_expr()`)。あくまで`# TODO`コメント内の提案であり、生成される実行コード自体を変えることは無い——リポジトリに情報が無い・使える属性が1つも無い場合は何も付け足さず、でっち上げたセレクタ文字列を埋め込むことは無い(詳細は知見56)。
+
+Windows の対話セッションで、WinForms のボタンを切り替え、`WaitForWindowContent.WindowToContainElementInState` から生成した Python の有効・無効待機を確認した。両方向とも3秒の指定で完了した。有効化を待つ0.2秒の試行はタイムアウトし、後続の処理に進まなかった。UIA の照会時間を含む実測は約0.45秒だった。
 
 ## 主要ドキュメント
 

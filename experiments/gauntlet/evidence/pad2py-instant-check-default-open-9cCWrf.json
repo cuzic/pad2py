@@ -1,0 +1,65 @@
+{
+  "instant_omitted": true,
+  "pad": [
+    {
+      "flag": "False",
+      "delay_ms": 3000,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 11906,
+      "launch_ms": 14906,
+      "window_ms": 15859,
+      "after_ms": 17140,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 11000,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 9000,
+      "after_ms": 19454,
+      "launch_ms": 20000,
+      "window_ms": 20204,
+      "branch": "missing",
+      "count_rows": 0
+    }
+  ],
+  "generated": [
+    {
+      "flag": "False",
+      "delay_ms": 3000,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 860,
+      "launch_ms": 3875,
+      "window_ms": 4172,
+      "after_ms": 4375,
+      "branch": "found",
+      "count_rows": 0
+    },
+    {
+      "flag": "False",
+      "delay_ms": 6500,
+      "at_dispatch_visible": false,
+      "dispatch_ms": 0,
+      "before_ms": 875,
+      "after_ms": 6907,
+      "launch_ms": 7375,
+      "window_ms": 7891,
+      "branch": "missing",
+      "count_rows": 0
+    }
+  ],
+  "runtime_sha256": "e62f8e8f99c5f5aade955babc8f8b08740ec03c3ce4c907ecd303f342449c52a",
+  "logs_sha256": {
+    "default-open.log": "f439e18e20e91f2d5c61660ab2a3b7a731ded8833594a3d27415c07115324aa8",
+    "default-open-generated.log": "6bea57b87885c2191a207dbfe5911cb15a822a9c319a6fa119a87521947487c0"
+  },
+  "input_sha256": "4491a68214d58dcab28db0d29671d2b558974089b06fe706670921fd570f4bbe",
+  "tests": {
+    "passed": 2999,
+    "skipped": 28
+  }
+}

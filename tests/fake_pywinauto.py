@@ -25,8 +25,10 @@ design/common_rpa_framework_roadmap.md 層7(検証基盤・シミュレータ)�
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
-from typing import Iterator
+from dataclasses import dataclass, field
+import sys
+from types import SimpleNamespace
+from typing import Callable, Iterator
 
 
 class FakeElementNotFoundError(Exception):
@@ -51,6 +53,13 @@ class FakeWrapperObject:
     handle: int = 0
     active: bool = True
     enabled: bool = True
+    focus: Callable[[], None] | None = field(default=None, compare=False, repr=False)
+    element_info: SimpleNamespace = field(default_factory=lambda: SimpleNamespace(process_id=None))
+    path: list[dict] = field(default_factory=list, compare=False, repr=False)
+
+    def set_focus(self) -> None:
+        assert self.focus is not None
+        self.focus()
 
     def is_active(self) -> bool:
         return self.active
@@ -71,7 +80,7 @@ class FakeControl:
         path = [] if self._parent is None else self._parent._full_path()
         return [*path, self.criteria]
 
-    def exists(self) -> bool:
+    def exists(self, *, timeout: float | None = None, retry_interval: float | None = None) -> bool:
         return self._registry.exists(self._full_path())
 
     def wrapper_object(self) -> FakeWrapperObject:
@@ -102,8 +111,8 @@ class FakeControl:
         current = self._registry.toggle_state_for(self._full_path())
         self._registry._set_toggle_state(self._full_path(), 0 if current else 1)
 
-    def drag_mouse_input(self, dst: "FakeControl") -> None:
-        self._registry.record("drag_mouse_input", self._full_path(), {"dst": dst._full_path()})
+    def drag_mouse_input(self, dst: FakeWrapperObject) -> None:
+        self._registry.record("drag_mouse_input", self._full_path(), {"dst": dst.path})
 
     def close(self) -> None:
         self._registry.record("close", self._full_path(), {})
@@ -120,11 +129,25 @@ class FakeControl:
     def type_keys(self, keys: str, **kwargs: object) -> None:
         self._registry.record("type_keys", self._full_path(), {"keys": keys, **kwargs})
 
-    def wait(self, criteria: str, timeout: float | None = None) -> "FakeControl":
+    def wait(
+        self, criteria: str, timeout: float | None = None, *, retry_interval: float | None = None,
+    ) -> FakeWrapperObject:
         self._registry.record("wait", self._full_path(), {"criteria": criteria, "timeout": timeout})
-        return self
+        return self._registry.wrapper_for(self._full_path())
 
-    def wait_not(self, criteria: str, timeout: float | None = None) -> "FakeControl":
+    def wait_not(
+        self, criteria: str, timeout: float | None = None, *, retry_interval: float | None = None,
+    ) -> "FakeControl | None":
+        if (criteria, timeout, retry_interval) == ("active", 0, 0):
+            from pywinauto.timings import TimeoutError
+
+            try:
+                active = self.wrapper_object().is_active()
+            except FakeElementNotFoundError:
+                return None
+            if active:
+                raise TimeoutError()
+            return None
         self._registry.record("wait_not", self._full_path(), {"criteria": criteria, "timeout": timeout})
         return self
 
@@ -219,7 +242,17 @@ class FakeRegistry:
             if self._path_matches(criteria, path):
                 enabled = value
                 break
-        return FakeWrapperObject(active=active, enabled=enabled)
+        matched = next(
+            (existing[-1] for existing in self._existing_paths
+             if self._path_matches(existing, path)),
+            {},
+        )
+        return FakeWrapperObject(
+            handle=matched.get("handle", 0), active=active, enabled=enabled,
+            focus=lambda: self.record("set_focus", path, {}),
+            element_info=SimpleNamespace(process_id=matched.get("process_id")),
+            path=path,
+        )
 
     def record(self, action: str, path: list[dict], kwargs: dict) -> None:
         self.calls.append((action, path, kwargs))
@@ -257,10 +290,18 @@ def fake_pywinauto_desktop(registry: FakeRegistry | None = None) -> Iterator[Fak
     reg = registry if registry is not None else FakeRegistry()
     had_desktop = hasattr(pywinauto, "Desktop")
     original_desktop = getattr(pywinauto, "Desktop", None)
+    original_findwindows = sys.modules.get("pywinauto.findwindows")
+    sys.modules["pywinauto.findwindows"] = SimpleNamespace(
+        ElementNotFoundError=FakeElementNotFoundError,
+    )
     pywinauto.Desktop = make_fake_desktop(reg)
     try:
         yield reg
     finally:
+        if original_findwindows is None:
+            sys.modules.pop("pywinauto.findwindows", None)
+        else:
+            sys.modules["pywinauto.findwindows"] = original_findwindows
         if had_desktop:
             pywinauto.Desktop = original_desktop
         else:

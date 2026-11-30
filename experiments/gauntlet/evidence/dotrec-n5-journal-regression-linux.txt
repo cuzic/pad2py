@@ -1,0 +1,4 @@
+OK Gauntlet real Agent deadline (regression): expected UnrecordedDispatch
+OK Gauntlet real Agent reply-timeout (regression)
+FAIL Gauntlet real Agent deadline (regression): expected divergence {'kind': 'UnrecordedDispatch', 'item1': 'uia', 'item2': {'kind': 'Dispatch', 'item1': {'kind': 'Invoke', 'selector': {'kind': 'FirstOf', 'alternatives': [{'kind': 'AutomationId', 'automationId': 'btnSave'}, {'kind': 'XName', 'name': '保存'}, {'kind': 'Uia', 'path': "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]}, 'via': ['Edit']}, 'item2': 'Edit'}}, got exit 1: {"divergence":{"kind":"UnrecordedDispatch","item1":"agent","item2":{"kind":"Dispatch","item1":{"kind":"Invoke","selector":{"kind":"FirstOf","alternatives":[{"kind":"AutomationId","automationId":"btnSave"},{"kind":"XName","name":"保存"},{"kind":"Uia","path":"/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"}]},"via":["Edit"]},"item2":"Edit"}}}
+wrong_expected_backend_exit=1

@@ -1,0 +1,12 @@
+ACQUIRED
+session=1
+usage: check_generated_deadline.py [-h] [--mode {deadline,plain,late}]
+                                   [--site-dir SITE_DIR] [--installed-wheel]
+                                   gauntlet converted runtime count
+check_generated_deadline.py: error: the installed package differs from the supplied wheel at dump_daemon/pad2py_cli.py
+changed exit=2
+runtime_from_installed_wheel=true
+pad2py-0.1.0-py3-none-any.whl_sha256=76705d2138bf0ffea487f55d25fe49b20474c721b148bef389849e0c640bdc83
+converted.py_sha256=fb61ac7f269cca7fde8a6dfe8ba7cc695fa03ced95bc244d31b135c92eefb852
+PASS plain wait_ms=203 saved=Yamada wrong=0
+plain exit=0

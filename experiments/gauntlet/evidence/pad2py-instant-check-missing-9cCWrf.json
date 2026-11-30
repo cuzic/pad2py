@@ -1,0 +1,40 @@
+{
+  "selector": "IfWindow.IsOpen",
+  "method": "one PAD flow, target window absent, markers around each condition",
+  "cases": [
+    {
+      "index": 1,
+      "instant": true,
+      "before_ms": 10860,
+      "after_ms": 15172,
+      "interval_ms": 4312,
+      "branch": "missing"
+    },
+    {
+      "index": 2,
+      "instant": false,
+      "before_ms": 15500,
+      "after_ms": 22844,
+      "interval_ms": 7344,
+      "branch": "missing"
+    },
+    {
+      "index": 3,
+      "instant": false,
+      "before_ms": 23047,
+      "after_ms": 29531,
+      "interval_ms": 6484,
+      "branch": "missing"
+    },
+    {
+      "index": 4,
+      "instant": true,
+      "before_ms": 29735,
+      "after_ms": 30766,
+      "interval_ms": 1031,
+      "branch": "missing"
+    }
+  ],
+  "log_sha256": "95097ac75f940d0c7e6fe7b3cbc47a1944ebd91617eb508b488778c9f78013bb",
+  "inputs_sha256": "8d5b469444167a2a7a97e0f8aa563b6e5825b733e9339da631b056fa2020bfa9"
+}

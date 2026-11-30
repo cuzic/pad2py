@@ -1,0 +1,68 @@
+{
+  "dotnet_sdk": "10.0.115",
+  "patches_applied_per_build": 33,
+  "configuration": "Release",
+  "paths": "separate fresh source directories on the same Linux machine",
+  "pathmap_only": {
+    "dotrec.dll": false,
+    "dotrec-dsl.dll": true,
+    "dotrec-uia.dll": true
+  },
+  "pathmap_and_no_reference_assemblies": {
+    "file_count": 32,
+    "identical": true,
+    "output_sha256": {
+      "FSharp.Core.dll": "be5aa1f5018b91052c36f2638322eb16376aad20e30d8b2188b30fd6e920222c",
+      "FSharp.SystemTextJson.dll": "2a342df4896438fb8b595d99d4b55ca3869015654599065fa9d76078a3713a72",
+      "Interop.UIAutomationClient.dll": "dcea43a1f5a2114b7bcc9e41cc1377064307611d0caa50f1ec203b887f4c20bb",
+      "System.Security.Cryptography.ProtectedData.dll": "5e04d6cff3b6fe9706908970cd594861f0c08b3824f7827b2331b5f4fcee1bd1",
+      "cs/FSharp.Core.resources.dll": "89894ab674462094ab0bc86a3d3461ce172a22326bac8aeff30f6b3a12914af3",
+      "de/FSharp.Core.resources.dll": "56383ea5737bcd507cc1609147bc2cf6ab5190d550943f2d28d6fb866a97e542",
+      "dotrec": "e2dddee54856e5b89216420a299f58821aada99df9fd6415827a81ba2a252f89",
+      "dotrec-dsl": "853c98fa4d78db15e329bb4d8b9fb5b299f718ddf5332962e09c0beca57264db",
+      "dotrec-dsl.deps.json": "05854d36b9747081e08c71ab95161e197f6926272028f53f0600d1b1e7131d22",
+      "dotrec-dsl.dll": "c8cf261b81b7d809fe030aa702f32e7c323e711aaad704326a8aebb60bf8561d",
+      "dotrec-dsl.pdb": "d347041ad4d1b5bab50411139b8945dabf24398f69d2b850302c29d11ec15a8f",
+      "dotrec-dsl.runtimeconfig.json": "97c9700542b659150b230c3578b29530fd76ab01ec66a92cd16945e0245713df",
+      "dotrec-uia": "183e3b8533035e9cfad10afdce3c99c913309d67eafd9d682aab8c0e0ed0570a",
+      "dotrec-uia.deps.json": "6f3a7faff6ebe2f30c4d6b64b11e0e7cf2ff980de7e09f736b9b771c4852962d",
+      "dotrec-uia.dll": "95886043c8663542a9b25f086ae824814a1eea137d254994999ae6b761866707",
+      "dotrec-uia.pdb": "3ee346573f7e322af3f86bae426a73c691c18f97a391844c4f8a9e06e9c4bd6a",
+      "dotrec-uia.runtimeconfig.json": "ca8666237d92cc378ef2cf0e34c09ec9f64ce3ed0b0e82d3333b83594da4cab0",
+      "dotrec.deps.json": "0e5e4029fa7b9185c8cd535b6d017cbf241af7c3bd0b5af1216b74db35ca0517",
+      "dotrec.dll": "9800884f89b09ea182c5bd28609ff85480192371b9c1d841ad5b7696a1404f48",
+      "dotrec.pdb": "8f1589aad8fe35b8646e939c4b368fb35200ee5c3bb5fe5dbe4b86bc3edcad03",
+      "dotrec.runtimeconfig.json": "8fe95997eb0c20275cc7db19546963986f6c81d769adf7f436e3eec5969553e8",
+      "es/FSharp.Core.resources.dll": "6c0241be9e5124a3080f8408f9afc662c9bca798f1d5e74787d61e587a41abcf",
+      "fr/FSharp.Core.resources.dll": "2be963dfec3e941f8096182f5a6aeb6e412f3e5c5a79f9dcfdcdd0cbba782c60",
+      "it/FSharp.Core.resources.dll": "3b2070873d38c80458b8398e105eea1a02aa55fff816c5946038e76ad27f6e90",
+      "ja/FSharp.Core.resources.dll": "bc4aeba9bc0c3a71dda5f2fa7433d95427de3b58cc9cae4666b303a515fbba27",
+      "ko/FSharp.Core.resources.dll": "37e9611f05a916c3e3ae58cf293fa3d19c0c5373c7cfd1e8464d7f3031e86993",
+      "pl/FSharp.Core.resources.dll": "e98394cc488666fb0f7bfc9bfe53e8575e386911a7084a433ad302230ce042a7",
+      "pt-BR/FSharp.Core.resources.dll": "2f6f640cf519be8f16f24cb922ef276bc511b2d6a5b3bf77f127816bebe6ae40",
+      "ru/FSharp.Core.resources.dll": "8417f47ff3250b34f464760d54324b00c35bf9a1f788a2dc640ec25edcf08962",
+      "tr/FSharp.Core.resources.dll": "541bf30b48e90d8f7e7dc3d79d64fdc1e2a132c905809f62c082a5dc05d62e17",
+      "zh-Hans/FSharp.Core.resources.dll": "913213cc3f937fe98ee8980450ad4b1cac8f8cb8749e39a343b66a2c3d4af9f1",
+      "zh-Hant/FSharp.Core.resources.dll": "127de2f8d36dd77e746c802782d54dd8d06bd54c532956460938600daec85e9b"
+    }
+  },
+  "legacy_value_bearing_replay": {
+    "strict_capture_cli": 52,
+    "regression_reproducible_cli": 52
+  },
+  "windows_protected_replay": {
+    "capture_report": "dotrec-n5-gauntlet-standard-matrix-Uyo3Fj.json",
+    "deployed_sha256": {
+      "dotrec-dsl.dll": "c8cf261b81b7d809fe030aa702f32e7c323e711aaad704326a8aebb60bf8561d",
+      "dotrec-uia.dll": "95886043c8663542a9b25f086ae824814a1eea137d254994999ae6b761866707",
+      "dotrec.dll": "9800884f89b09ea182c5bd28609ff85480192371b9c1d841ad5b7696a1404f48"
+    },
+    "passed": {
+      "strict": 52,
+      "regression": 52
+    },
+    "unused_dispatches": 0,
+    "capture_log_sha256": "08471f769d42903f7edd5ed59e7e0b62c42777ae757f5c1beba1483d68c016be",
+    "replay_log_sha256": "444338cba31020d42d8a47e574f61f21376e07ffc943f7fc7bd433de5ce8a7d7"
+  }
+}

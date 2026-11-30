@@ -1,0 +1,258 @@
+{
+  "replay_dsl_sha256": "ba6ea8a5786a5ddf5b2b56b3f09e87962753865698b6dc3fc36175022b6e04f7",
+  "capture_log_sha256": "fe35c9efb6404e564a9ec3a5d6500871b2ed4f20ca32b7990f73dfa1f93e490f",
+  "replay_log_sha256": "62670d69608fa21c4488b714fff44185232c92445c9115372072e66acfe581ef",
+  "replay_passed": {
+    "strict": 16,
+    "regression": 14
+  },
+  "linux_selftests_passed": 136,
+  "linux_focused_tests": [
+    "OK protected Strict preserves UIA failure timeout",
+    "OK protected Regression preserves UIA failure timeout",
+    "OK protected Strict preserves UIA failure HRESULT 0x80004005",
+    "OK protected Regression preserves UIA failure HRESULT 0x80004005"
+  ],
+  "cases": [
+    {
+      "repetition": 1,
+      "delay_ms": 80,
+      "journal_sha256": "6a4d5e09ca5c5fbbf2af7f3066bb9dfbac787bbda8dd9922cac8bb008c661379",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 2,
+      "delay_ms": 140,
+      "journal_sha256": "65dfe830a70300a7bce30a66a8488d4ade6c83776e0d464e739ace21ec7ee6d0",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "UnrecordedDispatch"
+        }
+      }
+    },
+    {
+      "repetition": 3,
+      "delay_ms": 230,
+      "journal_sha256": "ae5dd6fc098f8f1683ba4e5a596c7aa6b3049d1b54875a2a9720964cce83ef8f",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 4,
+      "delay_ms": 350,
+      "journal_sha256": "37adaa3ab17ac0c4e809e68e1c38a7881f26018e387f1c1ad171fe2829045bfe",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 5,
+      "delay_ms": 500,
+      "journal_sha256": "03d9b10529379b9a2019e2bb774189bc351b508972107cf7c7d0cabdc7e60d0b",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 6,
+      "delay_ms": 750,
+      "journal_sha256": "f2a774cf5e706d53e18cb2b8cf6d2c413eca09806aacbae161a300ba31d3c3f9",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 7,
+      "delay_ms": 1000,
+      "journal_sha256": "7d6ee4d492845686e7e3b3b13113ee9045564939f180a280fbb6dd3f471ee514",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 8,
+      "delay_ms": 1500,
+      "journal_sha256": "b547a823dc3c9a4bfb74b068a30e6bf8b8a6f8fcdbb2e5df4b657248bd405d73",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 9,
+      "delay_ms": 80,
+      "journal_sha256": "ab4043887114e344e09097d9ccb1c50683bf7d07140be91bbdbcc432c569d04b",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 10,
+      "delay_ms": 140,
+      "journal_sha256": "e13c5f65ca78737a3499bf702b32840e88798450a061808ab45de9ea19f48c2e",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 1,
+          "divergence": "UnrecordedDispatch"
+        }
+      }
+    },
+    {
+      "repetition": 11,
+      "delay_ms": 230,
+      "journal_sha256": "6f8c1a62cba959d1f28fb056189d1d7a3c0490074da83ca4284f87cbd8fa78e3",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 12,
+      "delay_ms": 350,
+      "journal_sha256": "212e3dc0dcdc61dc0759bee94f779c65d13f8d67cf3a37a54cbb9436874d7cb3",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 13,
+      "delay_ms": 500,
+      "journal_sha256": "1dfab0ee9ac10ad7eb2835c704d6243211ef92b901250029fabb3217e950b0ec",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 14,
+      "delay_ms": 750,
+      "journal_sha256": "48fdcf5d6d1d977017725f081e1f6a59761dec8d3c40da2ab9c9387eb99d335f",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 15,
+      "delay_ms": 1000,
+      "journal_sha256": "cdb9a167c7740a23bcc8bd4e79aab32ffb3483e7d9ae2aa24f8443eea8a6b011",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    },
+    {
+      "repetition": 16,
+      "delay_ms": 1500,
+      "journal_sha256": "dbe724c2e5486466365d1b18955e1a272e29d8ed00dd7ae5b583e93d15587a09",
+      "replay": {
+        "strict": {
+          "exit": 0,
+          "unused": 0
+        },
+        "regression": {
+          "exit": 0,
+          "unused": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+deadline
+journal-write-timing: {"gzipMs":1.701147,"jsonMs":19.298152,"measuredWriteMs":36.990524,"outputMs":0.064612,"shapeMs":12.857469}
+PASS events=402 original=69003 packed=7726
+reply-timeout
+journal-write-timing: {"gzipMs":1.724629,"jsonMs":19.348329,"measuredWriteMs":37.331803,"outputMs":0.066242,"shapeMs":12.934443}
+PASS events=233 original=40939 packed=6051

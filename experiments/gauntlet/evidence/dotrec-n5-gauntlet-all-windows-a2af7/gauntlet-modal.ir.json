@@ -1,0 +1,164 @@
+{
+  "name": "events",
+  "version": 1,
+  "vars": {},
+  "states": [
+    {
+      "id": "S20",
+      "label": "value_change txtName conf=sameElement",
+      "pre": [],
+      "instr": {
+        "kind": "SetValue",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "txtName"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Edit[@AutomationId='txtName']"
+            }
+          ]
+        },
+        "value": {
+          "kind": "Lit",
+          "value": "山田"
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Prop",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "txtName"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Edit[@AutomationId='txtName']"
+              }
+            ]
+          },
+          "path": "Text",
+          "expected": {
+            "kind": "Lit",
+            "value": "山田"
+          }
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "S21",
+      "provenance": "rec-20261122-082954-92e7:e1",
+      "status": {
+        "post:16bb2011606732a424247a67f7f85335f653b38cb9c4f06af26ae48681f516c2": "Inferred"
+      }
+    },
+    {
+      "id": "S21",
+      "label": "click 保存",
+      "pre": [],
+      "instr": {
+        "kind": "Invoke",
+        "selector": {
+          "kind": "FirstOf",
+          "alternatives": [
+            {
+              "kind": "AutomationId",
+              "automationId": "btnSave"
+            },
+            {
+              "kind": "XName",
+              "name": "保存"
+            },
+            {
+              "kind": "Uia",
+              "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+            }
+          ]
+        },
+        "via": [
+          "Pattern",
+          "Edit",
+          "Model"
+        ]
+      },
+      "post": [
+        {
+          "kind": "Answered",
+          "cond": "d1=Yes@seq26"
+        }
+      ],
+      "forbidden": [],
+      "wait": {
+        "kind": "OnEvent",
+        "event": "winevent(provisional)"
+      },
+      "timeoutMs": 5000,
+      "retries": 2,
+      "next": "",
+      "provenance": "rec-20261122-082954-92e7:e3",
+      "status": {
+        "post:e236112aa7abd237c382eebd882eb568cdf383896fd55d7dce2c88d5f6ab69c0": "Inferred"
+      }
+    }
+  ],
+  "recoveries": [
+    {
+      "name": "dialog '確認' buttons=[Yes;No] text='保存しますか'",
+      "whenState": {
+        "kind": "Modal",
+        "title": "^確認$",
+        "text": ".*保存しますか.*",
+        "buttons": [
+          "Yes",
+          "No"
+        ]
+      },
+      "actions": [
+        {
+          "kind": "Invoke",
+          "selector": {
+            "kind": "FirstOf",
+            "alternatives": [
+              {
+                "kind": "AutomationId",
+                "automationId": "6"
+              },
+              {
+                "kind": "XName",
+                "name": "Yes"
+              },
+              {
+                "kind": "Uia",
+                "path": "/Button[@AutomationId='6']"
+              }
+            ]
+          },
+          "via": [
+            "Edit",
+            "Pattern"
+          ]
+        }
+      ],
+      "thenDo": "Continue",
+      "conds": [
+        "d1=Yes@seq26"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+--- a/dsl/JournalContext.fs
++++ b/dsl/JournalContext.fs
+@@ -68,10 +68,12 @@
+     { Enter: unit -> IDisposable
+       Finish: bool -> unit }
+ 
+-let private observationCapture = AsyncLocal<(unit -> ObservationCapture) option>()
++let private observationCapture = AsyncLocal<(string -> int64 -> int -> ObservationCapture) option>()
+ let internal withObservationCapture factory = scoped observationCapture (Some factory)
+-let internal beginObservationCapture () = observationCapture.Value |> Option.map (fun beginCapture -> beginCapture ())
++let internal beginObservationCapture site timeout budget =
++    observationCapture.Value |> Option.map (fun beginCapture -> beginCapture site timeout budget)
+ 
+-let private observationReplay = AsyncLocal<(unit -> bool) option>()
++let private observationReplay = AsyncLocal<(string -> int64 -> int -> bool) option>()
+ let internal withObservationReplay skip = scoped observationReplay (Some skip)
+-let internal skipAbandonedObservation () = observationReplay.Value |> Option.exists (fun skip -> skip ())
++let internal skipAbandonedObservation site timeout budget =
++    observationReplay.Value |> Option.exists (fun skip -> skip site timeout budget)
+--- a/dsl/RunGraph.fs
++++ b/dsl/RunGraph.fs
+@@ -516,14 +516,14 @@
+ 
+ // Backends expose synchronous reads. Bound the wait and stop issuing queries
+ // when the shared budget expires, even if an in-flight backend call cannot be cancelled.
+-let private readWithin (elapsed: unit -> int64) timeout read =
++let private readWithin site (elapsed: unit -> int64) timeout read =
+     let left () = int (max 0L (timeout - elapsed ()))
+     use _scope = JournalContext.withDeadline left
+     let waitBudget = left ()
+     let timeoutError = Error "observation deadline reached"
+-    if waitBudget = 0 || JournalContext.skipAbandonedObservation () then timeoutError
++    if waitBudget = 0 || JournalContext.skipAbandonedObservation site timeout waitBudget then timeoutError
+     else
+-        let captured = JournalContext.beginObservationCapture ()
++        let captured = JournalContext.beginObservationCapture site timeout waitBudget
+         let enter () =
+             match captured with
+             | Some capture -> capture.Enter ()
+@@ -666,14 +666,14 @@
+     let at = (now ())
+     let watch = elapsedSinceStart ()
+     let mutable error = None
+-    let probe read =
+-        match readWithin watch 1000L read with
++    let probe site read =
++        match readWithin site watch 1000L read with
+         | Ok value -> Some value
+         | Error reason ->
+             error <- error |> Option.orElse (Some reason)
+             None
+     let observed =
+-        probe (fun () ->
++        probe "evidence.modal" (fun () ->
+             match modalSnapshot with
+             | Some snapshot -> snapshot
+             | None -> allDialogs (fun () -> (watch ()) < 1000L) backends)
+@@ -691,7 +691,7 @@
+         observed |> Option.bind (fun (items, remaining) ->
+             if List.isEmpty items then None
+             else
+-                probe (fun () ->
++                probe "evidence.suggestions" (fun () ->
+                     let supplement = modalSupplement remaining
+                     items |> List.choose (fun dialog ->
+                         let matchesRule =
+@@ -726,14 +726,14 @@
+                     | _ -> None
+                 | _ -> None
+             let matches =
+-                probe (fun () ->
++                probe "evidence.detail" (fun () ->
+                     vias instr |> List.tryPick (fun via ->
+                         backends |> List.tryPick (fun backend ->
+                             if (watch ()) >= 1000L then None
+                             else backend.TryResolve instr via None |> Option.bind count)))
+                 |> Option.flatten
+             let flag expect =
+-                probe (fun () -> evaluate backends expect |> fst |> renderTri)
++                probe "evidence.detail" (fun () -> evaluate backends expect |> fst |> renderTri)
+             { Locator = renderLocator selector; Matches = matches
+               Enabled = flag (Enabled selector); Visible = flag (Visible selector) })
+     { Modals = modals; Target = target; SuggestedRecoveries = suggestedRecoveries; At = at; Error = error }
+@@ -784,8 +784,8 @@
+ let private observeQuiescentRecovery timeout backends =
+     let watch = elapsedSinceStart ()
+     let budget = max 600L timeout
+-    let read () = readWithin watch budget (fun () -> allDialogs (fun () -> watch () < budget) backends)
+-    match readWithin watch budget (fun () -> checkPendingQuiet backends) with
++    let read () = readWithin "pending.modal" watch budget (fun () -> allDialogs (fun () -> watch () < budget) backends)
++    match readWithin "pending.quiet" watch budget (fun () -> checkPendingQuiet backends) with
+     | Ok (Some True) -> read ()
+     | Ok None ->
+         let comparable (dialogs: DialogInfo list, _, snapshots) =
+@@ -948,7 +948,7 @@
+     let expired () = (watch ()) >= timeout
+     let observe expect =
+         let value, last =
+-            match readWithin watch timeout (fun () -> evaluateObservation (evaluate backends) observedConditions expect) with
++            match readWithin "verify.condition" watch timeout (fun () -> evaluateObservation (evaluate backends) observedConditions expect) with
+             | Ok result -> result
+             | Error reason -> Unknown reason, None
+         { Expect = Expect.render expect; Value = value; Last = last; At = Some (now ()); Status = None }
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -59,12 +59,21 @@
+     { Seq = seq; State = result.State; RuleIndex = result.RuleIndex
+       DialogIndex = result.DialogIndex; Hwnd = result.Hwnd; ReplayT = time; Matched = result.Matched }
+ 
++type AbandonedObservation =
++    { Seq: int64
++      Site: string
++      Ordinal: int
++      TimeoutMs: int64
++      WaitMs: int
++      ReplayT: int64 }
++
+ type Physical =
+     | BackendCall of Call
+     | ClockNow of ClockRead
+     | StateEvent of StateRead
+     | ModalMatch of ModalMatchRead
+     | ObservationAbandoned of seq: int64
++    | ObservationAbandonedAt of AbandonedObservation
+ 
+ let private sequenceOf = function
+     | BackendCall call -> call.Seq
+@@ -72,6 +81,7 @@
+     | StateEvent state -> state.Seq
+     | ModalMatch result -> result.Seq
+     | ObservationAbandoned seq -> seq
++    | ObservationAbandonedAt observation -> observation.Seq
+ 
+ let private stateRead seq = function
+     | JournalContext.Started id -> { Seq = seq; State = id; Status = None; AcceptedUnverified = None; Outcome = None }
+@@ -139,8 +149,15 @@
+               Args = args; Result = encode result; ElapsedMs = elapsed })
+         result
+ 
++    let observations = Collections.Generic.Dictionary<string, int>()
++    let takeOrdinal site =
++        let ordinal = match observations.TryGetValue site with true, count -> count | _ -> 0
++        observations.[site] <- ordinal + 1
++        ordinal
++
+     member _.WithObservationCapture(run: unit -> 'T) =
+-        let beginCapture () : JournalContext.ObservationCapture =
++        let beginCapture site timeout budget : JournalContext.ObservationCapture =
++            let ordinal = takeOrdinal site
+             let gate = obj ()
+             let entries = ResizeArray<Physical>()
+             let startedAt = readReplayTime ()
+@@ -164,7 +181,11 @@
+                 if completed then
+                     advanceReplayTime elapsed
+                     accepted |> Array.iter publish
+-                else publish (ObservationAbandoned (next ()))
++                else
++                    advanceReplayTime (int64 budget)
++                    publish (ObservationAbandonedAt
++                        { Seq = next (); Site = site; Ordinal = ordinal; TimeoutMs = timeout
++                          WaitMs = budget; ReplayT = startedAt })
+             { Enter = enter; Finish = finish }
+         use _capture = JournalContext.withObservationCapture beginCapture
+         run ()
+@@ -266,6 +287,21 @@
+         |> Array.map (fun (key, values) -> key, Array.map snd values)
+         |> Map.ofArray
+ 
++    let abandoned =
++        let mutable epoch = 0
++        let mutable epochStart = 0L
++        entries
++        |> Array.choose (function
++            | BackendCall call when isDispatch call.Args ->
++                epoch <- epoch + 1
++                epochStart <- defaultArg call.ReplayT call.T
++                None
++            | ObservationAbandonedAt observation ->
++                Some ((epoch, observation.Site, observation.Ordinal), (observation.ReplayT - epochStart, observation))
++            | _ -> None)
++        |> Map.ofArray
++    let observationOrdinals = Collections.Generic.Dictionary<string, int>()
++
+     let peek () = Array.tryItem index entries
+     let missing backend args =
+         if isDispatch args then UnrecordedDispatch(backend, args) else UnrecordedRead(backend, args)
+@@ -305,12 +341,25 @@
+                 readResponse expected)
+ 
+     member _.WithObservationReplay(run: unit -> 'T) =
+-        let skip () =
++        let skip site timeout budget =
+             lock gate (fun () ->
++                let ordinal =
++                    match observationOrdinals.TryGetValue site with true, count -> count | _ -> 0
++                observationOrdinals.[site] <- ordinal + 1
+                 match mode, peek () with
+                 | Strict, Some (ObservationAbandoned _) ->
+                     index <- index + 1
+                     true
++                | Strict, Some (ObservationAbandonedAt observation)
++                    when observation.Site = site && observation.Ordinal = ordinal && observation.TimeoutMs = timeout ->
++                    index <- index + 1
++                    true
++                | Regression, _ ->
++                    match Map.tryFind (dispatchIndex, site, ordinal) abandoned with
++                    | Some (offset, observation) when offset = virtualTime - startedAt && observation.TimeoutMs = timeout ->
++                        virtualTime <- virtualTime + int64 budget
++                        true
++                    | _ -> false
+                 | _ -> false)
+         use _replay = JournalContext.withObservationReplay skip
+         run ()
+@@ -576,7 +625,7 @@
+     for entry in entries do
+         match entry with
+         | ClockNow _ -> output.Add(single entry)
+-        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ ->
++        | StateEvent _ | ModalMatch _ | ObservationAbandoned _ | ObservationAbandonedAt _ ->
+             flush ()
+             output.Add(single entry)
+         | BackendCall call when isDispatch call.Args ->
+@@ -1079,12 +1128,16 @@
+     check "journal JSON Lines header round trip" header readHeader
+     check "journal JSON Lines physical round trip" (events.ToArray()) readEvents
+ 
+-    let marker = ObservationAbandoned ((events |> Seq.map sequenceOf |> Seq.max) + 1L)
++    let markerSeq = (events |> Seq.map sequenceOf |> Seq.max) + 1L
++    let markers =
++        [ ObservationAbandoned markerSeq
++          ObservationAbandonedAt { Seq = markerSeq + 1L; Site = "evidence.modal"; Ordinal = 1
++                                   TimeoutMs = 1000L; WaitMs = 800; ReplayT = 150L } ]
+     use abandonedWriter = new StringWriter()
+-    writePhysical abandonedWriter header true Array.empty Set.empty (Seq.append events [ marker ])
++    writePhysical abandonedWriter header true Array.empty Set.empty (Seq.append events markers)
+     use abandonedReader = new StringReader(abandonedWriter.ToString())
+     let _, abandonedEvents = readPhysical abandonedReader
+-    check "journal JSON Lines abandoned observation round trip" marker (Array.last abandonedEvents)
++    check "journal JSON Lines abandoned observation round trip" markers (abandonedEvents |> Array.skip events.Count |> Array.toList)
+     let offlineStrict = Replay(Strict, readHeader.ClockOrigin, readEvents)
+     let replayOutcome = withClock offlineStrict.Clock (fun () -> runState [ offlineStrict.Backend agent.Name ] state)
+     check "strict state replay reproduces outcome" outcome replayOutcome

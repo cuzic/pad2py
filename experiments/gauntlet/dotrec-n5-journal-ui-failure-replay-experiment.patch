@@ -1,0 +1,67 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1292,12 +1292,19 @@
+                               let reason = UiaLocator.ambiguityReason count
+                               yield protectText false key id reason, reason ]
+                         |> Map.ofList)
+-                let restoreAmbiguity (call: Call) (result: DispatchResult) =
++                let knownUiaFailures =
++                    [ "timeout"; "HRESULT 0x80004005" ]
++                    |> List.map (fun reason -> protectText false key id reason, reason)
++                    |> Map.ofList
++                let restoreNotSentReason (call: Call) (result: DispatchResult) =
+                     let clean =
+                         result.Target.IsNone && result.Attempt.Detail.IsNone &&
+                         result.Reason.IsNone && result.Rejected.IsNone
+                     match call.Purpose, call.Args, result.Attempt.Path, result.Attempt.Dispatch with
+                     | JournalContext.Dispatch, Dispatch(Invoke _, Pattern, _, None), UiaPattern, NotSent reason
++                        when clean && call.Backend = "uia" ->
++                        Map.tryFind reason knownUiaFailures
++                        |> Option.orElseWith (fun () -> Map.tryFind reason uiaAmbiguities.Value)
+                     | JournalContext.Evidence, Resolve(Invoke _, Pattern, _), UiaPattern, NotSent reason
+                         when clean && call.Backend = "uia" ->
+                         Map.tryFind reason uiaAmbiguities.Value
+@@ -1369,7 +1376,7 @@
+                         |> Ok |> Dialogs
+                     | _, _, Dialogs(Ok _) when useRecordedMatches -> call.Result
+                     | _, _, Route(Some result) when responseHasProtectedValues call.Result ->
+-                        match restoreAmbiguity call result with
++                        match restoreNotSentReason call result with
+                         | Some reason -> Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent reason } })
+                         | None -> raise (ReplayStopped(ValueWithheld call.Seq))
+                     | _, _, result when responseHasProtectedValues result -> raise (ReplayStopped(ValueWithheld call.Seq))
+@@ -1872,6 +1879,34 @@
+             check (sprintf "protected %A replays stale fallback without losing the target guard" mode)
+                 ([ UiaPattern; InProcEdit; UiaPattern ], 0) (paths, unused.Length)
+ 
++        for reason, retry in [ "timeout", true; "HRESULT 0x80004005", false ] do
++            let mutable first = true
++            let uia =
++                { agent with Name = "uia"
++                             TryResolve = fun _ _ _ -> None
++                             TryDispatch = fun _ via _ _ ->
++                                 if via <> Pattern then None
++                                 else
++                                     let dispatch = if first then NotSent reason else Sent
++                                     first <- false
++                                     let route = maskRoute None false
++                                     Some { route with Attempt = { route.Attempt with Dispatch = dispatch } } }
++            let recording =
++                recordAt (journals, keys) false audit staleInput [] Map.empty (fun _ -> [ uia ]) (fun backends ->
++                    executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                        staleInput None None None false false)
++            let expected = if retry then [ NotSent reason; Sent ] else [ NotSent reason ]
++            for mode in [ Strict; Regression ] do
++                let execution, _, _, unused =
++                    runReplayAt true keys mode recording.Path.Value staleInput None Map.empty None false
++                let attempts =
++                    match execution.Outcomes with
++                    | [ Confirmed trace ] when retry -> trace.Attempts
++                    | [ NotDispatched (_, trace) ] when not retry -> trace.Attempts
++                    | other -> failwithf "unexpected protected UIA failure replay %A" other
++                check (sprintf "protected %A preserves UIA failure %s" mode reason)
++                    (expected, 0) (attempts |> List.map (fun a -> a.Dispatch), unused.Length)
++
+         let observedPath = recordProtected { agent with Eval = fun _ -> True, Some "private reply" }
+         for mode in [ Strict; Regression ] do
+             let result, _, _, unused = runReplayAt true keys mode observedPath protectedInput None Map.empty None false

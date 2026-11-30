@@ -1,0 +1,368 @@
+{
+  "journal_sha256": "4122d6c76cedcc28f36f5e6ebf6dc322c6ef845e807275faf5e12f83caed06c0",
+  "replay_case": {
+    "graph": "gauntlet-plain.ir.json",
+    "graphSha256": "f426ba549fc1fe0f650a7689928232fc21cff65cdf2f72356a607726f9478bc1",
+    "variables": {},
+    "redactedVariables": [],
+    "acceptUnverified": true
+  },
+  "live_outcomes": [
+    {
+      "state": "S20",
+      "outcome": "Confirmed",
+      "acceptedUnverified": false,
+      "attempts": [
+        {
+          "path": "UiaPattern",
+          "dispatch": "Sent",
+          "at": "2026-11-23T21:52:26.9469018+00:00"
+        }
+      ]
+    },
+    {
+      "state": "S21",
+      "outcome": "OutcomeUnknown",
+      "acceptedUnverified": "NoPostcondition",
+      "attempts": [
+        {
+          "path": "UiaPattern",
+          "dispatch": {
+            "kind": "NotSent",
+            "reason": "no matching alternative"
+          },
+          "at": "2026-11-23T21:52:27.7731458+00:00"
+        },
+        {
+          "path": "UiaPattern",
+          "dispatch": "Sent",
+          "at": "2026-11-23T21:52:28.1415592+00:00"
+        }
+      ]
+    }
+  ],
+  "replays": {
+    "before": {
+      "dsl_sha256": "aaf1a002f5ad88ff28d4ea1650d735859c996c4d1539700708843e939a54a93e",
+      "result": {
+        "divergence": {
+          "kind": "UnrecordedRead",
+          "item1": "uia",
+          "item2": "Modal"
+        }
+      }
+    },
+    "after": {
+      "dsl_sha256": "3d115639a2874b6b34d11b5f441adc94a96068c006f8633501435865ca48c129",
+      "result": {
+        "dispatches": [
+          {
+            "seq": 5,
+            "t": 468,
+            "replayT": 312,
+            "backend": "uia",
+            "purpose": "Dispatch",
+            "args": {
+              "kind": "Dispatch",
+              "item1": {
+                "kind": "SetValue",
+                "selector": {
+                  "kind": "FirstOf",
+                  "alternatives": [
+                    {
+                      "kind": "AutomationId",
+                      "automationId": "txtName"
+                    },
+                    {
+                      "kind": "Uia",
+                      "path": "/Edit[@AutomationId='txtName']"
+                    }
+                  ]
+                },
+                "value": {
+                  "kind": "Lit",
+                  "value": "山田"
+                },
+                "via": [
+                  "Pattern",
+                  "Edit",
+                  "Model"
+                ]
+              },
+              "item2": "Pattern"
+            },
+            "result": {
+              "kind": "Route",
+              "item": {
+                "attempt": {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent",
+                  "at": "2026-11-23T21:52:26.9469018+00:00"
+                },
+                "target": "{\"hwnd\":1574172,\"runtimeId\":\"42.1574172\"}",
+                "masked": false
+              }
+            },
+            "elapsedMs": 223
+          },
+          {
+            "seq": 20,
+            "t": 1294,
+            "replayT": 963,
+            "backend": "uia",
+            "purpose": "Dispatch",
+            "args": {
+              "kind": "Dispatch",
+              "item1": {
+                "kind": "Invoke",
+                "selector": {
+                  "kind": "FirstOf",
+                  "alternatives": [
+                    {
+                      "kind": "AutomationId",
+                      "automationId": "btnSave"
+                    },
+                    {
+                      "kind": "XName",
+                      "name": "保存"
+                    },
+                    {
+                      "kind": "Uia",
+                      "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+                    }
+                  ]
+                },
+                "via": [
+                  "Pattern",
+                  "Edit",
+                  "Model"
+                ]
+              },
+              "item2": "Pattern"
+            },
+            "result": {
+              "kind": "Route",
+              "item": {
+                "attempt": {
+                  "path": "UiaPattern",
+                  "dispatch": {
+                    "kind": "NotSent",
+                    "reason": "no matching alternative"
+                  },
+                  "at": "2026-11-23T21:52:27.7731458+00:00"
+                },
+                "masked": false
+              }
+            },
+            "elapsedMs": 260
+          },
+          {
+            "seq": 21,
+            "t": 1557,
+            "replayT": 1223,
+            "backend": "uia",
+            "purpose": "Dispatch",
+            "args": {
+              "kind": "Dispatch",
+              "item1": {
+                "kind": "Invoke",
+                "selector": {
+                  "kind": "FirstOf",
+                  "alternatives": [
+                    {
+                      "kind": "AutomationId",
+                      "automationId": "btnSave"
+                    },
+                    {
+                      "kind": "XName",
+                      "name": "保存"
+                    },
+                    {
+                      "kind": "Uia",
+                      "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+                    }
+                  ]
+                },
+                "via": [
+                  "Pattern",
+                  "Edit",
+                  "Model"
+                ]
+              },
+              "item2": "Edit"
+            },
+            "result": {
+              "kind": "Route"
+            },
+            "elapsedMs": 0
+          },
+          {
+            "seq": 22,
+            "t": 1557,
+            "replayT": 1223,
+            "backend": "uia",
+            "purpose": "Dispatch",
+            "args": {
+              "kind": "Dispatch",
+              "item1": {
+                "kind": "Invoke",
+                "selector": {
+                  "kind": "FirstOf",
+                  "alternatives": [
+                    {
+                      "kind": "AutomationId",
+                      "automationId": "btnSave"
+                    },
+                    {
+                      "kind": "XName",
+                      "name": "保存"
+                    },
+                    {
+                      "kind": "Uia",
+                      "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+                    }
+                  ]
+                },
+                "via": [
+                  "Pattern",
+                  "Edit",
+                  "Model"
+                ]
+              },
+              "item2": "Model"
+            },
+            "result": {
+              "kind": "Route"
+            },
+            "elapsedMs": 0
+          },
+          {
+            "seq": 32,
+            "t": 1663,
+            "replayT": 1323,
+            "backend": "uia",
+            "purpose": "Dispatch",
+            "args": {
+              "kind": "Dispatch",
+              "item1": {
+                "kind": "Invoke",
+                "selector": {
+                  "kind": "FirstOf",
+                  "alternatives": [
+                    {
+                      "kind": "AutomationId",
+                      "automationId": "btnSave"
+                    },
+                    {
+                      "kind": "XName",
+                      "name": "保存"
+                    },
+                    {
+                      "kind": "Uia",
+                      "path": "/Pane[@AutomationId='[number]']/Button[@AutomationId='btnSave']"
+                    }
+                  ]
+                },
+                "via": [
+                  "Pattern",
+                  "Edit",
+                  "Model"
+                ]
+              },
+              "item2": "Pattern"
+            },
+            "result": {
+              "kind": "Route",
+              "item": {
+                "attempt": {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent",
+                  "at": "2026-11-23T21:52:28.1415592+00:00"
+                },
+                "target": "{\"hwnd\":3147010,\"runtimeId\":\"42.3147010\"}",
+                "masked": false
+              }
+            },
+            "elapsedMs": 232
+          }
+        ],
+        "outcomes": [
+          {
+            "label": "value_change txtName conf=sameElement",
+            "outcome": {
+              "outcome": "Confirmed",
+              "action": "value_change txtName conf=sameElement",
+              "target": "{\"hwnd\":1574172,\"runtimeId\":\"42.1574172\"}",
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent",
+                  "at": "2026-11-23T21:52:26.9469018+00:00"
+                }
+              ],
+              "conditions": [
+                {
+                  "expect": "text({\"kind\":\"FirstOf\",\"alternatives\":[{\"kind\":\"AutomationId\",\"automationId\":\"txtName\"},{\"kind\":\"Uia\",\"path\":\"/Edit[@AutomationId='txtName']\"}]})=山田",
+                  "value": "True",
+                  "last": "山田",
+                  "at": "2026-11-23T21:52:27.4392698+00:00",
+                  "status": "Inferred"
+                }
+              ],
+              "forbidden": [],
+              "recoveries": [],
+              "elapsedMs": 963,
+              "basis": "Inferred"
+            },
+            "state": "S20"
+          },
+          {
+            "label": "click 保存",
+            "outcome": {
+              "outcome": "OutcomeUnknown",
+              "reason": "NoPostcondition",
+              "action": "click 保存",
+              "target": "{\"hwnd\":3147010,\"runtimeId\":\"42.3147010\"}",
+              "attempts": [
+                {
+                  "path": "UiaPattern",
+                  "dispatch": {
+                    "kind": "NotSent",
+                    "reason": "no matching alternative"
+                  },
+                  "at": "2026-11-23T21:52:27.7731458+00:00"
+                },
+                {
+                  "path": "UiaPattern",
+                  "dispatch": "Sent",
+                  "at": "2026-11-23T21:52:28.1415592+00:00"
+                }
+              ],
+              "conditions": [],
+              "forbidden": [],
+              "recoveries": [],
+              "redispatch": {
+                "allowed": false,
+                "because": "NotIdempotent, no AbsenceProof"
+              },
+              "elapsedMs": 1523,
+              "evidence": {
+                "modals": [],
+                "target": {
+                  "locator": "btnSave",
+                  "matches": 1,
+                  "enabled": "True",
+                  "visible": "True"
+                },
+                "at": "2026-11-23T21:52:28.9622698+00:00"
+              },
+              "acceptedUnverified": "NoPostcondition"
+            },
+            "state": "S21"
+          }
+        ],
+        "unusedDispatches": []
+      }
+    }
+  }
+}

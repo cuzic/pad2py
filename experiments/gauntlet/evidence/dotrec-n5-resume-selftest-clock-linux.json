@@ -1,0 +1,17 @@
+{
+  "journal_selftests_passed": 125,
+  "rungraph_source_sha256": "91ae0c999fde1e2f294efd635d9af2822bae65055a38287f5703cce7e40e8a49",
+  "full_check": "ALL OK",
+  "resume_checks": [
+    "OK resume-unverified-opt-out",
+    "OK resume-unverified-maybe-sent",
+    "OK resume-unverified-modal-remains",
+    "OK resume-unverified-persists-and-continues-without-redispatch"
+  ],
+  "diagnostic_delay_probe": {
+    "mock_recovery_send_delay_ms": 220,
+    "before_fixture": "passed",
+    "after_fixture": "passed",
+    "reproduced_initial_failure": false
+  }
+}

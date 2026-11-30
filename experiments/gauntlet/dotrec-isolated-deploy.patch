@@ -1,0 +1,32 @@
+--- a/scripts/deploy.sh
++++ b/scripts/deploy.sh
+@@ -75,6 +75,29 @@
+   return $ok
+ }
+ 
++
++# Candidate files live in a fresh experiment directory allocated by Windows.
++deploy_cli_candidate() (
++  set -e
++  local tmp remote
++  tmp="$(mktemp -d)"
++  trap 'rm -rf "$tmp"' EXIT
++  (cd "$ROOT/cli/publish" && zip -qr "$tmp/cli.zip" .)
++  remote=$(ps '$ErrorActionPreference = "Stop"; $d = "C:\dotrec\pad2py-gauntlet\candidate-" + [guid]::NewGuid().ToString("N"); (New-Item -ItemType Directory -Path $d).FullName' | tr -d '\r\n')
++  [[ "$remote" =~ ^C:\\dotrec\\pad2py-gauntlet\\candidate-[[:xdigit:]]{32}$ ]] || return 1
++  $WR put "$tmp/cli.zip" "$remote\cli.zip" >/dev/null
++  verify_one "$tmp/cli.zip" "$remote\cli.zip"
++  ps "\$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '$remote\cli.zip' -DestinationPath '$remote\publish'" >/dev/null
++  verify_one "$ROOT/cli/publish/dotrec.dll" "$remote\publish\dotrec.dll"
++  verify_one "$ROOT/cli/publish/dotrec-dsl.dll" "$remote\publish\dotrec-dsl.dll"
++  printf 'Candidate CLI: %s\n' "$remote\publish\dotrec.dll"
++)
++
++if [ "${1:-}" = cli-candidate ]; then
++  deploy_cli_candidate
++  exit $?
++fi
++
+ # deploy stops BOM on the VM (free_locks): never do that while someone else (wintrail) holds session 1.
+ if [ "${1:-all}" != verify ]; then
+   "$(dirname "$0")/vm-lock.sh" status || { echo "VM session 1 is held by someone else -> not deploying"; exit 3; }

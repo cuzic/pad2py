@@ -1,0 +1,110 @@
+{
+  "selector": "IfWindow.IsOpen",
+  "pad_designer_file_version": "2.73.155.26278",
+  "method": "DateTime.GetCurrentDateTime before and after the condition in the same flow; target absent; write once after measuring",
+  "pad": [
+    {
+      "index": 1,
+      "case": "baseline",
+      "seconds": 0.4906904,
+      "branch": "missing"
+    },
+    {
+      "index": 2,
+      "case": "true",
+      "seconds": 5.1855191,
+      "branch": "missing"
+    },
+    {
+      "index": 3,
+      "case": "false",
+      "seconds": 6.8719734,
+      "branch": "missing"
+    },
+    {
+      "index": 4,
+      "case": "true",
+      "seconds": 3.5512571,
+      "branch": "missing"
+    },
+    {
+      "index": 5,
+      "case": "false",
+      "seconds": 6.2509194,
+      "branch": "missing"
+    },
+    {
+      "index": 6,
+      "case": "baseline",
+      "seconds": 0.2207609,
+      "branch": "missing"
+    },
+    {
+      "index": 7,
+      "case": "false",
+      "seconds": 9.1474153,
+      "branch": "missing"
+    },
+    {
+      "index": 8,
+      "case": "true",
+      "seconds": 1.2597963,
+      "branch": "missing"
+    }
+  ],
+  "generated_python": [
+    {
+      "index": 1,
+      "case": "baseline",
+      "seconds": 0.0,
+      "branch": "missing"
+    },
+    {
+      "index": 2,
+      "case": "true",
+      "seconds": 0.046853,
+      "branch": "missing"
+    },
+    {
+      "index": 3,
+      "case": "false",
+      "seconds": 0.046806,
+      "branch": "missing"
+    },
+    {
+      "index": 4,
+      "case": "true",
+      "seconds": 0.031752,
+      "branch": "missing"
+    },
+    {
+      "index": 5,
+      "case": "false",
+      "seconds": 0.047341,
+      "branch": "missing"
+    },
+    {
+      "index": 6,
+      "case": "baseline",
+      "seconds": 0.0,
+      "branch": "missing"
+    },
+    {
+      "index": 7,
+      "case": "false",
+      "seconds": 0.04798,
+      "branch": "missing"
+    },
+    {
+      "index": 8,
+      "case": "true",
+      "seconds": 0.031616,
+      "branch": "missing"
+    }
+  ],
+  "logs_sha256": {
+    "internal-timing.log": "3dc5e0366c3918db20df5e84655048ee4ab90daf21b4576b2efedebf69a10333",
+    "internal-generated.log": "6cfb7d13eec64ae95cd868e3a9b531b1fc406f46452747686cc7527209599f42"
+  },
+  "inputs_sha256": "9d53c607fc317a173bb75d72ac85fe925374f35f6940517a497af4264d2fbb76"
+}

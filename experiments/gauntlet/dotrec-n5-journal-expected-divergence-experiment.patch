@@ -1,0 +1,39 @@
+--- a/scripts/journal_replay_check.py
++++ b/scripts/journal_replay_check.py
+@@ -71,14 +71,34 @@
+             flags.extend(["--from", case["from"]])
+         for variable, value in case.get("variables", {}).items():
+             flags.extend(["--var", f"{variable}={value}"])
+-        for mode in case.get("modes", ["regression"]):
++        modes = case.get("modes", ["regression"])
++        expectations = case.get("expectedDivergence", {})
++        if not isinstance(expectations, dict) or any(
++            mode not in modes or not isinstance(expected, dict) or not isinstance(expected.get("kind"), str)
++            for mode, expected in expectations.items()
++        ):
++            parser.error(f"{name}: expectedDivergence must map enabled modes to divergence objects")
++        for mode in modes:
+             if mode not in ("strict", "regression"):
+                 parser.error(f"{name}: unexpected replay mode {mode}")
+             replay_args = ["replay", journal, "--graph", graph, *flags]
+             command = args.command + replay_args + ["--verify"]
+             if mode == "strict":
+                 command.append("--strict")
+-            run = subprocess.run(command, capture_output=True, text=True)
++            run = subprocess.run(command, capture_output=True, encoding="utf-8")
++            expected = expectations.get(mode)
++            if expected is not None:
++                try:
++                    observed = json.loads(run.stdout)
++                except ValueError:
++                    observed = None
++                if run.returncode != 1 or observed != {"divergence": expected}:
++                    failed = True
++                    print(f"FAIL {name} ({mode}): expected divergence {expected!r}, got "
++                          f"exit {run.returncode}: {(run.stdout or run.stderr).strip()}")
++                else:
++                    print(f"OK {name} ({mode}): expected {expected['kind']}")
++                continue
+             if run.returncode:
+                 failed = True
+                 print(f"FAIL {name} ({mode}): {(run.stdout or run.stderr).strip()}")

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from .actions import generate_action
 from .actions.conditions import render_if_window_condition
+from .actions.experimental_dispatch import generate_pair
+from .actions.experimental_fcis import generate_invoke_branch, generate_plan, generate_ui_segment
 from .actions.wait import generate as generate_wait_action
 from .context import CodegenContext
 from .error_tags import resolve_error_tag
@@ -63,6 +65,9 @@ def generate_python(
     nodes: list[Node],
     repository: dict[str, dict[str, ControlRepositoryEntry]] | None = None,
     image_repository: dict[str, ImageRepositoryEntry] | None = None,
+    *,
+    experimental_ui_dispatch: bool = False,
+    experimental_fcis: bool = False,
 ) -> str:
     """ブロック木からスタンドアロンのPythonソースを生成する(末尾改行付き)。
 
@@ -85,7 +90,19 @@ def generate_python(
     渡していく(以前のモジュールグローバル`_active_repository`+`try/finally`を廃止した——
     FCISに沿った、再入可能な純粋関数としての実装)。
     """
-    ctx = CodegenContext(repository=repository or {}, image_repository=image_repository or {})
+    ctx = CodegenContext(
+        repository=repository or {},
+        image_repository=image_repository or {},
+        experimental_ui_dispatch=experimental_ui_dispatch,
+    )
+    if experimental_fcis:
+        if experimental_ui_dispatch:
+            raise ValueError("Select only one experimental UI output mode")
+        branch = generate_invoke_branch(nodes, ctx)
+        if branch is not None:
+            return branch
+        segment = generate_ui_segment(nodes, ctx, lambda subset: generate_python(subset, repository, image_repository))
+        return segment if segment is not None else generate_plan(nodes, ctx)
     body = _generate_block_body(nodes, indent=0, ctx=ctx)
     imports = []
     if any("time.sleep(" in line for line in body):
@@ -126,6 +143,9 @@ def generate_python(
         "display_actions",
         "services_actions",
         "ui_image_actions",
+        "ui_selector_actions",
+        "ui_dispatch",
+        "keyboard_actions",
         "outlook_actions",
     ):
         if any(f"{module_name}." in line for line in body):
@@ -137,8 +157,17 @@ def generate_python(
 
 def _generate_block_body(nodes: list[Node], indent: int, ctx: CodegenContext) -> list[str]:
     lines: list[str] = []
-    for node in nodes:
+    index = 0
+    while index < len(nodes):
+        node = nodes[index]
+        if ctx.experimental_ui_dispatch and index + 1 < len(nodes):
+            pair = generate_pair(node, nodes[index + 1], ctx)
+            if pair is not None:
+                lines.append(f"{INDENT * indent}{pair}")
+                index += 2
+                continue
         lines.extend(_generate_node(node, indent, ctx))
+        index += 1
     return lines
 
 
@@ -192,9 +221,11 @@ def _generate_node(node: Node, indent: int, ctx: CodegenContext) -> list[str]:
     if isinstance(node, CommentRecord):
         # 複数行コメント(`/# ... #/`)はPythonの`#`コメントが1行ずつしか続けられない
         # ため、埋め込まれた改行ごとに別の`#`行として出力する。
-        if "\n" in node.text:
-            return [f"{prefix}# {line}".rstrip() for line in node.text.split("\n")]
-        return [f"{prefix}# {node.text}".rstrip()]
+        # 入力の TODO コメントは変換診断のマーカーと区別する。
+        return [
+            f"{prefix}# {' ' if line.startswith('TODO:') else ''}{line}".rstrip()
+            for line in node.text.split("\n")
+        ]
     if isinstance(node, RawRecord):
         return [f"{prefix}# TODO: unparsed DSL line: {node.text}"]
     raise TypeError(f"Unsupported node type for codegen: {type(node)!r}")
@@ -226,16 +257,6 @@ def _generate_conditional(node: ConditionalNode, indent: int, ctx: CodegenContex
             keyword = "if" if isinstance(header, IfFunctionRecord) else "elif"
             lines.append(f"{prefix}{keyword} {condition}:")
         elif isinstance(header, (IfActionRecord, ElseIfActionRecord)):
-            # 「If window」「If window contains element」等の[ConditionAction]カテゴリ
-            # (design/dsl_format_findings.md 知見54)。条件式を誤って翻訳すると制御フローが
-            # 丸ごと反転するという、SET文の右辺(知見53)よりもさらに危険な失敗モードになるため、
-            # 原則でっち上げた真偽値を出力せずはっきり失敗させる。例外は`UIAutomation.IfWindow.*`
-            # で、`IsOpen`/`IsNotOpen`/`IsFocused`/`IsNotFocused`という4通りの単純な真偽値
-            # (否定の有無のみ、複雑な設定モードを持たない)であることが確認できたため、知見56の
-            # セレクタ組み立てと組み合わせてここだけ変換する(`actions.conditions`参照)。
-            # `IfImage`/`IfWindowContains`は複数の設定可能なサブモード(画像の一致アルゴリズム・
-            # テキスト包含モード等)を持ち`IfWindow`ほど単純ではないため、依然としてでっち上げず
-            # 失敗させる。
             condition = render_if_window_condition(header, ctx)
             if condition is None:
                 raise NotImplementedError(

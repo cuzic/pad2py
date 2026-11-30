@@ -1,0 +1,6 @@
+deadline
+journal-write-timing: {"gzipMs":1.755428,"jsonFirstRowMs":3.151377,"jsonHeaderMs":7.295292,"jsonLaterRowsMs":9.343679,"jsonMs":19.790348,"jsonRows":94,"jsonSlowestLaterRowMs":3.968719,"measuredWriteMs":38.010579,"outputMs":0.072903,"shapeMs":13.182412}
+PASS events=402 original=69003 packed=7726
+reply-timeout
+journal-write-timing: {"gzipMs":1.611235,"jsonFirstRowMs":3.090425,"jsonHeaderMs":7.105376,"jsonLaterRowsMs":8.713851,"jsonMs":18.909652,"jsonRows":63,"jsonSlowestLaterRowMs":3.920758,"measuredWriteMs":36.24105,"outputMs":0.064952,"shapeMs":12.581945}
+PASS events=233 original=40939 packed=6051

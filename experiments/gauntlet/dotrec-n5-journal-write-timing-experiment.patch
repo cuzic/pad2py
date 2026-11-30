@@ -1,0 +1,80 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -751,8 +751,20 @@
+         invalidArg "key" "protected journals require a per-run key and key ID"
+     if values && header.KeyId.IsSome then
+         invalidArg "header" "value journals do not have a key ID"
++    let profile = Environment.GetEnvironmentVariable("DOTREC_JOURNAL_TIMING") = "1"
++    let stamp () = if profile then Stopwatch.GetTimestamp() else 0L
++    let startedAt = stamp ()
++    let mutable shapeTicks = 0L
++    let mutable jsonTicks = 0L
++    let mutable gzipTicks = 0L
++    let mutable outputTicks = 0L
+     writer.NewLine <- "\n"
+-    writer.WriteLine(JsonSerializer.Serialize(header, compactJson))
++    let headerLine = JsonSerializer.Serialize(header, compactJson)
++    let headerSerialized = stamp ()
++    writer.WriteLine headerLine
++    let headerWritten = stamp ()
++    jsonTicks <- headerSerialized - startedAt
++    outputTicks <- headerWritten - headerSerialized
+     let redact = secretRedactor secretValues
+     let protectBackend = protectCallWith values key redact
+     let protect = function
+@@ -768,19 +780,35 @@
+     let mutable started = false
+     let flush () =
+         if blockBytes > 0 then
++            let compressStart = stamp ()
+             let text = block.ToString()
+             use output = new MemoryStream()
+             do
+                 use compressed = new GZipStream(output, CompressionLevel.Fastest, leaveOpen = true)
+                 compressed.Write(Encoding.UTF8.GetBytes(text))
+             let envelope = gzipOperationPrefix + Convert.ToBase64String(output.ToArray()) + "\"}}"
++            let outputStart = stamp ()
++            gzipTicks <- gzipTicks + outputStart - compressStart
+             if Encoding.UTF8.GetByteCount envelope + 1 < blockBytes then writer.WriteLine envelope
+             else writer.Write text
++            outputTicks <- outputTicks + stamp () - outputStart
+             block.Clear() |> ignore
+             blockBytes <- 0
+-    for row in events |> Seq.sortBy sequenceOf |> Seq.map protect |> foldPhysical |> foldClockReads do
++    let shapeStart = stamp ()
++    let rows = events |> Seq.sortBy sequenceOf |> Seq.map protect |> foldPhysical |> foldClockReads
++    use iterator = rows.GetEnumerator()
++    shapeTicks <- stamp () - shapeStart
++    let moveNext () =
++        let start = stamp ()
++        let moved = iterator.MoveNext()
++        shapeTicks <- shapeTicks + stamp () - start
++        moved
++    while moveNext () do
++        let row = iterator.Current
++        let jsonStart = stamp ()
+         let line = JsonSerializer.Serialize(row, compactJson)
+         let bytes = Encoding.UTF8.GetByteCount line + 1
++        jsonTicks <- jsonTicks + stamp () - jsonStart
+         if stateStart row.Entry then
+             flush ()
+             started <- true
+@@ -788,8 +816,17 @@
+         if started && bytes <= maxGzipOperationBytes then
+             block.Append(line).Append('\n') |> ignore
+             blockBytes <- blockBytes + bytes
+-        else writer.WriteLine line
++        else
++            let outputStart = stamp ()
++            writer.WriteLine line
++            outputTicks <- outputTicks + stamp () - outputStart
+     flush ()
++    if profile then
++        let ms ticks = float ticks * 1000.0 / float Stopwatch.Frequency
++        let timing =
++            {| shapeMs = ms shapeTicks; jsonMs = ms jsonTicks; gzipMs = ms gzipTicks
++               outputMs = ms outputTicks; measuredWriteMs = ms (stamp () - startedAt) |}
++        eprintfn "journal-write-timing: %s" (JsonSerializer.Serialize(timing, compactJson))
+ 
+ let internal readPhysical (reader: TextReader) =
+     let invalid message = raise (InvalidDataException(message))

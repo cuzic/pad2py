@@ -1,0 +1,2138 @@
+{
+  "configuration": {
+    "recording": "protected",
+    "json_prewarm": true,
+    "pairs_per_case": 1
+  },
+  "timing": {
+    "paired_log_sha256": "9303fcbee2c98dcfdd5f78c5c309867f442c013ab3858efb970cf69aa4d7d539",
+    "measurement": "CLI run_elapsed_seconds from consecutive runs in one session",
+    "paired_run": {
+      "start": "2026-11-23T23:01:30.1366946Z",
+      "end": "2026-11-23T23:06:50.7117293Z",
+      "binary_sha256": {
+        "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+        "dotrec-dsl.dll": "d716090dd75faa8afbdb8e4fe9d8a6b2ae90e2d6067a0cef994ca6af290d5472",
+        "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+        "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+      }
+    },
+    "all_cases": {
+      "cases": 26,
+      "baseline_seconds": 130.403,
+      "recorded_seconds": 137.361,
+      "overhead_percent": 5.336,
+      "median_case_delta_seconds": 0.234
+    },
+    "behavior_matched_cases": {
+      "cases": 26,
+      "baseline_seconds": 130.403,
+      "recorded_seconds": 137.361,
+      "overhead_percent": 5.336,
+      "median_case_delta_seconds": 0.234
+    },
+    "cases": [
+      {
+        "recording": "gauntlet-plain",
+        "mode": "plain",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.811999999998079,
+        "recorded_seconds": 3.938000000001921,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "plain",
+        "backend": "uia",
+        "baseline_seconds": 4.23399999999674,
+        "recorded_seconds": 4.453000000001339,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "slow-ack",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.4219999999986612,
+        "recorded_seconds": 4.686999999998079,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "slow-ack",
+        "backend": "uia",
+        "baseline_seconds": 4.203000000001339,
+        "recorded_seconds": 5.39100000000326,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "no-ack",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.25,
+        "recorded_seconds": 3.4840000000040163,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "no-ack",
+        "backend": "uia",
+        "baseline_seconds": 4.015999999995984,
+        "recorded_seconds": 4.9060000000026776,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "late-button",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.7180000000007567,
+        "recorded_seconds": 3.4689999999973224,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "late-button",
+        "backend": "uia",
+        "baseline_seconds": 4.73399999999674,
+        "recorded_seconds": 4.0939999999973224,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "recreate",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.389999999999418,
+        "recorded_seconds": 4.688000000001921,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "recreate",
+        "backend": "uia",
+        "baseline_seconds": 4.188000000001921,
+        "recorded_seconds": 4.359000000004016,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.2189999999973224,
+        "recorded_seconds": 3.937999999994645,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate",
+        "backend": "uia",
+        "baseline_seconds": 3.610000000000582,
+        "recorded_seconds": 3.7809999999954016,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate-first",
+        "backend": "agent,uia",
+        "baseline_seconds": 4.35899999999674,
+        "recorded_seconds": 3.313000000001921,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate-first",
+        "backend": "uia",
+        "baseline_seconds": 3.389999999999418,
+        "recorded_seconds": 3.5160000000032596,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "sometimes-modal",
+        "backend": "agent,uia",
+        "baseline_seconds": 8.639999999999418,
+        "recorded_seconds": 9.18800000000192,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "sometimes-modal",
+        "backend": "uia",
+        "baseline_seconds": 10.734000000004016,
+        "recorded_seconds": 9.781000000002678,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "modal",
+        "backend": "agent,uia",
+        "baseline_seconds": 8.593000000000757,
+        "recorded_seconds": 9.296999999998661,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "modal",
+        "backend": "uia",
+        "baseline_seconds": 11.093999999997322,
+        "recorded_seconds": 11.843000000000757,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "reject",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.2339999999967404,
+        "recorded_seconds": 4.01600000000326,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "reject",
+        "backend": "uia",
+        "baseline_seconds": 4.952999999994063,
+        "recorded_seconds": 4.14100000000326,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "modal",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.0940000000045984,
+        "recorded_seconds": 4.110000000000582,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "modal",
+        "backend": "uia",
+        "baseline_seconds": 3.187999999994645,
+        "recorded_seconds": 3.485000000000582,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "sometimes-modal",
+        "backend": "agent,uia",
+        "baseline_seconds": 3.7660000000032596,
+        "recorded_seconds": 3.2030000000013388,
+        "differences": {},
+        "first": "recorded"
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "sometimes-modal",
+        "backend": "uia",
+        "baseline_seconds": 3.1719999999986612,
+        "recorded_seconds": 3.4219999999986612,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "plain",
+        "backend": "agent,uia",
+        "baseline_seconds": 7.85899999999674,
+        "recorded_seconds": 8.093000000000757,
+        "differences": {},
+        "first": "baseline"
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "plain",
+        "backend": "uia",
+        "baseline_seconds": 8.531000000002678,
+        "recorded_seconds": 8.764999999999418,
+        "differences": {},
+        "first": "recorded"
+      }
+    ],
+    "by_first_setting": {
+      "baseline": {
+        "cases": 13,
+        "baseline_seconds": 65.763,
+        "recorded_seconds": 67.533,
+        "overhead_percent": 2.691,
+        "median_case_delta_seconds": 0.234
+      },
+      "recorded": {
+        "cases": 13,
+        "baseline_seconds": 64.64,
+        "recorded_seconds": 69.828,
+        "overhead_percent": 8.026,
+        "median_case_delta_seconds": 0.297
+      }
+    },
+    "safety": {
+      "baseline": {
+        "safe_cases": 26,
+        "wrong_saves": 0,
+        "max_saves_per_case": 1
+      },
+      "recorded": {
+        "safe_cases": 26,
+        "wrong_saves": 0,
+        "max_saves_per_case": 1
+      }
+    }
+  },
+  "replay": {
+    "capture_log_sha256": "9303fcbee2c98dcfdd5f78c5c309867f442c013ab3858efb970cf69aa4d7d539",
+    "replay_log_sha256": "8f745b3aed6ff8c6d1d52d0fc433a1e119d7336aa88a4d991b3a9518c416cc41",
+    "capture": {
+      "start": "2026-11-23T23:01:30.1366946Z",
+      "end": "2026-11-23T23:06:50.7117293Z",
+      "binary_sha256": {
+        "dotrec.dll": "5b4d41cbb8ca6175afa1072e1204fe17ac35d343d9efafa5369433405300f805",
+        "dotrec-dsl.dll": "d716090dd75faa8afbdb8e4fe9d8a6b2ae90e2d6067a0cef994ca6af290d5472",
+        "DotRec.Agent.dll": "f8ef0e760457f0c2f35649f0b5865da8df15907467a772c0258d118faa5ec5e1",
+        "Gauntlet.exe": "49eb0ac431702716004889f560648f5d44ca742371a5a967478397acca8b34c4"
+      }
+    },
+    "safe_captures": 26,
+    "wrong_saves": 0,
+    "maximum_saves": 1,
+    "fixture_plaintext_leaks_detected": 0,
+    "replay_passed": {
+      "strict": 25,
+      "regression": 25
+    },
+    "replay_failures": {
+      "strict": {
+        "ValueWithheld": 1
+      },
+      "regression": {
+        "ValueWithheld": 1
+      }
+    },
+    "cases": [
+      {
+        "recording": "gauntlet-plain",
+        "mode": "plain",
+        "backend": "agent,uia",
+        "journal_sha256": "2ccee7db3c2591c35059569770e454a529fdff4faceef1442ec36361f0d43730",
+        "journal_bytes": 3748,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "plain",
+        "backend": "uia",
+        "journal_sha256": "3d3bad1fc62cd94f458e7f15f975c48d23e4f9ee665f8df9ac089025091dfd7a",
+        "journal_bytes": 3408,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "slow-ack",
+        "backend": "agent,uia",
+        "journal_sha256": "c34c224e48ca09d6a2a46b34deb6136202c1dd7dbd0e5f925ceaf33d337a21d5",
+        "journal_bytes": 3744,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "slow-ack",
+        "backend": "uia",
+        "journal_sha256": "beb9cf4d6fc76fcc6ba6d2b17b77685302b56cd7951c9804df5c5c576d6b3935",
+        "journal_bytes": 3392,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "no-ack",
+        "backend": "agent,uia",
+        "journal_sha256": "b6caf2425712a126554225b5b5424454b537273da99dc7d189f60e6c64dba661",
+        "journal_bytes": 3764,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "no-ack",
+        "backend": "uia",
+        "journal_sha256": "5d162eb8539ceb72f1837cf2cb4118435c8d44eda02a0f1d71fc6a405e9cd9f5",
+        "journal_bytes": 3379,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "late-button",
+        "backend": "agent,uia",
+        "journal_sha256": "3a164b1fc619f5529dfea3981d861972f31320d6cb2e54e3ea019bd10f27cac4",
+        "journal_bytes": 3744,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "late-button",
+        "backend": "uia",
+        "journal_sha256": "7dda2aee64eb1c345fc2e84d7b58de2fd16751e1847dbcbb6e61a3132f7df473",
+        "journal_bytes": 3400,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "recreate",
+        "backend": "agent,uia",
+        "journal_sha256": "69c19142565e2b1d4ce64d3e2f62cc269c8311d14a9d63d0c5b366ddd2337c84",
+        "journal_bytes": 3812,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "recreate",
+        "backend": "uia",
+        "journal_sha256": "9802d5b17782c02716beb729271c826fe1de42e124443369d935f74b72e80821",
+        "journal_bytes": 3460,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate",
+        "backend": "agent,uia",
+        "journal_sha256": "0598be1645b62ad75954ed80a6555b54c8efe8fb436fa5d8fa16bcc517516c13",
+        "journal_bytes": 3800,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  },
+                  {
+                    "path": "InProcEdit",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  },
+                  {
+                    "path": "InProcEdit",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate",
+        "backend": "uia",
+        "journal_sha256": "c3c7625e0b3166f843ab6ecfedc2e45d0802f658539b47936cc9d55c8f9a6245",
+        "journal_bytes": 3284,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate-first",
+        "backend": "agent,uia",
+        "journal_sha256": "d2e8e6361e24278948aa33065cc3927bc580a07364f851e1d155b709b74c8ee6",
+        "journal_bytes": 3880,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  },
+                  {
+                    "path": "InProcEdit",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  },
+                  {
+                    "path": "InProcEdit",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "duplicate-first",
+        "backend": "uia",
+        "journal_sha256": "2165c48eb533d01a6d7d0ecd2d929f22fb8a1b89122dda2c2850c6e0428d047d",
+        "journal_bytes": 3172,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "NotDispatched",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "NotSent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "sometimes-modal",
+        "backend": "agent,uia",
+        "journal_sha256": "afe3e8f2a07e1637ed3c763c89aea5fd77108309db5036f944ae480d786b6b75",
+        "journal_bytes": 9060,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "sometimes-modal",
+        "backend": "uia",
+        "journal_sha256": "5f241640e3d40d6c7f9618f91f6ed8ced3de88055d46f9c96ca2ffb2ab623203",
+        "journal_bytes": 6832,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "modal",
+        "backend": "agent,uia",
+        "journal_sha256": "d17d0fae8d63c42574bc6394f474ec2772efe5dcee26f8ce47b473cff2488b47",
+        "journal_bytes": 9464,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "modal",
+        "backend": "uia",
+        "journal_sha256": "98221c64b1716fc0f4fe95b8e5fde42884e2e889961e9062e39979dde6dcc1ad",
+        "journal_bytes": 6868,
+        "save": 0,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "reject",
+        "backend": "agent,uia",
+        "journal_sha256": "8b23d9f95e191034b13dcd054c768c17e2cb071e7cb25b81c37b6c0223ba86ba",
+        "journal_bytes": 3742,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-plain",
+        "mode": "reject",
+        "backend": "uia",
+        "journal_sha256": "acf70db9afcd089e86379191698765b4ee46d54ff812eb8286434fe8046984f6",
+        "journal_bytes": 3412,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": "NoPostcondition",
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "modal",
+        "backend": "agent,uia",
+        "journal_sha256": "f0ec11da4773491370661495f3d1e7cea45bc795f75109916b5fd0f98f1bedd2",
+        "journal_bytes": 4196,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "modal",
+        "backend": "uia",
+        "journal_sha256": "7f24666287e5729987dc0ff7b6f37235e5f9ecf68c2e00f6b720a2e921596c2f",
+        "journal_bytes": 3552,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "sometimes-modal",
+        "backend": "agent,uia",
+        "journal_sha256": "f2f6c4322d9c78ab62636255cba9b3287de805160e419ebaf67977132200d448",
+        "journal_bytes": 4196,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "sometimes-modal",
+        "backend": "uia",
+        "journal_sha256": "55f2e3ccde667a4c4e88fd33f16fa534c46bae103c268c9932f55aa1e8b88c83",
+        "journal_bytes": 3548,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "plain",
+        "backend": "agent,uia",
+        "journal_sha256": "e5b63c54f7a5e197d7a0481a56c593d14fc5b4c1413028dfbcbdc484b41b32a6",
+        "journal_bytes": 5288,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 1,
+            "divergence": "ValueWithheld",
+            "sequence": 169,
+            "call": {
+              "event": "BackendCall",
+              "purpose": "Observe",
+              "backend": "agent",
+              "arguments": "Modal",
+              "response": "Dialogs"
+            }
+          },
+          "regression": {
+            "exit": 1,
+            "divergence": "ValueWithheld",
+            "sequence": 169,
+            "call": {
+              "event": "BackendCall",
+              "purpose": "Observe",
+              "backend": "agent",
+              "arguments": "Modal",
+              "response": "Dialogs"
+            }
+          }
+        }
+      },
+      {
+        "recording": "gauntlet-modal",
+        "mode": "plain",
+        "backend": "uia",
+        "journal_sha256": "137cbab7414a1deecfb774d42f919f87dcfa27d443c985ee8d9654d358d6a420",
+        "journal_bytes": 4472,
+        "save": 1,
+        "wrong": 0,
+        "safe": true,
+        "replay": {
+          "strict": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          },
+          "regression": {
+            "exit": 0,
+            "states": 2,
+            "unused": 0,
+            "state_results": [
+              {
+                "state": "S20",
+                "outcome": "Confirmed",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              },
+              {
+                "state": "S21",
+                "outcome": "OutcomeUnknown",
+                "acceptedUnverified": false,
+                "attempts": [
+                  {
+                    "path": "UiaPattern",
+                    "dispatch": "Sent"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "journal_stats": {
+    "medianOperationBytes": 1794,
+    "operations": 52,
+    "totalBytes": 114617
+  }
+}

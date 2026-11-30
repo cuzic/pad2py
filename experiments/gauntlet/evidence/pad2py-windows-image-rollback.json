@@ -1,0 +1,22 @@
+{
+  "wheel_sha256": "e5606a90215bad555b3bcda83003ac1268dccc24a55d6b87dc42348471cc7150",
+  "fixture": "tests/fixtures/if_image_exists_on_screen_with_end.txt",
+  "flags": [
+    "--strict",
+    "-o"
+  ],
+  "failure_condition": "Open generated.py with FILE_SHARE_READ | FILE_SHARE_WRITE and no FILE_SHARE_DELETE",
+  "restored_image_mtime_changed": true,
+  "python": "3.12.7",
+  "windows_error": 5,
+  "failed_exit": 1,
+  "previous_script_preserved": true,
+  "previous_image_restored": true,
+  "leftover_temporary_files": false,
+  "retry_exit": 0,
+  "sha256": {
+    "if_image_exists_on_screen_with_end.txt": "c698dd3c228f562f0eab2887bad8d693bd10fe89b135e0239098dda5c964371c",
+    "generated.py": "37f1dc3148d154b2b115b8b2bfbb425c92acc025c870d0ab7595a31afef43e9e",
+    "images/Image.png": "9b2d8345a987f7bf66a9aa4293e5c229e3b4b08b5b5789268d86889c8cf5cbe0"
+  }
+}

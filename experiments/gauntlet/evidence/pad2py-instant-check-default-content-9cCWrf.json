@@ -1,0 +1,53 @@
+{
+  "input_omits_instant_check": true,
+  "pad_readback": [
+    "default contains IF (UIAutomation.IfWindowContains.WindowContainsElement Element: appmask['Gauntlet']['Save button']) THEN",
+    "default lacks IF (UIAutomation.IfWindowContains.WindowDoesNotContainElement Element: appmask['Gauntlet']['Save button']) THEN"
+  ],
+  "pad": [
+    {
+      "mode": "contains",
+      "instant": false,
+      "window_absent": true,
+      "before_ms": 18859,
+      "interval_ms": 12375,
+      "branch": "missing",
+      "errors": []
+    },
+    {
+      "mode": "lacks",
+      "instant": false,
+      "window_absent": true,
+      "before_ms": 11546,
+      "interval_ms": 11719,
+      "branch": "missing",
+      "errors": []
+    }
+  ],
+  "generated": [
+    {
+      "mode": "contains",
+      "instant_omitted": true,
+      "fixture": "absent",
+      "interval_ms": 6012,
+      "branch": "missing"
+    },
+    {
+      "mode": "lacks",
+      "instant_omitted": true,
+      "fixture": "absent",
+      "interval_ms": 6026,
+      "branch": "missing"
+    }
+  ],
+  "runtime_sha256": "c0d2e7208e1a611bd5335d666fc72200e905b824fc3b10ac1ac3afefb7fcf3ca",
+  "logs_sha256": {
+    "default-check.log": "6c909a3dbb81b6e588af6ab5d867e1ffc4c60658b8bb8b6959717567be5b2980",
+    "default-generated.log": "c9c0dfe01589662674d2ea84cb27862014f8a72fa5df3b51a4fe0435a690163b"
+  },
+  "inputs_sha256": "838a042fada3cd000adc3a7eaac4ed12ec9ada8c0d93f0cac7b4df386e9ef23e",
+  "tests": {
+    "passed": 2992,
+    "skipped": 28
+  }
+}

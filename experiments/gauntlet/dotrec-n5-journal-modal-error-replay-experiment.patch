@@ -1,0 +1,39 @@
+--- a/dsl/Journal.fs
++++ b/dsl/Journal.fs
+@@ -1304,7 +1304,7 @@
+                              && result.Reason.IsNone && result.Rejected.IsNone ->
+                         // Only the fixed dialog fallback reason is known. Other responses stay protected.
+                         Route (Some { result with Attempt = { result.Attempt with Dispatch = NotSent dialogButtonUnavailableReason } })
+-                    | _, Modal, Dialogs(Error _) when protectedUnmatchedModals ->
++                    | _, Modal, Dialogs(Error _) ->
+                         // Availability is structural; the backend error is diagnostic.
+                         call.Result
+                     | _, Modal, Dialogs(Ok dialogs) when protectedUnmatchedModals ->
+@@ -2025,6 +2025,27 @@
+         check "protected regression applies modal verdict in its send epoch" (true, 2)
+             ((match regressed.Outcomes with [ Confirmed _ ] -> true | _ -> false), regressionSends.Length)
+ 
++        let unavailableModal =
++            { modalAgent with
++                Name = "unavailable"
++                TryDispatch = fun _ _ _ _ -> None
++                TryResolve = fun _ _ _ -> None
++                Modal = fun () -> Error "private modal error" }
++        openDialog <- false
++        let modalFailover =
++            recordAt (journals, keys) false audit modalInput [] Map.empty (fun _ -> [ unavailableModal; modalAgent ]) (fun backends ->
++                executeInputWithRecoveries [] Map.empty audit backends (fun _ _ -> ()) ignore
++                    modalInput None None None false false)
++        for mode in [ Strict; Regression ] do
++            let execution, _, _, unused =
++                runReplayAt true keys mode modalFailover.Path.Value modalInput None Map.empty None false
++            let recovered =
++                match execution.Outcomes with
++                | [ Confirmed { Recoveries = [ { Actions = [ { Dispatch = Sent } ] } ] } ] -> true
++                | _ -> false
++            check (sprintf "protected %A continues modal observation after backend error" mode)
++                (true, 0) (recovered, unused.Length)
++
+         use modalProtectedFile = File.OpenText protectedModal.Path.Value
+         let protectedHeader, protectedEvents = readPhysical modalProtectedFile
+         let verdictReplay = Replay(Regression, protectedHeader.ClockOrigin, protectedEvents)
