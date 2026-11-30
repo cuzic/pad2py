@@ -14027,6 +14027,120 @@ Open の `Always`／`IfNotOpen`／`Never`、Close の `Always`／`Never`／
 
 MIT のカード抜粋と、ライセンス表示のない例の構造に基づく再構成を収録した。
 
+## 293. 公開 Modern XAML 25件の変換実測——未対応活動・TODO 理由・生成例外の内訳
+
+取得日は 2026-11-30。修正前は `bb7fb24`。GitHub Code Search API で
+`extension:xaml` と次の活動名の組を検索した。各組の上位から別の
+リポジトリ・所有者を最大5件ずつ選び、ルート検証用に第6組から3件を追加した。
+
+1. `NApplicationCard` と `NClick`
+2. `NCheckState` と `NGetText`
+3. `NTypeInto` と `NSelectItem`
+4. `NMouseScroll` と `NKeyboardShortcuts`
+5. `NGetAttribute` と `NGoToUrl`
+6. `ueab:SequenceX` と `uix:NApplicationCard`
+
+28候補から、有効な Modern 活動がない1件と、同じ ACME 更新手順の派生2件を
+除外した。明らかなテンプレート配布や演習の重複を検索段階でも避け、
+Modern 活動タグと属性名の並びが同じものを照合した。残した25件は別々の
+リポジトリの目的抽出標本で、母集団の利用率へは外挿できない。
+原本は作業ツリー外に保存した。
+
+| ファイルまたは活動の計数 | 現状 | If 分岐保持を仮適用（未採用） |
+| --- | ---: | ---: |
+| 採用 XAML | 25 | 25 |
+| 対応外ルート（Activity 直下の SequenceX） | 3 | 3 |
+| 上記を除くパース例外 | 0 | 0 |
+| 生成例外 | 3 | 0 |
+| 生成と `compile()` が成功 | 19 | 22 |
+| XML 上の有効な Modern 活動（N で始まる活動タグ） | 188 | 188 |
+| パーサーが到達した Modern 活動 | 162 | 162 |
+| 生成処理で到達した対応済み Modern 活動 | 108 | 134 |
+
+各原本を `parse_workflow_file`／`generate_python` に渡し、計測時だけ
+パーサー・生成ディスパッチを観測した。Unknown はパーサーが実際に返した
+ノードを集計した。TODO は対応済み Modern ノードが直接返した診断ごとに数え、
+子由来の重複と分岐保存ラベルは除外した。例外前に生成されたノードへの診断も
+含むため、ファイル成功数や活動数と同じ分母ではない。上位コンテナが子を
+パース・生成しない場合は未到達とし、Unknown／TODO に加算しない。
+たとえば標本16は生成成功だが Modern 活動14件に到達しなかった。
+生成成功には TODO を含み、Windows 上での実行成功は測っていない。
+
+| Unknown になった活動 | 件数（前後共通） |
+| --- | ---: |
+| NGetAttributeGeneric | 5 |
+| NExtractData | 3 |
+| NGetUrl | 1 |
+| NNavigateBrowser | 1 |
+
+| 対応済み Modern 活動の TODO 理由 | 現状 | If 分岐保持を仮適用（未採用） |
+| --- | ---: | ---: |
+| マッピング不能なセレクタ | 35 | 43 |
+| カードの起動条件・オプション | 17 | 20 |
+| セレクタ欠落 | 13 | 25 |
+| カードのブラウザー未束縛 | 10 | 11 |
+| 入力方式 | 9 | 9 |
+| カードの終了 | 5 | 5 |
+| 入力・出力引数の欠落 | 5 | 5 |
+| 引数の子要素形式 | 4 | 4 |
+| スクロールの探索指定 | 3 | 3 |
+| ショートカット形式 | 3 | 3 |
+| 起動後のウィンドウ待機 | 1 | 1 |
+| フィールド消去モード | 1 | 1 |
+| その他の Modern オプション | 0 | 1 |
+| 合計 | 106 | 131 |
+
+**生成例外の原因と、見送った対処**。生成例外の3ファイルは、いずれも
+`If.Condition` のレンダリング失敗（標本10 の `Math.Floor`、標本18 の未対応の
+連鎖メンバーアクセス、標本20 の LINQ ラムダ）で、Modern 活動の問題ではない。
+実装担当（codex）は「Modern を含むワークフローに限り、条件式の変換失敗を
+TODO と実行時例外に写し、Then/Else を `if False:` の下に保持する」変更を
+試作し、表の右列はその仮適用時の値である。しかしこれは「条件式を変換
+できなければ生成自体を失敗させる」という既存方針（モジュール docstring）を、
+Modern 活動の有無という無関係な条件で切り替えるもので、ADR
+（design/adr-uipath-modern-ui.md）の範囲を超えるため、レビューで差し戻して
+採用しなかった（2026-11-30）。方針を全体で変えるか、個別の VB 構文
+（`Math.Floor` 等）に対応するかは別途判断する。右列で増えた TODO は、
+例外で止まっていた経路の診断が見えるようになった分である。
+
+次の実装優先度は、頻出のセレクタ失敗とカードのブラウザー束縛。
+HTML／webctrl の DOM と UIA が同じ対象を指す保証がないため、今回の
+変更で対応範囲を広げなかった。Missing Scope を祖先から無条件に補うと
+異なるウィンドウを操作し得る。Unknown 上位の `NGetAttributeGeneric` と
+`NExtractData` も汎用属性・抽出の実行経路が必要なため保留した。
+`SequenceX` は本体の型、変数、StudioX 固有アクティビティを別途検証する。
+
+| 標本 | 取得元（コミット固定） | 結果 |
+| ---: | --- | --- |
+| 1 | [PeymanGB/NewProject](https://github.com/PeymanGB/NewProject/blob/7faa0574f310dba35ac0e776c715ee294721ba17/CheckAgeandthenClick.xaml) | 生成・compile 成功 |
+| 2 | [manju1201/RPA_UiPath](https://github.com/manju1201/RPA_UiPath/blob/24649803e7ad3bf8c48ee7b6aa56d6da299201c2/Login.xaml) | 生成・compile 成功 |
+| 3 | [jeandrad1/Bill_Dispatcher](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) | 生成・compile 成功 |
+| 4 | [Ciatel-Arlanta/rpa](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) | 生成・compile 成功 |
+| 5 | [gokulharidev/UiPath](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml) | 生成・compile 成功 |
+| 6 | [vivmatheusmartins/UiPath_ExtracaoCNPJ_WithoutQueue](https://github.com/vivmatheusmartins/UiPath_ExtracaoCNPJ_WithoutQueue/blob/7b68f7766c2cca9d75ce1aab36e0edb568d7a87a/Framework/InitAllApplications.xaml) | 生成・compile 成功 |
+| 7 | [d-4-deepak/DemoUi](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) | 生成・compile 成功 |
+| 8 | [Orica-4S/Capybara_Fin009_Performer](https://github.com/Orica-4S/Capybara_Fin009_Performer/blob/4de322acbeb7a38b5b5b07ab61910509e7e8197b/GiroProcessing.xaml) | 生成・compile 成功 |
+| 9 | [ojoaovf/avaliacao-uipath-t2c](https://github.com/ojoaovf/avaliacao-uipath-t2c/blob/e4e255b057f73836e2fa52002422972db0b395b3/wf_CapturarAvaliacoes.xaml) | 生成・compile 成功 |
+| 10 | [JCobz0714/Dermalogica_Project](https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml) | 生成例外 → 生成・compile 成功 |
+| 11 | [mlbrilliance/Autonomous-RPA-Architect](https://github.com/mlbrilliance/Autonomous-RPA-Architect/blob/527befb6e676ee422c276cee4f018cbc1411beae/proof/e2e_output/uipath_project/Framework/Process.xaml) | 除外：有効な活動なし |
+| 12 | [oddrationale/ACMESystem1.Activities](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/UpdateWorkItem.xaml) | 生成・compile 成功 |
+| 13 | [Andrew-SOA/ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) | 生成・compile 成功 |
+| 14 | [DariusDangi/GenerateYearlyReports](https://github.com/DariusDangi/GenerateYearlyReports/blob/c3f12c2c89a50aaf21d09df2aaf61230f38cb528/ACME/ACME_UpdateWorkItem.xaml) | 除外：同系の ACME 更新手順 |
+| 15 | [Aledev21/Cash2](https://github.com/Aledev21/Cash2/blob/c2e6017a14fb4907e505b406c77a566e7d081f34/System1/System1_Update_WorkItem.xaml) | 除外：同系の ACME 更新手順 |
+| 16 | [paulsamuel-w-e/UiPath-Projects](https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/pdf%20Automation/Main.xaml) | 生成・compile 成功 |
+| 17 | [ZlataShepelevich/UIPath](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) | 生成・compile 成功 |
+| 18 | [nojusta/UiPath-Automation-Projects](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) | 生成例外 → 生成・compile 成功 |
+| 19 | [Ashraaf7/TestAutomationProjectUIPath](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) | 生成・compile 成功 |
+| 20 | [MadhanVummenthala/uipathPOC](https://github.com/MadhanVummenthala/uipathPOC/blob/637a698c623e1139d243c0e27740b88101698545/TMSProcess.xaml) | 生成例外 → 生成・compile 成功 |
+| 21 | [TheGrowthHackersNovigo/Process_Design_Document](https://github.com/TheGrowthHackersNovigo/Process_Design_Document/blob/b78a6bf04de56c21994b9a6f2de6e9e72475b3f3/Workflow/Create%20Folder.xaml) | 生成・compile 成功 |
+| 22 | [mateuszmacheta/Bot-Games-Season-3](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml) | 生成・compile 成功 |
+| 23 | [DamiaNeoDon/RPA_Uipath](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) | 生成・compile 成功 |
+| 24 | [Mtheusgs/Automation_uiPath_TJRR](https://github.com/Mtheusgs/Automation_uiPath_TJRR/blob/662bf17d42fa5663330fc40acffbba4852d23670/Tjrr/Main.xaml) | 生成・compile 成功 |
+| 25 | [kosm0ssy/Estimate_RE](https://github.com/kosm0ssy/Estimate_RE/blob/eeff2f09c059117ff99abc91b8d978d15986296f/Jobs/02_1_%EC%9E%A5%EB%B0%94%EA%B5%AC%EB%8B%88%20%EB%8B%B4%EA%B8%B0(re).xaml) | 生成・compile 成功 |
+| 26 | [Apress/Robotic-Process-Automation-Using-UiPath-StudioX](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml) | SequenceX |
+| 27 | [atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | SequenceX |
+| 28 | [UiPath-Services/StudioTemplates](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | SequenceX |
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造
