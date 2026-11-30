@@ -4125,3 +4125,24 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      (`tests/test_uipath_dsl.py`2件・`tests/test_uipath_codegen.py`
      4件、うち1件は実際の`openpyxl`ワークブックで`exec()`経由の確認を
      含む)、リポジトリ全体で全2520件通過(本活動の6件分の純増)。
+
+242. **(完了、2026-11-30)** Modern UI Automation 段階Bの最初の一歩として
+     `uix:NTypeInto`・`uix:NGetText`を新規実装(知見287)——段階Bの方法論
+     (活動ごとに実際のXAMLを2件以上確認、項目192の厳格な方法論を継承)
+     に従い、`NTypeInto` は実機5ファイル11件・`NGetText` は実機3ファイル
+     7件(いずれも`CommentOut`なし)を実装前に確保した。既存の
+     `TypeIntoNode`/`GetTextNode`(とその生成関数)を再利用し、段階Aと
+     同じく Scope+Full 連結・`ModernTargetInfo`・Base64 非保持。
+     `EmptyFieldMode="SingleLine"`(実機11件全て)は消去の機構が公式
+     ドキュメントで`[End, Shift+Home, Del]`と確認済みのため
+     `type_keys("{END}+{HOME}{DELETE}")`で再現し(キー名はpywinauto
+     自身のソースで確認)、`InteractionMode`/`ClipboardMode`の非既定値・
+     未確認値は`unsupported_options`経由で`# TODO`へ倒す。
+     `VerifyOptions`は検証を外しても本体は同じため`# WARNING:`に留める
+     (ついでに`NClick`の`VerifyOptions`無視も修正、段階Aのテスト結果は
+     不変)。フィクスチャは MIT 明記の1件のみ全体収録し、残りは属性構成
+     からの再構成とした(ライセンス不明のリポジトリからは抜粋しない)。
+     回帰テスト追加(`tests/test_uipath_dsl.py`6件・
+     `tests/test_uipath_codegen.py`8件)、リポジトリ全体で全2550件通過
+     (28件skip、本対応の14件分の純増)。段階Bの残り(`NHover`・
+     `NCheck` 等)は未着手。

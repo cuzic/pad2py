@@ -2841,6 +2841,11 @@ def _modern_target_comment_lines(modern: ModernTargetInfo, prefix: str) -> list[
             f"{prefix}# WARNING: unconfirmed Modern target attributes ignored: "
             + ", ".join(modern.unknown_attributes)
         )
+    if modern.has_verify_options:
+        lines.append(
+            f"{prefix}# WARNING: VerifyOptions (execution verification) "
+            "is not reproduced"
+        )
     return lines
 
 
@@ -5779,8 +5784,22 @@ def _literal_str(expr: Expr) -> str | None:
 # `"False"`のみ`set_foreground=False`を明示する。それ以外の値(VB式等)
 # は静的に真偽が分からないため`# TODO`へ倒す。
 def _generate_type_into(node: TypeIntoNode, indent: int) -> list[str]:
+    """段階B(design/adr-uipath-modern-ui.md): `uix:NTypeInto` 由来の
+    `TypeIntoNode`(`modern_target` あり)は同じ `_generate_type_into_body`
+    を通し、その前に NOTE・Fuzzy・WARNING を付ける(`_generate_click` と
+    同じ)。再現できない Modern 固有オプション(`unsupported_options`)が
+    あれば `# TODO` に倒す。Classic の出力は一切変えない。"""
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        lines = [
+            f"{prefix}# TODO: Type Into with unsupported Modern options "
+            f"({', '.join(node.modern_target.unsupported_options)}) — "
+            "exact behavior not confirmed, refusing to guess"
+        ]
+        return _with_scope_child_display_name(node, lines, prefix)
     lines = _generate_type_into_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -5809,7 +5828,17 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             f"{prefix}# TODO: Type Into with unrecognized ClickBeforeTyping "
             f"({node.click_before_typing!r}) — refusing to guess"
         ]
-    if _literal_str(node.empty_field) not in (None, "False"):
+    # 段階B: Modern の `EmptyFieldMode="SingleLine"`(実機11件全てで確認)
+    # だけは例外的に実コード生成する——消去の機構が UiPath 公式ドキュメント
+    # (Modern プロジェクト設定ページ)で `[End, Shift+Home, Del]` のキー連打
+    # と明示されているため、でっち上げではなく確認済みの再現になる。キー名
+    # `{END}`/`{HOME}`/`{DELETE}` と Shift 修飾子 `+` は pywinauto 自身の
+    # ソース(`windows/keyboard.py` の `CODES`/`MODIFIERS`)で確認済み。
+    # Classic(`modern_target` 無し)のガードは一切変えない。
+    clear_keys: str | None = None
+    if node.modern_target is not None and _literal_str(node.empty_field) == "SingleLine":
+        clear_keys = "{END}+{HOME}{DELETE}"
+    elif _literal_str(node.empty_field) not in (None, "False"):
         return [
             f"{prefix}# TODO: Type Into with EmptyField set "
             f"({node.empty_field!r}) — exact field-clearing mechanism not "
@@ -5865,6 +5894,19 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
         lines.append(f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay_before}) / 1000.0)")
     if click_before == "True":
         lines.append(f"{prefix}{rendered.expr}.click_input()")
+    if clear_keys is not None:
+        # 段階B: `EmptyFieldMode="SingleLine"` の再現。クリック(フォーカス)
+        # の後・入力の前に置く(Studio 内の順序は未確認だが、各 `type_keys()`
+        # は既定 `set_foreground=True` で要素自身を対象にするため順序の
+        # 影響は小さい)。`ActivateBefore="False"` の場合のみ入力行と同じ
+        # `set_foreground=False` を付ける。
+        if activate_literal == "False":
+            lines.append(
+                f'{prefix}{rendered.expr}.type_keys("{clear_keys}", '
+                "set_foreground=False)"
+            )
+        else:
+            lines.append(f'{prefix}{rendered.expr}.type_keys("{clear_keys}")')
     kwarg_parts: list[str] = []
     if activate_literal == "False":
         kwarg_parts.append("set_foreground=False")
@@ -6062,8 +6104,14 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
 # (`Click`のセレクタマッピング同様、「要素を一意に特定できることまでは
 # 主張しない」という既存の警告方針を踏襲)。
 def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
+    """段階B(design/adr-uipath-modern-ui.md): `uix:NGetText` 由来の
+    `GetTextNode`(`modern_target` あり)は同じ `_generate_get_text_body`
+    を通し、その前に NOTE・Fuzzy・WARNING を付ける(`_generate_click` と
+    同じ)。Classic の出力は一切変えない。"""
     prefix = INDENT * indent
     lines = _generate_get_text_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 

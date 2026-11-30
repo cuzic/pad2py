@@ -680,6 +680,20 @@ class ModernTargetInfo:
     `InformativeScreenshot`)のうち実際に属性として存在したものの名前
     (ソート済み)——Base64 の値を生成コードやテスト出力へ流さないため、
     存在だけを記録する。
+
+    段階B(design/adr-uipath-modern-ui.md、`uix:NTypeInto`/`uix:NGetText`
+    対応)で2フィールドを追加した。`unsupported_options`は活動レベルの
+    Modern 固有オプションのうち、忠実な再現ができずコード生成を
+    `# TODO` に倒すべきものの説明文字列(例:
+    `"InteractionMode='SameAsCard'"`、ソート済み)——ターゲット情報では
+    ないが、新しいノードフィールドを増やさないためここに畳む(段階Aで
+    `ClickNode` に `modern_target` 以外の Modern フィールドを足さなかっ
+    たのと同じ判断)。`has_verify_options`は `VerifyOptions` 子要素
+    (実行後に結果を検証するオプション、実機確認済みの `Mode` は
+    `"Appears"` のみ)の有無——検証自体は再現しないが入力/取得の本体は
+    再現できるため `# TODO` にはせず `# WARNING:` に留める(Fuzzy
+    フォールバックを NOTE に留めた段階Aと同じ「外した堅牢性は警告、
+    再現できない本体は TODO」という基準)。
     """
 
     fuzzy_selector: str | None = None
@@ -688,6 +702,8 @@ class ModernTargetInfo:
     friendly_name: str | None = None
     unknown_attributes: list[str] = field(default_factory=list)
     design_time_attributes: list[str] = field(default_factory=list)
+    unsupported_options: list[str] = field(default_factory=list)
+    has_verify_options: bool = False
 
 
 @dataclass
@@ -2875,7 +2891,19 @@ class TypeIntoNode:
     `~^%+(){}`はpywinauto独自の特殊キー構文として解釈されてしまうため
     (`dump_daemon/pad_ui_helpers.py`の`set_vb_expression_field`docstringが
     PAD調査時に発見した同じ罠)、生成コード側でエスケープヘルパーを
-    必ず経由させる。"""
+    必ず経由させる。
+
+    段階B(design/adr-uipath-modern-ui.md): Modern の `uix:NTypeInto`
+    もこのノードへ正規化して再利用する(段階Aの `uix:NClick`→`ClickNode`
+    と同じ設計)。`Text`/`SecureText`属性→`text`、`ActivateBefore`は
+    そのまま、`ClickBeforeMode` は `None`→未設定・`Single`→`"True"` の
+    み写し、`EmptyFieldMode` は生のまま `empty_field` へ入れる(実機
+    11件全て `"SingleLine"`——消去の機構は公式ドキュメントで
+    `[End, Shift+Home, Del]` のキー連打と確認済みのため、コード生成側が
+    `type_keys("{END}+{HOME}{DELETE}")` で再現する。それ以外の値は既存
+    のガードで `# TODO` に倒れる)。`modern_target` は Modern 固有の
+    情報を保持する省略可能なフィールドで、Classic の `ui:TypeInto`
+    からは常に `None`(既定値)のまま——Classic の挙動は一切変えない。"""
 
     selector: str | None = None
     display_name: str | None = None
@@ -2890,6 +2918,7 @@ class TypeIntoNode:
     activate_before: Expr = None
     alter_if_disabled: Expr = None
     continue_on_error: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -2962,7 +2991,16 @@ class GetTextNode:
     フルテキスト」と明確に区別しており、両方をpywinautoの同じ
     `window_text()`へ変換するのは`GetText`単体より一段弱い近似だと
     `_generate_get_text`の警告コメントで明示する(`full_text=True`の
-    場合は別の警告文言を出す)。"""
+    場合は別の警告文言を出す)。
+
+    段階B(design/adr-uipath-modern-ui.md): Modern の `uix:NGetText`
+    (可視テキストの取得、Classic の `ui:GetText` と同じ意味論)もこの
+    ノードへ正規化して再利用する。出力先は `TextString` 属性(実機3件)
+    か `<NGetText.Text><OutArgument>...</OutArgument></NGetText.Text>`
+    という子要素形(実機1件、`GetFullText`/`GetValue` と同じ抽出方法)の
+    いずれか。`modern_target` は Modern 固有の情報を保持する省略可能な
+    フィールドで、Classic からは常に `None`(既定値)のまま——Classic の
+    挙動は一切変えない。"""
 
     selector: str | None = None
     display_name: str | None = None
@@ -2972,6 +3010,7 @@ class GetTextNode:
     continue_on_error: Expr = None
     full_text: bool = False
     ignore_hidden: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass

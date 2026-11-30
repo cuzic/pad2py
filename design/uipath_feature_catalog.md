@@ -88,8 +88,10 @@ Folder/File、Delete、File Exists、Compress/Zip)はAppend Line/Read Text File�
   **同系統の他の基本活動は未確認・未実装**——Clickで確立したGitHub検索手法
   (知見100)がそのまま転用できるはずで、投資対効果が最も高い。
   **追記(2026-11-30)**: Modern の `uix:NApplicationCard`/`uix:NClick` は
-  design/adr-uipath-modern-ui.md 段階Aで対応済み(知見286)。その他の Modern
-  活動(`NTypeInto` 等)は活動ごとに実際のXAMLを2件以上確認してから追加する。
+  design/adr-uipath-modern-ui.md 段階Aで対応済み(知見286)。`uix:NTypeInto`/
+  `uix:NGetText` は段階Bの最初の一歩として対応済み(知見287)。その他の Modern
+  活動(`NHover`・`NCheck` 等)は活動ごとに実際のXAMLを2件以上確認してから
+  追加する。
 - **Object Repository**: 知見31・39で構造は判明済みだが、Phase1でClassicのみに
   スコープ限定した決定は維持(Phase8)。**追記(2026-11-30)**:
   インラインの Modern ターゲット(`uix:NClick` の Scope/Full 連結)は

@@ -17304,3 +17304,138 @@ def test_modern_github_browser_excerpt_generates_note_warning_and_todo():
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
     assert "# Attach window: <html app='chrome.exe' title='Care Center AMS'/>" in code
     _compiles(code)
+
+
+def test_modern_type_into_desktop_generates_click_clear_type():
+    """段階B: `EmptyFieldMode="SingleLine"` は公式ドキュメント確認済みの
+    `[End, Shift+Home, Del]` 連打で再現され、クリック→消去→入力の順に
+    生成されること。"""
+    wf = parse_workflow_file(
+        _MODERN_FIXTURE_DIR / "uix_ntypeinto_desktop_reconstructed.xaml"
+    )
+    code = generate_python(wf)
+    chain = (
+        'Desktop(backend="uia")'
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='Edit')"
+        ".child_window(title='Text Editor')"
+    )
+    assert f"{chain}.click_input()" in code
+    assert f'{chain}.type_keys("{{END}}+{{HOME}}{{DELETE}}")' in code
+    assert ".type_keys(_pywinauto_type_keys_escape(_vb_cstr('hello')))" in code
+    assert "# NOTE: Modern target" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_type_into_unsupported_options_is_todo():
+    """再現できない Modern 固有オプションは `# TODO` に倒れること。"""
+    node = TypeIntoNode(
+        selector="<wnd cls='Notepad' />",
+        text=Literal("hi"),
+        modern_target=ModernTargetInfo(
+            search_steps="Selector",
+            unsupported_options=[
+                "ClipboardMode='Always'",
+                "InteractionMode='SameAsCard'",
+            ],
+        ),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Type Into with unsupported Modern options" in code
+    assert "InteractionMode='SameAsCard'" in code
+    assert "ClipboardMode='Always'" in code
+    _compiles(code)
+
+
+def test_modern_type_into_unconfirmed_empty_field_is_todo():
+    """`EmptyFieldMode` の未確認値(`"MultiLine"` は語彙のみ確認・実例なし、
+    `"None"` は未確認)は既存のガードで `# TODO` に倒れること。"""
+    for raw in ("MultiLine", "None"):
+        node = TypeIntoNode(
+            selector="<wnd cls='Notepad' />",
+            text=Literal("hi"),
+            empty_field=Literal(raw),
+            modern_target=ModernTargetInfo(),
+        )
+        code = generate_python(_wrap([node]))
+        assert "# TODO: Type Into with EmptyField set" in code, raw
+        assert f"Literal(value='{raw}')" in code, raw
+        _compiles(code)
+
+
+def test_modern_type_into_no_text_is_todo_with_note():
+    """`Text` の無い Modern 入力は既存の `# TODO` に倒れ、NOTE も付くこと。"""
+    node = TypeIntoNode(
+        selector="<wnd cls='Notepad' />",
+        display_name="Type Into 'x'",
+        modern_target=ModernTargetInfo(search_steps="FuzzySelector, Image"),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Type Into with no Text captured" in code
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_get_text_reconstructed_generates_window_text():
+    """段階B: 再構成フィクスチャの2件(`TextString` 属性形と子要素形)から
+    `window_text()` の代入が生成されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ngettext_reconstructed.xaml")
+    code = generate_python(wf)
+    assert (
+        "statusText = Desktop(backend=\"uia\")"
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='msctls_statusbar32')"
+        ".child_window(title='Ready').window_text()" in code
+    )
+    assert (
+        "windowTitle = Desktop(backend=\"uia\")"
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(title='Untitled - Notepad').window_text()" in code
+    )
+    assert "# NOTE: Modern target" in code
+    assert "# Fuzzy selector (not used):" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_get_text_no_output_is_todo_with_note():
+    """出力先の無い Modern 取得は既存の `# TODO` に倒れ、NOTE も付くこと。"""
+    node = GetTextNode(
+        selector="<wnd cls='Notepad' />",
+        modern_target=ModernTargetInfo(),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Get Text with no output Text captured" in code
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_acme_login_fixture_generates_expected_todos():
+    """GitHub 上の実在 Modern XAML(取得元
+    https://github.com/DiegoReports/project-REF-Uipath/blob/main/ACME/ACME_Login.xaml、
+    取得日 2026-11-30、MIT License Copyright 2019 UiPath、
+    `CommentOut` を含まないことを確認済み)。Web セレクタのため
+    `# TODO` に倒れ、NOTE・WARNING・VerifyOptions 警告が付くこと。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    assert "BrowserURL" in code
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert "# TODO: Type Into selector had no mappable attributes" in code
+    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert "OpenMode='IfNotOpen'" in code
+    _compiles(code)
+
+
+def test_modern_nclick_verify_options_warns():
+    """段階Bのついでの整合性修正: `VerifyOptions` 付き `NClick` で警告が
+    出ること(検証の再現はしないが `# TODO` にはしない)。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        modern_target=ModernTargetInfo(has_verify_options=True),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert ".click_input()" in code
+    _compiles(code)

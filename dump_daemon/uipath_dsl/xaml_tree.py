@@ -977,6 +977,28 @@ def _target_selector(elem: etree._Element) -> str | None:
 _MODERN_NCLICK_KNOWN_ATTRS = frozenset(
     {"ClickType", "DisplayName", "KeyModifiers", "MouseButton"}
 )
+# 段階B: `uix:NTypeInto` の確認済み属性(実機5ファイル11件 + UiPath
+# 公式ドキュメントの TypeInto API リファレンスで確認)。`Text` は入力文字列
+# 属性、`SecureText` はパスワード入力用(＋付随する `IsPassword` メタデータ、
+# Classic の `ui:TypeSecureText` と同じく `text` へ入れる)。
+# ここに無い属性(`Timeout`/`HealingAgentBehavior`/`ScopeIdentifier`/
+# `Version` 等)は `unknown_attributes` へ回り `# WARNING:` になる。
+_MODERN_NTYPEINTO_KNOWN_ATTRS = frozenset(
+    {
+        "DisplayName",
+        "Text",
+        "SecureText",
+        "IsPassword",
+        "ActivateBefore",
+        "ClickBeforeMode",
+        "EmptyFieldMode",
+        "ClipboardMode",
+        "InteractionMode",
+    }
+)
+# 段階B: `uix:NGetText` の確認済み属性(実機3ファイル7件で確認)。
+# 出力先は `TextString` 属性か `<NGetText.Text>` 子要素形のいずれか。
+_MODERN_NGETTEXT_KNOWN_ATTRS = frozenset({"DisplayName", "TextString"})
 _MODERN_TARGET_KNOWN_ATTRS = frozenset(
     {
         "ElementType",
@@ -1022,16 +1044,16 @@ def _modern_selector_part(raw: str | None) -> str | None:
     return expr.value
 
 
-def _parse_modern_click(elem: etree._Element) -> ClickNode:
-    """`uix:NClick`(知見39、design/adr-uipath-modern-ui.md 段階A)を既存の
-    `ClickNode` へ正規化する。セレクタは同じ `TargetAnchorable` の
-    `ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結した
-    もの(連結結果は Classic の1本のセレクタと同じ形になり、
-    `selector_text_to_pywinauto` にそのまま渡せる)。`ScopeSelectorArgument`
-    が無いときに祖先カードのセレクタで補うことは、実機で確認できていない
-    のでしない——パーサーは文脈に依存せず、カードの外の `NClick` も同じ
-    規則で扱う。Modern 固有の情報は `modern_target` に保持する(捨てない)。
-    """
+def _parse_modern_target(
+    elem: etree._Element, known_attrs: frozenset[str]
+) -> tuple[str | None, ModernTargetInfo]:
+    """`uix:NClick`/`uix:NTypeInto`/`uix:NGetText` 共通のターゲット抽出
+    (段階Aで `_parse_modern_click` 内にあった処理を段階Bで共通化したもの
+    ——`NClick` の振る舞いは変えない)。`Target` 配下の最初の
+    `TargetAnchorable` から Scope+Full 連結セレクタと `ModernTargetInfo`
+    を作る。`VerifyOptions` 子要素があれば `has_verify_options` を立てる
+    (実行後の検証は再現しないが `# WARNING:` に留める、段階Aの Fuzzy
+    フォールバックと同じ基準)。"""
     target_anchor: etree._Element | None = None
     target_prop = _find_property_element(elem, "Target")
     if target_prop is not None:
@@ -1062,7 +1084,30 @@ def _parse_modern_click(elem: etree._Element) -> ClickNode:
             if _attr_or_none(target_anchor, name) is not None
         )
         target_unknowns = _modern_unknown_attrs(target_anchor, _MODERN_TARGET_KNOWN_ATTRS)
-    click_unknowns = _modern_unknown_attrs(elem, _MODERN_NCLICK_KNOWN_ATTRS)
+    activity_unknowns = _modern_unknown_attrs(elem, known_attrs)
+    modern = ModernTargetInfo(
+        fuzzy_selector=fuzzy_selector,
+        search_steps=search_steps,
+        element_type=element_type,
+        friendly_name=friendly_name,
+        unknown_attributes=sorted(set(activity_unknowns) | set(target_unknowns)),
+        design_time_attributes=design_time_attributes,
+        has_verify_options=_find_property_element(elem, "VerifyOptions") is not None,
+    )
+    return selector, modern
+
+
+def _parse_modern_click(elem: etree._Element) -> ClickNode:
+    """`uix:NClick`(知見39、design/adr-uipath-modern-ui.md 段階A)を既存の
+    `ClickNode` へ正規化する。セレクタは同じ `TargetAnchorable` の
+    `ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結した
+    もの(連結結果は Classic の1本のセレクタと同じ形になり、
+    `selector_text_to_pywinauto` にそのまま渡せる)。`ScopeSelectorArgument`
+    が無いときに祖先カードのセレクタで補うことは、実機で確認できていない
+    のでしない——パーサーは文脈に依存せず、カードの外の `NClick` も同じ
+    規則で扱う。Modern 固有の情報は `modern_target` に保持する(捨てない)。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NCLICK_KNOWN_ATTRS)
     raw_click_type = _attr(elem, "ClickType")
     raw_mouse_button = _attr(elem, "MouseButton")
     return ClickNode(
@@ -1074,14 +1119,76 @@ def _parse_modern_click(elem: etree._Element) -> ClickNode:
         # 生で保持する(既存の `_KEY_MODIFIERS_CONFIRMED_DEFAULTS` に無い値
         # として `# TODO` へ倒れる)。
         key_modifiers=_attr(elem, "KeyModifiers"),
-        modern_target=ModernTargetInfo(
-            fuzzy_selector=fuzzy_selector,
-            search_steps=search_steps,
-            element_type=element_type,
-            friendly_name=friendly_name,
-            unknown_attributes=sorted(set(click_unknowns) | set(target_unknowns)),
-            design_time_attributes=design_time_attributes,
-        ),
+        modern_target=modern,
+    )
+
+
+def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
+    """`uix:NTypeInto`(design/adr-uipath-modern-ui.md 段階B、実機5ファイル
+    11件で確認)を既存の `TypeIntoNode` へ正規化する。セレクタ合成は
+    `_parse_modern_target` で `NClick` と共通。列挙値の写像は実例と公式
+    ドキュメントで確認できたものだけ——`ClickBeforeMode` は `None`→未設定・
+    `Single`→`"True"`(入力前のシングルクリック、Classic の
+    `ClickBeforeTyping="True"` と同じ `.click_input()`)のみ写し、
+    `Double`(ドキュメント上の語彙だが実例未確認)等は生のまま入れて既存の
+    ガードで `# TODO` に倒す。`EmptyFieldMode` は生のまま `empty_field`
+    へ入れる(`"SingleLine"` は実機11件全てで確認＋消去の機構が公式
+    ドキュメントで `[End, Shift+Home, Del]` と確認済みのためコード生成側が
+    再現する。それ以外は既存のガードで `# TODO`)。`Text` 属性が無ければ
+    `SecureText` 属性を使う(Classic の `ui:TypeSecureText` と同じ判断)。
+    `InteractionMode` は `"HardwareEvents"`(生成コードの `type_keys()`
+    そのもの、ドキュメント上の語彙)以外が明示されれば
+    `unsupported_options` へ入れて `# TODO` に倒す(`SameAsCard` はカード
+    継承の解決が未確認のため再現できない)。`ClipboardMode` も `"Never"`
+    (1文字ずつ入力、生成コードと同じ)以外は同様に `# TODO`。
+    `ActivateBefore` は Classic と同じ真偽値のためそのまま渡す。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NTYPEINTO_KNOWN_ATTRS)
+    raw_click_before = _attr_or_none(elem, "ClickBeforeMode")
+    if raw_click_before in (None, "None"):
+        click_before_typing: Expr = None
+    elif raw_click_before == "Single":
+        click_before_typing = Literal("True")
+    else:
+        # 生のまま保持し、既存のガードで `# TODO` に倒す。`_attr_expr` を
+        # 使わないのは、VB式が `VbExpr` になると `_literal_str` が `None`
+        # を返して「クリックしない」扱いで実コード生成されてしまう(危険側)
+        # ため——`Literal` の生値ならガードが確実に `# TODO` に倒す(安全側)。
+        click_before_typing = Literal(raw_click_before)
+    raw_empty_field = _attr_or_none(elem, "EmptyFieldMode")
+    empty_field: Expr = None if raw_empty_field is None else Literal(raw_empty_field)
+    raw_clipboard = _attr_or_none(elem, "ClipboardMode")
+    if raw_clipboard is not None and raw_clipboard != "Never":
+        modern.unsupported_options.append(f"ClipboardMode={raw_clipboard!r}")
+    raw_interaction = _attr_or_none(elem, "InteractionMode")
+    if raw_interaction is not None and raw_interaction != "HardwareEvents":
+        modern.unsupported_options.append(f"InteractionMode={raw_interaction!r}")
+    modern.unsupported_options.sort()
+    return TypeIntoNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        text=_attr_expr(elem, "Text") or _attr_expr(elem, "SecureText"),
+        empty_field=empty_field,
+        click_before_typing=click_before_typing,
+        activate_before=_attr_expr(elem, "ActivateBefore"),
+        modern_target=modern,
+    )
+
+
+def _parse_modern_get_text(elem: etree._Element) -> GetTextNode:
+    """`uix:NGetText`(design/adr-uipath-modern-ui.md 段階B、実機3ファイル
+    7件で確認、可視テキストの取得)を既存の `GetTextNode`
+    (`full_text=False` のまま)へ正規化する。セレクタ合成は
+    `_parse_modern_target` で共通。出力先は `TextString` 属性(実機3件)か
+    `<NGetText.Text><OutArgument>...</OutArgument></NGetText.Text>` という
+    子要素形(実機1件、`GetFullText`/`GetValue` と同じ抽出方法)のいずれか。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NGETTEXT_KNOWN_ATTRS)
+    return GetTextNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        text=_attr_expr(elem, "TextString") or _in_argument_property_expr(elem, "Text"),
+        modern_target=modern,
     )
 
 
@@ -4003,6 +4110,8 @@ _DISPATCH = {
     (UI_NS, "BrowserScope"): _parse_browser_scope,
     (UIX_NS, "NApplicationCard"): _parse_modern_application_card,
     (UIX_NS, "NClick"): _parse_modern_click,
+    (UIX_NS, "NTypeInto"): _parse_modern_type_into,
+    (UIX_NS, "NGetText"): _parse_modern_get_text,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,

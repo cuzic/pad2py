@@ -5936,8 +5936,9 @@ def test_modern_nclick_unknown_attrs_recorded_and_namespaced_ignored():
 
 
 def test_other_uix_activity_stays_unknown():
-    """段階Aの対象外の `uix:` 活動は引き続き `UnknownActivityNode` になること。"""
-    for tag in ("NTypeInto", "NCheck", "NGetText"):
+    """段階A・Bの対象外の `uix:` 活動は引き続き `UnknownActivityNode` に
+    なること(`NTypeInto`/`NGetText` は段階Bで対応済みのため対象から外す)。"""
+    for tag in ("NCheck", "NHover", "NSelectItem"):
         xml = f"<uix:{tag} {_UIX_XMLNS} DisplayName=\"{tag}\" />"
         node = parse_activity(etree.fromstring(xml))
         assert isinstance(node, UnknownActivityNode), tag
@@ -5960,13 +5961,194 @@ def test_modern_github_browser_excerpt_card_and_nested_clicks():
     assert isinstance(repeat, RepeatNumberOfTimesXNode)
     kinds = [type(n).__name__ for n in repeat.body]
     assert kinds.count("ClickNode") == 2
+    # 段階Bで `NTypeInto` に対応したため `TypeIntoNode` になる(段階Aの時点
+    # では `UnknownActivityNode` だった)。
     ntypeinto = next(
         n for n in repeat.body if getattr(n, "display_name", "") == "Type Into 'Resolution Comments:'"
     )
-    assert isinstance(ntypeinto, UnknownActivityNode)
+    assert isinstance(ntypeinto, TypeIntoNode)
+    assert isinstance(ntypeinto.modern_target, ModernTargetInfo)
     first_click = next(n for n in repeat.body if isinstance(n, ClickNode))
     assert first_click.modern_target is not None
     assert first_click.modern_target.search_steps == "FuzzySelector, Image"
     assert "BrowserURL" in first_click.modern_target.unknown_attributes
     assert "ImageBase64" in first_click.modern_target.design_time_attributes
     assert "iVBOR" not in repr(first_click.modern_target)
+
+
+def _modern_type_into_xml(target_inner: str, ntypeinto_attrs: str = "") -> str:
+    """`uix:NTypeInto` 単体の合成 XML(段階B)。"""
+    return (
+        f"<uix:NTypeInto {_UIX_XMLNS} {ntypeinto_attrs}>"
+        "<uix:NTypeInto.Target>"
+        f"{target_inner}"
+        "</uix:NTypeInto.Target>"
+        "</uix:NTypeInto>"
+    )
+
+
+def test_modern_type_into_acme_login_fixture():
+    """GitHub 上の実在 Modern XAML(取得元
+    https://github.com/DiegoReports/project-REF-Uipath/blob/main/ACME/ACME_Login.xaml、
+    取得日 2026-11-30、MIT License Copyright 2019 UiPath、
+    `CommentOut` を含まないことを確認済み)。`NTypeInto` が `TypeIntoNode`
+    になり、`Text`/`SecureText`・`ClickBeforeMode`・`EmptyFieldMode`・
+    `ActivateBefore` が正規化され、`VerifyOptions` が記録されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    type_intos = [n for n in card.body if isinstance(n, TypeIntoNode)]
+    assert len(type_intos) == 2
+    email, password = type_intos
+    assert email.display_name == "Type Into 'Email'"
+    assert email.text == VbExpr(text="str_Username")
+    assert email.click_before_typing == Literal("True")
+    assert email.empty_field == Literal("SingleLine")
+    assert email.activate_before == Literal("True")
+    assert email.selector is not None
+    assert "<html app='msedge.exe'" in email.selector
+    assert "<webctrl id='email'" in email.selector
+    assert email.modern_target is not None
+    assert email.modern_target.search_steps == "FuzzySelector, CV"
+    assert email.modern_target.has_verify_options is True
+    assert "Guid" in email.modern_target.unknown_attributes
+    assert password.display_name == "Type Into 'Password'"
+    assert password.text == VbExpr(text="strPassword")
+    assert password.modern_target is not None
+    assert password.modern_target.has_verify_options is True
+
+
+def test_modern_type_into_click_before_mode_mapping():
+    """`ClickBeforeMode` は `None`→未設定・`Single`→`"True"` のみ写し、
+    それ以外(`Double` 等)は生のまま保持して既存のガードで `# TODO` に
+    倒れること。VB式も安全側(実コード生成されない側)に倒れること。"""
+    target = (
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+    )
+    node = parse_activity(
+        etree.fromstring(_modern_type_into_xml(target, 'ClickBeforeMode="Single"'))
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.click_before_typing == Literal("True")
+    for raw in ("None", None):
+        attrs = "" if raw is None else f'ClickBeforeMode="{raw}"'
+        node = parse_activity(etree.fromstring(_modern_type_into_xml(target, attrs)))
+        assert isinstance(node, TypeIntoNode)
+        assert node.click_before_typing is None, raw
+    for raw in ("Double", "[clickMode]"):
+        node = parse_activity(
+            etree.fromstring(_modern_type_into_xml(target, f'ClickBeforeMode="{raw}"'))
+        )
+        assert isinstance(node, TypeIntoNode)
+        assert node.click_before_typing == Literal(raw), raw
+
+
+def test_modern_type_into_interaction_and_clipboard_modes():
+    """`InteractionMode` は `"HardwareEvents"`・未設定以外が
+    `unsupported_options` に入り、`ClipboardMode` は `"Never"`・未設定
+    以外が入ること。どちらもコード生成で `# TODO` に倒れる。"""
+    target = (
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+    )
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(target, 'InteractionMode="SameAsCard"')
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == ["InteractionMode='SameAsCard'"]
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(
+                target, 'InteractionMode="Simulate" ClipboardMode="Always"'
+            )
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == [
+        "ClipboardMode='Always'",
+        "InteractionMode='Simulate'",
+    ]
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(
+                target, 'InteractionMode="HardwareEvents" ClipboardMode="Never"'
+            )
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == []
+
+
+def test_modern_type_into_missing_text_and_selector():
+    """`Text`/`SecureText` が無ければ `text` は `None`、Scope か Full が
+    欠ければセレクタは `None`(いずれも既存の `# TODO` に倒れる)。"""
+    target = (
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+    )
+    node = parse_activity(etree.fromstring(_modern_type_into_xml(target)))
+    assert isinstance(node, TypeIntoNode)
+    assert node.text is None
+    assert node.selector is not None
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(
+                "<uix:TargetAnchorable FullSelectorArgument=\"&lt;ctrl /&gt;\" />",
+                ntypeinto_attrs='Text="hi"',
+            )
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.selector is None
+    assert node.text == Literal("hi")
+
+
+def test_modern_get_text_both_output_forms():
+    """再構成フィクスチャ(`TextString` 属性形と `<NGetText.Text>` 子要素形
+    の両方)から `GetTextNode` になり、出力先が捕捉されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ngettext_reconstructed.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    assert len(card.body) == 2
+    by_attr, by_child = card.body
+    assert isinstance(by_attr, GetTextNode)
+    assert by_attr.text == VbExpr(text="statusText")
+    assert by_attr.full_text is False
+    assert by_attr.selector is not None
+    assert "<wnd app='notepad.exe'" in by_attr.selector
+    assert isinstance(by_child, GetTextNode)
+    assert by_child.text == VbExpr(text="windowTitle")
+    assert by_child.full_text is False
+    assert by_child.modern_target is not None
+    assert by_child.modern_target.search_steps == "Selector, FuzzySelector, Image"
+
+
+def test_modern_nclick_verify_options_flag():
+    """段階Bのついでの整合性修正: `VerifyOptions` 子要素を持つ `NClick`
+    (実機2件で確認)で `has_verify_options` が立つこと。既存フィクスチャに
+    `VerifyOptions` は無いため段階Aのテスト結果は変わらない。"""
+    xml = (
+        f"<uix:NClick {_UIX_XMLNS} ClickType=\"Single\" MouseButton=\"Left\">"
+        "<uix:NClick.Target>"
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+        "</uix:NClick.Target>"
+        "<uix:NClick.VerifyOptions>"
+        '<uix:VerifyExecutionOptions DisplayName="{x:Null}" Mode="Appears" />'
+        "</uix:NClick.VerifyOptions>"
+        "</uix:NClick>"
+    )
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, ClickNode)
+    assert node.modern_target is not None
+    assert node.modern_target.has_verify_options is True

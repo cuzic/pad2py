@@ -13751,6 +13751,83 @@ Phase 8 の「Modern はスコープ外」(ロードマップ項目192の「`uix
 `tests/fixtures/uix_nclick_notepad.xaml` を含む)、リポジトリ全体で
 全2536件通過(28件skip、本対応の16件分の純増)。
 
+## 287. Modern UI Automation 段階Bの最初の一歩——`uix:NTypeInto`(実機5ファイル11件)と`uix:NGetText`(実機3ファイル7件)を Classic の `TypeIntoNode`/`GetTextNode` へ正規化し、`EmptyFieldMode="SingleLine"` は公式ドキュメント確認済みのキー連打で再現する
+
+ADR の段階B(活動ごとに実際の XAML を2件以上確認してから追加)の最初
+として、`uix:NTypeInto` と `uix:NGetText` に対応した。どちらも2件以上
+(いずれも `CommentOut` を含まないことを確認済み、2026-11-30 取得)を
+実装前に確保した——`NTypeInto`: `bogdanripa/Log-Me-In` の
+`Sequence.xaml`(2件、`ClickBeforeMode="None"`・`Reference` 付き
+ターゲット)、`DiegoReports/project-REF-Uipath` の `ACME/ACME_Login.xaml`
+(2件、`SecureText`・`VerifyOptions`・CV ターゲット、MIT License)、
+`Ciatel-Arlanta/rpa` の `5.xaml`(3件、`InteractionMode="SameAsCard"`)、
+`KB-0259/Client_Security_Hash-Project` の `ACME-Login.xaml`(2件、
+`ClipboardMode="Never"`・`Timeout`、MIT License)、`mohan-IGTM/second`
+の `Main.xaml`(2件、`Text` リテラル形)。`NGetText`:
+`RamyaP-01/220701217-OAI1903-RPA-LAB` の `Main.xaml`(3件、`TextString`
+属性形)、`UiPath-TAM-Team/UiBankTestSuiteDemo` の `Loan Result.xaml`
+(2件、`<NGetText.Text><OutArgument>` 子要素形)、`VivanThakrar-282/
+UI-PATH` の `BOT.xaml`(2件、`HealingAgentBehavior` 付き)。
+
+**確認した構造と語彙**: `Target` は `NClick` と同じ `TargetAnchorable`
+(Scope+Full 連結がそのまま使える)。`NTypeInto` の属性は `Text`(リテラル
+/VB式/省略の3通りを確認)/`SecureText`(+`IsPassword`、ただし必須では
+ない実例あり)/`ActivateBefore`(11件全て `"True"`)/
+`ClickBeforeMode`(`"Single"` 9件・`"None"` 2件)/
+`EmptyFieldMode`(11件全て `"SingleLine"`)。`NGetText` の出力先は
+`TextString` 属性(実機2ファイル)か `<NGetText.Text>` 子要素形(実機1件、
+`GetFullText`/`GetValue` と同じ抽出方法)のいずれか。列挙値の全語彙は
+UiPath 公式ドキュメント(TypeInto API リファレンスと Modern プロジェクト
+設定ページ)で裏付けを取った——`ClickBeforeMode` は
+`None`/`Single`/`Double`、`EmptyFieldMode` は `None`/`SingleLine`/
+`MultiLine` で、消去の機構まで `[End, Shift+Home, Del]`(単一行)/
+`[Ctrl+A, Del]`(複数行)と明示されている。`InteractionMode` は
+`SameAsCard`(既定)/`HardwareEvents`/`Simulate`/`DebuggerApi`/
+`WindowMessages` で、実機のカード4件全てが `"DebuggerApi"` だった。
+
+**写像の判断**(判断理由はコードの docstring に記録): 段階Aと同じく
+Scope+Full 連結・`ModernTargetInfo`・Base64 非保持。`ClickBeforeMode`
+は `None`→未設定・`Single`→`"True"`(入力前のシングルクリック)のみ写し、
+`Double` 等は生のまま既存ガードで `# TODO`。`EmptyFieldMode` は
+`"SingleLine"` だけ例外的に実コード生成する——消去の機構が公式
+ドキュメントでキー連打と確認済み(でっち上げではない)のに加え、実機
+11件全てがこの値(既定値相当)のため、ここを `# TODO` にすると実在の
+Modern 入力が1件も変換できなくなる。生成は `type_keys("{END}+{HOME}
+{DELETE}")`(キー名と Shift 修飾子 `+` は pywinauto 自身のソースで確認
+済み)をクリックの後・入力の前に置く。`"MultiLine"`(語彙のみ確認)・
+`"None"`(未確認)は実例が無いため既存ガードで `# TODO`(安全側)。
+`InteractionMode` は `"HardwareEvents"`(生成コードそのもの)・未設定
+以外→`# TODO`(`SameAsCard` はカード継承の解決が未確認のため再現
+できない)、`ClipboardMode` は `"Never"`(1文字ずつ入力、生成コードと
+同じ)・未設定以外→`# TODO`。`VerifyOptions`(実行後の検証、実機の
+`Mode` は `"Appears"` のみ)は検証を外しても入力本体は同じため
+`# WARNING:` に留める(Fuzzy フォールバックと同じ「外した堅牢性は警告、
+再現できない本体は TODO」という基準)。`Timeout`/
+`HealingAgentBehavior`/`ScopeIdentifier`/`Version` 等も同様に警告のみ。
+`NGetText` は可視テキスト取得で `full_text=False` のまま。
+
+**ついでの整合性修正**: 証拠集めで `NClick` にも `VerifyOptions` 子要素
+(`VerifyExecutionOptions`、`Mode="Appears"`、実機2件)が付くことを発見
+した——段階Aでは子要素ごと無視されていた。段階Bでターゲット抽出を
+3活動共通の `_parse_modern_target` へ切り出した際に `has_verify_options`
+を共通化し、`NClick` も警告を出すようにした。既存フィクスチャに
+`VerifyOptions` は無いため段階Aのテスト結果は変わらない(2件のテスト
+更新は `NTypeInto` 対応による意図的なもの)。
+
+**フィクスチャとライセンス**: MIT 明記(MIT License Copyright 2019
+UiPath)の `DiegoReports` のみファイル全体をそのまま収録
+(`tests/fixtures/uix_ntypeinto_acme_login.xaml`、先頭に取得元・取得日・
+ライセンスのコメントを追加)。他の参照元にライセンス表示が無いため、
+`NGetText` とデスクトップ形の `NTypeInto` 正系は確認した属性構成から
+再構成した(`tests/fixtures/uix_ngettext_reconstructed.xaml`・
+`tests/fixtures/uix_ntypeinto_desktop_reconstructed.xaml`、再構成である
+旨と参照元 URL を明記)。なお確認した8ファイル全てが Web ターゲット
+(html/webctrl)のため、デスクトップ形の実例は未発見のまま残る。
+
+回帰テスト追加(`tests/test_uipath_dsl.py` 6件・
+`tests/test_uipath_codegen.py` 8件)、リポジトリ全体で全2550件通過
+(28件skip、本対応の14件分の純増)。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造
