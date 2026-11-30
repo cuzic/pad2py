@@ -1286,7 +1286,7 @@ def test_generate_python_converts_named_on_error_arm_to_known_tag_exception() ->
     # `CopyFileError`(`InvalidDestinationFolderError`等ではなく)を発生させた上で
     # 本当にexcept節が捕捉してハンドラを実行することまで確認する。
     dest_dir = tempfile.mkdtemp()
-    code_with_real_dest = code.replace("__DEST_DIR__", dest_dir)
+    code_with_real_dest = code.replace("'__DEST_DIR__'", repr(dest_dir))
     namespace: dict[str, object] = {}
     exec(code_with_real_dest, namespace)
     assert namespace["NewVar2"] == "failed"
@@ -4257,7 +4257,7 @@ def test_generate_python_from_word_insert_image_document_start_and_end_converts(
     compile(code, "<generated>", "exec")
     assert "# TODO" not in code
     assert (
-        f"word_actions.insert_image_to_word(WordInstance, '{image_path}', "
+        f"word_actions.insert_image_to_word(WordInstance, {str(image_path)!r}, "
         "insert_image_mode='EndOfDocument')" in code
     )
 
@@ -4812,8 +4812,8 @@ def test_generate_python_from_compression_zip_unzip_without_password_converts() 
         compile(code, "<generated>", "exec")
         assert "# TODO" not in code
         assert (
-            f"ZipFile = compression_actions.zip_files('{archive_path}', "
-            f"('{src_file}' if isinstance('{src_file}', list) else ['{src_file}']), "
+            f"ZipFile = compression_actions.zip_files({str(archive_path)!r}, "
+            f"({str(src_file)!r} if isinstance({str(src_file)!r}, list) else [{str(src_file)!r}]), "
             "compression_level=6, password='', archive_comment='')" in code
         )
         namespace: dict[str, object] = {}
@@ -5076,7 +5076,7 @@ def test_generate_python_from_generate_datatable_from_csv_fixed_column_widths() 
 def test_generate_python_from_file_read_csv_fixed_column_widths() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         csv_path = Path(tmp) / "fixed.txt"
-        csv_path.write_text("AAABBBBBCC\r\nDDDEEEEEFF", encoding="utf-8")
+        csv_path.write_bytes(b"AAABBBBBCC\r\nDDDEEEEEFF")
 
         dsl = (
             f"File.ReadFromCSVFile.ReadCSVWithFixedColumnWidths CSVFile: $'''{csv_path}''' "
