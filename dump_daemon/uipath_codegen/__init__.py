@@ -2826,7 +2826,7 @@ def _generate_click(node: ClickNode, indent: int) -> list[str]:
 
 
 def _modern_target_comment_lines(modern: ModernTargetInfo, prefix: str) -> list[str]:
-    """`uix:NClick` 由来の `ClickNode` に付ける Modern 固有の注記行。"""
+    """Modern UI 活動のターゲットに付ける注記行。"""
     search_steps = modern.search_steps if modern.search_steps else "(not set)"
     lines = [
         f"{prefix}# NOTE: Modern target — FuzzySelector/Image fallback "
@@ -2936,11 +2936,22 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
 def _generate_hover(node: HoverNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_hover_body(node, indent)
+    if node.modern_target is not None:
+        comments = _modern_target_comment_lines(node.modern_target, prefix)
+        hover_time = node.hover_time if node.hover_time is not None else "1 (default)"
+        comments.append(
+            f"{prefix}# WARNING: Modern Hover dwell time (HoverTime={hover_time!r}) "
+            "is not reproduced"
+        )
+        lines = [*comments, *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_hover_body(node: HoverNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return [f"{prefix}# TODO: Hover with unsupported Modern options ({options})"]
     if not node.selector:
         return [f"{prefix}# TODO: Hover with no selector captured"]
     coords_kwargs: dict[str, object] = {}
@@ -5996,11 +6007,18 @@ def _send_hotkey_wrap_with_modifiers(
 def _generate_send_hotkey(node: SendHotkeyNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_send_hotkey_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return [
+            f"{prefix}# TODO: Keyboard Shortcuts with unsupported Modern options ({options})"
+        ]
     if not node.selector:
         return [
             f"{prefix}# TODO: SendHotkey with no Target captured (global/"

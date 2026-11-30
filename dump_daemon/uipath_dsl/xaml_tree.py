@@ -999,6 +999,26 @@ _MODERN_NTYPEINTO_KNOWN_ATTRS = frozenset(
 # 段階B: `uix:NGetText` の確認済み属性(実機3ファイル7件で確認)。
 # 出力先は `TextString` 属性か `<NGetText.Text>` 子要素形のいずれか。
 _MODERN_NGETTEXT_KNOWN_ATTRS = frozenset({"DisplayName", "TextString"})
+_MODERN_NHOVER_KNOWN_ATTRS = frozenset({"DisplayName", "HoverTime", "InteractionMode"})
+_MODERN_SHORTCUT_DEFAULTS = {
+    "ActivateBefore": "True",
+    "ClickBeforeMode": "None",
+    "DelayBetweenShortcuts": "{x:Null}",
+    "DelayBetweenKeys": "{x:Null}",
+    "InteractionMode": "HardwareEvents",
+}
+_MODERN_NSHORTCUTS_KNOWN_ATTRS = frozenset(
+    {"DisplayName", "Shortcuts", *_MODERN_SHORTCUT_DEFAULTS}
+)
+_MODERN_SINGLE_SHORTCUTS = {
+    "[d(hk)][k(tab)][u(hk)]": ("tab", "None"),
+    "[d(hk)][k(Enter)][u(hk)]": ("enter", "None"),
+    "[d(hk)][k(Down)][u(hk)]": ("down", "None"),
+    "[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]": ("a", "Ctrl"),
+    "[d(hk)][d(ctrl)]c[u(ctrl)][u(hk)]": ("c", "Ctrl"),
+    "[d(hk)][d(alt)]s[u(alt)][u(hk)]": ("s", "Alt"),
+    "[d(hk)][d(alt)][k(F4)][u(alt)][u(hk)]": ("f4", "Alt"),
+}
 _MODERN_TARGET_KNOWN_ATTRS = frozenset(
     {
         "ElementType",
@@ -1047,7 +1067,7 @@ def _modern_selector_part(raw: str | None) -> str | None:
 def _parse_modern_target(
     elem: etree._Element, known_attrs: frozenset[str]
 ) -> tuple[str | None, ModernTargetInfo]:
-    """`uix:NClick`/`uix:NTypeInto`/`uix:NGetText` 共通のターゲット抽出
+    """Modern UI 活動共通のターゲット抽出
     (段階Aで `_parse_modern_click` 内にあった処理を段階Bで共通化したもの
     ——`NClick` の振る舞いは変えない)。`Target` 配下の最初の
     `TargetAnchorable` から Scope+Full 連結セレクタと `ModernTargetInfo`
@@ -1188,6 +1208,56 @@ def _parse_modern_get_text(elem: etree._Element) -> GetTextNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         text=_attr_expr(elem, "TextString") or _in_argument_property_expr(elem, "Text"),
+        modern_target=modern,
+    )
+
+
+def _parse_modern_hover(elem: etree._Element) -> HoverNode:
+    """実例の HoverTime は移動後の滞留秒数で、Classic の DelayBefore
+    とは順序が異なる。Classic のマウス移動を使い、滞留は生成時に警告する。
+    明示された非 HardwareEvents の入力方式はマウス移動で代用しない。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NHOVER_KNOWN_ATTRS)
+    interaction = _attr(elem, "InteractionMode")
+    if interaction not in (None, "HardwareEvents"):
+        modern.unsupported_options.append(f"InteractionMode={interaction!r}")
+    if _find_property_element(elem, "InteractionMode") is not None:
+        modern.unsupported_options.append("InteractionMode property element")
+    hover_time = _attr(elem, "HoverTime")
+    if _find_property_element(elem, "HoverTime") is not None:
+        hover_time = "property element"
+    return HoverNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        modern_target=modern,
+        hover_time=hover_time,
+    )
+
+
+def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
+    """記録済みの単一操作だけを Classic の Key/KeyModifiers に写す。
+    複数操作、未確認のキー表記や VB 式はキーとして解釈しない。
+    ActivateBefore=False は現在のウィンドウへの送信になるため、ターゲット
+    に送信する Classic の Activate=False には写さない。クリック・待機・
+    入力方式の明示的な非既定オプションも推測せず TODO にする。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NSHORTCUTS_KNOWN_ATTRS)
+    for name, expected in _MODERN_SHORTCUT_DEFAULTS.items():
+        raw = _attr(elem, name)
+        if raw not in (None, expected):
+            modern.unsupported_options.append(f"{name}={raw!r}")
+        if _find_property_element(elem, name) is not None:
+            modern.unsupported_options.append(f"{name} property element")
+    shortcut = _MODERN_SINGLE_SHORTCUTS.get(_attr(elem, "Shortcuts"))
+    if shortcut is None or _find_property_element(elem, "Shortcuts") is not None:
+        modern.unsupported_options.append("Shortcuts format")
+        shortcut = None
+    return SendHotkeyNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        key=Literal(shortcut[0]) if shortcut is not None else None,
+        key_modifiers=Literal(shortcut[1]) if shortcut is not None else None,
+        activate=Literal("True") if _attr(elem, "ActivateBefore") == "True" else None,
         modern_target=modern,
     )
 
@@ -4112,6 +4182,8 @@ _DISPATCH = {
     (UIX_NS, "NClick"): _parse_modern_click,
     (UIX_NS, "NTypeInto"): _parse_modern_type_into,
     (UIX_NS, "NGetText"): _parse_modern_get_text,
+    (UIX_NS, "NHover"): _parse_modern_hover,
+    (UIX_NS, "NKeyboardShortcuts"): _parse_modern_keyboard_shortcuts,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,

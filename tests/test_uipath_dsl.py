@@ -5938,7 +5938,7 @@ def test_modern_nclick_unknown_attrs_recorded_and_namespaced_ignored():
 def test_other_uix_activity_stays_unknown():
     """段階A・Bの対象外の `uix:` 活動は引き続き `UnknownActivityNode` に
     なること(`NTypeInto`/`NGetText` は段階Bで対応済みのため対象から外す)。"""
-    for tag in ("NCheck", "NHover", "NSelectItem"):
+    for tag in ("NCheck", "NSelectItem"):
         xml = f"<uix:{tag} {_UIX_XMLNS} DisplayName=\"{tag}\" />"
         node = parse_activity(etree.fromstring(xml))
         assert isinstance(node, UnknownActivityNode), tag
@@ -6152,3 +6152,51 @@ def test_modern_nclick_verify_options_flag():
     assert isinstance(node, ClickNode)
     assert node.modern_target is not None
     assert node.modern_target.has_verify_options is True
+
+
+def test_modern_hover_and_keyboard_shortcuts_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    hover, shortcut = card.body
+
+    assert isinstance(hover, HoverNode)
+    assert hover.selector == "<wnd cls='DemoWindow' /><ctrl name='Menu' />"
+    assert hover.hover_time == "3"
+    assert hover.modern_target is not None
+    assert hover.modern_target.fuzzy_selector == "<ctrl name='Men*' />"
+    assert hover.modern_target.search_steps == "Selector, FuzzySelector, Image"
+    assert hover.modern_target.unknown_attributes == ["Guid", "Version"]
+    assert hover.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(hover)
+
+    assert isinstance(shortcut, SendHotkeyNode)
+    assert shortcut.selector == "<wnd cls='DemoWindow' /><ctrl name='Editor' />"
+    assert shortcut.key == Literal("a")
+    assert shortcut.key_modifiers == Literal("Ctrl")
+    assert shortcut.activate == Literal("True")
+    assert shortcut.modern_target is not None
+    assert shortcut.modern_target.has_verify_options
+    assert shortcut.modern_target.unsupported_options == []
+
+
+@pytest.mark.parametrize("tag", ["NHover", "NKeyboardShortcuts"])
+def test_modern_hover_and_shortcuts_require_scope_and_full(tag):
+    node = parse_activity(etree.fromstring(
+        f'<uix:{tag} {_UIX_XMLNS}>'
+        f'<uix:{tag}.Target><uix:TargetAnchorable FullSelectorArgument="&lt;ctrl /&gt;" />'
+        f'</uix:{tag}.Target></uix:{tag}>'
+    ))
+    assert isinstance(node, (HoverNode, SendHotkeyNode))
+    assert node.selector is None
+
+
+def test_modern_hover_excerpt_keeps_dynamic_full_selector_unresolved():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
+    hover = wf.root.body[0]
+    assert isinstance(hover, HoverNode)
+    assert hover.hover_time == "2"
+    assert hover.selector is None
+    assert hover.modern_target is not None
+    assert hover.modern_target.search_steps == "Selector"
+    assert "BrowserURL" in hover.modern_target.unknown_attributes

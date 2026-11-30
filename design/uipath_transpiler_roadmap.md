@@ -4144,5 +4144,11 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      からの再構成とした(ライセンス不明のリポジトリからは抜粋しない)。
      回帰テスト追加(`tests/test_uipath_dsl.py`6件・
      `tests/test_uipath_codegen.py`8件)、リポジトリ全体で全2550件通過
-     (28件skip、本対応の14件分の純増)。段階Bの残り(`NHover`・
-     `NCheck` 等)は未着手。
+     (28件skip、本対応の14件分の純増)。
+
+243. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NHover` と `uix:NKeyboardShortcuts` に対応(知見288)。
+     無効化されていない実例を活動ごとに2ファイル以上確認し、Scope+Full
+     の連結と Classic の Hover/SendHotkey 生成を再利用した。Hover の滞留は
+     警告する。Keyboard Shortcuts は確認済みの単一操作を変換し、複数操作、
+     対象なし、未対応オプションは TODO に倒す。段階Bの `NCheck` 等は未着手。

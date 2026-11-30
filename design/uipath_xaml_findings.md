@@ -13828,6 +13828,44 @@ UiPath)の `DiegoReports` のみファイル全体をそのまま収録
 `tests/test_uipath_codegen.py` 8件)、リポジトリ全体で全2550件通過
 (28件skip、本対応の14件分の純増)。
 
+## 288. Modern Hover と Keyboard Shortcuts を Classic の生成経路へ追加
+
+2026-11-30 に `gh api search/code` で `"uix:NHover" extension:xaml`（102件）と
+`"uix:NKeyboardShortcuts" extension:xaml`（910件）を検索した。下記の活動は
+取得した XML で `CommentOut` の祖先を持たないことを確認した。
+
+- Hover の実例。[`MenuHoverExercise/Main.xaml`](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml)（`HoverTime="3"`、Scope+Full、`Anchors`）、
+  [`Logout TestCase.xaml`](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/Logout%20TestCase.xaml)（`HoverTime="5"`、Full のみ）、
+  [`GetStaffAndClientIdByGetAttribute.xaml`](https://github.com/RobotGod1/SandataEvvReportDispatcher.RPA.Uipath.Process/blob/797844b4671ed0f463c69182e250a57f1e1f95f2/Project/GetStaffAndClientIdByGetAttribute.xaml)（2件、`HoverTime="2"`、Scope+Full）。
+- Keyboard Shortcuts のターゲット付き実例。[`EX-07/Main.xaml`](https://github.com/ManickVishal/220701158-OAI1903-RPA-LAB/blob/adc64b79d8522aba1d3dcd6971183ac7910f2a8c/EX-07/Main.xaml)（Ctrl+A）、
+  [`DynamicWebScrapingAJAX/Main.xaml`](https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/DynamicWebScrapingAJAX/Main.xaml)（Enter、対象なしの Down と Alt+F4、複数操作）、
+  [`input_methods/Main.xaml`](https://github.com/Avinash34S/OAI1903_RPA_LAB/blob/88b9fd6f600063f5e0b20e4d75aedd1f35ca5d3d/input_methods/Main.xaml)（Ctrl+A、Alt+S）。
+- Keyboard Shortcuts のターゲットなし実例。[`FormDataEntryKeyShortcutsExercise/Main.xaml`](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryKeyShortcutsExercise/Main.xaml)（Tab、`DelayBetweenShortcuts="{x:Null}"`）、
+  [`GameStart.xaml`](https://github.com/josheph45/RPA-WordScrambler/blob/433bf717137fcc8823a12faf31113b2b9417669e/GameStart.xaml)（Ctrl+A、Ctrl+C、`InteractionMode="HardwareEvents"`、`VerifyOptions`）。
+
+どちらも対象指定は `Target` → `TargetAnchorable`。活動の Text/Value 出力
+引数は上記実例に現れなかった。Hover の対象にある `Text` はターゲットの
+メタデータ。Scope と Full の両方がある場合に連結し、片方の省略やターゲット
+なしは既存の TODO に倒す。Fuzzy/SearchSteps と未知属性名を
+`ModernTargetInfo` に記録し、画像 Base64 は属性の存在だけを保持する。
+
+Hover は `click_input(button='move')` を使い、`HoverTime` の滞留は警告する。
+`HoverTime` は秒単位の滞留（既定1秒）で、Classic の操作前の待機とは順序が
+異なる。Keyboard Shortcuts は `[d(hk)]…[u(hk)]` で囲まれた確認済みの
+単一操作（Tab、Enter、Down、Ctrl+A、Ctrl+C、Alt+S、Alt+F4）だけを
+Classic のキーと修飾子に写す。未確認形式、VB式、複数操作、明示的な非既定の
+クリック・待機・入力方式は TODO。実例の `ClickBeforeMode="None"` は
+クリックなし、`ActivateBefore="True"` はターゲットを前面化する。
+`ActivateBefore="False"` は現在のアクティブウィンドウへ送る指定なので
+TODO とする。実行後の `VerifyOptions` は既存の警告を出す。
+[UiPath Hover API](https://docs.uipath.com/activities/other/latest/ui-automation/uipath-uiautomationnext-api-models-uitargetapp-hover)、
+[UiPath Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts)。
+
+フィクスチャは、ライセンス表示のない例と利用条件の異なる例を含むため、
+確認した構造からデスクトップ用の最小 XAML を再構成した。取得元、取得日、
+確認できたライセンスと著作権表示を先頭コメントに記録した。MIT の Sandata 例は
+先頭の Hover も抜粋し、動的な Full セレクタが TODO になることを検証した。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

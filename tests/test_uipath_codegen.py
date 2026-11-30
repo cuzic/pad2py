@@ -17439,3 +17439,50 @@ def test_modern_nclick_verify_options_warns():
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
     assert ".click_input()" in code
     _compiles(code)
+
+
+def test_modern_hover_and_keyboard_shortcuts_generate_from_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".window(class_name='DemoWindow').child_window(title='Menu').click_input(button='move')" in code
+    assert ".window(class_name='DemoWindow').child_window(title='Editor').type_keys('^a')" in code
+    assert "# NOTE: Modern target" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Men*' />" in code
+    assert "# WARNING: unconfirmed Modern target attributes ignored: Guid, Version" in code
+    assert "# WARNING: Modern Hover dwell time (HoverTime='3') is not reproduced" in code
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "activity", "reason", "call"),
+    [
+        ("HoverTime=\"3\"", 'InteractionMode="Simulate"', "Hover", "InteractionMode", ".click_input("),
+        ('ActivateBefore="True"', 'ActivateBefore="False"', "Keyboard Shortcuts", "ActivateBefore", ".type_keys("),
+        ('ClickBeforeMode="None"', 'ClickBeforeMode="Single"', "Keyboard Shortcuts", "ClickBeforeMode", ".type_keys("),
+        ('ClickBeforeMode="None"', 'DelayBetweenShortcuts="1"', "Keyboard Shortcuts", "DelayBetweenShortcuts", ".type_keys("),
+        ("[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]", "[shortcut]", "Keyboard Shortcuts", "Shortcuts format", ".type_keys("),
+        ("[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]", "[d(hk)][k(tab)][u(hk)][d(hk)][k(tab)][u(hk)]",
+         "Keyboard Shortcuts", "Shortcuts format", ".type_keys("),
+    ],
+)
+def test_modern_hover_and_shortcuts_unsupported_options_are_todos(
+    tmp_path, before, after, activity, reason, call
+):
+    fixture = _MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace(before, after), encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert f"# TODO: {activity} with unsupported Modern options ({reason}" in code
+    assert call not in code
+    _compiles(code)
+
+
+def test_modern_hover_excerpt_with_dynamic_selector_generates_todo():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
+    code = generate_python(wf)
+    assert "# TODO: Hover with no selector captured" in code
+    assert ".click_input(" not in code
+    _compiles(code)

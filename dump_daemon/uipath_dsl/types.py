@@ -799,6 +799,8 @@ class HoverNode:
     delay_ms: Expr = None
     send_window_messages: Expr = None
     simulate_hover: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    hover_time: str | None = None
 
 
 @dataclass
@@ -2958,6 +2960,7 @@ class SendHotkeyNode:
     delay_between_keys: Expr = None
     delay_ms: Expr = None
     activate: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
