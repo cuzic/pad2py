@@ -864,3 +864,15 @@ def test_if_window_is_open_preserves_instant_check(tmp_path, capsys, flags, inst
     else:
         lookup = "element_exists" if instant == "True" else "window_exists_after_search"
         assert f"ui_selector_actions.{lookup}(" in captured.out
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_new_output_uses_umask_mode(tmp_path) -> None:
+    from dump_daemon.pad2py_cli import _write_file
+
+    previous = os.umask(0o022)
+    try:
+        _write_file(tmp_path / "script.py", b"pass\n")
+    finally:
+        os.umask(previous)
+    assert (tmp_path / "script.py").stat().st_mode & 0o777 == 0o644

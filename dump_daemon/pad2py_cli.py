@@ -120,6 +120,9 @@ def _write_file(path: Path, content: bytes, *, timestamps: tuple[int, int] | Non
             os.utime(temporary_path, ns=timestamps)
         if target.is_file():
             temporary_path.chmod(target.stat().st_mode & 0o777)
+        else:
+            # mkstemp creates 0600; give new outputs the usual umask-based mode.
+            temporary_path.chmod(0o666 & ~_current_umask())
         temporary_path.replace(target)
     finally:
         if temporary_path is not None:
@@ -131,6 +134,12 @@ def _write_file(path: Path, content: bytes, *, timestamps: tuple[int, int] | Non
                 # The temporary file may have inherited the destination's read-only attribute.
                 temporary_path.chmod(stat.S_IWRITE)
                 temporary_path.unlink(missing_ok=True)
+
+
+def _current_umask() -> int:
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
 
 
 @contextmanager
