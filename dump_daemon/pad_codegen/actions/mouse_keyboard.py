@@ -44,7 +44,11 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
             if hardware_expr is None:
                 return None
             if isinstance(text, str) and rendered_text == repr(text):
-                steps = parse_send_keys(text, hardware_keys=hardware_keys is True)
+                try:
+                    steps = parse_send_keys(text, hardware_keys=hardware_keys is True)
+                except ValueError:
+                    # 未対応のキー記法はこのアクションだけ TODO にし、フローの残りは変換する。
+                    return None
                 if isinstance(hardware_keys, bool) and text.isascii() and steps == [text]:
                     return [f"{prefix}pyautogui.typewrite({rendered_text}, interval={interval})"]
             return [

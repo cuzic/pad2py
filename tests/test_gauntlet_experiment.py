@@ -2135,8 +2135,12 @@ def test_generated_send_keys_handles_special_keys_before_saving(tmp_path, monkey
     source.write_text(FLOW.read_text(encoding="utf-8").replace("Yamada", "Yamada" + suffix), encoding="utf-8")
     output = tmp_path / "converted.py"
     if error:
+        # 未対応の記法はそのアクションだけ TODO になり、--check(strict) では変換漏れとして止まる。
         assert main(["--check", str(source)]) == 1
-        assert error in capsys.readouterr().err
+        assert "TODO: map PAD action: MouseAndKeyboard.SendKeys.FocusAndSendKeys" in capsys.readouterr().err
+        assert main([str(source), "-o", str(output)]) == 0
+        capsys.readouterr()
+        assert "Could not convert PAD Send Keys text" in output.read_text(encoding="utf-8")
         original = FLOW.read_text(encoding="utf-8")
         source.write_text(
             f"SET Keys TO $'''Yamada{suffix}'''\n" + original.replace("$'''Yamada'''", "%Keys%"),
@@ -2199,8 +2203,9 @@ def test_generated_gauntlet_sends_unicode_text(tmp_path, monkeypatch, capsys, so
     source.write_text(dsl, encoding="utf-8")
     output = tmp_path / "converted.py"
     if source_kind == "literal" and hardware_keys and not flag_variable:
+        # 非 ASCII をハードウェアキーで送る指定は、そのアクションだけ TODO になる。
         assert main(["--check", str(source)]) == 1
-        assert "without hardware keys" in capsys.readouterr().err
+        assert "TODO: map PAD action: MouseAndKeyboard.SendKeys.FocusAndSendKeys" in capsys.readouterr().err
         return
     assert main(["--strict", str(source), "-o", str(output)]) == 0
 
