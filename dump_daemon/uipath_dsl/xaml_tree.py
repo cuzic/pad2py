@@ -207,6 +207,7 @@ from .types import (
     SendMailNode,
     SendOutlookMailNode,
     SequenceNode,
+    SequenceXNode,
     SetToClipboardNode,
     SwitchArm,
     SwitchNode,
@@ -247,6 +248,7 @@ from .types import (
 
 # 知見1〜36で確認済みの主要XML名前空間URI。
 WF_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities"
+EXCEL_BUSINESS_NS = "clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities"
 UI_NS = "http://schemas.uipath.com/workflow/activities"
 X_NS = "http://schemas.microsoft.com/winfx/2006/xaml"
 SAP_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
@@ -478,7 +480,12 @@ def _parse_variables(elem: etree._Element) -> list[VariableDecl]:
 
 
 def _parse_sequence(elem: etree._Element) -> SequenceNode:
-    return SequenceNode(
+    # SequenceX shares the direct children and Variables layout with Sequence,
+    # but its Excel process scope needs a distinct code generation path.
+    node_type = (
+        SequenceXNode if _split_tag(elem.tag) == (EXCEL_BUSINESS_NS, "SequenceX") else SequenceNode
+    )
+    return node_type(
         variables=_parse_variables(elem),
         body=_parse_body(elem),
         display_name=_attr(elem, "DisplayName"),
@@ -4330,6 +4337,7 @@ def _flow_start_node(elem: etree._Element, name_to_node: dict[str, FlowNode]) ->
 # 登録する。それ以外は`UnknownActivityNode`へフォールバックする。
 _DISPATCH = {
     (WF_NS, "Sequence"): _parse_sequence,
+    (EXCEL_BUSINESS_NS, "SequenceX"): _parse_sequence,
     (WF_NS, "Assign"): _parse_assign,
     (WF_NS, "If"): _parse_if,
     (WF_NS, "TryCatch"): _parse_try_catch,
@@ -4710,8 +4718,7 @@ def _parse_workflow_file(path: str | Path) -> WorkflowFile:
     """`.xaml`ファイル1つをパースして`WorkflowFile`を返す公開エントリポイント。
 
     対象はProcessプロジェクトの通常ワークフロー(`x:Class`付き、ルートが
-    `Sequence`または`Flowchart`のいずれか——Phase 1の決定「対象ワークフロー
-    種別: Sequence/Flowchartのみ」、知見100でFlowchartの実装に着手)のみ。
+    `Sequence`、`Flowchart`、または StudioX の `SequenceX`)のみ。
     Libraryの`ActivityBuilder`形(知見26)・State Machineはv1スコープ外で、
     このパーサーも未対応(遭遇すると`ValueError`)。
     """
@@ -4769,7 +4776,7 @@ def _parse_workflow_file(path: str | Path) -> WorkflowFile:
     flowchart_elem = None
     for child in _activity_children(root):
         c_ns, c_local = _split_tag(child.tag)
-        if (c_ns, c_local) == (WF_NS, "Sequence"):
+        if (c_ns, c_local) in ((WF_NS, "Sequence"), (EXCEL_BUSINESS_NS, "SequenceX")):
             seq_elem = child
             break
         if (c_ns, c_local) == (WF_NS, "Flowchart"):

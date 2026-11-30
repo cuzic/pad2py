@@ -79,6 +79,14 @@ class SequenceNode:
 
 
 @dataclass
+class SequenceXNode(SequenceNode):
+    """StudioX Single Excel Process Scope with sequence-shaped children.
+
+    The Excel process and project settings are not represented in this IR.
+    """
+
+
+@dataclass
 class AssignNode:
     """`<Assign><Assign.To>...</Assign.To><Assign.Value>...</Assign.Value></Assign>`
     (知見2)。`target`は変数名(`OutArgument`の中身からVB式/リテラルの区別を

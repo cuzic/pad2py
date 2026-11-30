@@ -242,6 +242,7 @@ from ..uipath_dsl.types import (
     SendMailNode,
     SendOutlookMailNode,
     SequenceNode,
+    SequenceXNode,
     SetToClipboardNode,
     SwitchNode,
     TakeScreenshotNode,
@@ -864,6 +865,28 @@ def _generate_node(
     prefix = INDENT * indent
     if isinstance(node, FlowchartNode):
         return _generate_flowchart(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, SequenceXNode):
+        # 知見296: `SequenceX` は公式仕様で Single Excel Process Scope。この
+        # スコープ(Excel プロセスとプロジェクトの Excel 設定)が効くのは中の
+        # Modern Excel 活動(`UiPath.Excel.Activities` 名前空間)だけなので、
+        # 子孫にそれが無ければ普通の Sequence と同じく実行するコードを出す。
+        # 1 つでもあれば、スコープを再現できないので本体を実行されない形で
+        # 残して TODO にする(子の活動は落とさない)。
+        if not _contains_modern_excel_activity(node.body):
+            return [
+                f"{prefix}# NOTE: SequenceX (Single Excel Process Scope) contains no "
+                "Modern Excel activities — generated as a plain sequence",
+                *_generate_variable_inits(node.variables, indent),
+                *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
+            ]
+        return [
+            f"{prefix}# TODO: SequenceX Single Excel Process Scope is not implemented",
+            f"{prefix}if False:  # Excel scope required",
+            *_ensure_nonempty_suite([
+                *_generate_variable_inits(node.variables, indent + 1),
+                *_generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver),
+            ], indent + 1),
+        ]
     if isinstance(node, SequenceNode):
         return [
             *_generate_variable_inits(node.variables, indent),
@@ -11252,6 +11275,21 @@ def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
 # もらえず、実在するファイルでも常に`# TODO: unresolved Invoke Workflow
 # File`に倒れるという、知見84が新たに意味を持たせてしまった退行を発見・
 # 修正した(実際に`generate_project_python()`を実行して再現を確認)。
+def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
+    """子孫に Modern Excel 活動(`UiPath.Excel.Activities` 系の名前空間の
+    未対応活動)があるかを調べる(知見296、`SequenceX` のスコープ判定用)。
+    入れ子の `SequenceX` 自身はスコープの入れ子なので判定対象にせず、
+    その中身だけを見る。"""
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, UnknownActivityNode) and "UiPath.Excel.Activities" in node.tag:
+            return True
+        for children in _child_node_lists(node):
+            stack.extend(children)
+    return False
+
+
 def _child_node_lists(node: Node) -> list[list[Node]]:
     if isinstance(node, SequenceNode):
         return [node.body]

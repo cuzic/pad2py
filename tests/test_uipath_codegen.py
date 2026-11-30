@@ -17865,3 +17865,38 @@ def test_modern_object_repository_rejects_unsafe_fallback(tmp_path, change, diag
     assert ".child_window(title='Inline').click_input()" in code
     assert "following child retained" in code
     _compiles(code)
+
+
+def test_studiox_sequence_x_todo_preserves_variables_and_children_without_running(capsys):
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml")
+    code = generate_python(wf)
+    assert code.count("# TODO: SequenceX Single Excel Process Scope is not implemented") == 2
+    assert code.count("if False:  # Excel scope required") == 2
+    assert "outerMessage = 'outer value'" in code
+    assert "innerMessage = 'inner value'" in code
+    assert "ExcelApplicationCard" in code
+    assert "last child" in code
+    namespace = {}
+    exec(compile(code, "<generated>", "exec"), namespace)
+    namespace["SequenceXExample"]()
+    assert capsys.readouterr().out == ""
+
+
+def test_sequence_x_without_excel_activities_runs_as_plain_sequence(tmp_path, capsys):
+    """知見296: SequenceX のスコープが効くのは中の Modern Excel 活動だけなので、
+    子孫にそれが無ければ普通の Sequence と同じく実行されるコードを出す。"""
+    fixture = _MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml"
+    xml = fixture.read_text(encoding="utf-8").replace(
+        '<ueab:ExcelApplicationCard DisplayName="Use Excel File" />', ""
+    )
+    assert "ExcelApplicationCard" not in xml
+    path = tmp_path / "Main.xaml"
+    path.write_text(xml, encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert "contains no Modern Excel activities" in code
+    assert "if False:  # Excel scope required" not in code
+    assert "TODO: SequenceX" not in code
+    namespace = {}
+    exec(compile(code, "<generated>", "exec"), namespace)
+    namespace["SequenceXExample"]()
+    assert capsys.readouterr().out == "outer value\ninner value\nlast child\n"

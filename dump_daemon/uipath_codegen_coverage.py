@@ -117,7 +117,7 @@ def _strip_children(node: Node) -> Node:
     する(`codegen_coverage.py`と同じ発想——子の再帰測定と混ざらないように
     する)。リーフノードはそのまま返す。"""
     if isinstance(node, SequenceNode):
-        return SequenceNode(variables=node.variables, body=[], display_name=node.display_name)
+        return replace(node, body=[])
     if isinstance(node, IfNode):
         return IfNode(condition=node.condition, then_body=[], else_body=[])
     if isinstance(node, ModernCheckStateNode):

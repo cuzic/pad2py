@@ -14229,6 +14229,54 @@ ID 重複、参照切れ、単体変換での不足は TODO。Fuzzy はメタデ
 スクリーン参照を使ったカード解決、厳密セレクタの Fuzzy/CV 代替は保留。
 [UI Library 依存の説明](https://docs.uipath.com/studio/standalone/2025.10/user-guide/reusing-objects-ui-libraries)。
 
+## 296. StudioX の SequenceX を読み込み、Excel スコープを TODO として子を保持
+
+2026-11-30 取得。知見293の標本26〜28の原本と、GitHub Code Search の
+`"ueab:SequenceX" extension:xaml` および Use Excel File を加えた検索の例を
+取得した。下表の対象は `CommentOut` の外にある実例。
+
+| 実例 | XAML で確認した形 |
+| --- | --- |
+| [標本26 TableDataExtraction](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml) | Activity 直下、SequenceX.Variables が2宣言、NApplicationCard が直接の子 |
+| [標本27 Create Returns](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | Activity 直下、変数2宣言、NApplicationCard が直接の子 |
+| [標本28 EnterExcelDataIntoWebsite](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | Activity 直下、DisplayName は Single Excel Process Scope、変数2宣言 |
+| [Ciatel-Arlanta/rpa](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/7.xaml) | Classic Sequence の入れ子に SequenceX、ExcelApplicationCard が直接の子 |
+| [Studio の最小保存例](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.Excel.Activities/3.4/SequenceX.xaml) | Activity 直下、空の SequenceX |
+
+確認した名前空間は
+`clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities`。
+子活動は直接並び、変数は `SequenceX.Variables/Variable` に置かれる。
+SequenceX 自体の `Body`、`ActivityAction`、`DelegateInArgument` は
+確認しなかった。DisplayName は任意で、ビュー状態のプロパティは実行活動から除く。
+
+UiPath の公式資料では、通常の Sequence/Group は実行順を定めるコンテナ、
+SequenceX は Excel プロセスを起動または再利用してプロジェクト設定を適用する
+Single Excel Process Scope と説明されている。公式ページは型を
+`System.Activities.Business.SequenceX` と表記するが、登録は実例の CLR 名前空間と
+タグに限定した。
+[Single Excel Process Scope](https://docs.uipath.com/activities/other/latest/workflow/sequence-x)、
+[Sequence/Group](https://docs.uipath.com/activities/other/latest/workflow/sequence)。
+
+既存の Sequence と同じ規則で活動順・変数を読み、区別のため SequenceXNode に
+保持する。Excel プロセスと設定は再現できないため、生成時は TODO とし、
+変数初期化と生成した子活動を `if False:` の下に保持する。その他の Modern
+Excel 活動は知見230の方針どおり Unknown。If 条件で生成を止める方針も維持した。
+フィクスチャはライセンス表示を確認できなかった標本28と Ciatel の構造から再構成した。
+
+| 知見293の原本 | パース | Python 生成・compile() |
+| --- | --- | --- |
+| 標本26 | 成功、変数2件 | 成功 |
+| 標本27 | 成功、変数2件 | 成功 |
+| 標本28 | 成功、変数2件 | 成功 |
+
+**レビューでの修正(2026-11-30)**: 当初の実装は、子孫に Excel 活動が無い
+`SequenceX` まで本体を丸ごと `if False:` の下に入れていた。これだと Excel を
+使わないワークフローも全体が何も実行しないコードになる。`SequenceX` が
+加えるのは Single Excel Process Scope(Excel プロセスと Excel 設定)で、
+効くのは中の Modern Excel 活動だけなので、子孫に `UiPath.Excel.Activities`
+系の名前空間の活動が無ければ普通の Sequence として実行するコードを出し、
+NOTE を付けるよう改めた。1 つでもあれば上記の TODO の形のまま。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

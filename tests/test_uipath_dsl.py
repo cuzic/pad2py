@@ -190,6 +190,7 @@ from dump_daemon.uipath_dsl import (
     SendMailNode,
     SendOutlookMailNode,
     SequenceNode,
+    SequenceXNode,
     SetToClipboardNode,
     SortDataTableNode,
     SwitchNode,
@@ -6372,3 +6373,17 @@ def test_modern_launch_reads_mit_target_app_excerpt():
     assert browser.close_mode == "IfOpenedByAppBrowser"
     assert browser.open_mode == "IfNotOpen"
     assert browser.browser_type == "Chrome"
+
+
+def test_studiox_sequence_x_preserves_root_and_nested_variables():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml")
+    assert isinstance(wf.root, SequenceXNode)
+    assert wf.root.display_name == "Single Excel Process Scope"
+    assert [(var.name, var.default) for var in wf.root.variables] == [("outerMessage", "outer value")]
+    assert isinstance(wf.root.body[1], SequenceNode)
+    inner = wf.root.body[1].body[0]
+    assert isinstance(inner, SequenceXNode)
+    assert [(var.name, var.default) for var in inner.variables] == [("innerMessage", "inner value")]
+    excel = inner.body[1]
+    assert isinstance(excel, UnknownActivityNode)
+    assert excel.tag.endswith("}ExcelApplicationCard")
