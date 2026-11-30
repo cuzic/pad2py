@@ -302,7 +302,9 @@ def window_text_matches(
     def expired():
         return deadline is not None and monotonic() >= deadline
 
-    resolve = getattr(type(window), "_WindowSpecification__resolve_control")
+    resolve = getattr(type(window), "_WindowSpecification__resolve_control", None)
+    if resolve is None:
+        raise TypeError("PAD window text requires a pywinauto WindowSpecification")
 
     def find():
         if expired():
