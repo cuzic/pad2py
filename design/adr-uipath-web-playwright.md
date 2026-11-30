@@ -1,0 +1,109 @@
+# ADR — UiPath の Web 操作を Playwright で置き換える
+
+状態 — 採用（2026-11-30）
+
+## 背景
+
+UiPath の変換は、UI 操作をすべて pywinauto（UIA backend）のコードに変換してきた。デスクトップアプリにはこれで足りるが、ブラウザー内の要素は UIA からは安定して扱えない（[セレクタ対応の調査](../research_notes/Power%20Automate%20Desktop%20Python変換調査/04_selector_mapping.md)）。そのため Web 操作は次の状態にある。
+
+- Web 用のセレクタ（`<html .../><webctrl .../>`）は `uipath_selector` で変換できない。Classic の Click/TypeInto/GetText なども、Modern の `uix:` 活動も、ターゲットが Web なら `# TODO` になる。公開 Modern XAML 25 件の計測（知見293）では、対応済み活動が TODO になった理由で最も多かったのがこれだった（43 件）。
+- ブラウザーの操作は近似にとどまる。`ui:OpenBrowser` は `webbrowser.open`、`ui:NavigateTo` は Ctrl+L と URL の入力、`ui:GoBack` は Alt+←（知見168・242）。どのタブを操作するかは前面のウィンドウ任せで、Use Browser（`uix:NApplicationCard`）が開いたブラウザーとの結び付けや Go To URL は TODO のまま（知見290・292）。
+- 未対応の活動の上位（`NGetAttributeGeneric`、`NExtractData`）も Web 専用である（知見293）。
+
+Playwright は、ブラウザーを DevTools のプロトコル経由で直接操作し、DOM の要素を CSS などのロケーターで指定できる。さらに、操作前に要素が見えて有効になるまで自動で待ち、ロケーターが複数の要素に一致すると操作を拒否する（strict mode）。後者は UiPath の「セレクタは一意の要素に一致しなければならない」という前提と合う。
+
+参照 — [Modern 対応の ADR](adr-uipath-modern-ui.md) · [知見293（公開 XAML の計測）](uipath_xaml_findings.md) · [セレクタ変換](../dump_daemon/uipath_selector/__init__.py) · [Classic のブラウザー活動の生成](../dump_daemon/uipath_codegen/__init__.py) · [任意依存の方針（知見209）](../pyproject.toml)
+
+## 決定
+
+UiPath の Web 操作（Classic と Modern の両方）を、Playwright の同期 API を呼ぶ Python コードに変換する。デスクトップの操作は今までどおり pywinauto に変換する。1 つのワークフローの中で両方が混ざってよい。
+
+### 1. デスクトップか Web かの振り分け
+
+活動ごとに、最終的に解決したセレクタ（Modern では Scope と Full を連結した後、Object Repository で補った後のもの）の**先頭ノードのタグ**で振り分ける。
+
+- 先頭が `<html` なら Web とし、Playwright のコードを生成する。
+- 先頭が `<wnd` なら今までどおり pywinauto のコードを生成する。
+- それ以外（`<java`、`<sap`、`<uia` など）は今までどおり TODO。
+
+ターゲットを持たないブラウザー活動（NavigateTo、GoBack、Refresh、CloseTab、Go To URL など）は、それを囲むブラウザーのスコープ（Classic の `ui:BrowserScope`、`ui:OpenBrowser` の本体、Modern の Use Browser カード）に属するものとして Web に振り分ける。囲むスコープが無い場合は、「現在のページ」（後述）を対象にする。これは Classic の `Browser` が `{x:Null}` のとき「アタッチ中のブラウザー」を対象にする意味論（知見242）に合わせたもの。
+
+### 2. ブラウザーとページの管理
+
+生成コードは、ファイル先頭にインラインで埋め込む小さなヘルパー（既存の `_vb_*` ヘルパーと同じ方式で、使われたときだけ出力する）を通じて Playwright を使う。ヘルパーの責務は次のとおり。
+
+- **ブラウザーの起動**：最初に Web 操作が必要になったときに、`sync_playwright()` を起動する。そのうえで、永続コンテキスト（`launch_persistent_context`）を 1 つ開く。表示ありで起動し、headless にはしない。RPA として人が見る画面と同じ挙動にするため。
+  - `BrowserType` の対応：Chrome は `channel="chrome"`、Edge は `channel="msedge"`、Firefox は `firefox` を使う。未指定か未知の値なら Chromium（同梱版）を使い、WARNING を出す。
+  - ユーザーデータのディレクトリは、環境変数で指定できるようにし、既定はスクリプトの隣の専用ディレクトリにする。利用者の普段のブラウザープロファイルは**既定では使わない**。Chrome は起動中のプロファイルを他のプロセスと共有できないため。
+- **既存のブラウザーへの接続**：環境変数で CDP のエンドポイントが指定されていれば、起動する代わりに `connect_over_cdp` で接続する。利用者が `--remote-debugging-port` 付きで起動したブラウザーを操作でき、ログイン済みのセッションを引き継げる。
+- **現在のページ**：ヘルパーは「現在のページ」を 1 つ持つ。ブラウザーを開く活動、アタッチする活動、タブを閉じる活動のたびに更新する。
+- **ページの選択**：`<html>` ノードの属性（`title`、`url`）で、開いているページから対象を選ぶ。一致するページが 0 件または 2 件以上なら、例外を送出して停止する。UiPath の「セレクタが見つからない」と同じ扱い。
+- **終了**：Python のプロセスが終わるとブラウザーも閉じる。UiPath ではロボット終了後もブラウザーが残ることがあるが、それは再現しない。永続コンテキストを使っているので、Cookie などは次回の実行に引き継がれる。この違いは生成コードの NOTE とドキュメントに明記する。
+
+### 3. Web セレクタから Playwright ロケーターへの変換
+
+`uipath_selector` に Web 用の変換（`selector_text_to_playwright`）を追加する。属性の意味は UiPath の公式ドキュメントで確認し、確認できた属性だけを写す。写せない属性は既存のデスクトップの変換と同じく WARNING に残し、検索条件が 1 つも作れないノードがあれば TODO にする。
+
+- `<html>`：ページの選択に使う（上記）。`app` は `BrowserType` の確認にだけ使う。
+- `<webctrl>`：1 ノードを 1 つの CSS セレクタに変換する。
+  - `tag` は要素名にする。
+  - `id`、`name`、`type`、`class`、`href`、`src` などの HTML 属性は、属性セレクタ（`[id="..."]` など）の完全一致にする。`class` は UiPath が class 属性の文字列全体と照合するかどうかを確認してから決める。
+  - `css-selector` は、意味（UiPath が記録時に生成する CSS パス）を確認できたら、そのまま CSS として使う。
+  - `aaname`、`innertext` などテキストに基づく属性は、UiPath の照合方法（完全一致か、空白の正規化をするか）を確認できるまでは写さず WARNING にする。
+- **複数の `<webctrl>`**：ロケーターの連鎖（`page.locator(a).locator(b)`）にする。親の配下を探す意味になる。
+- **`idx`**：一致した要素の中の順番として `.nth()` に写す。UiPath の `idx` が 1 始まりかどうかと、何を数えているか（同じ条件に一致した要素の文書順か）を確認してから実装する。
+- **ワイルドカード（`*`、`?`）を含む値**：CSS では表せないため、最初の段階では TODO にする。後の段階で正規表現のフィルター（`filter(has_text=...)` や属性の正規表現）による対応を検討する。
+- **iframe（`<webctrl tag='IFRAME'>` の配下）**：`frame_locator` で対応できる見込みだが、XAML 上の表現を実例で確認するまで TODO にする。
+- **一意性**：Playwright のロケーターは strict mode なので、複数に一致すれば操作時にエラーになる。UiPath の挙動と同じなので、追加の処理はしない。
+- **Fuzzy セレクタ、画像による一致判定（`SearchSteps` の `FuzzySelector`、`Image`）**：Modern ADR の段階 A と同じく再現せず、NOTE を出す。
+
+### 4. 活動の対応
+
+既存のノード型（Classic の解析結果と、Modern の `ModernTargetInfo` 付きのもの）はそのまま使い、生成側で Web 用の分岐を追加する。列挙値は、Classic と Modern のそれぞれで実例を確認した値だけを写す方針を続ける。主な対応は次のとおり。
+
+| UiPath の活動 | Playwright |
+| --- | --- |
+| Click / NClick | `locator.click()`。ボタン、ダブルクリック、修飾キーは確認済みの値だけ写す |
+| Type Into / NTypeInto | 入力欄を空にする指定と入力方式に応じて `fill()` または `press_sequentially()` |
+| Get Text / NGetText | `inner_text()` か `input_value()`。要素の種類での使い分けは UiPath の仕様を確認して決める |
+| Hover / NHover | `locator.hover()` |
+| Select Item / NSelectItem | `select_option(label=...)` |
+| Check / NCheck | `check()`、`uncheck()`、Toggle は状態を読んでから反転 |
+| Element Exists、Check App State | `locator.wait_for(state=...)` と、そのタイムアウトによる分岐 |
+| Get Attribute / NGetAttribute | 属性名の対応表（UiPath の属性名から DOM の属性・プロパティへ）を作って `get_attribute()` など |
+| Open Browser / Use Browser（ブラウザーを開く場合） | 新しいページを開いて `goto(url)` し、現在のページにする |
+| Navigate To / Go To URL | `page.goto(url)` |
+| Go Back / Refresh / Close Tab | `page.go_back()` / `page.reload()` / `page.close()` |
+| Browser Scope / Use Browser（アタッチする場合） | `<html>` の属性でページを選び、現在のページにする |
+
+既存の Classic の近似（`webbrowser.open`、Ctrl+L、Alt+←）は、Playwright の生成に置き換える。これは Classic の生成結果を変える変更なので、既存テストの期待値の変更は理由とともにテストに記録する。
+
+タイムアウト：UiPath の `TimeoutMS`（既定 30000）が指定されていれば、各操作の `timeout` に写す。Playwright の既定も 30 秒なので、未指定の場合は何も渡さない。`DelayBefore` などの待機は、今の生成と同じく `time.sleep` にする。
+
+### 5. 依存関係
+
+Playwright は、`pyproject.toml` の任意依存のグループ `web` に入れる（知見209の方針）。pad2py 本体は Playwright を import しない。生成コードが文字列として呼び出すだけである。ブラウザー本体のインストール（`playwright install`）は利用者の手順としてドキュメントに書く。
+
+### 6. 段階
+
+- **段階 W1**：振り分け、ページ管理のヘルパー、セレクタ変換（`tag`、`id`、`name`、`type`、属性の完全一致、`idx`）を作る。そのうえで Click、Type Into、Get Text、Open Browser、Navigate To / Go To URL、Use Browser と Browser Scope によるページの選択に対応する。
+- **段階 W2**：Hover、Select Item、Check、Element Exists と Check App State、Get Attribute、Go Back、Refresh、Close Tab、テキスト系の属性（`aaname` など）、iframe に対応する。
+- **段階 W3**：ワイルドカード、`NGetAttributeGeneric`、`NExtractData`（Data Scraping）に対応する。抽出の定義（ExtractMetadata）の形を実例で確かめてから設計する。
+
+各段階で、セレクタの属性の意味と活動の列挙値を実例と公式ドキュメントで確認し、知見ログに記録する。確認できない値は TODO にする方針は Modern 対応と同じ。
+
+## 検証
+
+- **生成のテスト**：今までどおり、生成されたコードの文字列と `compile()` を確かめる。Playwright が無い環境でも通る。
+- **実ブラウザーでのテスト**：`pytest.importorskip("playwright")` を付け、ローカルの HTML ファイルに対して、生成コードを headless の Chromium で実際に実行する。このテストのときだけ、ヘルパーの headless を環境変数で有効にする。フィクスチャの HTML はテスト用に自作する。具体的には、入力欄、ボタン、リンク、選択肢、チェックボックス、同じ条件に一致する要素が複数ある場合、遅れて出現する要素を含める。そのうえで、UiPath の XAML から変換したコードが期待どおりに DOM を変えることを確認する。Windows の VM を使わずに Linux 上で動作まで検証できる。
+- **回帰**：既存の UiPath のテストとリポジトリ全体のテストがすべて通ること。知見293の 25 件を再計測し、Web セレクタが原因の TODO がどれだけ減ったかを記録する。
+- **Windows の実機**：Chrome と Edge の channel での起動と、CDP による既存ブラウザーへの接続は、Windows の VM で確認する。段階の完了条件には含めない。
+
+## 結果
+
+- 良い点 — Web のターゲットを持つ UiPath の活動が、実際に動くコードに変換されるようになる。Use Browser が開いたブラウザーとの結び付けや Go To URL など、これまで TODO だった操作も扱える。Playwright の自動待機と strict mode が UiPath の挙動に近く、Linux 上で実ブラウザーを使って検証できる。
+- 悪い点 — 生成コードの実行に Playwright とブラウザー本体が必要になる。利用者がふだん使っているブラウザーのセッションは、CDP で接続しない限り引き継がれない。UiPath ではロボット終了後もブラウザーが残るが、生成コードではプロセスの終了とともに閉じる。Classic の Web 活動の生成結果が変わる。
+- 代替案
+  - (1) Selenium：WebDriver 経由で同じことはできるが、自動待機と strict mode が無い。UiPath の待機の挙動を自分で書く必要があるので採らない。
+  - (2) pywinauto で Chromium の UIA ツリーをたどる：Chrome 138 以降は UIA 対応が改善しているが、DOM の属性（`id`、`class`、`css-selector`）が UIA に出ないので、UiPath の Web セレクタを写せない。
+  - (3) 今の近似（キー操作、`webbrowser.open`）を続ける：どのタブを操作するか保証できず、要素の操作に対応できないので採らない。
