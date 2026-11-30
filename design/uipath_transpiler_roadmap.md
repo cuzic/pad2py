@@ -4151,7 +4151,7 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      無効化されていない実例を活動ごとに2ファイル以上確認し、Scope+Full
      の連結と Classic の Hover/SendHotkey 生成を再利用した。Hover の滞留は
      警告する。Keyboard Shortcuts は確認済みの単一操作を変換し、複数操作、
-     対象なし、未対応オプションは TODO に倒す。段階Bの `NCheck` 等は未着手。
+     対象なし、未対応オプションは TODO に倒す。
 
 244. **(完了、2026-11-30)** Modern UI Automation 段階Bで
      `uix:NSelectItem` と `uix:NCheckState` に対応(知見289)。
@@ -4160,3 +4160,10 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      両活動は `CommentOut` の外にある実例を各2ファイル以上確認した。
      `NKeyboardShortcuts` は完全一致表を構文解析に置き換え、
      確認済みのキー表記による単一操作を変換する。
+
+
+245. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NCheck`、`uix:NGetAttribute`、`uix:NGoToUrl` を各2ファイル以上
+     の実例で確認(知見290)。Check/Uncheck/Toggle は UIA へ変換する。
+     Get Attribute と Go to URL は既存ノードに正規化し、それぞれ
+     属性取得の互換性とブラウザーの束縛が未解決のため TODO を出す。

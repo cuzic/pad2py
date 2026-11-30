@@ -2829,14 +2829,18 @@ def _generate_click(node: ClickNode, indent: int) -> list[str]:
     return _with_scope_child_display_name(node, lines, prefix)
 
 
-def _modern_target_comment_lines(modern: ModernTargetInfo, prefix: str) -> list[str]:
+def _modern_target_comment_lines(
+    modern: ModernTargetInfo, prefix: str, *, has_target: bool = True
+) -> list[str]:
     """Modern UI 活動のターゲットに付ける注記行。"""
     search_steps = modern.search_steps if modern.search_steps else "(not set)"
-    lines = [
-        f"{prefix}# NOTE: Modern target — FuzzySelector/Image fallback "
-        f"(SearchSteps={search_steps}) not reproduced; strict selector only"
-    ]
-    if modern.fuzzy_selector:
+    lines: list[str] = []
+    if has_target:
+        lines.append(
+            f"{prefix}# NOTE: Modern target — FuzzySelector/Image fallback "
+            f"(SearchSteps={search_steps}) not reproduced; strict selector only"
+        )
+    if has_target and modern.fuzzy_selector:
         # 知見141と同種の防御: 万一改行を含む場合でも単一行のコメントに。
         fuzzy = modern.fuzzy_selector.replace("\n", "\\n")
         lines.append(f"{prefix}# Fuzzy selector (not used): {fuzzy}")
@@ -3089,15 +3093,22 @@ _CHECK_ACTION_CHECKED = {"check": True, "uncheck": False}
 def _generate_check(node: CheckNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_check_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    modern = node.modern_target
+    if modern is not None and modern.unsupported_options:
+        return [f"{prefix}# TODO: Check with unsupported Modern options "
+                f"({', '.join(modern.unsupported_options)})"]
     if not node.selector:
         return [f"{prefix}# TODO: Check with no selector captured"]
     action_lower = (node.action or "").lower()
-    if action_lower not in _CHECK_ACTION_CHECKED:
+    modern_toggle = modern is not None and node.action == "Toggle"
+    if action_lower not in _CHECK_ACTION_CHECKED and not modern_toggle:
         return [
             f"{prefix}# TODO: Check with unrecognized Action "
             f"({node.action!r}) — refusing to guess"
@@ -3131,6 +3142,9 @@ def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
     lines = [f"{prefix}# WARNING: {w}" for w in rendered.warnings]
     if delay_before is not None:
         lines.append(f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay_before}) / 1000.0)")
+    if modern_toggle:
+        lines.append(f"{prefix}{rendered.expr}.wrapper_object().toggle()")
+        return lines
     checked = _CHECK_ACTION_CHECKED[action_lower]
     lines.append(
         f"{prefix}{_SET_TOGGLE_STATE_HELPER_NAME}({rendered.expr}, {checked!r})"
@@ -3354,11 +3368,16 @@ def _generate_generate_data_table_body(
 def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_get_attribute_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return [f"{prefix}# TODO: GetAttribute with unsupported Modern options ({options})"]
     if not node.selector:
         return [f"{prefix}# TODO: GetAttribute with no selector captured"]
     if node.result is None:
@@ -5699,7 +5718,17 @@ def _generate_go_back_body(node: GoBackNode, indent: int) -> list[str]:
 
 def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_navigate_to_body(node, indent)
+    modern = node.modern_target
+    if modern is None:
+        lines = _generate_navigate_to_body(node, indent)
+    else:
+        lines = _modern_target_comment_lines(modern, prefix, has_target=False)
+        lines.append(
+            f"{prefix}# TODO: Go to URL requires the browser from its Modern application scope"
+        )
+        if modern.unsupported_options:
+            options = ", ".join(modern.unsupported_options)
+            lines.append(f"{prefix}# TODO: Go to URL with unsupported Modern options ({options})")
     return _with_scope_child_display_name(node, lines, prefix)
 
 

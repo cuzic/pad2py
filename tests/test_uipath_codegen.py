@@ -17559,3 +17559,48 @@ def test_modern_check_state_todo_keeps_both_branch_bodies():
     assert "if False:  # TODO: Check App State branch: check failed" in code
     assert "found" in code and "missing" in code
     compile(code, "<generated>", "exec")
+
+
+def test_modern_check_attribute_and_url_generation_preserves_todo_children():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml")
+    code = generate_python(wf)
+    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert "# TODO: Go to URL requires the browser from its Modern application scope" in code
+    assert "send_keys(" not in code
+    assert ".child_window(title='Option'), True)" in code
+    assert "# TODO: GetAttribute (Attribute='checked')" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Opt*' />" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "success stays" in code and "failure stays" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ("Uncheck", ".child_window(title='Option'), False)"),
+        ("Toggle", ".child_window(title='Option').wrapper_object().toggle()"),
+        ("Unknown", "unsupported Modern options (Action='Unknown')"),
+    ],
+)
+def test_modern_check_action_mapping(tmp_path, action, expected):
+    fixture = _MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace('Action="Check"', f'Action="{action}"'),
+                    encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert expected in code
+    if action == "Unknown":
+        assert "_pywinauto_set_toggle_state(" not in code and ".toggle()" not in code
+    _compiles(code)
+
+
+def test_modern_go_to_url_mit_excerpt_compiles():
+    code = generate_python(parse_workflow_file(
+        _MODERN_FIXTURE_DIR / "uix_go_to_url_excerpt.xaml"
+    ))
+    assert "# TODO: Go to URL requires the browser from its Modern application scope" in code
+    assert "send_keys(" not in code
+    _compiles(code)

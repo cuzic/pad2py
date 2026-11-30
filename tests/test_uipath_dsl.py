@@ -5939,7 +5939,7 @@ def test_modern_nclick_unknown_attrs_recorded_and_namespaced_ignored():
 def test_other_uix_activity_stays_unknown():
     """段階A・Bの対象外の `uix:` 活動は引き続き `UnknownActivityNode` に
     なること(`NTypeInto`/`NGetText` は段階Bで対応済みのため対象から外す)。"""
-    for tag in ("NCheck",):
+    for tag in ("NFutureActivity",):
         xml = f"<uix:{tag} {_UIX_XMLNS} DisplayName=\"{tag}\" />"
         node = parse_activity(etree.fromstring(xml))
         assert isinstance(node, UnknownActivityNode), tag
@@ -6263,3 +6263,52 @@ def test_modern_keyboard_shortcuts_parse_one_balanced_chord(body, key, modifiers
     assert node.key_modifiers == (Literal(modifiers) if modifiers is not None else None)
     assert node.modern_target is not None
     assert node.modern_target.unsupported_options == ([] if key is not None else ["Shortcuts format"])
+
+
+def test_modern_check_attribute_and_url_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    url, check, attribute, state = card.body
+    assert isinstance(url, NavigateToNode)
+    assert url.url == Literal("https://example.test/demo")
+    assert url.browser is None and url.modern_target is not None
+    assert isinstance(check, CheckNode)
+    assert check.selector == "<wnd cls='DemoWindow' /><ctrl name='Option' />"
+    assert check.action == "Check"
+    assert check.modern_target is not None
+    assert check.modern_target.fuzzy_selector == "<ctrl name='Opt*' />"
+    assert check.modern_target.unknown_attributes == ["Guid"]
+    assert check.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(check)
+    assert isinstance(attribute, GetAttributeNode)
+    assert attribute.selector == check.selector
+    assert attribute.attribute == "checked"
+    assert attribute.result == VbExpr(text="isChecked")
+    assert isinstance(state, ModernCheckStateNode)
+    assert state.then_body and state.else_body
+
+
+def test_modern_dynamic_url_parses_mit_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_go_to_url_excerpt.xaml")
+    (nav,) = wf.root.body
+    assert isinstance(nav, NavigateToNode)
+    assert nav.url == VbExpr(text="in_strUrl")
+    assert nav.modern_target is not None
+
+
+def test_modern_go_to_url_csharp_and_get_attribute_input_binding_are_explicit():
+    url = parse_activity(etree.fromstring(
+        f'<uix:NGoToUrl {_UIX_XMLNS}><uix:NGoToUrl.Url><InArgument>'
+        '<CSharpValue>Homepage2</CSharpValue></InArgument></uix:NGoToUrl.Url></uix:NGoToUrl>'
+    ))
+    attribute = parse_activity(etree.fromstring(
+        f'<uix:NGetAttribute {_UIX_XMLNS} Attribute="href" InUiElement="[item]">'
+        '<uix:NGetAttribute.Result><OutArgument>[result]</OutArgument>'
+        '</uix:NGetAttribute.Result></uix:NGetAttribute>'
+    ))
+    assert isinstance(url, NavigateToNode) and url.modern_target is not None
+    assert url.url is None and url.modern_target.unsupported_options == ["Url property element"]
+    assert isinstance(attribute, GetAttributeNode) and attribute.modern_target is not None
+    assert attribute.result == VbExpr(text="result")
+    assert attribute.modern_target.unsupported_options == ["InUiElement"]

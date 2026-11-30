@@ -1394,6 +1394,74 @@ def _parse_modern_check_state(elem: etree._Element) -> ModernCheckStateNode:
     )
 
 
+_MODERN_CHECK_OPTIONS = (
+    "AlterIfDisabled", "ContinueOnError", "DelayAfter", "DelayBefore", "InteractionMode",
+    "InUiElement", "OutUiElement",
+)
+_MODERN_GET_ATTRIBUTE_OPTIONS = (
+    "ContinueOnError", "DelayAfter", "DelayBefore", "InUiElement", "OutUiElement",
+)
+_MODERN_GO_TO_URL_OPTIONS = ("ContinueOnError", "DelayAfter", "DelayBefore", "InUiElement", "InScope")
+
+
+def _parse_modern_check(elem: etree._Element) -> CheckNode:
+    """Check/Uncheck は Classic と同じ状態設定。Toggle は単発の反転。
+    Modern の秒単位の待機を Classic のミリ秒へ暗黙には渡さない。
+    """
+    selector, modern = _parse_modern_target(
+        elem, frozenset({"DisplayName", "Action", *_MODERN_CHECK_OPTIONS})
+    )
+    action = _attr(elem, "Action")
+    if action not in ("Check", "Uncheck", "Toggle") or _find_property_element(elem, "Action") is not None:
+        modern.unsupported_options.append(f"Action={action!r}")
+    modern.unsupported_options.extend(
+        name for name in _MODERN_CHECK_OPTIONS if _modern_argument_is_bound(elem, name)
+    )
+    return CheckNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        action=action,
+        modern_target=modern,
+    )
+
+
+def _parse_modern_get_attribute(elem: etree._Element) -> GetAttributeNode:
+    """実例の Result/OutArgument と属性名を Classic と同じ IR に保持する。
+    DOM・アクセシビリティ属性を UIA の近似値で置き換えると結果の値や型が
+    変わりうるため、Classic と同じ変換境界を適用する。
+    """
+    selector, modern = _parse_modern_target(
+        elem, frozenset({"DisplayName", "Attribute", "Result", *_MODERN_GET_ATTRIBUTE_OPTIONS})
+    )
+    modern.unsupported_options.extend(
+        name for name in _MODERN_GET_ATTRIBUTE_OPTIONS if _modern_argument_is_bound(elem, name)
+    )
+    return GetAttributeNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        attribute=_attr(elem, "Attribute"),
+        result=_in_argument_property_expr(elem, "Result"),
+        modern_target=modern,
+    )
+
+
+def _parse_modern_go_to_url(elem: etree._Element) -> NavigateToNode:
+    """実例では Target がなく、URL はカードのブラウザーへ渡される。
+    透過な NApplicationCard は実行時ブラウザーを束縛しないため、Classic
+    の前面ウィンドウへの送信は使わず TODO にする。C# 式も実行しない。
+    """
+    _, modern = _parse_modern_target(
+        elem, frozenset({"DisplayName", "Url", *_MODERN_GO_TO_URL_OPTIONS})
+    )
+    modern.unsupported_options.extend(
+        name for name in _MODERN_GO_TO_URL_OPTIONS if _modern_argument_is_bound(elem, name)
+    )
+    url = _attr_expr(elem, "Url")
+    if _find_property_element(elem, "Url") is not None:
+        modern.unsupported_options.append("Url property element")
+    return NavigateToNode(display_name=_attr(elem, "DisplayName"), url=url, modern_target=modern)
+
+
 def _parse_click(elem: etree._Element) -> ClickNode:
     selector = _target_selector(elem)
     cursor_position = None
@@ -4318,6 +4386,9 @@ _DISPATCH = {
     (UIX_NS, "NKeyboardShortcuts"): _parse_modern_keyboard_shortcuts,
     (UIX_NS, "NSelectItem"): _parse_modern_select_item,
     (UIX_NS, "NCheckState"): _parse_modern_check_state,
+    (UIX_NS, "NCheck"): _parse_modern_check,
+    (UIX_NS, "NGetAttribute"): _parse_modern_get_attribute,
+    (UIX_NS, "NGoToUrl"): _parse_modern_go_to_url,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,

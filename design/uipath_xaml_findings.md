@@ -13911,6 +13911,42 @@ TODO とする。実行後の `VerifyOptions` は既存の警告を出す。
 MIT の FormFilling から両活動を抜粋し、デスクトップ向けの正系は別途再構成した。
 フィクスチャの先頭に取得元・日付・ライセンスを記録し、抜粋の画像データは除いた。
 
+## 290. Modern Check、Get Attribute、Go to URL の XAML 解析と生成
+
+2026-11-30 に `gh api search/code` で `"uix:NCheck" extension:xaml`
+（1,640件）、`"uix:NGetAttribute" extension:xaml`（275件）、
+`"uix:NGoToUrl" extension:xaml`（589件）を検索した。
+以下の活動には取得した XML で `CommentOut` の祖先がないことを確認した。
+
+- Check は `Action="Check"`、`"Uncheck"`、`"Toggle"` と
+  `Target/TargetAnchorable` を確認した。Check/Uncheck は Classic の
+  UIA 状態設定、Toggle は対象の UIA TogglePattern を1回呼ぶ。
+  非確認の操作・オプションは TODO。
+  [フォーム入力時の Check](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml)、
+  [Check/Uncheck の例](https://github.com/CristiOprescu/MyTestGitRepository/blob/804098cf9558a0f0ff9987c5d818071714420a37/QIPS/QIPSDataEntryCheckBoxes.xaml)、
+  [Toggle の例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml)、
+  [UiPath Check/Uncheck](https://docs.uipath.com/activities/other/latest/ui-automation/n-check)。
+- Get Attribute は `Attribute` 属性と `Result/OutArgument` の VB 変数参照を
+  確認した。ターゲットのほかに `InUiElement` で渡す例もあった。
+  `GetAttributeNode` に正規化し、DOM 属性を UIA に置き換える方法が
+  検証できていないため Classic と同様に具体的な TODO を生成する。
+  [relativeVisibility](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/CodingTest/demoblaze/Sequence.xaml)、
+  [checked](https://github.com/SebSharp/CMPG-323-Project-4---25903098/blob/fd4737a57d49f266905c00cb3b301d0b69a229bb/CreateAndRead.xaml)。
+- Go to URL は `Target` を持たず、カードが指すブラウザーで遷移する。
+  `Url` 属性のリテラル・VB 式と、`Url/InArgument/CSharpValue` の形を
+  確認した。透過なカードから実行時のブラウザーを確定できないため、
+  `NavigateToNode` に正規化したあと TODO にする。C# の形は未対応として
+  明示する。
+  [VB 式](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/Utils/Browser_NavigateToUrl.xaml)、
+  [URL リテラル](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml)、
+  [C# 式](https://github.com/BiancaTest/Cristi-s-Awesome-Repository/blob/179d9ae08019515a0ff95a2659693521eb57b012/CC-OpenHomepage/Main.xaml)、
+  [UiPath Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url)。
+
+対象付きの活動は Scope+Full を連結し、Fuzzy、SearchSteps、未知属性名を
+`ModernTargetInfo` に保持する。画像 Base64 は値を保持しない。MIT 抜粋と
+再構成フィクスチャを追加した。カードの起動に TODO がある場合も子は出力し、
+Check App State の未対応条件でも両分岐を既存の `if False:` の下に残すことを確認した。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

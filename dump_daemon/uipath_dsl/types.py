@@ -865,6 +865,7 @@ class CheckNode:
     delay_before: Expr = None
     delay_after: Expr = None
     continue_on_error: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -1050,6 +1051,7 @@ class GetAttributeNode:
     attribute: str | None = None
     result: Expr = None
     continue_on_error: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -2859,6 +2861,7 @@ class NavigateToNode:
     browser: Expr = None
     url: Expr = None
     display_name: str | None = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
