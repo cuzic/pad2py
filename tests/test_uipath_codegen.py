@@ -17248,7 +17248,8 @@ def test_modern_nclick_double_right_is_todo():
 
 def test_modern_application_card_is_transparent_wrapper():
     """`NApplicationCard` は `AttachWindow` と同様の透過ラッパーとして生成
-    されること——カード情報はコメント、起動は実装せず NOTE、子は再帰生成。"""
+    されること。起動指定なしのカードは従来どおり起動済み前提だが、
+    段階Bで明示的な起動に対応したため NOTE から起動未実装の記述を除いた。"""
     card = ModernApplicationCardNode(
         display_name="Use Application: Untitled - Notepad",
         attach_mode="ByInstance",
@@ -17263,18 +17264,15 @@ def test_modern_application_card_is_transparent_wrapper():
     code = generate_python(_wrap([card]))
     assert "# Use Application: Untitled - Notepad" in code
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
-    assert (
-        "# NOTE: target application must already be running — "
-        "launching from OpenMode/FilePath is not implemented" in code
-    )
+    assert "# NOTE: target application must already be running" in code
     assert ".click_input()" in code
     assert "# TODO:" not in code
     _compiles(code)
 
 
-def test_modern_application_card_with_launch_values_is_todo_but_continues_children():
-    """起動を必要とする値(`OpenMode`/`FilePath`)が明示されていても起動
-    コードは作らず、カードの位置に `# TODO:` を出して子の生成は続けること。"""
+def test_modern_application_card_always_launches_and_continues_children():
+    """段階Bは、段階Aで TODO だった Always とリテラルの絶対パスで
+    Popen を生成する。ウィンドウ待機は TODO のまま、子も出力する。"""
     card = ModernApplicationCardNode(
         display_name="Use Application: app",
         open_mode="Always",
@@ -17283,7 +17281,8 @@ def test_modern_application_card_with_launch_values_is_todo_but_continues_childr
         body=[ClickNode(selector="<wnd cls='App' />")],
     )
     code = generate_python(_wrap([card]))
-    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert "subprocess.Popen(" in code
+    assert "# TODO: Modern ApplicationCard does not wait" in code
     assert "OpenMode='Always'" in code
     assert "# Attach window: <wnd app='app.exe' />" in code
     assert ".click_input()" in code
@@ -17654,3 +17653,92 @@ def test_modern_wait_scroll_mit_excerpt_generates_todos():
     assert "unsupported Modern options (SearchedElement)" in code
     assert ".wheel_mouse_input(" not in code
     _compiles(code)
+
+
+def test_modern_card_launches_desktop_conditionally_and_requests_default_browser():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_reconstructed.xaml")
+    code = generate_python(wf)
+    assert 'Desktop(backend="uia").windows(process=proc.info["pid"], class_name=' in code
+    assert "psutil.process_iter(" in code
+    assert "ntpath.normcase(" in code
+    assert "subprocess.Popen(" in code
+    assert "webbrowser.open('https://example.test/start', new=1)" in code
+    assert "BrowserType='Chrome' requested" in code
+    assert "does not wait for the launched window" in code
+    assert "desktop child" in code and "browser child" in code
+    assert "Go to URL requires the browser from its Modern application scope" in code
+    assert "send_keys(" not in code
+    _compiles(code)
+
+
+def test_modern_card_mit_excerpt_keeps_unsupported_launch_and_close_explicit():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
+    code = generate_python(wf)
+    assert "unsupported options (Arguments)" in code
+    assert "browser IfNotOpen requires identifying an existing tab" in code
+    assert "CloseMode='IfOpenedByAppBrowser' — closing is not implemented" in code
+    assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize("mode", ["Never", "[UiPath.UIAutomationNext.Enums.NAppOpenMode.Never]"])
+def test_modern_card_never_does_not_launch_even_with_filename(mode):
+    card = ModernApplicationCardNode(
+        open_mode=mode, close_mode="Never", file_path=Literal(r"C:\Apps\Demo.exe"),
+        body=[MessageBoxNode(text=Literal("kept child"))],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# NOTE: target application must already be running" in code
+    assert "# TODO:" not in code
+    assert "subprocess.Popen(" not in code
+    assert "kept child" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize("selector", [None, "<wnd cls='Demo*' title='Demo' />", "<wnd title='Demo' />"])
+def test_modern_card_desktop_if_not_open_requires_exact_selector(selector):
+    card = ModernApplicationCardNode(
+        open_mode="IfNotOpen", selector=selector, file_path=Literal(r"C:\Apps\Demo.exe"),
+        body=[MessageBoxNode(text=Literal("kept child"))],
+    )
+    code = generate_python(_wrap([card]))
+    assert "desktop IfNotOpen requires an exact top-level window Selector" in code
+    assert "subprocess.Popen(" not in code
+    assert "kept child" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(("matching_pid", "expected_launches"), [(7, 0), (8, 1)])
+def test_modern_card_if_not_open_checks_executable_and_keeps_children(
+    matching_pid, expected_launches, capsys
+):
+    import ntpath
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen import _generate_modern_application_card_body
+
+    path = r"C:\Apps\Demo.exe"
+    card = ModernApplicationCardNode(
+        open_mode="IfNotOpen", file_path=Literal(path),
+        selector="<wnd app='demo.exe' cls='DemoWindow' title='Demo' />",
+        body=[WriteLineNode(text=Literal("child"))],
+    )
+    processes = [
+        SimpleNamespace(info={"pid": 7, "exe": r"c:\apps\DEMO.exe"}),
+        SimpleNamespace(info={"pid": 8, "exe": r"c:\other\demo.exe"}),
+    ]
+    launched = []
+
+    def windows(*, process, class_name, title, visible_only):
+        assert (class_name, title, visible_only) == ("DemoWindow", "Demo", False)
+        return [object()] if process == matching_pid else []
+
+    exec("\n".join(_generate_modern_application_card_body(card, 0)), {
+        "Desktop": lambda **kwargs: SimpleNamespace(windows=windows),
+        "psutil": SimpleNamespace(process_iter=lambda fields: processes),
+        "ntpath": ntpath,
+        "subprocess": SimpleNamespace(Popen=launched.append),
+        "_vb_cstr": str,
+    })
+    assert launched == [[path]] * expected_launches
+    assert capsys.readouterr().out.strip() == "child"

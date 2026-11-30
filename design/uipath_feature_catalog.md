@@ -96,6 +96,8 @@ Folder/File、Delete、File Exists、Compress/Zip)はAppend Line/Read Text File�
   `uix:NGetAttribute` と `uix:NGoToUrl` は解析と TODO の生成に対応した(知見290)。
   `uix:NMouseScroll` の固定距離と `uix:NSetText` のデスクトップ形に対応し、
   要素待機は既存の `uix:NCheckState` で扱う(知見291)。
+  `NApplicationCard` の起動は、デスクトップ実行ファイルと既定ブラウザーの
+  リテラル URL に限定して対応した(知見292)。
   その他の Modern 活動は活動ごとに実際のXAMLを2件以上確認してから追加する。
 - **Object Repository**: 知見31・39で構造は判明済みだが、Phase1でClassicのみに
   スコープ限定した決定は維持(Phase8)。**追記(2026-11-30)**:

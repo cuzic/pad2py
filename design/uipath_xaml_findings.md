@@ -13987,6 +13987,46 @@ Scope+Full と ModernTargetInfo を再利用し、画像 Base64 は値を保持�
 MIT 抜粋と再構成の両方を収録した。各フィクスチャに出典、取得日、
 ライセンスを記録した。
 
+## 292. Modern Use Application/Browser の起動を限定的に生成
+
+2026-11-30 に `gh api search/code` で `NApplicationCard`、`OpenMode` と
+`FilePath`／`BrowserType`／`WorkingDirectory`／`CloseMode` を組み合わせて
+検索した。以下は取得した XML でカードに `CommentOut` の祖先がないことを
+確認した例。
+
+- デスクトップは [CodeEx](https://github.com/akhil888binoy/CodeEx/blob/1bd6fb392b31f83d46463356b50362aed9dd4238/Main.xaml)（`IfNotOpen` とリテラルの `FilePath`）、
+  [OpenExcel](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/Excel/OpenExcel.xaml)（完全修飾列挙定数の `Always`、`FilePath`、
+  `Arguments` と空の `WorkingDirectory/InArgument`）、
+  [CloseFakturama](https://github.com/SamuelPerroni/automacaoFakturama/blob/81b2b49a53086887121bc1de00c94e77505c3169/CloseFakturama.xaml)（`OpenMode="Never"`、`CloseMode="Always"`）。
+- ブラウザーは [FirstProcess](https://github.com/spritlesoftware/Uipath-RPA-AutomationProjects/blob/3253463da6b9b0574e46770c402c441be0eec26d/FirstProcess/Main.xaml) と [TableDataExtraction](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml)
+  （`Always`、`BrowserType="Chrome"`、リテラルの `Url`）、
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml)（`IfNotOpen`、`CloseMode="IfOpenedByAppBrowser"`）。
+
+実例では `OpenMode`／`CloseMode` はカード、`FilePath`、`Url`、
+`BrowserType`、`Arguments`、`WorkingDirectory`、`Selector` は
+`NApplicationCard.TargetApp/TargetApp` 側に置かれる。空の InArgument は未設定。
+Open の `Always`／`IfNotOpen`／`Never`、Close の `Always`／`Never`／
+`IfOpenedByAppBrowser` を公式説明と照合した。プロジェクト設定に従う省略値
+から起動モードを推定しない。
+[Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)、
+[Modern プロジェクト設定](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-next)。
+
+段階 A の起動を実装しない範囲を段階 B で一部解消した。絶対パスのリテラル
+実行ファイルで起動引数と作業ディレクトリが空なら、Classic と同じ
+`subprocess.Popen` で起動する。デスクトップの `IfNotOpen` は完全一致の
+トップレベル `wnd` に限り、UIA のクラスとタイトルを、psutil で照合した
+実行ファイルのプロセスに絞って確認する。省略、ワイルドカード、未確認の
+起動オプションは TODO。明示的な `Never` は起動済み前提の NOTE を出す。
+
+ブラウザーの `Always` とリテラルの HTTP(S) URL は `webbrowser.open(url, new=1)`
+へ写す。既定ブラウザーを使い、新規ウィンドウはサポートされる場合に限ると警告する。
+ブラウザーの `IfNotOpen` は URL とセレクタで既存のタブを判定できないため TODO。
+起動後の待機、明示的な終了モード、Go to URL のタブ遷移は TODO のまま。
+すべての経路で子活動を透過的に生成する。
+[Python webbrowser](https://docs.python.org/3/library/webbrowser.html)。
+
+MIT のカード抜粋と、ライセンス表示のない例の構造に基づく再構成を収録した。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

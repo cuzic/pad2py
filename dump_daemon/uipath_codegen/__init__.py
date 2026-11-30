@@ -53,7 +53,8 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from urllib.parse import urlsplit
 
 from openpyxl.utils import column_index_from_string
 from openpyxl.utils.cell import coordinate_from_string
@@ -684,6 +685,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         # `subprocess`(`OpenApplication`→`subprocess.Popen(...)`変換先、
         # 知見154、`KillProcess`→`subprocess.run(...)`変換先、知見169)。
         (("subprocess.Popen(", "subprocess.run("), "import subprocess"),
+        (("ntpath.normcase(",), "import ntpath"),
         # `webbrowser`(`OpenBrowser`→`webbrowser.open(...)`変換先、
         # 知見168)。
         (("webbrowser.open(",), "import webbrowser"),
@@ -8453,25 +8455,128 @@ def _generate_modern_application_card_body(
         details.append(f"AttachMode={node.attach_mode!r}")
     if node.open_mode is not None:
         details.append(f"OpenMode={node.open_mode!r}")
+    if node.close_mode is not None:
+        details.append(f"CloseMode={node.close_mode!r}")
     if details:
         lines = [f"{prefix}# Modern ApplicationCard ({', '.join(details)})"]
     else:
         lines = [f"{prefix}# Modern ApplicationCard"]
-    lines.append(
-        f"{prefix}# NOTE: target application must already be running — "
-        "launching from OpenMode/FilePath is not implemented"
-    )
-    if node.open_mode is not None or node.file_path is not None:
-        lines.append(
-            f"{prefix}# TODO: Modern ApplicationCard requests application launch "
-            f"(OpenMode={node.open_mode!r}, "
-            f"FilePath={_describe_expr_for_comment(node.file_path)}) — launching "
-            "is not implemented, assuming the app is already running"
-        )
+    lines.extend(_generate_modern_card_launch(node, indent))
     if node.selector:
-        lines.append(f"{prefix}# Attach window: {node.selector}")
+        selector_comment = node.selector.replace("\r", "\\r").replace("\n", "\\n")
+        lines.append(f"{prefix}# Attach window: {selector_comment}")
     lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
+        lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
     return _ensure_nonempty_suite(lines, indent)
+
+
+def _modern_card_mode(raw: str | None, kind: str) -> str | None:
+    """Studio の文字列と、確認済みの完全修飾列挙定数だけを同じ値として扱う。"""
+    choices = ("Always", "Never", "IfNotOpen" if kind == "Open" else "IfOpenedByAppBrowser")
+    for choice in choices:
+        if raw in (choice, f"[UiPath.UIAutomationNext.Enums.NApp{kind}Mode.{choice}]"):
+            return choice
+    return raw
+
+
+def _modern_card_window_filter(selector: str | None, executable: PureWindowsPath) -> str | None:
+    """IfNotOpen は単一のトップレベル wnd の完全一致だけを扱う。
+    title/cls は UIA で、実行ファイルのパスはプロセス一覧で照合する。
+    アプリ名を無視した部分一致や、Web タブ・ワイルドカードは使わない。
+    """
+    if not selector:
+        return None
+    try:
+        nodes = parse_selector(selector)
+    except XMLSyntaxError:
+        return None
+    if len(nodes) != 1 or nodes[0].tag != "wnd":
+        return None
+    attrs = nodes[0].attrs
+    if attrs.keys() - {"app", "cls", "title"}:
+        return None
+    title, cls = attrs.get("title"), attrs.get("cls")
+    if not title or not cls or any(char in title + cls for char in "*?"):
+        return None
+    if "app" in attrs and attrs["app"].casefold() != executable.name.casefold():
+        return None
+    return f"class_name={cls!r}, title={title!r}, visible_only=False"
+
+
+def _modern_card_http_url(url: str | None) -> bool:
+    if not url or any(char.isspace() or ord(char) < 32 for char in url):
+        return False
+    try:
+        parts = urlsplit(url)
+        return parts.scheme in ("http", "https") and bool(parts.hostname) and parts.username is None
+    except ValueError:
+        return False
+
+
+def _generate_modern_card_launch(node: ModernApplicationCardNode, indent: int) -> list[str]:
+    """起動だけを生成し、カードのスコープやウィンドウを束縛しない。"""
+    prefix = INDENT * indent
+    mode = _modern_card_mode(node.open_mode, "Open")
+    running = f"{prefix}# NOTE: target application must already be running"
+    if mode == "Never":
+        return [running]
+    if mode is None and node.file_path is None and node.url is None and not node.unsupported_launch_options:
+        return [running]
+
+    def todo(reason: str) -> list[str]:
+        return [running, f"{prefix}# TODO: Modern ApplicationCard requests application launch — {reason}"]
+
+    if mode not in ("Always", "IfNotOpen"):
+        return todo(f"explicit supported OpenMode required (got {node.open_mode!r})")
+    unsupported = list(node.unsupported_launch_options)
+    for name, value in (("Arguments", node.arguments), ("WorkingDirectory", node.working_directory)):
+        if value is not None and _literal_str(value) != "":
+            unsupported.append(name)
+    if unsupported:
+        return todo(f"unsupported options ({', '.join(unsupported)})")
+    if node.file_path is not None and (node.url is not None or node.browser_type is not None):
+        return todo("conflicting desktop and browser targets")
+
+    wait_todo = f"{prefix}# TODO: Modern ApplicationCard does not wait for the launched window to appear"
+    if node.url is not None or node.browser_type is not None:
+        if mode == "IfNotOpen":
+            return todo("browser IfNotOpen requires identifying an existing tab by selector and URL")
+        if node.browser_type not in (None, "Chrome", "Edge"):
+            return todo(f"unconfirmed BrowserType ({node.browser_type!r})")
+        url = _literal_str(node.url)
+        if not _modern_card_http_url(url):
+            return todo("browser launch requires a literal HTTP(S) Url")
+        return [
+            f"{prefix}# WARNING: BrowserType={node.browser_type!r} requested — "
+            "webbrowser.open uses the default browser and a new window only if supported",
+            f"{prefix}webbrowser.open({url!r}, new=1)",
+            wait_todo,
+        ]
+
+    path = _literal_str(node.file_path)
+    executable = PureWindowsPath(path or "")
+    if not executable.is_absolute() or executable.suffix.lower() != ".exe" or not path or any(
+        char in path for char in '\x00\r\n*?%"'
+    ):
+        return todo("desktop launch requires a literal absolute executable FilePath")
+    launch = f"subprocess.Popen([{path!r}])"
+    if mode == "Always":
+        return [f"{prefix}{launch}", wait_todo]
+    window_filter = _modern_card_window_filter(node.selector, executable)
+    if window_filter is None:
+        return todo("desktop IfNotOpen requires an exact top-level window Selector")
+    child_prefix = prefix + INDENT
+    return [
+        f"{prefix}if not any(",
+        f'{child_prefix}Desktop(backend="uia").windows(process=proc.info["pid"], {window_filter})',
+        f'{child_prefix}for proc in psutil.process_iter(["pid", "exe"])',
+        f'{child_prefix}if proc.info["exe"] and ntpath.normcase(ntpath.normpath(proc.info["exe"]))',
+        f"{child_prefix}== ntpath.normcase(ntpath.normpath({path!r}))",
+        f"{prefix}):",
+        f"{child_prefix}{launch}",
+        wait_todo,
+    ]
 
 
 # 知見154: `ui:OpenApplication`。`AttachWindow`(知見153)と同じ理由

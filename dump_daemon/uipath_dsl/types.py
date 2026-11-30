@@ -4716,10 +4716,9 @@ class ModernApplicationCardNode:
     ターゲットアプリのセレクタがあればその生の値(`Selector`属性、無ければ
     `NApplicationCard.TargetApp` 配下の `TargetApp` 要素の `Selector` 属性
     ——後者は実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml` で確認)。
-    `file_path`は `FilePath` 属性の生の値(アプリ起動の根拠になるが、
-    段階Aでは起動を実装しないため注釈と `# TODO:` にしか使わない)。
-    `attach_mode`/`open_mode`も生テキストのまま保持し、値の意味論の
-    推測はしない。"""
+    起動情報は実例の `TargetApp` から保持する(知見292)。起動後も
+    子活動は独立したセレクタを使い、ブラウザーやウィンドウを束縛しない。
+    """
 
     display_name: str | None = None
     attach_mode: str | None = None
@@ -4727,6 +4726,12 @@ class ModernApplicationCardNode:
     selector: str | None = None
     file_path: Expr = None
     body: list["Node"] = field(default_factory=list)
+    close_mode: str | None = None
+    url: Expr = None
+    browser_type: str | None = None
+    arguments: Expr = None
+    working_directory: Expr = None
+    unsupported_launch_options: list[str] = field(default_factory=list)
 
 
 @dataclass

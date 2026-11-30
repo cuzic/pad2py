@@ -6343,3 +6343,32 @@ def test_modern_wait_and_scroll_preserve_unsupported_options_from_mit_excerpt():
     assert isinstance(scroll, ModernMouseScrollNode)
     assert "SearchedElement" in scroll.modern_target.unsupported_options
     assert scroll.movement_units == Literal("10")
+
+
+def test_modern_launch_reads_target_app_and_empty_inargument():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_reconstructed.xaml")
+    desktop, browser = wf.root.body
+    assert isinstance(desktop, ModernApplicationCardNode)
+    assert desktop.file_path == Literal(r"C:\Apps\Demo.exe")
+    assert desktop.selector == "<wnd app='demo.exe' cls='DemoWindow' title='Demo' />"
+    assert desktop.working_directory is None
+    assert desktop.close_mode == "Never"
+    assert isinstance(browser, ModernApplicationCardNode)
+    assert browser.url == Literal("https://example.test/start")
+    assert browser.browser_type == "Chrome"
+    assert browser.file_path is None
+
+
+def test_modern_launch_reads_mit_target_app_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
+    desktop, browser = wf.root.body
+    assert isinstance(desktop, ModernApplicationCardNode)
+    assert isinstance(desktop.file_path, Literal)
+    assert isinstance(desktop.arguments, Literal)
+    assert desktop.open_mode.endswith("NAppOpenMode.Always]")
+    assert desktop.working_directory is None
+    assert "iVBOR" not in repr(desktop)
+    assert isinstance(browser, ModernApplicationCardNode)
+    assert browser.close_mode == "IfOpenedByAppBrowser"
+    assert browser.open_mode == "IfNotOpen"
+    assert browser.browser_type == "Chrome"

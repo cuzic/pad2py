@@ -3544,31 +3544,65 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
 
 
 def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCardNode:
-    """`uix:NApplicationCard`(Modern の Use Application/Browser、知見39、
-    design/adr-uipath-modern-ui.md 段階A)。`.Body` は `ActivityAction`+
-    `DelegateInArgument`(`OpenApplication`/`WindowScope` と同じ抽出方法)。
-    カード側のターゲットアプリのセレクタは `Selector` 属性、無ければ
-    `NApplicationCard.TargetApp` 配下の `TargetApp` 要素の `Selector` 属性
-    (実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml` で確認)から
-    生の値のまま捕捉する。"""
+    """起動情報は TargetApp の属性と InArgument から取り出す(知見292)。
+    空の InArgument は未設定扱いとし、未対応の式形は起動を止める。
+    段階Aのカード直下 Selector/FilePath もフォールバックとして扱う。
+    """
     body_elem = _find_property_element(elem, "Body")
     action = _find_activity_action(body_elem) if body_elem is not None else None
     body = _unwrap_body_sequence(action) if action is not None else []
+    target_app_prop = _find_property_element(elem, "TargetApp")
+    target = next(
+        (child for child in _direct_children(target_app_prop) if _split_tag(child.tag)[1] == "TargetApp"),
+        None,
+    ) if target_app_prop is not None else None
+    unsupported = []
+    if target_app_prop is not None and target is None:
+        unsupported.append("TargetApp structure")
+
+    def target_value(name: str) -> Expr:
+        if target is None:
+            return None
+        value = _attr_expr(target, name) or _in_argument_property_expr(target, name)
+        if value is None and _modern_argument_is_bound(target, name):
+            unsupported.append(f"TargetApp.{name} expression")
+        return value
+
+    selector_value = target_value("Selector")
     selector = _attr_or_none(elem, "Selector")
-    if selector is None:
-        target_app_prop = _find_property_element(elem, "TargetApp")
-        if target_app_prop is not None:
-            for child in _direct_children(target_app_prop):
-                _, local = _split_tag(child.tag)
-                if local == "TargetApp":
-                    selector = _attr_or_none(child, "Selector")
-                    break
+    if selector is None and isinstance(selector_value, Literal):
+        selector = selector_value.value
+    file_path = target_value("FilePath") or _attr_expr(elem, "FilePath")
+    url = target_value("Url")
+    arguments = target_value("Arguments")
+    working_directory = target_value("WorkingDirectory")
+    for name in ("InUiElement", "OutUiElement", "ContinueOnError", "ResizeWindow"):
+        if _modern_argument_is_bound(elem, name):
+            unsupported.append(name)
+    for name in ("IsIncognito", "WebDriverMode"):
+        if (
+            _attr_or_none(elem, name) not in (None, "False")
+            or _find_property_element(elem, name) is not None
+        ):
+            unsupported.append(name)
+    open_mode = _attr_or_none(elem, "OpenMode")
+    close_mode = _attr_or_none(elem, "CloseMode")
+    if _find_property_element(elem, "OpenMode") is not None:
+        open_mode = "(property element)"
+    if _find_property_element(elem, "CloseMode") is not None:
+        close_mode = "(property element)"
     return ModernApplicationCardNode(
         display_name=_attr(elem, "DisplayName"),
         attach_mode=_attr_or_none(elem, "AttachMode"),
-        open_mode=_attr_or_none(elem, "OpenMode"),
+        open_mode=open_mode,
+        close_mode=close_mode,
         selector=selector,
-        file_path=_attr_expr(elem, "FilePath"),
+        file_path=file_path,
+        url=url,
+        browser_type=_attr_or_none(target, "BrowserType") if target is not None else None,
+        arguments=arguments,
+        working_directory=working_directory,
+        unsupported_launch_options=unsupported,
         body=body,
     )
 
