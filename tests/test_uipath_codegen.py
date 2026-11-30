@@ -7651,33 +7651,12 @@ def test_go_back_with_browser_variable_reference_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_navigate_to_with_literal_url_exec():
-    """知見242: `ui:NavigateTo`(タグ名限定GitHub検索で423件ヒット)。
-    `Ctrl+L`でアドレスバーへフォーカスし、`TypeInto`(知見110)と同じ
-    `_pywinauto_type_keys_escape()`でエスケープした`Url`を入力して
-    `Enter`で確定する。`pywinauto`自体はこのサンドボックス(Linux、
-    X11無し)では`import`すら失敗するため(既存の`CloseTab`/
-    `RefreshBrowser`のテストも同じ理由で`exec()`せず文字列検証のみに
-    留めている)、エスケープ処理自体は生成コードを介さず
-    `_pywinauto_type_keys_escape`ヘルパーを直接呼んで検証する——
-    クエリ文字列に含まれる`+`がpywinautoの特殊キー構文と衝突しない
-    よう`{+}`へエスケープされることを確認する。"""
-    wf = _wrap([NavigateToNode(url=Literal(value="https://example.com/?a=1+2"))])
-    code = generate_python(wf)
-    assert "send_keys('^l')" in code
-    assert (
-        "send_keys(_pywinauto_type_keys_escape(_vb_cstr("
-        "'https://example.com/?a=1+2')) + '{ENTER}')"
-    ) in code
-    assert "# TODO" not in code
+def test_navigate_to_with_literal_url():
+    """知見297: Ctrl+L のキー送信から、現在ページを使う goto に更新した。"""
+    code = generate_python(_wrap([NavigateToNode(url=Literal("https://example.com/?a=1+2"))]))
+    assert "_web_current().goto(_vb_cstr('https://example.com/?a=1+2'))" in code
+    assert "send_keys(" not in code
     _compiles(code)
-    from dump_daemon.uipath_codegen import _TYPE_KEYS_ESCAPE_HELPER_SOURCE
-
-    helper_ns: dict[str, object] = {}
-    exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, helper_ns)  # noqa: S102 - 信頼できる自作コード
-    assert helper_ns["_pywinauto_type_keys_escape"]("https://example.com/?a=1+2") == (
-        "https://example.com/?a=1{+}2"
-    )
 
 
 def test_navigate_to_with_browser_variable_reference_is_todo_not_guessed():
@@ -10367,11 +10346,8 @@ def test_window_scope_with_timeout_ms_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_browser_scope_recurses_into_body_with_selector_comment():
-    """知見161: `ui:BrowserScope`(「Attach Browser」、GitHub code
-    searchで3388件ヒット)。`BrowserType`は単純な注釈情報のため
-    decline判定の対象にせず、`AttachWindow`/`WindowScope`と同じ透過的
-    ラッパーとして子を再帰生成する。"""
+def test_browser_scope_selects_page_and_recurses_into_body():
+    """知見297: BrowserScope はページを選んで本体を束縛する。"""
     wf = _wrap(
         [
             AttachWindowNode(
@@ -10382,7 +10358,7 @@ def test_browser_scope_recurses_into_body_with_selector_comment():
         ]
     )
     code = generate_python(wf)
-    assert "# Attach window: <html app='chrome.exe' />" in code
+    assert "with _web_scope(_web_select(None, None, 'Chrome')):" in code
     assert "print(_vb_cstr('hi'))" in code
     assert "# TODO" not in code
     _compiles(code)
@@ -10680,12 +10656,8 @@ def test_start_process_with_synchronous_execution_type_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_open_browser_launches_via_webbrowser_module_and_recurses_into_body():
-    """知見168: `ui:OpenBrowser`(GitHub code searchで2648件ヒット)。
-    `BrowserType`別の実行ファイルパスがXAMLに明示されないため、
-    `OpenApplication`の`subprocess.Popen([file_name])`のような経路は
-    使えず、Python標準ライブラリの`webbrowser.open(url)`(特定のブラウザ
-    実行ファイルパスを一切推測しない確認済みの標準API)を使う。"""
+def test_open_browser_launches_playwright_and_recurses_into_body():
+    """知見297: OS の既定ブラウザー起動から Playwright のページ生成に更新した。"""
     wf = _wrap(
         [
             OpenBrowserNode(
@@ -10696,21 +10668,21 @@ def test_open_browser_launches_via_webbrowser_module_and_recurses_into_body():
         ]
     )
     code = generate_python(wf)
-    assert "webbrowser.open(_vb_cstr('https://example.com'))" in code
-    assert "import webbrowser" in code
-    assert "BrowserType='Chrome'" in code
+    assert "with _web_scope(_web_open(_vb_cstr('https://example.com'), 'Chrome')):" in code
+    assert "launch_persistent_context(" in code
     assert "print(_vb_cstr('hi'))" in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_open_browser_display_name_becomes_a_comment():
+    """知見297: ページを開く Playwright スコープに更新した。"""
     wf = _wrap(
         [OpenBrowserNode(url=Literal(value="https://example.com"), display_name="Open Browser")]
     )
     code = generate_python(wf)
     assert "# Open Browser" in code
-    assert "webbrowser.open(" in code
+    assert "with _web_scope(_web_open(" in code
     _compiles(code)
 
 
@@ -10788,8 +10760,7 @@ def test_open_browser_with_communication_method_is_todo_not_guessed():
 
 
 def test_open_browser_child_todo_still_surfaces():
-    """知見168: スコープ自体は`# TODO`にならないが、未対応な子の
-    `# TODO`は引き続き正しく出る(知見84・154と同じ教訓)。"""
+    """知見297: ページを開く Playwright スコープに更新した。"""
     wf = _wrap(
         [
             OpenBrowserNode(
@@ -10799,7 +10770,7 @@ def test_open_browser_child_todo_still_surfaces():
         ]
     )
     code = generate_python(wf)
-    assert "webbrowser.open(" in code
+    assert "with _web_scope(_web_open(" in code
     assert "# TODO: unsupported in v1 codegen: InvokeCodeNode" in code
     _compiles(code)
 
@@ -17289,19 +17260,15 @@ def test_modern_application_card_always_launches_and_continues_children():
     _compiles(code)
 
 
-def test_modern_github_browser_excerpt_generates_note_warning_and_todo():
-    """GitHub 上の実在 Modern XAML の抜粋フィクスチャ
-    (取得元 https://github.com/atenbensel/AMS-Alert-Reponse/blob/main/Main.xaml、
-    取得日 2026-11-30——`CommentOut` を含まないことを確認済み)。
-    Web セレクタ(`html`/`webctrl`)はマッピング可能な属性が無いため
-    `# TODO` に倒れ、NOTE と未知属性の WARNING が付くこと。"""
+def test_modern_github_browser_excerpt_generates_click_and_warnings():
+    """知見297: Web クリックを生成し html app はブラウザー確認に使う。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
-    assert "# TODO: Click selector had no mappable attributes" in code
+    assert ").click()" in code
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
-    assert "# Attach window: <html app='chrome.exe' title='Care Center AMS'/>" in code
+    assert "_web_select('Care Center AMS', None, None, expected_browser_type='Chrome')" in code
     _compiles(code)
 
 
@@ -17410,19 +17377,16 @@ def test_modern_get_text_no_output_is_todo_with_note():
     _compiles(code)
 
 
-def test_modern_acme_login_fixture_generates_expected_todos():
-    """GitHub 上の実在 Modern XAML(取得元
-    https://github.com/DiegoReports/project-REF-Uipath/blob/main/ACME/ACME_Login.xaml、
-    取得日 2026-11-30、MIT License Copyright 2019 UiPath、
-    `CommentOut` を含まないことを確認済み)。Web セレクタのため
-    `# TODO` に倒れ、NOTE・WARNING・VerifyOptions 警告が付くこと。"""
+def test_modern_acme_login_fixture_retains_web_body_on_unsupported_url():
+    """知見297: ACME ログインの Web 操作を生成し VerifyOptions の警告を保持する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
-    assert "# TODO: Type Into selector had no mappable attributes" in code
-    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert ".press_sequentially(" in code
+    assert "# TODO: unresolved VB expression:" in code
+    assert "if False:" in code
     assert "OpenMode='IfNotOpen'" in code
     _compiles(code)
 
@@ -17561,10 +17525,11 @@ def test_modern_check_state_todo_keeps_both_branch_bodies():
 
 
 def test_modern_check_attribute_and_url_generation_preserves_todo_children():
+    """知見297: Go to URL はスコープまたは現在ページに対する goto を生成する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml")
     code = generate_python(wf)
     assert "# TODO: Modern ApplicationCard requests application launch" in code
-    assert "# TODO: Go to URL requires the browser from its Modern application scope" in code
+    assert "_web_current().goto(" in code
     assert "send_keys(" not in code
     assert ".child_window(title='Option'), True)" in code
     assert "# TODO: GetAttribute (Attribute='checked')" in code
@@ -17597,10 +17562,11 @@ def test_modern_check_action_mapping(tmp_path, action, expected):
 
 
 def test_modern_go_to_url_mit_excerpt_compiles():
+    """知見297: Go to URL はスコープまたは現在ページに対する goto を生成する。"""
     code = generate_python(parse_workflow_file(
         _MODERN_FIXTURE_DIR / "uix_go_to_url_excerpt.xaml"
     ))
-    assert "# TODO: Go to URL requires the browser from its Modern application scope" in code
+    assert "_web_current().goto(" in code
     assert "send_keys(" not in code
     _compiles(code)
 
@@ -17655,27 +17621,28 @@ def test_modern_wait_scroll_mit_excerpt_generates_todos():
     _compiles(code)
 
 
-def test_modern_card_launches_desktop_conditionally_and_requests_default_browser():
+def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
+    """知見297: Web 起動と遷移を Playwright へ移し、デスクトップ起動は従来どおり。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_reconstructed.xaml")
     code = generate_python(wf)
     assert 'Desktop(backend="uia").windows(process=proc.info["pid"], class_name=' in code
     assert "psutil.process_iter(" in code
     assert "ntpath.normcase(" in code
     assert "subprocess.Popen(" in code
-    assert "webbrowser.open('https://example.test/start', new=1)" in code
-    assert "BrowserType='Chrome' requested" in code
+    assert "_web_open(_vb_cstr('https://example.test/start'), 'Chrome')" in code
     assert "does not wait for the launched window" in code
     assert "desktop child" in code and "browser child" in code
-    assert "Go to URL requires the browser from its Modern application scope" in code
+    assert "_web_current().goto(_vb_cstr('https://example.test/next'))" in code
     assert "send_keys(" not in code
     _compiles(code)
 
 
 def test_modern_card_mit_excerpt_keeps_unsupported_launch_and_close_explicit():
+    """知見297: IfNotOpen の完全一致と起動 URL をページ選択に渡す。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
     code = generate_python(wf)
     assert "unsupported options (Arguments)" in code
-    assert "browser IfNotOpen requires identifying an existing tab" in code
+    assert "_web_select('UiBank', None, 'Chrome', open_url=_vb_cstr(strUiBankUrl))" in code
     assert "CloseMode='IfOpenedByAppBrowser' — closing is not implemented" in code
     assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
     _compiles(code)

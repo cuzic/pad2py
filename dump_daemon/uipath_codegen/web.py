@@ -1,0 +1,152 @@
+"""ADR W1 (知見297) の生成コードへ埋め込むページ管理。
+
+PAD2PY_WEB_PROFILE は永続プロファイルのディレクトリ、
+PAD2PY_WEB_CDP_ENDPOINT は既存 Chromium 系ブラウザーの接続先、
+PAD2PY_WEB_HEADLESS=1 はテスト用の非表示起動を指定する。
+"""
+
+WEB_HELPER_SOURCE = '''
+import atexit as _web_atexit
+import os as _web_os
+import time as _web_time
+import warnings as _web_warnings
+from contextlib import contextmanager as _web_contextmanager
+from pathlib import Path as _web_path
+
+# NOTE: 自分で起動したブラウザーはスクリプト終了時に閉じる。Cookie は永続プロファイルに残る。
+_web_driver = None
+_web_contexts = None
+_web_engine = None
+_web_channels = {"Chrome": "chrome", "Edge": "msedge", "Firefox": "firefox"}
+_web_page = None
+_web_scopes = []
+
+
+def _web_context(browser_type):
+    global _web_driver, _web_contexts, _web_engine
+    endpoint = _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
+    engine = _web_channels.get(browser_type)
+    if _web_contexts is not None:
+        if engine and engine != _web_engine and not endpoint:
+            raise RuntimeError("Requested BrowserType differs from the active browser")
+        return _web_contexts
+    from playwright.sync_api import sync_playwright
+
+    if engine is None:
+        _web_warnings.warn(f"Unknown BrowserType {browser_type!r}; using Chromium", stacklevel=2)
+    _web_driver = sync_playwright().start()
+    try:
+        if endpoint:
+            if engine == "firefox":
+                raise RuntimeError("CDP is supported only for Chromium-based browsers")
+            contexts = _web_driver.chromium.connect_over_cdp(endpoint).contexts
+            if not contexts:
+                raise RuntimeError("CDP browser has no context")
+        else:
+            profile = _web_os.environ.get("PAD2PY_WEB_PROFILE")
+            if not profile:
+                profile = _web_path(globals().get("__file__", "workflow.py")).resolve().parent / ".pad2py-web"
+            browser = _web_driver.firefox if engine == "firefox" else _web_driver.chromium
+            options = {"channel": engine} if engine in ("chrome", "msedge") else {}
+            contexts = [browser.launch_persistent_context(
+                profile, headless=_web_os.environ.get("PAD2PY_WEB_HEADLESS") == "1", **options
+            )]
+    except BaseException:
+        _web_driver.stop()
+        raise
+    _web_engine = engine
+    _web_contexts = contexts
+    _web_atexit.register(_web_cleanup, endpoint)
+    return contexts
+
+
+def _web_cleanup(endpoint):
+    try:
+        if not endpoint:
+            _web_contexts[0].close()
+    finally:
+        _web_driver.stop()
+
+
+def _web_open(url, browser_type):
+    global _web_page
+    context = _web_context(browser_type)[0]
+    startup_page = None
+    if not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT") and _web_page is None:
+        if len(context.pages) == 1 and context.pages[0].url == "about:blank":
+            startup_page = context.pages[0]
+    page = context.new_page()
+    page.goto(url)
+    if startup_page is not None:
+        startup_page.close()
+    _web_page = page
+    return page
+
+
+def _web_matches(contexts, title, url, open_url):
+    return [
+        page for context in contexts for page in context.pages
+        if (title is None or page.title() == title)
+        and (url is None or page.url == url)
+        and (open_url is None or page.url == open_url)
+    ]
+
+
+def _web_select(
+    title, url, browser_type, *, expected_browser_type=None, open_url=None, use_scope=False, timeout=None
+):
+    global _web_page
+    contexts = _web_context(browser_type)
+    if (
+        expected_browser_type and _web_engine
+        and _web_channels[expected_browser_type] != _web_engine
+        and not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
+    ):
+        raise RuntimeError("html app disagrees with the active browser type")
+    if use_scope and _web_scopes and title is None and url is None:
+        return _web_current()
+    pages = _web_matches(contexts, title, url, open_url)
+    if not pages and timeout is not None and timeout > 0:
+        deadline = _web_time.monotonic() + timeout / 1000
+        while not pages and (remaining := deadline - _web_time.monotonic()) > 0:
+            _web_time.sleep(min(0.1, remaining))
+            pages = _web_matches(contexts, title, url, open_url)
+    if not pages and open_url is not None:
+        return _web_open(open_url, browser_type)
+    if len(pages) != 1:
+        raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1)")
+    _web_page = pages[0]
+    return _web_page
+
+
+def _web_current():
+    page = _web_scopes[-1] if _web_scopes else _web_page
+    if page is None or page.is_closed():
+        raise RuntimeError("No current Web page; open or attach a browser first")
+    return page
+
+
+def _web_type_into(locator, text, *, click_before=False, clear=False, delay=None, timeout=None):
+    if any(token in text for token in ("[k(", "[d(", "[u(")):
+        raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
+    if click_before:
+        locator.click(timeout=timeout)
+    if clear:
+        for key in ("End", "Shift+Home", "Delete"):
+            locator.press(key, timeout=timeout)
+    locator.press_sequentially(text, delay=delay, timeout=timeout)
+
+
+def _web_get_text(locator, *, timeout=None):
+    locator.wait_for(state="visible", timeout=timeout)
+    return locator.inner_text(timeout=timeout)
+
+
+@_web_contextmanager
+def _web_scope(page):
+    _web_scopes.append(page)
+    try:
+        yield
+    finally:
+        _web_scopes.pop()
+'''.strip()

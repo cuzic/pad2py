@@ -776,6 +776,9 @@ class ClickNode:
     delay_before: Expr = None
     delay_ms: Expr = None
     modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
+    web_unsupported_options: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -2934,6 +2937,8 @@ class TypeIntoNode:
     alter_if_disabled: Expr = None
     continue_on_error: Expr = None
     modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -3027,6 +3032,8 @@ class GetTextNode:
     full_text: bool = False
     ignore_hidden: Expr = None
     modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -4804,6 +4811,7 @@ class AttachWindowNode:
     browser_type: str | None = None
     ui_browser: Expr = None
     continue_on_error: Expr = None
+    is_browser_scope: bool = False
 
 
 @dataclass

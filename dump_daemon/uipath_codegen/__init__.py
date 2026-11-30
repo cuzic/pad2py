@@ -54,7 +54,6 @@ import dataclasses
 import json
 import re
 from pathlib import Path, PureWindowsPath
-from urllib.parse import urlsplit
 
 from openpyxl.utils import column_index_from_string
 from openpyxl.utils.cell import coordinate_from_string
@@ -284,9 +283,12 @@ from ..uipath_dsl.xaml_tree import parse_workflow_file
 from lxml.etree import XMLSyntaxError
 
 from ..uipath_selector import (
+    is_web_selector,
+    is_window_selector,
     map_selector_nodes,
     parse_selector,
     render_pywinauto_chain,
+    selector_text_to_playwright,
     selector_text_to_pywinauto,
 )
 from .render import (
@@ -319,6 +321,7 @@ from .render import (
     render_expr,
     use_scope,
 )
+from .web import WEB_HELPER_SOURCE
 
 INDENT = "    "
 
@@ -690,9 +693,6 @@ def _collect_imports(body: list[str]) -> list[str]:
         # 知見154、`KillProcess`→`subprocess.run(...)`変換先、知見169)。
         (("subprocess.Popen(", "subprocess.run("), "import subprocess"),
         (("ntpath.normcase(",), "import ntpath"),
-        # `webbrowser`(`OpenBrowser`→`webbrowser.open(...)`変換先、
-        # 知見168)。
-        (("webbrowser.open(",), "import webbrowser"),
     )
     # 複数行のヘルパー関数定義(未使用時は注入しない)を追加するトリガー群
     # ——importのソート対象外で、元の登録順のまま末尾に追加する。1トリガーに
@@ -807,6 +807,12 @@ def _collect_imports(body: list[str]) -> list[str]:
     for triggers, append_lines in helper_triggers:
         if any(trigger in line for line in body for trigger in triggers):
             imports.extend(append_lines)
+    if any(
+        line.lstrip() and not line.lstrip().startswith("#")
+        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current("))
+        for line in body
+    ):
+        imports.append(WEB_HELPER_SOURCE)
     return imports
 
 
@@ -2906,6 +2912,57 @@ def _modern_target_comment_lines(
     return lines
 
 
+def _web_delay_after(node: ClickNode | TypeIntoNode | GetTextNode, prefix: str, todo: list[str]) -> list[str]:
+    if node.delay_after is None:
+        return []
+    delay = _render_value_or_todo(node.delay_after, prefix, todo)
+    return [f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay}) / 1000.0)"]
+
+
+def _web_selector_todo(label: str, warnings: list[str], prefix: str) -> list[str]:
+    return [f"{prefix}# TODO: {label} Web selector: {'; '.join(warnings)}"]
+
+
+def _web_action_options(
+    node: ClickNode | TypeIntoNode | GetTextNode, prefix: str, todo: list[str],
+) -> tuple[list[str], str]:
+    """待機は既存の VB 数値変換を使い、Playwright にミリ秒を渡す。"""
+    lines = []
+    if node.delay_before is not None:
+        delay = _render_value_or_todo(node.delay_before, prefix, todo)
+        lines.append(f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay}) / 1000.0)")
+    timeout = ""
+    if node.timeout_ms is not None:
+        value = _render_value_or_todo(node.timeout_ms, prefix, todo)
+        timeout = f"timeout={VB_NUM_HELPER_NAME}({value})"
+    return lines, timeout
+
+
+def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
+    prefix = INDENT * indent
+    rendered = selector_text_to_playwright(node.selector)
+    if not rendered.expr:
+        return _web_selector_todo("Click", rendered.warnings, prefix)
+    if node.cursor_position not in _CURSOR_POSITION_CONFIRMED_DEFAULTS or (
+        node.cursor_offset_x is not None or node.cursor_offset_y is not None
+    ):
+        return [f"{prefix}# TODO: Click Web offset references a different coordinate box"]
+    if node.modern_target and node.modern_target.unsupported_options:
+        return [f"{prefix}# TODO: Click with unsupported Modern options {node.modern_target.unsupported_options!r}"]
+    if node.web_unsupported_options:
+        return [f"{prefix}# TODO: Click Web input options {node.web_unsupported_options!r}"]
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    button = _MOUSE_BUTTON_KWARGS[mouse].get("button")
+    args = ", ".join(arg for arg in (f"button={button!r}" if button else "", timeout) if arg)
+    method = "dblclick" if click_type == "CLICK_DOUBLE" else "click"
+    return todo or [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *delays, f"{prefix}{rendered.expr}.{method}({args})", *after,
+    ]
+
+
 def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if not node.selector:
@@ -2952,6 +3009,10 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
             f"({_describe_expr_for_comment(node.delay_ms)}) — not documented by "
             "UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_click(node, indent, click_type, mouse_button)
+    if not is_window_selector(node.selector):
+        return [f"{prefix}# TODO: Click selector requires html or wnd as its first tag"]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -5766,46 +5827,23 @@ def _generate_go_back_body(node: GoBackNode, indent: int) -> list[str]:
 
 
 def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
+    """知見297: W1 のナビゲーションは一番内側の Web スコープに従う。"""
     prefix = INDENT * indent
     modern = node.modern_target
-    if modern is None:
-        lines = _generate_navigate_to_body(node, indent)
+    lines = _modern_target_comment_lines(modern, prefix, has_target=False) if modern else []
+    if modern and modern.unsupported_options:
+        options = ", ".join(modern.unsupported_options)
+        lines.append(f"{prefix}# TODO: Go to URL with unsupported Modern options ({options})")
+    elif node.browser is not None:
+        lines.append(f"{prefix}# TODO: NavigateTo with Browser set — UiBrowser variable reference not modeled")
+    elif node.url is None:
+        lines.append(f"{prefix}# TODO: NavigateTo with no Url captured")
     else:
-        lines = _modern_target_comment_lines(modern, prefix, has_target=False)
-        lines.append(
-            f"{prefix}# TODO: Go to URL requires the browser from its Modern application scope"
-        )
-        if modern.unsupported_options:
-            options = ", ".join(modern.unsupported_options)
-            lines.append(f"{prefix}# TODO: Go to URL with unsupported Modern options ({options})")
+        todo: list[str] = []
+        url = _render_value_or_todo(node.url, prefix, todo)
+        lines.extend(todo or [f"{prefix}_web_current().goto({VB_CSTR_HELPER_NAME}({url}))"])
     return _with_scope_child_display_name(node, lines, prefix)
 
-
-def _generate_navigate_to_body(node: NavigateToNode, indent: int) -> list[str]:
-    """知見242: `ui:NavigateTo`。`Browser`が`{x:Null}`の場合のみ対応
-    (実機3件いずれも`{x:Null}`、変数参照の実例は`GoBack`と違い未確認
-    だが同じ`# TODO`方針を予防的に適用する)——`Ctrl+L`でアドレスバーへ
-    フォーカスし、`Url`を`TypeInto`(知見110)と同じ
-    `_pywinauto_type_keys_escape()`でエスケープしてから`{ENTER}`で
-    確定する。"""
-    prefix = INDENT * indent
-    if node.browser is not None:
-        return [
-            f"{prefix}# TODO: NavigateTo with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
-    if node.url is None:
-        return [f"{prefix}# TODO: NavigateTo with no Url captured"]
-    todo: list[str] = []
-    url = _render_value_or_todo(node.url, prefix, todo)
-    if todo:
-        return todo
-    url_arg = f"{_TYPE_KEYS_ESCAPE_HELPER_NAME}({VB_CSTR_HELPER_NAME}({url}))"
-    return [
-        f"{prefix}send_keys('^l')",
-        f"{prefix}send_keys({url_arg} + '{{ENTER}}')",
-    ]
 
 
 # `pywinauto`の`type_keys()`は`~^%+(){}`を独自の特殊キー構文として解釈する
@@ -5896,6 +5934,42 @@ def _generate_type_into(node: TypeIntoNode, indent: int) -> list[str]:
     return _with_scope_child_display_name(node, lines, prefix)
 
 
+def _generate_web_type_into(
+    node: TypeIntoNode, indent: int, click_before: str | None, clear: bool,
+) -> list[str]:
+    """単一行の消去は確認済みのキー列を使い、残りは順次入力する。"""
+    prefix = INDENT * indent
+    rendered = selector_text_to_playwright(node.selector)
+    if not rendered.expr:
+        return _web_selector_todo("Type Into", rendered.warnings, prefix)
+    if isinstance(node.text, Literal) and any(token in node.text.value for token in ("[k(", "[d(", "[u(")):
+        return [f"{prefix}# TODO: Type Into Web special-key notation"]
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    text = _render_value_or_todo(node.text, prefix, todo)
+    delay = None
+    if node.delay_between_keys is not None:
+        delay = _render_value_or_todo(node.delay_between_keys, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    if todo:
+        return todo
+    args = [rendered.expr, f"{VB_CSTR_HELPER_NAME}({text})"]
+    if click_before == "True":
+        args.append("click_before=True")
+    if clear:
+        args.append("clear=True")
+    if delay is not None:
+        args.append(f"delay={VB_NUM_HELPER_NAME}({delay})")
+    if timeout:
+        args.append(timeout)
+    return [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *delays,
+        f"{prefix}_web_type_into({', '.join(args)})",
+        *after,
+    ]
+
+
 def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if not node.selector:
@@ -5962,6 +6036,10 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             f"{prefix}# TODO: Type Into with non-literal Activate/"
             f"ActivateBefore ({node.activate_before!r}) — refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_type_into(node, indent, click_before, clear_keys is not None)
+    if not is_window_selector(node.selector):
+        return [f"{prefix}# TODO: Type Into selector requires html or wnd as its first tag"]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6215,6 +6293,27 @@ def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
     return _with_scope_child_display_name(node, lines, prefix)
 
 
+def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
+    """Get Text は可視テキスト。フォーム値の抽出は別活動のため保留する。"""
+    prefix = INDENT * indent
+    rendered = selector_text_to_playwright(node.selector)
+    if not rendered.expr:
+        return _web_selector_todo("Get Text", rendered.warnings, prefix)
+    if node.full_text:
+        return [f"{prefix}# TODO: Get Full Text Web extraction is outside W1"]
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    target = _render_value_or_todo(node.text, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    args = f"{rendered.expr}, {timeout}" if timeout else rendered.expr
+    return todo or [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *delays,
+        f"{prefix}{target} = _web_get_text({args})",
+        *after,
+    ]
+
+
 def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     # 知見159: `full_text`(`ui:GetFullText`)の場合はラベル/警告文言を
@@ -6247,6 +6346,10 @@ def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
             f"({node.ignore_hidden!r}) — exact mechanism not confirmed, "
             "refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_get_text(node, indent)
+    if not is_window_selector(node.selector):
+        return [f"{prefix}# TODO: Get Text selector requires html or wnd as its first tag"]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -8386,13 +8489,64 @@ def _with_scope_child_display_name(node: Node, lines: list[str], prefix: str) ->
 # `AttachWindowNode`docstring参照)。`Selector`は実行可能なコードでは
 # なく注釈コメントとして出力し、子はそのまま`_generate_body`で再帰
 # 生成する。
+def _web_scope_lines(
+    body: list[Node], indent: int, lines: list[str], page: str | None,
+    invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, frozenset[str]] | None,
+) -> list[str]:
+    """TODO でも子を保持し、未確定のページでの実行を避ける。"""
+    prefix = INDENT * indent
+    if page is None and not body:
+        return lines
+    header = f"with _web_scope({page}):" if page else "if False:"
+    children = _generate_body(body, indent + 1, invoke_resolver, out_arg_resolver)
+    return [*lines, prefix + header, *_ensure_nonempty_suite(children, indent + 1)]
+
+
+def _generate_browser_scope(
+    node: AttachWindowNode, indent: int,
+    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
+) -> list[str]:
+    prefix = INDENT * indent
+    lines = []
+    page = None
+    options = (
+        ("Browser set", node.browser), ("UiBrowser output binding set", node.ui_browser),
+        ("ContinueOnError set", node.continue_on_error), ("SearchScope set", node.search_scope),
+    )
+    for name, value in options:
+        if value is not None:
+            lines.append(f"{prefix}# TODO: BrowserScope with {name} ({_describe_expr_for_comment(value)})")
+    if not lines:
+        if node.selector:
+            rendered = selector_text_to_playwright(
+                node.selector, page_only=True, browser_type=node.browser_type,
+            )
+            if rendered.expr:
+                page = rendered.expr
+                lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+            else:
+                lines.extend(_web_selector_todo("BrowserScope", rendered.warnings, prefix))
+        else:
+            lines.append(f"{prefix}# TODO: BrowserScope has no page selector")
+        if page and node.timeout_ms is not None:
+            todo: list[str] = []
+            timeout = _render_value_or_todo(node.timeout_ms, prefix, todo)
+            lines.extend(todo)
+            page = None if todo else f"{page[:-1]}, timeout={VB_NUM_HELPER_NAME}({timeout}))"
+    return _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
+
+
 def _generate_attach_window(
     node: AttachWindowNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
     out_arg_resolver: dict[str, frozenset[str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_attach_window_body(node, indent, invoke_resolver, out_arg_resolver)
+    if is_web_selector(node.selector) or (node.is_browser_scope and not is_window_selector(node.selector)):
+        lines = _generate_browser_scope(node, indent, invoke_resolver, out_arg_resolver)
+    else:
+        lines = _generate_attach_window_body(node, indent, invoke_resolver, out_arg_resolver)
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -8497,6 +8651,10 @@ def _generate_modern_application_card_body(
         lines = [f"{prefix}# Modern ApplicationCard ({', '.join(details)})"]
     else:
         lines = [f"{prefix}# Modern ApplicationCard"]
+    if is_web_selector(node.selector) or (
+        not is_window_selector(node.selector) and (node.browser_type is not None or node.url is not None)
+    ):
+        return _generate_modern_browser_card(node, indent, lines, invoke_resolver, out_arg_resolver)
     lines.extend(_generate_modern_card_launch(node, indent))
     if node.selector:
         selector_comment = node.selector.replace("\r", "\\r").replace("\n", "\\n")
@@ -8505,6 +8663,58 @@ def _generate_modern_application_card_body(
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
         lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
     return _ensure_nonempty_suite(lines, indent)
+
+
+def _generate_modern_browser_card(
+    node: ModernApplicationCardNode, indent: int, lines: list[str],
+    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
+) -> list[str]:
+    """知見297: IfNotOpen の一致がゼロ件のときだけ URL を開く。"""
+    prefix = INDENT * indent
+    mode = _modern_card_mode(node.open_mode, "Open")
+    if mode is None and node.url is not None:
+        mode = "IfNotOpen"
+    page = None
+    options = list(node.unsupported_launch_options)
+    for name, value in (("FilePath", node.file_path), ("Arguments", node.arguments),
+                        ("WorkingDirectory", node.working_directory)):
+        if value is not None and _literal_str(value) != "":
+            options.append(name)
+    if options:
+        lines.append(f"{prefix}# TODO: Modern Use Browser with unsupported options ({', '.join(options)})")
+    elif mode == "Always":
+        if node.url is None:
+            lines.append(f"{prefix}# TODO: Modern Use Browser has no Url")
+        else:
+            todo: list[str] = []
+            url = _render_value_or_todo(node.url, prefix, todo)
+            lines.extend(todo)
+            if not todo:
+                page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
+    elif mode in (None, "Never", "IfNotOpen") and node.selector:
+        rendered = selector_text_to_playwright(node.selector, page_only=True, browser_type=node.browser_type)
+        if not rendered.expr:
+            lines.extend(_web_selector_todo("Modern Use Browser", rendered.warnings, prefix))
+        else:
+            lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+            page = rendered.expr
+            if mode == "IfNotOpen":
+                todo = []
+                if node.url is None or not any(
+                    parse_selector(node.selector)[0].attrs.get(key) for key in ("title", "url")
+                ):
+                    todo.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires identifying an existing tab by selector and URL")
+                else:
+                    url = _render_value_or_todo(node.url, prefix, todo)
+                    page = f"{page[:-1]}, open_url={VB_CSTR_HELPER_NAME}({url}))"
+                if todo:
+                    page = None
+                    lines.extend(todo)
+    else:
+        lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
+    if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
+        lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
+    return _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
 
 
 def _modern_card_mode(raw: str | None, kind: str) -> str | None:
@@ -8540,16 +8750,6 @@ def _modern_card_window_filter(selector: str | None, executable: PureWindowsPath
     return f"class_name={cls!r}, title={title!r}, visible_only=False"
 
 
-def _modern_card_http_url(url: str | None) -> bool:
-    if not url or any(char.isspace() or ord(char) < 32 for char in url):
-        return False
-    try:
-        parts = urlsplit(url)
-        return parts.scheme in ("http", "https") and bool(parts.hostname) and parts.username is None
-    except ValueError:
-        return False
-
-
 def _generate_modern_card_launch(node: ModernApplicationCardNode, indent: int) -> list[str]:
     """起動だけを生成し、カードのスコープやウィンドウを束縛しない。"""
     prefix = INDENT * indent
@@ -8571,25 +8771,10 @@ def _generate_modern_card_launch(node: ModernApplicationCardNode, indent: int) -
             unsupported.append(name)
     if unsupported:
         return todo(f"unsupported options ({', '.join(unsupported)})")
-    if node.file_path is not None and (node.url is not None or node.browser_type is not None):
-        return todo("conflicting desktop and browser targets")
-
     wait_todo = f"{prefix}# TODO: Modern ApplicationCard does not wait for the launched window to appear"
-    if node.url is not None or node.browser_type is not None:
-        if mode == "IfNotOpen":
-            return todo("browser IfNotOpen requires identifying an existing tab by selector and URL")
-        if node.browser_type not in (None, "Chrome", "Edge"):
-            return todo(f"unconfirmed BrowserType ({node.browser_type!r})")
-        url = _literal_str(node.url)
-        if not _modern_card_http_url(url):
-            return todo("browser launch requires a literal HTTP(S) Url")
-        return [
-            f"{prefix}# WARNING: BrowserType={node.browser_type!r} requested — "
-            "webbrowser.open uses the default browser and a new window only if supported",
-            f"{prefix}webbrowser.open({url!r}, new=1)",
-            wait_todo,
-        ]
 
+    if node.browser_type is not None or node.url is not None:
+        return todo("conflicting desktop and browser targets")
     path = _literal_str(node.file_path)
     executable = PureWindowsPath(path or "")
     if not executable.is_absolute() or executable.suffix.lower() != ".exe" or not path or any(
@@ -8738,73 +8923,57 @@ def _generate_start_process_body(node: StartProcessNode, indent: int) -> list[st
     ]
 
 
-# 知見168: `ui:OpenBrowser`(GitHub code searchで2648件ヒット)。
-# `OpenApplication`(知見154)と違い`BrowserType`別の実行ファイルパスが
-# XAMLに明示されず推測が必要になるため、`subprocess.Popen([file_name])`
-# のような経路が使えない——代わりにPython標準ライブラリの
-# `webbrowser.open(url)`(特定のブラウザ実行ファイルパスを一切推測せず
-# OS既定の方法でURLを開く、確認済みの標準API)を使う。`BrowserType`で
-# 指定された特定のブラウザが実際に開かれることまでは主張しない。
 def _generate_open_browser(
     node: OpenBrowserNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
     out_arg_resolver: dict[str, frozenset[str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_open_browser_body(node, indent, invoke_resolver, out_arg_resolver)
+    lines, page = _generate_open_browser_page(node, indent)
+    lines = _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
     return _with_scope_child_display_name(node, lines, prefix)
 
 
-def _generate_open_browser_body(
-    node: OpenBrowserNode, indent: int,
-    invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
-) -> list[str]:
+def _generate_open_browser_page(node: OpenBrowserNode, indent: int) -> tuple[list[str], str | None]:
+    """知見168・297: OS の既定ブラウザー起動を Playwright へ置き換える。"""
     prefix = INDENT * indent
     if node.url is None:
-        return [f"{prefix}# TODO: OpenBrowser with no Url captured"]
+        return [f"{prefix}# TODO: OpenBrowser with no Url captured"], None
     if _literal_str(node.hidden) not in (None, "False"):
         return [
             f"{prefix}# TODO: OpenBrowser with Hidden set "
             f"({node.hidden!r}) — headless-mode reproduction not confirmed, "
             "refusing to guess"
-        ]
+        ], None
     if _literal_str(node.new_session) not in (None, "True"):
         return [
             f"{prefix}# TODO: OpenBrowser with non-default NewSession set "
             f"({node.new_session!r}) — session-reuse semantics not "
             "confirmed, refusing to guess"
-        ]
+        ], None
     if _literal_str(node.private) not in (None, "False"):
         return [
             f"{prefix}# TODO: OpenBrowser with Private set "
             f"({node.private!r}) — private/incognito mode reproduction not "
             "confirmed, refusing to guess"
-        ]
+        ], None
     if node.ui_browser is not None:
         return [
             f"{prefix}# TODO: OpenBrowser with UiBrowser output binding set "
             f"({_describe_expr_for_comment(node.ui_browser)}) — UiBrowser "
             "output variable not modeled, refusing to guess"
-        ]
+        ], None
     if node.communication_method is not None:
         return [
             f"{prefix}# TODO: OpenBrowser with CommunicationMethod set "
             f"({_describe_expr_for_comment(node.communication_method)}) — "
             "semantics not confirmed, refusing to guess"
-        ]
+        ], None
     todo: list[str] = []
     url = _render_value_or_todo(node.url, prefix, todo)
     if todo:
-        return todo
-    lines = [
-        f"{prefix}# WARNING: BrowserType={node.browser_type!r} requested — "
-        "webbrowser.open() uses the OS default browser, not necessarily "
-        "this one"
-    ]
-    lines.append(f"{prefix}webbrowser.open({VB_CSTR_HELPER_NAME}({url}))")
-    lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
-    return lines
+        return todo, None
+    return [], f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
 
 
 def _generate_excel_application_scope(
@@ -11451,18 +11620,23 @@ def generate_project_python(
     func_names = _unique_func_names(order, cache)
 
     parts = []
+    web_used = False
     for p in order:
         wf = cache[p]
         resolver = _build_invoke_resolver(p, wf, func_names)
         out_arg_resolver = _build_out_arg_resolver(p, wf, func_names, cache)
-        parts.append(
-            generate_python(
-                wf,
-                invoke_resolver=resolver,
-                func_name=func_names[p],
-                out_arg_resolver=out_arg_resolver,
-            ).rstrip("\n")
-        )
+        part = generate_python(
+            wf,
+            invoke_resolver=resolver,
+            func_name=func_names[p],
+            out_arg_resolver=out_arg_resolver,
+        ).rstrip("\n")
+        if WEB_HELPER_SOURCE in part:
+            web_used = True
+            part = part.replace(WEB_HELPER_SOURCE + "\n", "", 1)
+        parts.append(part)
+    if web_used:
+        parts.insert(0, WEB_HELPER_SOURCE)
     return "\n\n\n".join(parts) + "\n"
 
 

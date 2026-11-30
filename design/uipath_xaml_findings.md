@@ -14355,3 +14355,80 @@ NOTE を付けるよう改めた。1 つでもあれば上記の TODO の形の�
   まずそちらを先に設計する必要がある、相対的に大きな調査候補
 - **(解決)** ~~知見189で発見した`ui:ForEachFolderX`~~ → 知見190で
   `ui:ForEachFileX`と共に実装済み
+
+## 297. Playwright で Web 活動を生成する（ADR W1）
+
+2026-11-30 に知見293の固定コミットの XAML と知見168・242・286〜292の
+活動例を照合した。標本3・5・24・25に `body>…` 形式の `css-selector`、
+標本17・18に `tag`、`id`、`name`、`type`、標本25に `href` があった。
+Classic の BrowserScope と Navigate To、Modern の Use Browser と Go to URL は
+スコープが選んだページを共有する。スコープ外の Navigate To と Go to URL は
+直近に開いたか選んだページを使う。
+[標本5](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml)、
+[標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml)、
+[標本28](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml)、
+[UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)、
+[UiPath Open Browser](https://docs.uipath.com/activities/other/latest/ui-automation/open-browser)、
+[UiPath Navigate To](https://docs.uipath.com/activities/other/latest/ui-automation/navigate-to)、
+[UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)、
+[UiPath Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url)。
+
+- 解決済みの `html` を Playwright へ、`wnd` を既存の pywinauto へ渡す。
+  Web の子孫ノードは CSS locator を連鎖させる。要素の多重一致は Playwright の
+  strict mode で失敗し、ページの 0 件・複数一致はページ管理ヘルパーで失敗する。
+  `idx` は UiPath が一致する全子孫を数えることを文書化している。起点と順序を
+  確認できなかったため TODO にした。ワイルドカード、iframe、未確認の CSS 構文も
+  TODO とし、`class` の照合単位や `aaname` などのテキスト属性は警告に残す。
+  [UiPath Navigation tag](https://docs.uipath.com/activities/other/latest/ui-automation/navigation-tag)、
+  [Playwright Locators](https://playwright.dev/python/docs/locators)。
+- Click は確認済みボタンとクリック種別を使う。Type Into は順次入力し、確認済み
+  の単一行消去は End、Shift+Home、Delete を送る。Get Text は可視要素の DOM
+  テキストを返す。フォーム値への自動切り替えは UiPath の仕様を確認できなかった
+  ため保留した。明示されたミリ秒のタイムアウトと遅延を使用する。
+  [UiPath Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click)、
+  [UiPath Type Into](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into)、
+  [UiPath Get Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-text)、
+  [UiPath UI Activities Properties](https://docs.uipath.com/activities/other/latest/ui-automation/ui-activities-properties)。
+
+### 実行環境
+
+`pip install 'pad2py[web]'` と `playwright install chromium` で生成コードの
+実行環境を準備する。Chrome と Edge は対応する Playwright チャネル
+（`chrome`、`msedge`）を使う。Firefox は `playwright install firefox` で
+準備する。ブラウザー種別が未指定か未知なら警告を出して同梱 Chromium を使う。
+1プロセスで1ブラウザーを管理する。Chrome・Edge・Firefox の切り替えには
+別プロセスを使う。
+[Playwright BrowserType](https://playwright.dev/python/docs/api/class-browsertype)。
+
+| 環境変数 | 用途 |
+| --- | --- |
+| `PAD2PY_WEB_PROFILE` | 永続プロファイルのパス。既定は生成スクリプトの隣の `.pad2py-web` |
+| `PAD2PY_WEB_CDP_ENDPOINT` | 起動の代わりに接続する既存 Chromium 系ブラウザーの CDP エンドポイント |
+| `PAD2PY_WEB_HEADLESS` | `1` でテスト用の非表示起動。既定は表示あり |
+
+起動したブラウザーは Python プロセスの終了時に閉じ、Cookie 等は永続プロファイルに
+残る。CDP で接続したブラウザーは接続を解除する。カード終了時の `CloseMode` は
+TODO のままとし、未対応のオプションでカードのページを確定できない場合は
+本体を `if False:` の下へ保存する。
+
+### 知見293の25標本を再計測
+
+知見293と同じ25ファイルを、W1 直前の `031a2e9` と W1 実装後で
+`parse_workflow_file` → `generate_python` → `compile()` に通した。
+セレクタ先頭が `html` のノード自身が出した TODO 行を分類し、子の行の
+重複と Check App State の分岐保持コメントを除いた。
+
+| 件数 | 直前 | W1 実装後 |
+| --- | ---: | ---: |
+| Web セレクタ由来の TODO | 38 | 15 |
+| うち W1 活動 | 27 | 4 |
+| うち W2 以降の活動 | 11 | 11 |
+| `html` ノードの TODO 全体（オプション・起動・終了等を含む） | 73 | 41 |
+| 生成・compile 成功 | 23 | 23 |
+| 既存の VB 条件式で生成例外 | 2 | 2 |
+
+W1 に残ったセレクタ TODO はワイルドカードまたは動的指定3件と iframe 1件。
+標本18の連鎖メンバー参照と標本20の LINQ ラムダの例外は引き続き伝播する。
+この集計はソース生成の結果を示す。ローカル HTML を使った別のテストでは、
+ヘッドレス Chromium で入力、遅延要素のクリック、DOM テキスト取得、
+スコープ内遷移、要素とページの多重一致エラーを実行した。

@@ -30,6 +30,7 @@ design/uipath_xaml_findings.md 知見37(公式ドキュメント調査、VM不�
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from lxml import etree
@@ -154,3 +155,95 @@ def selector_text_to_pywinauto(selector_text: str) -> RenderedSelector:
     nodes = parse_selector(selector_text)
     mapped = map_selector_nodes(nodes)
     return render_pywinauto_chain(mapped)
+
+
+_WEB_APPS = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox"}
+
+
+def is_web_selector(text: str | None) -> bool:
+    """ADR W1: 解決後のセレクタの先頭タグで Web を識別する。"""
+    return bool(text and re.match(r"\s*<html(?=[\s/>])", text))
+
+
+def is_window_selector(text: str | None) -> bool:
+    """ADR W1: デスクトップのウィンドウセレクタか判別する。"""
+    return bool(text and re.match(r"\s*<wnd(?=[\s/>])", text))
+
+
+def selector_text_to_playwright(
+    selector_text: str, *, page_only: bool = False, browser_type: str | None = None,
+) -> RenderedSelector:
+    """知見297: 確認済みの完全一致だけを CSS とページ条件へ写す。
+
+    expr が空なら対象の絞り込みを安全に生成できない。idx の母集団と
+    順序は公式資料から一意に決められないため操作を生成しない。
+    """
+    warnings: list[str] = []
+
+    def unsupported(reason: str) -> RenderedSelector:
+        return RenderedSelector("", [*warnings, reason])
+
+    try:
+        nodes = parse_selector(selector_text)
+    except etree.XMLSyntaxError:
+        return unsupported("invalid Web selector XML")
+    if not nodes or nodes[0].tag != "html":
+        return unsupported("Web selector must begin with html")
+    if page_only != (len(nodes) == 1):
+        return unsupported("expected a page selector" if page_only else "no webctrl target")
+    page = nodes[0].attrs
+    app = page.get("app")
+    inferred = _WEB_APPS.get(app.casefold()) if app else None
+    if browser_type and inferred and browser_type != inferred:
+        return unsupported("BrowserType disagrees with html app")
+    if app and not inferred:
+        warnings.append(f"unknown html app {app!r}")
+    args = [repr(page.get("title")), repr(page.get("url")), repr(browser_type)]
+    if inferred and not browser_type:
+        args.append(f"expected_browser_type={inferred!r}")
+    if not page_only and page.get("title") is None and page.get("url") is None:
+        args.append("use_scope=True")
+    expr = f"_web_select({', '.join(args)})"
+    for index, node in enumerate(nodes):
+        if any(
+            "{{" in value or ("*" in value or "?" in value)
+            for key, value in node.attrs.items()
+            if key != "app" or node.tag != "html"
+        ):
+            return unsupported("wildcard or dynamic Web selector")
+        if "idx" in node.attrs:
+            return unsupported("Web selector idx ordering is unconfirmed")
+        if index == 0:
+            allowed = {"title", "url", "app"}
+        else:
+            if node.tag != "webctrl":
+                return unsupported(f"Web selector node {node.tag!r} is unsupported")
+            tag = node.attrs.get("tag", "").lower()
+            if tag in {"iframe", "frame"}:
+                return unsupported("iframe Web selector")
+            if "tag" in node.attrs and not re.fullmatch(r"[a-z][a-z0-9-]*", tag):
+                return unsupported("invalid Web element tag")
+            allowed = {"tag", "id", "name", "type", "href", "css-selector"}
+            css = tag
+            if "css-selector" in node.attrs:
+                # 知見297: 実例で確認した body からの子結合 CSS パス。
+                path = node.attrs["css-selector"].lower()
+                if not re.fullmatch(r"body(?:\s*>\s*[a-z][a-z0-9-]*)+", path):
+                    return unsupported("unconfirmed Web css-selector syntax")
+                if re.search(r">\s*(?:iframe|frame)(?=\s|>|$)", path):
+                    return unsupported("iframe Web selector")
+                css = path + (f":is({tag})" if tag else "")
+            for key, value in node.attrs.items():
+                if key in allowed - {"tag", "css-selector"}:
+                    escaped = "".join(
+                        f"\\{ord(char):x} " if char in '\\"' or ord(char) < 32 else char
+                        for char in value
+                    )
+                    css += f'[{key}="{escaped}"]'
+            if not css:
+                return unsupported(f"Web selector node {index} has no mappable attributes")
+            expr += f".locator({('css=' + css)!r})"
+        ignored = sorted(node.attrs.keys() - allowed)
+        if ignored:
+            warnings.append(f"Web selector node {index}: ignored attributes {', '.join(ignored)}")
+    return RenderedSelector(expr, warnings)

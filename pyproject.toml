@@ -42,6 +42,7 @@ dependencies = [
 # グループにも同じパッケージを追加する(無い場合は
 # `pytest.importorskip`で該当テストのみ自動skip)。
 pdf-render = ["pymupdf>=1.24.0"]
+web = ["playwright>=1.38"]
 
 [project.scripts]
 pad2py = "dump_daemon.pad2py_cli:main"

@@ -19,6 +19,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from ..uipath_selector import is_web_selector
 from .object_repository import ObjectRepository, UIX_NS
 from .types import (
     ActivateNode,
@@ -953,6 +954,16 @@ def _cursor_offset(cursor_elem: etree._Element, attr_name: str) -> str | None:
     return children[0].text
 
 
+def _target_timeout(elem: etree._Element) -> Expr:
+    """知見297: Classic のタイムアウトは Target に格納される。"""
+    prop = _find_property_element(elem, "Target")
+    if prop is not None:
+        for target in _direct_children(prop):
+            if _split_tag(target.tag)[1] == "Target":
+                return _attr_expr(target, "TimeoutMS") or _in_argument_property_expr(target, "TimeoutMS")
+    return None
+
+
 def _target_selector(elem: etree._Element) -> str | None:
     """知見163: `<X.Target><ui:Target Selector="..." /></X.Target>`から
     `Selector`属性を取得する共通ヘルパー——`Click`/`Hover`/`Activate`/
@@ -1196,6 +1207,15 @@ def _recover_repository_selector(
     return (scope, full), "resolved"
 
 
+def _modern_web_timings(elem: etree._Element, selector: str | None, modern: ModernTargetInfo) -> dict[str, Expr]:
+    """Web だけで使用するミリ秒の XAML 属性（知見297）。"""
+    if not is_web_selector(selector):
+        return {}
+    names = {"DelayBefore": "delay_before", "DelayAfter": "delay_after", "TimeoutMS": "timeout_ms"}
+    modern.unknown_attributes = [name for name in modern.unknown_attributes if name not in names]
+    return {field: _attr_expr(elem, name) for name, field in names.items()}
+
+
 def _parse_modern_click(elem: etree._Element) -> ClickNode:
     """`uix:NClick`(知見39、design/adr-uipath-modern-ui.md 段階A)を既存の
     `ClickNode` へ正規化する。セレクタは同じ `TargetAnchorable` の
@@ -1209,8 +1229,17 @@ def _parse_modern_click(elem: etree._Element) -> ClickNode:
     selector, modern = _parse_modern_target(elem, _MODERN_NCLICK_KNOWN_ATTRS)
     raw_click_type = _attr(elem, "ClickType")
     raw_mouse_button = _attr(elem, "MouseButton")
+    web_options = []
+    if is_web_selector(selector):
+        for name in ("InteractionMode", "ContinueOnError", "InUiElement", "OutUiElement"):
+            default = "HardwareEvents" if name == "InteractionMode" else "False" if name == "ContinueOnError" else None
+            if _modern_argument_is_bound(elem, name) and (
+                _attr_or_none(elem, name) != default or _find_property_element(elem, name) is not None
+            ):
+                web_options.append(name)
     return ClickNode(
         selector=selector,
+        web_unsupported_options=web_options,
         display_name=_attr(elem, "DisplayName"),
         click_type=_MODERN_CLICK_TYPE_MAP.get(raw_click_type, raw_click_type),
         mouse_button=_MODERN_MOUSE_BUTTON_MAP.get(raw_mouse_button, raw_mouse_button),
@@ -1219,6 +1248,7 @@ def _parse_modern_click(elem: etree._Element) -> ClickNode:
         # として `# TODO` へ倒れる)。
         key_modifiers=_attr(elem, "KeyModifiers"),
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -1271,6 +1301,7 @@ def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
         click_before_typing=click_before_typing,
         activate_before=_attr_expr(elem, "ActivateBefore"),
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -1288,6 +1319,7 @@ def _parse_modern_get_text(elem: etree._Element) -> GetTextNode:
         display_name=_attr(elem, "DisplayName"),
         text=_attr_expr(elem, "TextString") or _in_argument_property_expr(elem, "Text"),
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -1517,8 +1549,8 @@ def _parse_modern_get_attribute(elem: etree._Element) -> GetAttributeNode:
 
 def _parse_modern_go_to_url(elem: etree._Element) -> NavigateToNode:
     """実例では Target がなく、URL はカードのブラウザーへ渡される。
-    透過な NApplicationCard は実行時ブラウザーを束縛しないため、Classic
-    の前面ウィンドウへの送信は使わず TODO にする。C# 式も実行しない。
+    W1 の生成コードはスコープまたは現在のページに遷移を指示する。
+    未確認の追加オプションは TODO にする。
     """
     _, modern = _parse_modern_target(
         elem, frozenset({"DisplayName", "Url", *_MODERN_GO_TO_URL_OPTIONS})
@@ -1595,8 +1627,13 @@ def _parse_click(elem: etree._Element) -> ClickNode:
                 cursor_position = _attr(child, "Position")
                 cursor_offset_x = _cursor_offset(child, "OffsetX")
                 cursor_offset_y = _cursor_offset(child, "OffsetY")
+    web_options = [
+        name for name in ("SimulateClick", "SendWindowMessages", "ContinueOnError", "AlterIfDisabled")
+        if is_web_selector(selector) and _attr_or_none(elem, name) not in (None, "False")
+    ]
     return ClickNode(
         selector=selector,
+        web_unsupported_options=web_options,
         display_name=_attr(elem, "DisplayName"),
         click_type=_attr(elem, "ClickType"),
         mouse_button=_attr(elem, "MouseButton"),
@@ -1606,6 +1643,8 @@ def _parse_click(elem: etree._Element) -> ClickNode:
         cursor_offset_y=cursor_offset_y,
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_ms=_attr_expr(elem, "DelayMS"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 
@@ -2549,6 +2588,8 @@ def _parse_type_into(elem: etree._Element) -> TypeIntoNode:
         activate_before=activate_before,
         alter_if_disabled=_attr_expr(elem, "AlterIfDisabled"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 
@@ -2611,6 +2652,8 @@ def _parse_get_text(elem: etree._Element) -> GetTextNode:
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_ms=_attr_expr(elem, "DelayMS"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 
@@ -2647,8 +2690,10 @@ def _parse_get_value(elem: etree._Element) -> GetTextNode:
     属性は`ContinueOnError`+`Target`のみ——`DelayBefore`/`DelayMS`は
     実機で一度も確認できなかった(`ui:GetText`の属性形とは違い、常に
     省略されるらしい)。"""
+    selector = _target_selector(elem)
     return GetTextNode(
-        selector=_target_selector(elem),
+        selector=selector,
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
         display_name=_attr(elem, "DisplayName"),
         text=_in_argument_property_expr(elem, "Value"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
@@ -3599,6 +3644,7 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
     action = _find_activity_action(body_elem) if body_elem is not None else None
     body = _unwrap_body_sequence(action) if action is not None else []
     return AttachWindowNode(
+        is_browser_scope=True,
         selector=_attr(elem, "Selector"),
         body=body,
         display_name=_attr(elem, "DisplayName"),
