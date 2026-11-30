@@ -94,6 +94,12 @@ Windows の対話セッションで、同名の別ウィンドウを前面にし
 
 取得済みのウィンドウを閉じ、同じタイトルとプロセス名を持つ別の Gauntlet を起動する追試も行った。閉じた HWND の直接照会では UIA の COM 例外を再現したため、取得した HWND を列挙結果の照合条件として使う形に変更した。再試行では、新しい Gauntlet が表示されていても、取得済みの参照に対する `exists()` は偽を返した。
 
+### 非表示のウィンドウとタイムアウトなしの取得
+
+PAD 2.73 の逆コンパイル結果では、タイムアウトを指定しない `GetWindow.Get` は既定の6秒（100 ms 間隔）だけウィンドウを探し、見つからなければ失敗する。生成 Python も同じ6秒で打ち切るようにした。
+
+Windows の対話セッション1で、Gauntlet のトップレベルウィンドウを `ShowWindow(SW_HIDE)` で隠し、`GetWindow.Get`、4秒の `WaitForWindow.ToOpen`、タイムアウトなしで `FocusWindow: True` の `ToOpen` を PAD と生成 Python で各1回実行した。表示したままの対照では、両経路とも3本すべてが後続のマーカーまで進んだ。隠した場合、PAD は `GetWindow` と期限付きの待機でエラーになり、期限なしの待機は20秒後も待ち続けた（検証スクリプトが停止）。生成 Python も同じで、`GetWindow.Get` は約6秒、期限付きの待機は4秒でタイムアウトし、期限なしの待機は20秒で打ち切るまで終わらなかった。両経路とも、非表示のウィンドウを「存在しない」として扱う。[実機結果](evidence/pad2py-hidden-window-8936e0.json) · [フローとログ](evidence/pad2py-hidden-window-8936e0-inputs.zip)
+
 ### 期限チェック追加後の生成 Python の追試
 
 Designer 原本を `--strict` で変換し、状態が期限後に確認された場合はタイムアウトにする現行の待機コードを Windows の対話セッション1で実行した。検証用ディレクトリに置いた実行時ヘルパーを読み込むため、生成コードの import 行だけを変更した。通常・`late-button` とも終了コード0、保存値 `Yamada` が1件、誤操作0件だった。遅延試行ではウィンドウ検出から1.25秒で入力を観測し、保存ボタンは2.125秒で現れた。ログは `C:\dotrec\pad2py-gauntlet\current-retest` の `python-plain-f261959d.tsv` と `python-late-button-f1d2a9f2.tsv`。
