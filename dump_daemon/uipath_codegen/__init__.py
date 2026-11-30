@@ -2940,7 +2940,7 @@ def _web_action_options(
 
 def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector)
+    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Click", rendered.warnings, prefix)
     if node.cursor_position not in _CURSOR_POSITION_CONFIRMED_DEFAULTS or (
@@ -2955,11 +2955,15 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
     delays, timeout = _web_action_options(node, prefix, todo)
     after = _web_delay_after(node, prefix, todo)
     button = _MOUSE_BUTTON_KWARGS[mouse].get("button")
-    args = ", ".join(arg for arg in (f"button={button!r}" if button else "", timeout) if arg)
     method = "dblclick" if click_type == "CLICK_DOUBLE" else "click"
+    args = [f"lambda _deadline: {rendered.expr}", f"{method!r}"]
+    if button:
+        args.append(f"button={button!r}")
+    if timeout:
+        args.append(timeout)
     return todo or [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
-        *delays, f"{prefix}{rendered.expr}.{method}({args})", *after,
+        *delays, f"{prefix}_web_click({', '.join(args)})", *after,
     ]
 
 
@@ -3011,8 +3015,6 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
         ]
     if is_web_selector(node.selector):
         return _generate_web_click(node, indent, click_type, mouse_button)
-    if not is_window_selector(node.selector):
-        return [f"{prefix}# TODO: Click selector requires html or wnd as its first tag"]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -5939,7 +5941,7 @@ def _generate_web_type_into(
 ) -> list[str]:
     """単一行の消去は確認済みのキー列を使い、残りは順次入力する。"""
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector)
+    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Type Into", rendered.warnings, prefix)
     if isinstance(node.text, Literal) and any(token in node.text.value for token in ("[k(", "[d(", "[u(")):
@@ -5953,7 +5955,7 @@ def _generate_web_type_into(
     after = _web_delay_after(node, prefix, todo)
     if todo:
         return todo
-    args = [rendered.expr, f"{VB_CSTR_HELPER_NAME}({text})"]
+    args = [f"lambda _deadline: {rendered.expr}", f"{VB_CSTR_HELPER_NAME}({text})"]
     if click_before == "True":
         args.append("click_before=True")
     if clear:
@@ -6038,8 +6040,6 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
         ]
     if is_web_selector(node.selector):
         return _generate_web_type_into(node, indent, click_before, clear_keys is not None)
-    if not is_window_selector(node.selector):
-        return [f"{prefix}# TODO: Type Into selector requires html or wnd as its first tag"]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6296,7 +6296,7 @@ def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
 def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     """Get Text は可視テキスト。フォーム値の抽出は別活動のため保留する。"""
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector)
+    rendered = selector_text_to_playwright(node.selector, deadline="_deadline", require_text_tag=True)
     if not rendered.expr:
         return _web_selector_todo("Get Text", rendered.warnings, prefix)
     if node.full_text:
@@ -6305,7 +6305,9 @@ def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     delays, timeout = _web_action_options(node, prefix, todo)
     target = _render_value_or_todo(node.text, prefix, todo)
     after = _web_delay_after(node, prefix, todo)
-    args = f"{rendered.expr}, {timeout}" if timeout else rendered.expr
+    args = f"lambda _deadline: {rendered.expr}"
+    if timeout:
+        args += f", {timeout}"
     return todo or [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
         *delays,
@@ -6348,8 +6350,6 @@ def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
         ]
     if is_web_selector(node.selector):
         return _generate_web_get_text(node, indent)
-    if not is_window_selector(node.selector):
-        return [f"{prefix}# TODO: Get Text selector requires html or wnd as its first tag"]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -8703,7 +8703,7 @@ def _generate_modern_browser_card(
                 if node.url is None or not any(
                     parse_selector(node.selector)[0].attrs.get(key) for key in ("title", "url")
                 ):
-                    todo.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires identifying an existing tab by selector and URL")
+                    todo.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires identifying an existing tab by selector and requires an opening URL")
                 else:
                     url = _render_value_or_todo(node.url, prefix, todo)
                     page = f"{page[:-1]}, open_url={VB_CSTR_HELPER_NAME}({url}))"
@@ -8714,6 +8714,8 @@ def _generate_modern_browser_card(
         lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
         lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
+    if page is None:
+        return [*lines, *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver)]
     return _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
 
 

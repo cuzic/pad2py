@@ -172,6 +172,7 @@ def is_window_selector(text: str | None) -> bool:
 
 def selector_text_to_playwright(
     selector_text: str, *, page_only: bool = False, browser_type: str | None = None,
+    deadline: str | None = None, require_text_tag: bool = False,
 ) -> RenderedSelector:
     """知見297: 確認済みの完全一致だけを CSS とページ条件へ写す。
 
@@ -203,6 +204,8 @@ def selector_text_to_playwright(
         args.append(f"expected_browser_type={inferred!r}")
     if not page_only and page.get("title") is None and page.get("url") is None:
         args.append("use_scope=True")
+    if deadline is not None:
+        args.append(f"deadline={deadline}")
     expr = f"_web_select({', '.join(args)})"
     for index, node in enumerate(nodes):
         if any(
@@ -223,9 +226,16 @@ def selector_text_to_playwright(
                 return unsupported("iframe Web selector")
             if "tag" in node.attrs and not re.fullmatch(r"[a-z][a-z0-9-]*", tag):
                 return unsupported("invalid Web element tag")
-            allowed = {"tag", "id", "name", "type", "href", "css-selector"}
+            if require_text_tag and index == len(nodes) - 1 and tag in {"", "input", "textarea", "select"}:
+                return unsupported("Get Text needs an explicit non-form HTML tag")
+            unconfirmed = sorted(node.attrs.keys() & {"type", "href"})
+            if unconfirmed:
+                return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
+            allowed = {"tag", "id", "name", "css-selector"}
             css = tag
             if "css-selector" in node.attrs:
+                if index != 1:
+                    return unsupported("absolute Web css-selector after the first webctrl")
                 # 知見297: 実例で確認した body からの子結合 CSS パス。
                 path = node.attrs["css-selector"].lower()
                 if not re.fullmatch(r"body(?:\s*>\s*[a-z][a-z0-9-]*)+", path):

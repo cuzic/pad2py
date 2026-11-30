@@ -1,4 +1,6 @@
 """知見297: Web W1 の生成とローカル Chromium での実行。"""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import subprocess
 import sys
 from pathlib import Path
@@ -25,9 +27,9 @@ def _workflow(tmp_path, body):
     return code
 
 
-def _classic_target(activity, selector):
+def _classic_target(activity, selector, timeout=2000):
     return (
-        f'<ui:{activity}.Target><ui:Target Selector={quoteattr(selector)} TimeoutMS="2000"/>'
+        f'<ui:{activity}.Target><ui:Target Selector={quoteattr(selector)} TimeoutMS="{timeout}"/>'
         f'</ui:{activity}.Target>'
     )
 
@@ -85,9 +87,10 @@ def test_unsupported_scope_retains_body(tmp_path):
 def test_generated_workflow_changes_dom_and_waits_for_delayed_button(tmp_path, monkeypatch):
     html = tmp_path / "demo.html"
     html.write_text("""<!doctype html>
-        <title>W1 Form</title><main id="form">
+        <title>Loading</title><main id="form">
         <input name="message"><output id="result"></output></main>
         <script>
+        setTimeout(() => document.title = 'W1 Form', 400);
         setTimeout(() => {
             const button = document.createElement('button');
             button.id = 'submit';
@@ -100,7 +103,7 @@ def test_generated_workflow_changes_dom_and_waits_for_delayed_button(tmp_path, m
     page = "<html title='W1 Form'/>"
     field = _classic_target("TypeInto", page + "<webctrl tag='MAIN' id='form'/><webctrl name='message'/>")
     button = quoteattr("<webctrl tag='BUTTON' id='submit' css-selector='body&gt;main&gt;button'/>")
-    result = _classic_target("GetText", page + "<webctrl id='result'/>")
+    result = _classic_target("GetText", page + "<webctrl tag='OUTPUT' id='result'/>")
     code = _workflow(tmp_path, _open(html.as_uri(),
         f'<ui:TypeInto Text="Hello W1">{field}</ui:TypeInto>'
         f'<uix:NClick ClickType="Single" MouseButton="Left" TimeoutMS="2000"><uix:NClick.Target>'
@@ -109,7 +112,8 @@ def test_generated_workflow_changes_dom_and_waits_for_delayed_button(tmp_path, m
         f'<ui:GetText Text="[result]">{result}</ui:GetText><WriteLine Text="[result]"/>'
     ))
     assert "timeout=_vb_num('2000')" in code
-    assert "_web_type_into(_web_select(" in code and "_web_get_text(_web_select(" in code
+    assert "_web_type_into(lambda _deadline: _web_select(" in code
+    assert "_web_get_text(lambda _deadline: _web_select(" in code
     assert "pywinauto" not in code
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
@@ -135,11 +139,11 @@ def test_scoped_navigation_uses_innermost_page(tmp_path, monkeypatch):
     start = tmp_path / "start.html"
     start.write_text("<title>Start</title>", encoding="utf-8")
     other = tmp_path / "other.html"
-    other.write_text("<title>Other</title>", encoding="utf-8")
+    other.write_text("<title>Other</title><p id='message'>outer remains</p>", encoding="utf-8")
     end = tmp_path / "end.html"
     end.write_text("<title>End</title><p id='message'>navigated</p>", encoding="utf-8")
     page = quoteattr("<html title='Start'/>")
-    target = _classic_target("GetText", "<html title='End'/><webctrl id='message'/>")
+    target = _classic_target("GetText", "<html title='End'/><webctrl tag='P' id='message'/>")
     scope = (
         f'<ui:BrowserScope Selector={page}><ui:BrowserScope.Body><ActivityAction><Sequence>'
         f'<uix:NGoToUrl Url={quoteattr(end.as_uri())}/>'
@@ -153,10 +157,12 @@ def test_scoped_navigation_uses_innermost_page(tmp_path, monkeypatch):
         f'<ui:GetText Text="[message]">{target}</ui:GetText><WriteLine Text="[message]"/>'
         f'</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
     )
-    code = _workflow(tmp_path, _open(start.as_uri()) + _open(other.as_uri(), scope) + card)
+    outer = _classic_target("GetText", "<html title='Other'/><webctrl tag='P' id='message'/>")
+    verify_outer = f'<ui:GetText Text="[outer]">{outer}</ui:GetText><WriteLine Text="[outer]"/>'
+    code = _workflow(tmp_path, _open(start.as_uri()) + _open(other.as_uri(), scope + verify_outer) + card)
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == "navigated"
+    assert run.stdout.strip() == "outer remains\nnavigated"
 
 
 def test_project_emits_one_shared_page_manager(tmp_path):
@@ -175,3 +181,155 @@ def test_project_emits_one_shared_page_manager(tmp_path):
     assert code.count("def _web_context(") == 1
     assert "Next()" in code and "_web_current().goto(" in code
     compile(code, str(entry), "exec")
+
+
+def test_partial_desktop_selector_matches_pre_w1_output(tmp_path):
+    """031a2e9 の Desktop 呼び出しとセレクタ警告を保持する。"""
+    selector = "<ctrl name='OK' role='push button' />"
+    click = _classic_target("Click", selector)
+    typing = _classic_target("TypeInto", selector)
+    get = _classic_target("GetText", selector)
+    code = _workflow(tmp_path, f'<ui:Click>{click}</ui:Click>'
+        f'<ui:TypeInto Text="x">{typing}</ui:TypeInto>'
+        f'<ui:GetText Text="[output]">{get}</ui:GetText>')
+    assert code.count("# WARNING: node 0 (ctrl): unmapped selector attributes ignored: role='push button'") == 3
+    chain = 'Desktop(backend="uia").window(title=\'OK\')'
+    assert f"{chain}.click_input()" in code
+    assert f"{chain}.type_keys(_pywinauto_type_keys_escape(_vb_cstr('x')))" in code
+    assert f"output = {chain}.window_text()" in code
+    assert "_web_" not in code
+
+
+@pytest.mark.parametrize("tag", ["", "input", "textarea", "select"])
+def test_get_text_unspecified_tag_or_form_controls_are_todo(tmp_path, tag):
+    element = f"<webctrl tag='{tag}' id='field'/>" if tag else "<webctrl id='field'/>"
+    target = _classic_target("GetText", "<html title='Demo'/>" + element)
+    code = _workflow(tmp_path, f'<ui:GetText Text="[value]">{target}</ui:GetText>')
+    assert "Get Text needs an explicit non-form HTML tag" in code
+    assert "_web_get_text(" not in code
+
+
+@pytest.mark.parametrize("suffix, reason", [
+    ("<webctrl tag='MAIN'/><webctrl css-selector='body&gt;main&gt;button'/>", "after the first"),
+    ("<webctrl tag='INPUT' type='text'/>", "type"),
+    ("<webctrl tag='A' href='http://example.test/a'/>", "href"),
+])
+def test_unconfirmed_selector_constraints_never_broaden_search(suffix, reason):
+    result = selector_text_to_playwright("<html title='Demo'/>" + suffix)
+    assert not result.expr
+    assert reason in result.warnings[-1]
+
+
+def test_web_typing_spends_one_deadline():
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
+
+    env = {}
+    exec(WEB_HELPER_SOURCE, env)
+    now = 0.0
+    timeouts = []
+
+    def action(*args, timeout, **kwargs):
+        nonlocal now
+        timeouts.append(timeout)
+        now += 0.020
+
+    def find(deadline):
+        nonlocal now
+        assert deadline == 0.080
+        now += 0.015
+        return SimpleNamespace(click=action, press=action, press_sequentially=action)
+
+    env["_web_time"] = SimpleNamespace(monotonic=lambda: now)
+    with pytest.raises(TimeoutError, match="deadline expired"):
+        env["_web_type_into"](find, "test", click_before=True, clear=True, timeout=80)
+    assert timeouts == pytest.approx([65, 45, 25, 5])
+
+
+@pytest.fixture
+def demo_origin():
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/entry":
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>Home</title><p id='result'>home</p>")
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def test_root_url_normalization_and_if_not_open_reuses_redirected_page(tmp_path, monkeypatch, demo_origin):
+    opening_url = demo_origin + "/entry"
+    card_selector = quoteattr("<html title='Home'/>")
+    target = _classic_target("GetText", f"<html url='{demo_origin}'/><webctrl tag='P' id='result'/>")
+    card = (
+        '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={card_selector} Url={quoteattr(opening_url)}/>'
+        '</uix:NApplicationCard.TargetApp><uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    )
+    code = _workflow(tmp_path, _open(opening_url) + card)
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "home"
+
+
+def test_zero_element_timeout_does_not_wait_for_missing_element(tmp_path, monkeypatch):
+    html = tmp_path / "empty.html"
+    html.write_text("<title>Empty</title>", encoding="utf-8")
+    target = _classic_target("Click", "<html title='Empty'/><webctrl tag='BUTTON'/>", timeout=0)
+    code = _workflow(tmp_path, _open(html.as_uri(), f'<ui:Click>{target}</ui:Click>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "TimeoutError" in run.stderr
+
+
+def test_unsupported_modern_browser_launch_keeps_body_executable(tmp_path, capsys):
+    code = _workflow(tmp_path, '''
+        <uix:NApplicationCard OpenMode="Always">
+          <uix:NApplicationCard.TargetApp>
+            <uix:TargetApp Url="[Unsupported()]" />
+          </uix:NApplicationCard.TargetApp>
+          <uix:NApplicationCard.Body><ActivityAction><WriteLine Text="kept" /></ActivityAction></uix:NApplicationCard.Body>
+        </uix:NApplicationCard>
+    ''')
+    # URL を持つカードを認識させつつ、起動先の式は変換できない形にする。
+    assert "# TODO:" in code
+    env = {}
+    exec(code, env)
+    env["Web"]()
+    assert capsys.readouterr().out.strip() == "kept"
+
+
+def test_element_lookup_leaves_current_page_for_unscoped_navigation(tmp_path, monkeypatch):
+    first = tmp_path / "first.html"
+    first.write_text("<title>First</title><p>first page</p>", encoding="utf-8")
+    second = tmp_path / "second.html"
+    second.write_text("<title>Second</title><p>second page</p>", encoding="utf-8")
+    end = tmp_path / "end.html"
+    end.write_text("<title>End</title>", encoding="utf-8")
+    target = _classic_target("GetText", "<html title='First'/><webctrl tag='P'/>")
+    code = _workflow(tmp_path, _open(first.as_uri()) + _open(second.as_uri()) +
+        f'<ui:GetText Text="[value]">{target}</ui:GetText>'
+        f'<ui:NavigateTo Url={quoteattr(end.as_uri())}/>'
+        f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>')
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "first page"

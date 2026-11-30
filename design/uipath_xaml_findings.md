@@ -14432,3 +14432,40 @@ W1 に残ったセレクタ TODO はワイルドカードまたは動的指定3�
 この集計はソース生成の結果を示す。ローカル HTML を使った別のテストでは、
 ヘッドレス Chromium で入力、遅延要素のクリック、DOM テキスト取得、
 スコープ内遷移、要素とページの多重一致エラーを実行した。
+
+### W1 レビュー後の修正
+
+1. Click・Type Into・Get Text は先頭が `html` の場合に Web へ振り分ける。
+   `ctrl`、`uia`、`wnd` の各3活動を `031a2e9` と比較し、生成結果の完全一致を確認した。
+2. 要素検索ではページのタイトルと URL が揃うまで、活動の期限内で再試行する。
+   一致が複数になった時点で失敗する。既定の期限は30,000 ms。
+3. Playwright の `timeout=0` は無制限のため、UiPath の即時失敗に近づける
+   最短の1 msを使う。0以下でも待機が無制限になることはない。
+   [Playwright Locator API](https://playwright.dev/python/docs/api/class-locator)。
+4. `body` から始まる絶対 CSS パスを使えるのは最初の `webctrl`。
+   後続ノードに現れたら、親の子孫検索の条件を維持するため TODO にする。
+   [Playwright Locators](https://playwright.dev/python/docs/locators)。
+5. `IfNotOpen` では Selector で一致するタブを探し、0件の場合に起動用 URL を
+   開く。UiPath の説明には URL による照合も含まれるが、リダイレクト等を含む
+   URL 同値規則は記載されていない。W1 では起動用 URL を検索条件に追加せず、
+   Selector 内の明示的な URL は照合する。ローカルのリダイレクトで既存タブを
+   再利用し、重複タブが生じないことを確認した。
+   [UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)。
+6. Get Text の最終要素が `input`、`textarea`、`select`、またはタグ未指定の場合は
+   TODO にする。UiPath のフォーム値の取得規則が確認できるまで保留する。
+   [UiPath Get Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-text)。
+7. ネストしたページの遷移テストは内側の遷移先と外側のページの残存を両方確認する。
+8. 要素検索は現在のページを更新しない。対象と異なる現在ページへのスコープ外の
+   Navigate To を Chromium で検証した。
+9. Type Into のページ検索、クリック、消去、入力は単一の期限を共有する。
+   Get Text の可視待機と読み取りも同じ期限を使う。
+10. Modern のカード起動が TODO でも、以前の生成と同じく本体は実行可能な
+    位置に残す。非 Web の子を実行する回帰テストを追加した。
+11. `type` は HTML の属性値と DOM の既定値をどちらで照合するか確認できず
+    TODO にした。属性を省略した `input` の DOM 上の型は text になる。
+12. `href` も生属性と解決済み URL のどちらで照合するか確認できず TODO にした。
+    両方とも条件を省いた検索は生成しない。
+    [UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)。
+13. ローカル HTTP サーバーで Chromium が空パスを `/` にするケースを検証した。
+    HTTP(S) のホスト直後の空パスと単独の `/` を同一として比較する。
+    それ以外のパスやフラグメントは完全一致を使う。

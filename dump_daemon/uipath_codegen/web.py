@@ -8,6 +8,7 @@ PAD2PY_WEB_HEADLESS=1 はテスト用の非表示起動を指定する。
 WEB_HELPER_SOURCE = '''
 import atexit as _web_atexit
 import os as _web_os
+import re as _web_re
 import time as _web_time
 import warnings as _web_warnings
 from contextlib import contextmanager as _web_contextmanager
@@ -83,17 +84,36 @@ def _web_open(url, browser_type):
     return page
 
 
-def _web_matches(contexts, title, url, open_url):
+def _web_url(url):
+    # Chromium は HTTP(S) の空パスを / として直列化する（知見297）。
+    if url and _web_re.fullmatch(r"https?://[^/?#\\s]+", url):
+        return url + "/"
+    return url
+
+
+def _web_matches(contexts, title, url):
     return [
         page for context in contexts for page in context.pages
         if (title is None or page.title() == title)
-        and (url is None or page.url == url)
-        and (open_url is None or page.url == open_url)
+        and (url is None or _web_url(page.url) == url)
     ]
 
 
+def _web_deadline(timeout):
+    """知見297: Locator の timeout=0 は無制限。0 以下は最短の 1 ms とする。"""
+    return _web_time.monotonic() + max(1, 30000 if timeout is None else timeout) / 1000
+
+
+def _web_remaining(deadline):
+    remaining = (deadline - _web_time.monotonic()) * 1000
+    if remaining <= 0:
+        raise TimeoutError("Web activity deadline expired")
+    return max(1, remaining)
+
+
 def _web_select(
-    title, url, browser_type, *, expected_browser_type=None, open_url=None, use_scope=False, timeout=None
+    title, url, browser_type, *, expected_browser_type=None, open_url=None, use_scope=False,
+    timeout=None, deadline=None,
 ):
     global _web_page
     contexts = _web_context(browser_type)
@@ -103,20 +123,26 @@ def _web_select(
         and not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
     ):
         raise RuntimeError("html app disagrees with the active browser type")
+    element_lookup = deadline is not None
     if use_scope and _web_scopes and title is None and url is None:
         return _web_current()
-    pages = _web_matches(contexts, title, url, open_url)
-    if not pages and timeout is not None and timeout > 0:
-        deadline = _web_time.monotonic() + timeout / 1000
-        while not pages and (remaining := deadline - _web_time.monotonic()) > 0:
-            _web_time.sleep(min(0.1, remaining))
-            pages = _web_matches(contexts, title, url, open_url)
+    if timeout is not None:
+        deadline = _web_deadline(timeout)
+    url = _web_url(url)
+    pages = _web_matches(contexts, title, url)
+    while not pages and deadline is not None:
+        remaining = deadline - _web_time.monotonic()
+        if remaining <= 0:
+            break
+        _web_time.sleep(min(0.05, remaining))
+        pages = _web_matches(contexts, title, url)
     if not pages and open_url is not None:
         return _web_open(open_url, browser_type)
     if len(pages) != 1:
         raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1)")
-    _web_page = pages[0]
-    return _web_page
+    if not element_lookup:
+        _web_page = pages[0]
+    return pages[0]
 
 
 def _web_current():
@@ -126,20 +152,30 @@ def _web_current():
     return page
 
 
-def _web_type_into(locator, text, *, click_before=False, clear=False, delay=None, timeout=None):
+def _web_click(find, method, *, timeout=None, **options):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    getattr(locator, method)(timeout=_web_remaining(deadline), **options)
+
+
+def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None):
     if any(token in text for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
     if click_before:
-        locator.click(timeout=timeout)
+        locator.click(timeout=_web_remaining(deadline))
     if clear:
         for key in ("End", "Shift+Home", "Delete"):
-            locator.press(key, timeout=timeout)
-    locator.press_sequentially(text, delay=delay, timeout=timeout)
+            locator.press(key, timeout=_web_remaining(deadline))
+    locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
-def _web_get_text(locator, *, timeout=None):
-    locator.wait_for(state="visible", timeout=timeout)
-    return locator.inner_text(timeout=timeout)
+def _web_get_text(find, *, timeout=None):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    locator.wait_for(state="visible", timeout=_web_remaining(deadline))
+    return locator.inner_text(timeout=_web_remaining(deadline))
 
 
 @_web_contextmanager

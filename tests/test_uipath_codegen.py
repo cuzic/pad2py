@@ -17261,14 +17261,14 @@ def test_modern_application_card_always_launches_and_continues_children():
 
 
 def test_modern_github_browser_excerpt_generates_click_and_warnings():
-    """知見297: Web クリックを生成し html app はブラウザー確認に使う。"""
+    """知見297: Web クリックはページ検索と同じ期限を使い、html app でブラウザーを確認する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
-    assert ").click()" in code
+    assert "_web_click(lambda _deadline: " in code
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
-    assert "_web_select('Care Center AMS', None, None, expected_browser_type='Chrome')" in code
+    assert "_web_select('Care Center AMS', None, None, expected_browser_type='Chrome', deadline=_deadline)" in code
     _compiles(code)
 
 
@@ -17378,7 +17378,7 @@ def test_modern_get_text_no_output_is_todo_with_note():
 
 
 def test_modern_acme_login_fixture_retains_web_body_on_unsupported_url():
-    """知見297: ACME ログインの Web 操作を生成し VerifyOptions の警告を保持する。"""
+    """知見297: 起動 URL の式が TODO でもカード本体を実行可能な位置に保持する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
@@ -17386,7 +17386,7 @@ def test_modern_acme_login_fixture_retains_web_body_on_unsupported_url():
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
     assert ".press_sequentially(" in code
     assert "# TODO: unresolved VB expression:" in code
-    assert "if False:" in code
+    assert "if False:" not in code
     assert "OpenMode='IfNotOpen'" in code
     _compiles(code)
 
