@@ -322,3 +322,16 @@ def test_fcis_observers_replay_without_ui_or_resend(scenario, observed, wanted, 
     different_channel = (Expectation("save", "uia", "new-rows", (wanted,)),)
     with pytest.raises(JournalError, match="mismatch"):
         run(flow, Replay(journal.getvalue().splitlines()), expectations=different_channel)
+
+
+def test_marker_text_that_looks_like_todo_is_still_convertible():
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    from dump_daemon.pad2py_cli import convert
+
+    evidence = Path(__file__).resolve().parents[1] / "experiments/gauntlet/evidence"
+    with ZipFile(evidence / "pad2py-element-wait-visibility-9cCWrf-inputs.zip") as archive:
+        source = archive.read("visible-wait.txt").decode("utf-8-sig")
+    source = source.replace("TextToWrite: $'''done'''", "TextToWrite: $'''# TODO: done'''")
+    assert "'# TODO: done'" in convert(source, experimental_fcis=True)

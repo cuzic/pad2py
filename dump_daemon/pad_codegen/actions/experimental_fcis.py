@@ -5,6 +5,7 @@ from ...pad_action_lib.keyboard_actions import keystroke_interval, parse_send_ke
 from ...pad_action_lib.ui_selector_actions import validate_wait_timeout
 from ...pad_dsl import ActionRecord, ConditionalNode, EnumRef, IfActionRecord, SetVariableRecord, UiElementRef, WaitActionRecord
 from ..context import CodegenContext
+from ..render import iter_conversion_todos
 from ..selectors import _repository_selector_steps
 from .experimental_dispatch import button_selector, ui_invoke_target
 
@@ -83,7 +84,7 @@ def generate_ui_segment(nodes, ctx: CodegenContext, render_python) -> str | None
     for name, segment in (("before", before), ("after", after)):
         if segment:
             source = render_python(segment)
-            if "# TODO:" in source:
+            if any(iter_conversion_todos(source)):
                 raise ValueError("FCIS setup and marker writes must be convertible")
             parts.append(f"def {name}():")
             parts.extend(f"    {line}" if line else "" for line in source.splitlines())
