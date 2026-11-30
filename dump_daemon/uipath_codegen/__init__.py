@@ -194,6 +194,8 @@ from ..uipath_dsl.types import (
     MessageBoxNode,
     ModernApplicationCardNode,
     ModernCheckStateNode,
+    ModernMouseScrollNode,
+    ModernSetTextNode,
     ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
@@ -276,7 +278,14 @@ from ..uipath_dsl.types import (
     WriteLineNode,
 )
 from ..uipath_dsl.xaml_tree import parse_workflow_file
-from ..uipath_selector import selector_text_to_pywinauto
+from lxml.etree import XMLSyntaxError
+
+from ..uipath_selector import (
+    map_selector_nodes,
+    parse_selector,
+    render_pywinauto_chain,
+    selector_text_to_pywinauto,
+)
 from .render import (
     VB_ADD_HELPER_NAME,
     VB_ADD_HELPER_SOURCE,
@@ -866,6 +875,8 @@ def _generate_node(
         return _generate_if(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, ModernCheckStateNode):
         return _generate_modern_check_state(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, (ModernMouseScrollNode, ModernSetTextNode)):
+        return _generate_modern_target_action(node, indent)
     if isinstance(node, IfElseIfV2Node):
         return _generate_if_else_if_v2(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, AddLogFieldsNode):
@@ -6474,6 +6485,52 @@ def _generate_ui_element_exists_body(node: UiElementExistsNode, indent: int) -> 
     return lines
 
 
+def _generate_modern_target_action(
+    node: ModernMouseScrollNode | ModernSetTextNode, indent: int
+) -> list[str]:
+    """位置や書き込み先を取り違えないよう、全階層を解決できる対象だけを使う。"""
+    prefix = INDENT * indent
+    modern = node.modern_target
+    is_scroll = isinstance(node, ModernMouseScrollNode)
+    activity = "Mouse Scroll" if is_scroll else "Set Text"
+    lines = _modern_target_comment_lines(modern, prefix)
+    if modern.unsupported_options:
+        options = ", ".join(modern.unsupported_options)
+        return [*lines, f"{prefix}# TODO: {activity} with unsupported Modern options ({options})"]
+    if not node.selector:
+        return [*lines, f"{prefix}# TODO: {activity} with no selector captured"]
+    try:
+        selector_nodes = parse_selector(node.selector)
+    except XMLSyntaxError:
+        return [*lines, f"{prefix}# TODO: {activity} with invalid selector XML"]
+    if not is_scroll and any(part.tag not in {"wnd", "ctrl"} for part in selector_nodes):
+        return [*lines, f"{prefix}# TODO: Set Text requires a native UIA edit target"]
+    mapped = map_selector_nodes(selector_nodes)
+    if not mapped or any(not part.kwargs for part in mapped):
+        return [*lines, f"{prefix}# TODO: {activity} selector has an unmappable level"]
+    rendered = render_pywinauto_chain(mapped)
+    lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+
+    if isinstance(node, ModernMouseScrollNode):
+        units = _literal_str(node.movement_units)
+        if node.direction not in ("Up", "Down"):
+            return [*lines, f"{prefix}# TODO: Mouse Scroll with unsupported Direction ({node.direction!r})"]
+        # Win32 receives a signed delta, with 120 units per detent.
+        if units is None or not re.fullmatch(r"[0-9]{1,8}", units) or not 0 < int(units) <= (2**31 - 1) // 120:
+            return [*lines, f"{prefix}# TODO: Mouse Scroll requires positive literal MovementUnits"]
+        wheel_dist = int(units) if node.direction == "Up" else -int(units)
+        lines.append(f"{prefix}{rendered.expr}.wheel_mouse_input(wheel_dist={wheel_dist})")
+    else:
+        if node.text is None:
+            return [*lines, f"{prefix}# TODO: Set Text with no Text captured"]
+        todo: list[str] = []
+        text = _render_value_or_todo(node.text, prefix, todo)
+        if todo:
+            return [*lines, *todo]
+        lines.append(f"{prefix}{rendered.expr}.set_edit_text({VB_CSTR_HELPER_NAME}({text}))")
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
 def _modern_check_state_todo(
     node: ModernCheckStateNode,
     lines: list[str],
@@ -6509,8 +6566,11 @@ def _generate_modern_check_state(
     lines = _modern_target_comment_lines(node.modern_target, prefix)
     if node.modern_target.unsupported_options:
         options = ", ".join(node.modern_target.unsupported_options)
+        reason = f"Check App State with unsupported Modern options ({options})"
+        if "OutUiElement" in node.modern_target.unsupported_options:
+            reason += " — cannot bind the located UiElement for downstream activities"
         return _modern_check_state_todo(
-            node, lines, f"Check App State with unsupported Modern options ({options})",
+            node, lines, reason,
             indent, invoke_resolver, out_arg_resolver,
         )
     if not node.selector:

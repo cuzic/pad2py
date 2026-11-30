@@ -4167,3 +4167,9 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      の実例で確認(知見290)。Check/Uncheck/Toggle は UIA へ変換する。
      Get Attribute と Go to URL は既存ノードに正規化し、それぞれ
      属性取得の互換性とブラウザーの束縛が未解決のため TODO を出す。
+
+246. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NMouseScroll` の明示対象・固定距離の縦スクロールと
+     `uix:NSetText` のデスクトップ編集に対応(知見291)。
+     要素待機は既存の `uix:NCheckState` を使い、UiElement 出力の
+     束縛が未対応の場合は理由を明示し、両分岐を保持する。

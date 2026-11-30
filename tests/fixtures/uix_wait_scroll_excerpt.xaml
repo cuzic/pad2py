@@ -1,0 +1,63 @@
+<!-- 取得日 2026-11-30。各出典の活動1件を抜粋し、Activity/Sequence で包んだ。
+画像属性を除去した。
+https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/WebAppName/WebAppName_Launch.xaml
+https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NMouseScroll.xaml
+
+MIT License
+
+Copyright (c) 2026 Marcelo Cruz
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="WaitAndScroll">
+  <Sequence>
+    <uix:NCheckState xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" DisplayName="Check App State (Login Error Msg)" EnableIfExists="False" EnableIfNotExists="False" HealingAgentBehavior="Disabled" sap:VirtualizedContainerService.HintSize="450,297" sap2010:WorkflowViewState.IdRef="NCheckState_2" OutUiElement="[uiElLoginErrorMsg]" ScopeIdentifier="1c8b8f65-fb90-47a5-b7e8-a919422bd4db" Version="V5">
+      <uix:NCheckState.IfExists>
+        <Sequence DisplayName="Target appears" sap:VirtualizedContainerService.HintSize="450,94" sap2010:WorkflowViewState.IdRef="Sequence_6">
+          <sap:WorkflowViewStateService.ViewState>
+            <scg:Dictionary x:TypeArguments="x:String, x:Object">
+              <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+            </scg:Dictionary>
+          </sap:WorkflowViewStateService.ViewState>
+        </Sequence>
+      </uix:NCheckState.IfExists>
+      <uix:NCheckState.IfNotExists>
+        <Sequence DisplayName="Target does not appear" sap:VirtualizedContainerService.HintSize="450,94" sap2010:WorkflowViewState.IdRef="Sequence_7">
+          <sap:WorkflowViewStateService.ViewState>
+            <scg:Dictionary x:TypeArguments="x:String, x:Object">
+              <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+            </scg:Dictionary>
+          </sap:WorkflowViewStateService.ViewState>
+        </Sequence>
+      </uix:NCheckState.IfNotExists>
+      <uix:NCheckState.Target>
+        <uix:TargetAnchorable BrowserURL="the-internet.herokuapp.com/login" ContentHash="XEdFt2n5w0K3ekIv3xJaCg" DesignTimeRectangle="273, 193, 970, 36" ElementVisibilityArgument="Interactive" FullSelectorArgument="&lt;webctrl id='flash' class='flash error' /&gt;" Guid="880df6e9-1e2b-4544-9620-c260740f0f32" Reference="hLVpHE3cr0Snasegrdbqow/cBm838DzPk-o8c26eSiPGA" ScopeSelectorArgument="&lt;html app='msedge.exe' title='The Internet' /&gt;" SearchSteps="Selector" Version="V6" WaitForReadyArgument="Interactive"/>
+      </uix:NCheckState.Target>
+    </uix:NCheckState>
+    <uix:NMouseScroll xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" KeyModifiers="{x:Null}" Direction="Down" DisplayName="Mouse Scroll" HealingAgentBehavior="SameAsCard" InteractionMode="HardwareEvents" MovementUnits="10" Version="V5">
+      <uix:NMouseScroll.SearchedElement>
+        <uix:SearchedElement>
+          <uix:SearchedElement.Timeout>
+            <InArgument x:TypeArguments="x:Double"/>
+          </uix:SearchedElement.Timeout>
+        </uix:SearchedElement>
+      </uix:NMouseScroll.SearchedElement>
+    </uix:NMouseScroll>
+  </Sequence>
+</Activity>

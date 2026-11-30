@@ -17604,3 +17604,53 @@ def test_modern_go_to_url_mit_excerpt_compiles():
     assert "# TODO: Go to URL requires the browser from its Modern application scope" in code
     assert "send_keys(" not in code
     _compiles(code)
+
+
+def test_modern_scroll_set_text_and_wait_generate_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".child_window(title='List').wheel_mouse_input(wheel_dist=-5)" in code
+    assert ".child_window(class_name='Edit').set_edit_text(_vb_cstr(replacement))" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Lis*' />" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "cannot bind the located UiElement" in code
+    assert ".wait(" not in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "success stays" in code and "timeout stays" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected", "absent"),
+    [
+        ('Direction="Down"', 'Direction="Up"', "wheel_mouse_input(wheel_dist=5)", "wheel_dist=-5"),
+        ('Direction="Down"', 'Direction="Left"', "unsupported Direction ('Left')", ".wheel_mouse_input("),
+        ('MovementUnits="5"', 'MovementUnits="[count]"', "requires positive literal MovementUnits", ".wheel_mouse_input("),
+        ('InteractionMode="HardwareEvents"', 'InteractionMode="SameAsCard"', "requires HardwareEvents", ".wheel_mouse_input("),
+        ("&lt;wnd cls='Edit' /&gt;", "&lt;webctrl name='Edit' /&gt;", "requires a native UIA edit target", ".set_edit_text("),
+        ('Text="[replacement]"', 'Text=""', "set_edit_text(_vb_cstr(''))", "no Text captured"),
+        (
+            '<uix:NSetText Text="[replacement]">',
+            '<uix:NSetText><uix:NSetText.Text><InArgument><CSharpValue>value</CSharpValue>'
+            '</InArgument></uix:NSetText.Text>',
+            "Text property element", ".set_edit_text(",
+        ),
+    ],
+)
+def test_modern_scroll_and_set_text_options(tmp_path, before, after, expected, absent):
+    fixture = _MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace(before, after), encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert expected in code
+    assert absent not in code
+    _compiles(code)
+
+
+def test_modern_wait_scroll_mit_excerpt_generates_todos():
+    code = generate_python(parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_wait_scroll_excerpt.xaml"))
+    assert "cannot bind the located UiElement" in code
+    assert "unsupported Modern options (SearchedElement)" in code
+    assert ".wheel_mouse_input(" not in code
+    _compiles(code)

@@ -13947,6 +13947,46 @@ MIT の FormFilling から両活動を抜粋し、デスクトップ向けの正
 再構成フィクスチャを追加した。カードの起動に TODO がある場合も子は出力し、
 Check App State の未対応条件でも両分岐を既存の `if False:` の下に残すことを確認した。
 
+## 291. Modern の要素待機、Mouse Scroll、Set Text
+
+2026-11-30 に GitHub code search で活動名を調査した。以下の採用例は
+取得した XML で `CommentOut` の祖先がないことを確認した。
+
+- 要素待機は既存の `NCheckState` を使う。UiPath 公式表は Classic
+  `WaitUiElementAppear` の Modern 相当を Check App State の Output element とする。
+  `NFindElement` 検索の5件はすべて複数要素を探す `NFindElements`。
+  `NWaitElement`、`NWaitForElement`、`NFindUIElement`、`NGetElement`、
+  `NCheckAppState` の完全な活動タグは確認できなかった。
+  `NCheckState` は [OutUiElement 属性](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/WebAppName/WebAppName_Launch.xaml) と
+  [OutArgument/VariableReference](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Open_TC.xaml) を確認した。
+  UiElement を後続活動に束縛できない場合は、その理由を TODO に明記し、
+  両分岐を実行されない形で保持する。
+  [UiPath 活動対応表](https://docs.uipath.com/activities/other/latest/ui-automation/activities-index)。
+- `NMouseScroll`（検索215件）は `Direction`、`MovementUnits`、
+  `InteractionMode` と、任意の `Target`／`SearchedElement` 子要素を確認した。
+  [Down と明示ターゲット](https://github.com/Its-Nishant-10/Diet_Planner/blob/c3782fc66af9073fdd38ca36bffddf94fe8c8ec2/Main.xaml)、
+  [Up と対象省略](https://github.com/syedmuneeb033/UIPathWebAutomation/blob/1cbce39589ec098e60822ceba7549c36d3c97efd/Main.xaml)、
+  [SearchedElement を持つテンプレート](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NMouseScroll.xaml)。
+  固定距離の `HardwareEvents`、完全にマッピングできるインライン対象、
+  Up/Down と正の整数ノッチに限り `wheel_mouse_input` へ写す。
+  横方向、探索付き、カード継承、対象省略、式のノッチ数は TODO。
+  [UiPath Mouse Scroll](https://docs.uipath.com/activities/other/latest/ui-automation/n-mouse-scroll)、
+  [ノッチ単位の API](https://docs.uipath.com/activities/other/latest/ui-automation/uipath-uiautomationnext-api-models-uitargetapp-mousescroll)。
+- `NSetText`（検索81件）は `Text` の属性形（リテラルと VB 式）と、
+  `Text/InArgument/CSharpValue` を確認した。
+  [Notepad の VB 式](https://github.com/keerthiga-max/220701125-RPA/blob/ccc52960f5f87daa812cda04327437ce6222a236/Ex-07/Main.xaml)、
+  [リテラル](https://github.com/amiteshvsth/Automation-Exercise-UIPath/blob/8699d06fbb83679f117edbcdceb064c3055f78f1/ContactUsTest.xaml)、
+  [C# 子要素](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml)。
+  Classic の相当活動は `SetValue`。実装済みのキーボード入力とは異なるので、
+  デスクトップの編集コントロールに `set_edit_text` で値を書き込む。
+  C#、Web ターゲット、束縛済みの UiElement、非対応の明示オプションは TODO。
+  [UiPath Modern Set Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-set-text)、
+  [Classic Set Value](https://docs.uipath.com/activities/other/latest/ui-automation/set-value)。
+
+Scope+Full と ModernTargetInfo を再利用し、画像 Base64 は値を保持しない。
+MIT 抜粋と再構成の両方を収録した。各フィクスチャに出典、取得日、
+ライセンスを記録した。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

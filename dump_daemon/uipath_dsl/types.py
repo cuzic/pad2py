@@ -3172,6 +3172,31 @@ class UiElementExistsNode:
 
 
 @dataclass
+class ModernMouseScrollNode:
+    """`uix:NMouseScroll`。指定対象の縦ホイールを固定ノッチ数だけ送る。
+    検索対象付きの反復スクロールやカードの暗黙の対象は TODO にする。
+    """
+
+    selector: str | None = None
+    display_name: str | None = None
+    direction: str | None = None
+    movement_units: Expr = None
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+
+
+@dataclass
+class ModernSetTextNode:
+    """`uix:NSetText`。キーボード入力とは異なり、編集コントロールの値を
+    直接置き換える。確認できたデスクトップ形を UIA ValuePattern に写す。
+    """
+
+    selector: str | None = None
+    display_name: str | None = None
+    text: Expr = None
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+
+
+@dataclass
 class ModernCheckStateNode:
     """`uix:NCheckState` (知見289)。Classic の UiElementExists は真偽値
     の代入のみ。Modern はイベント待機と分岐を1活動で表現するため専用ノード
@@ -6188,6 +6213,8 @@ Node = (
     | SelectMultipleItemsNode
     | UiElementExistsNode
     | ModernCheckStateNode
+    | ModernMouseScrollNode
+    | ModernSetTextNode
     | WaitUiElementAppearNode
     | DatabaseConnectNode
     | DatabaseDisconnectNode

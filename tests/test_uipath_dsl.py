@@ -145,6 +145,8 @@ from dump_daemon.uipath_dsl import (
     MessageBoxNode,
     ModernApplicationCardNode,
     ModernCheckStateNode,
+    ModernMouseScrollNode,
+    ModernSetTextNode,
     ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
@@ -6312,3 +6314,32 @@ def test_modern_go_to_url_csharp_and_get_attribute_input_binding_are_explicit():
     assert isinstance(attribute, GetAttributeNode) and attribute.modern_target is not None
     assert attribute.result == VbExpr(text="result")
     assert attribute.modern_target.unsupported_options == ["InUiElement"]
+
+
+def test_modern_scroll_set_text_and_wait_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml")
+    scroll, set_text, wait = wf.root.body
+    assert isinstance(scroll, ModernMouseScrollNode)
+    assert scroll.selector == "<wnd cls='DemoWindow' /><ctrl name='List' />"
+    assert scroll.direction == "Down"
+    assert scroll.movement_units == Literal("5")
+    assert scroll.modern_target.fuzzy_selector == "<ctrl name='Lis*' />"
+    assert scroll.modern_target.unknown_attributes == ["Guid"]
+    assert scroll.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(scroll)
+    assert isinstance(set_text, ModernSetTextNode)
+    assert set_text.text == VbExpr(text="replacement")
+    assert set_text.selector == "<wnd cls='DemoWindow' /><wnd cls='Edit' />"
+    assert isinstance(wait, ModernCheckStateNode)
+    assert wait.modern_target.unsupported_options == ["OutUiElement"]
+    assert wait.then_body and wait.else_body
+
+
+def test_modern_wait_and_scroll_preserve_unsupported_options_from_mit_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_wait_scroll_excerpt.xaml")
+    wait, scroll = wf.root.body
+    assert isinstance(wait, ModernCheckStateNode)
+    assert "OutUiElement" in wait.modern_target.unsupported_options
+    assert isinstance(scroll, ModernMouseScrollNode)
+    assert "SearchedElement" in scroll.modern_target.unsupported_options
+    assert scroll.movement_units == Literal("10")

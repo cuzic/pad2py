@@ -158,6 +158,8 @@ from .types import (
     MessageBoxNode,
     ModernApplicationCardNode,
     ModernCheckStateNode,
+    ModernMouseScrollNode,
+    ModernSetTextNode,
     ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
@@ -1460,6 +1462,56 @@ def _parse_modern_go_to_url(elem: etree._Element) -> NavigateToNode:
     if _find_property_element(elem, "Url") is not None:
         modern.unsupported_options.append("Url property element")
     return NavigateToNode(display_name=_attr(elem, "DisplayName"), url=url, modern_target=modern)
+
+
+_MODERN_MOUSE_SCROLL_GUARDED = (
+    "KeyModifiers", "SearchedElement", "ScrollType", "ScrollContainer",
+    "InUiElement", "OutUiElement", "InScope", "ContinueOnError", "DelayBefore", "DelayAfter",
+)
+_MODERN_SET_TEXT_GUARDED = (
+    "InUiElement", "OutUiElement", "ContinueOnError", "DelayBefore", "DelayAfter",
+    "AlterIfDisabled", "InteractionMode",
+)
+
+
+def _parse_modern_mouse_scroll(elem: etree._Element) -> ModernMouseScrollNode:
+    """SearchedElement のない実例では固定距離の縦スクロールを確認した。
+    カードの入力方式継承と、明示された修飾キーや反復探索は再現しない。
+    """
+    selector, modern = _parse_modern_target(elem, frozenset({
+        "DisplayName", "Direction", "MovementUnits", "InteractionMode", *_MODERN_MOUSE_SCROLL_GUARDED,
+    }))
+    modern.unsupported_options.extend(
+        name for name in _MODERN_MOUSE_SCROLL_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    if _attr(elem, "InteractionMode") != "HardwareEvents" or _find_property_element(elem, "InteractionMode") is not None:
+        modern.unsupported_options.append("InteractionMode (requires HardwareEvents)")
+    for name in ("Direction", "MovementUnits"):
+        if _find_property_element(elem, name) is not None:
+            modern.unsupported_options.append(f"{name} property element")
+    return ModernMouseScrollNode(
+        selector=selector, display_name=_attr(elem, "DisplayName"),
+        direction=_attr(elem, "Direction"), movement_units=_attr_expr(elem, "MovementUnits"),
+        modern_target=modern,
+    )
+
+
+def _parse_modern_set_text(elem: etree._Element) -> ModernSetTextNode:
+    """テキスト属性のリテラル・VB 式を保持する。実例の CSharpValue は
+    式バックエンドの対象外であり、空文字として実行しない。
+    """
+    selector, modern = _parse_modern_target(elem, frozenset({
+        "DisplayName", "Text", *_MODERN_SET_TEXT_GUARDED,
+    }))
+    modern.unsupported_options.extend(
+        name for name in _MODERN_SET_TEXT_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    if _find_property_element(elem, "Text") is not None:
+        modern.unsupported_options.append("Text property element")
+    return ModernSetTextNode(
+        selector=selector, display_name=_attr(elem, "DisplayName"), text=_attr_expr(elem, "Text"),
+        modern_target=modern,
+    )
 
 
 def _parse_click(elem: etree._Element) -> ClickNode:
@@ -4389,6 +4441,8 @@ _DISPATCH = {
     (UIX_NS, "NCheck"): _parse_modern_check,
     (UIX_NS, "NGetAttribute"): _parse_modern_get_attribute,
     (UIX_NS, "NGoToUrl"): _parse_modern_go_to_url,
+    (UIX_NS, "NMouseScroll"): _parse_modern_mouse_scroll,
+    (UIX_NS, "NSetText"): _parse_modern_set_text,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,
