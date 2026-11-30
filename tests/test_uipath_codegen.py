@@ -17742,3 +17742,39 @@ def test_modern_card_if_not_open_checks_executable_and_keeps_children(
     })
     assert launched == [[path]] * expected_launches
     assert capsys.readouterr().out.strip() == "child"
+
+
+def test_vb_math_floor_generated_if(capsys):
+    fixture = _MODERN_FIXTURE_DIR / "vb_math_floor_reconstructed.xaml"
+    generated = generate_python(parse_workflow_file(fixture))
+    namespace = {}
+    exec(compile(generated, "<generated>", "exec"), namespace)
+    namespace["FloorExample"](-2.0)
+    namespace["FloorExample"](-1.25)
+    assert capsys.readouterr().out.splitlines() == ["integral", "fractional"]
+
+
+def test_vb_math_floor_helper_preserves_overload_type_and_special_values():
+    from decimal import Decimal, localcontext
+    from math import copysign, isnan
+
+    from dump_daemon.uipath_codegen.render import VB_FLOOR_HELPER_SOURCE, render_expr
+
+    assert render_expr(VbExpr("SYSTEM.Math.FLOOR(value)")) == "_vb_math_floor(value)"
+    with pytest.raises(NotImplementedError, match="exactly 1 argument"):
+        render_expr(VbExpr("Math.Floor(1.1, 2.2)"))
+    namespace = {}
+    exec(VB_FLOOR_HELPER_SOURCE, namespace)
+    floor = namespace["_vb_math_floor"]
+    assert type(floor(-1.25)) is float and floor(-1.25) == -2.0
+    assert floor(1.25) == 1.0
+    assert copysign(1.0, floor(-0.0)) == -1.0
+    assert isnan(floor(float("nan")))
+    assert floor(float("inf")) == float("inf")
+    assert floor(float("-inf")) == float("-inf")
+    with localcontext() as context:
+        context.prec = 3
+        value = floor(Decimal("-123456789.01"))
+    assert type(value) is Decimal and value == Decimal("-123456790")
+    with pytest.raises(TypeError, match="Double or finite Decimal"):
+        floor("1.25")

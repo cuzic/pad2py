@@ -1126,9 +1126,29 @@ def _render_new_object(node: NewObject) -> str:
     )
 
 
+VB_FLOOR_HELPER_NAME = "_vb_math_floor"
+VB_FLOOR_HELPER_SOURCE = """\
+def _vb_math_floor(value):
+    from decimal import Decimal, ROUND_FLOOR
+    import math
+
+    if isinstance(value, Decimal) and value.is_finite():
+        return value.to_integral_value(rounding=ROUND_FLOOR)
+    if isinstance(value, float):
+        if value == 0.0 or not math.isfinite(value):
+            return value
+        return float(math.floor(value))
+    raise TypeError("Math.Floor requires a Double or finite Decimal")
+"""
+
+
 def _render_func_call(node: FuncCall) -> str:
     key = node.name.lower()
     args = [_render_node(a) for a in node.args]
+    if key in ("math.floor", "system.math.floor"):
+        if len(args) != 1:
+            raise NotImplementedError("Math.Floor expects exactly 1 argument")
+        return f"{VB_FLOOR_HELPER_NAME}({args[0]})"
     if key == "cstr":
         if len(args) != 1:
             raise NotImplementedError("CStr expects exactly 1 argument")

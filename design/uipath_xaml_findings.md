@@ -14141,6 +14141,56 @@ HTML／webctrl の DOM と UIA が同じ対象を指す保証がないため、�
 | 27 | [atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | SequenceX |
 | 28 | [UiPath-Services/StudioTemplates](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | SequenceX |
 
+## 294. Math.Floor の変換と Modern セレクタ欠落25件の原因
+
+2026-11-30 に知見293の採用25件を同じ固定コミットから再取得し、前回の
+原本とバイト単位で照合した。以下の標本番号は知見293の表に対応する。
+
+### 生成を止めた VB 式
+
+| 標本 | 停止した式の要点 | 対応 |
+| --- | --- | --- |
+| 10 | `Ounces = Math.Floor(Ounces)`。変数は `x:Double` | `Math.Floor` と `System.Math.Floor` の1引数を変換 |
+| 18 | `String.IsNullOrWhiteSpace`、`Trim.Length`、`System.Text.RegularExpressions.Regex.IsMatch` を短絡評価で組み合わせる | `.Text` は静的名前空間の一部。正規表現の文字クラス差と、後続条件のキャプチャグループ連鎖を未検証のため保留 |
+| 20 | `dt_Loads.AsEnumerable.Where(Function(m) ...).Count` | ラムダ構文、DataRow 列アクセス、DBNull と評価時点の意味を揃える必要があるため保留 |
+
+`Math.Floor` は負の無限大方向に丸め、Double を `float`、Decimal を
+`Decimal` のまま返す。Double の NaN・無限大・符号付きゼロも保持する。
+Decimal は有限値のみ。引数の暗黙変換や Decimal リテラル／`CDec` の対応は
+追加していない。フィクスチャは標本10（MIT、Copyright 2019 UiPath）の
+条件式を参照して独立した最小 XAML に再構成した。
+[Microsoft Math.Floor](https://learn.microsoft.com/en-us/dotnet/api/system.math.floor?view=net-8.0)、
+[.NET 正規表現の文字クラス](https://learn.microsoft.com/en-us/dotnet/standard/base-types/character-classes-in-regular-expressions)。
+
+同じ25件を再変換した結果、生成・`compile()` 成功は **19 → 20**、
+生成例外は **3 → 2**、対応外の `SequenceX` は3件のまま。
+未対応の `If` 条件は従来どおり生成時に例外を送出する。
+
+### セレクタ欠落の分類
+
+知見293の仮適用列で観測された25件について、標本ごとの活動型と診断件数を
+再取得した XML と照合した。実装の制御フロー方針を変更して再計測してはいない。
+`Reference` は Object Repository 参照の存在を示す。外部定義の中身までは
+確認していないため、参照の有無とインライン側の状態を区別した。
+
+| 原因 | 件数 | 標本 |
+| --- | ---: | --- |
+| Scope はリテラル、Full が欠落、`Reference` あり | 10 | 7、18、24 |
+| Scope はリテラル、Full が欠落、`Reference` なし | 3 | 9、18 |
+| Full が式。うち `Reference` 付き2件 | 5 | 10、23、25 |
+| Scope だけが欠落し、Full はリテラル | 3 | 19 |
+| Target が省略。入力 `InUiElement` の指定あり | 1 | 24 |
+| Target が省略。入力 `InUiElement` の指定なし | 3 | 1、18 |
+| 合計 | 25 | |
+
+[UiPath の Full／Partial selector の説明](https://docs.uipath.com/activities/other/latest/ui-automation/full-versus-partial-selectors)
+では、部分セレクタはコンテナのトップレベル指定と分かれる。ただし標本19の
+Scope 欠落3件は Full の先頭にすでに `<html>` があり、うち2件はカードと
+異なるページタイトルだった。祖先の Selector を連結すると、ブラウザーの
+ルートを重複させたり、画面遷移前のウィンドウ条件を加えたりし得る。
+この標本からは「Scope が無い」という条件で安全に補完できる根拠が
+得られなかったため、ADR のセレクタ動作は維持した。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

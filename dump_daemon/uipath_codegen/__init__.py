@@ -296,6 +296,8 @@ from .render import (
     VB_BOOL_HELPER_SOURCE,
     VB_CDBL_HELPER_NAME,
     VB_CDBL_HELPER_SOURCE,
+    VB_FLOOR_HELPER_NAME,
+    VB_FLOOR_HELPER_SOURCE,
     VB_CMP_HELPER_NAME,
     VB_CMP_HELPER_SOURCE,
     VB_CSTR_HELPER_NAME,
@@ -707,6 +709,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_DIV_HELPER_NAME}(",), (VB_DIV_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_cdbl`(`CDbl`のNothing/桁区切り文字列強制先、知見52)。
         ((f"{VB_CDBL_HELPER_NAME}(",), (VB_CDBL_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_FLOOR_HELPER_NAME}(",), (VB_FLOOR_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_mod`(`Mod`のゼロ除算の型依存処理先、知見54)。
         ((f"{VB_MOD_HELPER_NAME}(",), (VB_MOD_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_and`/`_vb_or`/`_vb_xor`(`And`/`Or`/`Xor`の`Nothing`処理先、
