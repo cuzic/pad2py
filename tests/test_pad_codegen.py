@@ -2088,7 +2088,7 @@ def test_generate_python_get_window_uses_runtime_bring_to_front(variant, focus, 
         else:
             exec(code, namespace)
             assert namespace["AutomationWindow2"].criteria["predicate_func"] == WindowHandlePredicate(42, process_id=17)
-            expected = ["wait"] if variant == "GetUseTimeout" else []
+            expected = ["wait"]
             if focus == "True":
                 expected.append("set_focus")
             assert [call[0] for call in registry.calls] == expected
@@ -2645,33 +2645,29 @@ def test_generate_python_from_get_window_get_selector_without_timeout_converts(m
     repository = parse_control_repository(text)
     code = generate_python(tree, repository=repository)
     compile(code, "<generated>", "exec")
-    assert "AutomationWindow2 = ui_selector_actions.bind_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad'))" in code
+    assert "AutomationWindow2 = ui_selector_actions.bind_window(Desktop(backend=\"uia\").window(title='Untitled - Notepad', predicate_func=ui_selector_actions.ProcessPredicate('notepad')), bring_to_front=False, timeout=6)" in code
     assert "# TODO: map PAD action: UIAutomation.GetWindow.Get" not in code
 
-    from types import SimpleNamespace
+    # PAD の `GetWindow.Get` は既定の6秒だけ探し、見つからなければ失敗する(無期限には待たない)。
+    from pywinauto.timings import TimeoutError as UiTimeoutError
 
     from dump_daemon.pad_action_lib import ui_selector_actions
-    from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeWrapperObject, fake_pywinauto_desktop
+    from fake_pywinauto import FakeControl, fake_pywinauto_desktop
 
-    sleeps = []
-    monkeypatch.setattr(ui_selector_actions, "sleep", sleeps.append)
+    waits = []
 
-    def resolve_window(self):
-        if not sleeps:
-            raise FakeElementNotFoundError("window has not opened yet")
-        return FakeWrapperObject(handle=42, element_info=SimpleNamespace(process_id=17))
+    def missing_window(self, criteria, timeout):
+        waits.append(timeout)
+        raise UiTimeoutError("window did not appear")
 
-    def unexpected_exists(self):
-        pytest.fail("GetWindow should acquire the wrapper without a separate existence check")
-
-    monkeypatch.setattr(FakeControl, "wrapper_object", resolve_window)
-    monkeypatch.setattr(FakeControl, "exists", unexpected_exists)
+    monkeypatch.setattr(FakeControl, "wait", missing_window)
     namespace: dict[str, object] = {}
-    with fake_pywinauto_desktop():
-        exec(code, namespace)
-    assert namespace["AutomationWindow2"].criteria == {"predicate_func": WindowHandlePredicate(42, process_id=17), "visible_only": False}
-
-    assert sleeps == [0.05]
+    with fake_pywinauto_desktop() as registry:
+        with pytest.raises(UiTimeoutError):
+            exec(code, namespace)
+    assert waits and waits[0] <= 6
+    assert registry.calls == []
+    assert "AutomationWindow2" not in namespace
 
 
 def test_generate_python_from_close_window_close_selector_converts() -> None:

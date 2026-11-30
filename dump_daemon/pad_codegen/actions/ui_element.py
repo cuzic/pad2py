@@ -20,6 +20,9 @@ _CLICK_INPUT_ARGS = {
 }
 _VERIFIED_UIA_TYPES = ("Button", "Edit")
 
+#: PAD の `GetWindow.Get`(タイムアウト指定なし)が使う探索期限(秒)。
+GET_WINDOW_DEFAULT_TIMEOUT = 6
+
 
 def _is_zero_offset(value: object) -> bool:
     return type(value) in (int, float) and value == 0
@@ -102,6 +105,10 @@ def generate(node: ActionRecord, indent: int, ctx: CodegenContext) -> list[str] 
                         arguments = f"timeout={timeout_expr}, selector={selector_expr}, bring_to_front={focus_expr}"
                     else:
                         arguments += f", timeout={timeout_expr}"
+                else:
+                    # PAD 2.73 の `WindowContainers.Get` は `UseTimeout: False` のとき既定の
+                    # 6秒(100 ms 間隔)だけ探し、見つからなければ WindowNotFoundException になる。
+                    arguments += f", timeout={GET_WINDOW_DEFAULT_TIMEOUT}"
                 lines = []
                 if isinstance(bring_to_front, VarRef):
                     lines.extend([
