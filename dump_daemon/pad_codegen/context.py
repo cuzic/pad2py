@@ -31,6 +31,8 @@ class CodegenContext:
 
     repository: dict[str, dict[str, ControlRepositoryEntry]] = field(default_factory=dict)
     image_repository: dict[str, ImageRepositoryEntry] = field(default_factory=dict)
+    #: `--experimental-ui-dispatch`。ネストしたブロック本体にも同じ指定を届けるため文脈に持つ。
+    experimental_ui_dispatch: bool = False
 
 
 EMPTY_CONTEXT = CodegenContext()

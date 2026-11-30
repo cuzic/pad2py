@@ -99,3 +99,24 @@ def test_experimental_conversion_only_pairs_the_same_uia_button(tmp_path, change
         assert ".invoke()" not in code
     else:
         assert trial.read_bytes() == normal.read_bytes()
+
+
+def test_experimental_conversion_pairs_inside_nested_blocks(tmp_path):
+    from pathlib import Path
+    from dump_daemon.pad2py_cli import main
+
+    fixture = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
+    wait = "WAIT (UIAutomation.WaitForWindowContent.WindowToContainElement"
+    press = "UIAutomation.PressButton Button: appmask['Gauntlet']['Save button'] Simulate: False"
+    source = (
+        fixture.read_text(encoding="utf-8")
+        .replace(wait, "IF 1 = 1 THEN\n    " + wait)
+        .replace(press, "    " + press + "\nEND")
+    )
+    input_path = tmp_path / "flow.txt"
+    input_path.write_text(source, encoding="utf-8")
+    trial = tmp_path / "trial.py"
+    assert main(["--strict", "--experimental-ui-dispatch", str(input_path), "-o", str(trial)]) == 0
+    code = trial.read_text(encoding="utf-8")
+    assert "    ui_dispatch.press_button(" in code
+    assert "wait_for_window_element(" not in code

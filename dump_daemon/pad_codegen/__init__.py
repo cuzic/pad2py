@@ -90,7 +90,11 @@ def generate_python(
     渡していく(以前のモジュールグローバル`_active_repository`+`try/finally`を廃止した——
     FCISに沿った、再入可能な純粋関数としての実装)。
     """
-    ctx = CodegenContext(repository=repository or {}, image_repository=image_repository or {})
+    ctx = CodegenContext(
+        repository=repository or {},
+        image_repository=image_repository or {},
+        experimental_ui_dispatch=experimental_ui_dispatch,
+    )
     if experimental_fcis:
         if experimental_ui_dispatch:
             raise ValueError("Select only one experimental UI output mode")
@@ -99,7 +103,7 @@ def generate_python(
             return branch
         segment = generate_ui_segment(nodes, ctx, lambda subset: generate_python(subset, repository, image_repository))
         return segment if segment is not None else generate_plan(nodes, ctx)
-    body = _generate_block_body(nodes, indent=0, ctx=ctx, experimental_ui_dispatch=experimental_ui_dispatch)
+    body = _generate_block_body(nodes, indent=0, ctx=ctx)
     imports = []
     if any("time.sleep(" in line for line in body):
         imports.append("import time")
@@ -151,14 +155,12 @@ def generate_python(
     return "\n".join(header + body) + "\n"
 
 
-def _generate_block_body(
-    nodes: list[Node], indent: int, ctx: CodegenContext, *, experimental_ui_dispatch: bool = False,
-) -> list[str]:
+def _generate_block_body(nodes: list[Node], indent: int, ctx: CodegenContext) -> list[str]:
     lines: list[str] = []
     index = 0
     while index < len(nodes):
         node = nodes[index]
-        if experimental_ui_dispatch and index + 1 < len(nodes):
+        if ctx.experimental_ui_dispatch and index + 1 < len(nodes):
             pair = generate_pair(node, nodes[index + 1], ctx)
             if pair is not None:
                 lines.append(f"{INDENT * indent}{pair}")
