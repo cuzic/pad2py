@@ -273,19 +273,24 @@ def test_generated_instant_observation_drives_branch(tmp_path, scenario, expecte
     assert sum(request["effect"]["kind"] == "send" for request in requests) == saves
 
 
-def test_presence_branch_distinguishes_missing_window_from_absent_button():
+@pytest.mark.parametrize("missing_stage", [1, 3])
+def test_presence_branch_skips_press_when_parent_or_button_is_missing(missing_stage):
     from dump_daemon.pad_action_lib.fcis_runtime import Flow, ui
 
     target = gauntlet("Yamada").actions[-1].target
     flow = Flow(ui.if_present(target, then=ui.press_button(target, timeout=0, step_id="1.1"), step_id="1"))
-    fixture = Gauntlet("normal")
+    fixture = Gauntlet("deadline")
     backend = fixture.backend()
-    backend.find = lambda criteria, parent: []
+    if missing_stage == 1:
+        backend.find = lambda criteria, parent: []
     journal = io.StringIO()
     result = run(flow, Live(backend, journal))
-    assert result.status == "not_sent"
-    assert result.reason == "missing"
+    assert result.status == "complete"
     assert not fixture.saves
+    events = [json.loads(line) for line in journal.getvalue().splitlines()]
+    assert [(event["fact"]["status"], event["fact"].get("stage")) for event in events if "fact" in event] == [
+        ("ready", None), ("missing", missing_stage),
+    ]
     assert run(flow, Replay(journal.getvalue().splitlines())) == result
 
 
