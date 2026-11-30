@@ -193,6 +193,7 @@ from ..uipath_dsl.types import (
     ManagePdfPasswordNode,
     MessageBoxNode,
     ModernApplicationCardNode,
+    ModernCheckStateNode,
     ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
@@ -524,6 +525,7 @@ def _collect_imports(body: list[str]) -> list[str]:
     simple_import_triggers: tuple[tuple[tuple[str, ...], str], ...] = (
         (("pyperclip.",), "import pyperclip"),
         (("Desktop(",), "from pywinauto import Desktop"),
+        (("except pywinauto.timings.TimeoutError:",), "import pywinauto.timings"),
         # `send_keys`(`CloseTab`→`send_keys('^w')`変換先、知見170——対象を
         # 指定しないグローバルなキー送信)。
         (("send_keys(",), "from pywinauto.keyboard import send_keys"),
@@ -862,6 +864,8 @@ def _generate_node(
         return _generate_input_dialog(node, indent)
     if isinstance(node, IfNode):
         return _generate_if(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, ModernCheckStateNode):
+        return _generate_modern_check_state(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, IfElseIfV2Node):
         return _generate_if_else_if_v2(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, AddLogFieldsNode):
@@ -6255,7 +6259,16 @@ def _generate_select_folder_body(node: SelectFolderNode, indent: int) -> list[st
 
 def _generate_select_item(node: SelectItemNode, indent: int) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_select_item_body(node, indent)
+    modern = node.modern_target
+    if modern is None:
+        lines = _generate_select_item_body(node, indent)
+    else:
+        lines = _modern_target_comment_lines(modern, prefix)
+        if modern.unsupported_options:
+            options = ", ".join(modern.unsupported_options)
+            lines.append(f"{prefix}# TODO: Select Item with unsupported Modern options ({options})")
+        else:
+            lines.extend(_generate_select_item_body(node, indent))
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -6430,6 +6443,74 @@ def _generate_ui_element_exists_body(node: UiElementExistsNode, indent: int) -> 
     lines = [f"{prefix}# WARNING: {w}" for w in rendered.warnings]
     lines.append(f"{prefix}{target} = {rendered.expr}.exists()")
     return lines
+
+
+def _modern_check_state_todo(
+    node: ModernCheckStateNode,
+    lines: list[str],
+    reason: str,
+    indent: int,
+    invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, frozenset[str]] | None,
+) -> list[str]:
+    """条件を変換できない `Check App State` でも、分岐の本体を捨てない。
+    どちらの分岐を実行すべきかは分からないため、両方を `if False:` の下に
+    残し(実行はされない)、`# TODO` で人の確認を求める——どちらかを推測で
+    実行するより安全側に倒す(データを失わない方針)。"""
+    prefix = INDENT * indent
+    out = [*lines, f"{prefix}# TODO: {reason} — neither branch is executed"]
+    for label, body in (("check succeeded", node.then_body), ("check failed", node.else_body)):
+        if not body:
+            continue
+        out.append(f"{prefix}if False:  # TODO: Check App State branch: {label}")
+        out.extend(_ensure_nonempty_suite(
+            _generate_body(body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+        ))
+    return _with_scope_child_display_name(node, out, prefix)
+
+
+def _generate_modern_check_state(
+    node: ModernCheckStateNode,
+    indent: int,
+    invoke_resolver: dict[str, str] | None = None,
+    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+) -> list[str]:
+    """待機のタイムアウトだけを失敗側へ送り、分岐本体の例外は伝播させる。"""
+    prefix = INDENT * indent
+    lines = _modern_target_comment_lines(node.modern_target, prefix)
+    if node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return _modern_check_state_todo(
+            node, lines, f"Check App State with unsupported Modern options ({options})",
+            indent, invoke_resolver, out_arg_resolver,
+        )
+    if not node.selector:
+        return _modern_check_state_todo(
+            node, lines, "Check App State with no selector captured",
+            indent, invoke_resolver, out_arg_resolver,
+        )
+    rendered = selector_text_to_pywinauto(node.selector)
+    if rendered.expr == 'Desktop(backend="uia")':
+        return _modern_check_state_todo(
+            node, lines, "Check App State selector had no mappable attributes",
+            indent, invoke_resolver, out_arg_resolver,
+        )
+    lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+    wait_method = "wait_not" if node.wait_for_disappearance else "wait"
+    lines.extend([
+        f"{prefix}try:",
+        f"{prefix}{INDENT}{rendered.expr}.{wait_method}('exists', timeout={node.timeout_seconds!r})",
+        f"{prefix}except pywinauto.timings.TimeoutError:",
+    ])
+    lines.extend(_ensure_nonempty_suite(
+        _generate_body(node.else_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+    ))
+    if node.then_body:
+        lines.append(f"{prefix}else:")
+        lines.extend(_ensure_nonempty_suite(
+            _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+        ))
+    return _with_scope_child_display_name(node, lines, prefix)
 
 
 # 知見264: `ui:WaitUiElementAppear`(DisplayName「Find Element」)。
@@ -10967,7 +11048,7 @@ def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
 def _child_node_lists(node: Node) -> list[list[Node]]:
     if isinstance(node, SequenceNode):
         return [node.body]
-    if isinstance(node, IfNode):
+    if isinstance(node, (IfNode, ModernCheckStateNode)):
         lists = [node.then_body]
         if node.else_body:
             lists.append(node.else_body)

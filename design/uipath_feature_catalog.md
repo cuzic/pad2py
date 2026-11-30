@@ -90,8 +90,9 @@ Folder/File、Delete、File Exists、Compress/Zip)はAppend Line/Read Text File�
   **追記(2026-11-30)**: Modern の `uix:NApplicationCard`/`uix:NClick` は
   design/adr-uipath-modern-ui.md 段階Aで対応済み(知見286)。`uix:NTypeInto`/
   `uix:NGetText` は段階Bで対応済み(知見287)。`uix:NHover` と
-  `uix:NKeyboardShortcuts` も段階Bで対応済み(知見288)。その他の Modern
-  活動(`NCheck` 等)は活動ごとに実際のXAMLを2件以上確認してから
+  `uix:NKeyboardShortcuts` も段階Bで対応済み(知見288)。
+  `uix:NSelectItem` と `uix:NCheckState` を追加し、単一ショートカットの
+  構文解析にも対応した(知見289)。その他の Modern 活動(`NCheck` 等)は活動ごとに実際のXAMLを2件以上確認してから
   追加する。
 - **Object Repository**: 知見31・39で構造は判明済みだが、Phase1でClassicのみに
   スコープ限定した決定は維持(Phase8)。**追記(2026-11-30)**:

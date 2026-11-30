@@ -13866,6 +13866,51 @@ TODO とする。実行後の `VerifyOptions` は既存の警告を出す。
 確認できたライセンスと著作権表示を先頭コメントに記録した。MIT の Sandata 例は
 先頭の Hover も抜粋し、動的な Full セレクタが TODO になることを検証した。
 
+## 289. Modern Select Item、Check App State と単一ショートカットの解析
+
+2026-11-30 に `gh api search/code` で `"uix:NSelectItem" extension:xaml`
+（1,014件）、`"uix:NCheckState" extension:xaml`（1,462件）、
+`"uix:NKeyboardShortcuts" extension:xaml`（910件）を検索した。
+採用した実例は取得した XML で `CommentOut` の祖先を持たないことを確認した。
+
+- Select Item は `Item` 属性と `Items` 内の文字列候補リストを保存する。
+  `Item` のリテラル形は [Apress のフォーム入力](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml) と
+  [ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml)、VB 式は [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml)。
+  実行時に使う `Item` を Classic の `SelectItemNode` に写し、
+  設計時の `Items` 一覧は省く。[UiPath Select Item](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item)。
+- Check App State は `IfExists` と `IfNotExists` の下に `Sequence` を保存する。
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml) と [SHA1_Open](https://github.com/tp064128/hash-slinging-bot/blob/510da0432adc224b6bed92481965643b8ffbd8cb/SHA1/SHA1_Open.xaml) は `Mode` 省略で出現を待つ。
+  [Apress の Check App State](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml) は `Mode="WaitDisappear"` と
+  `Timeout="15"` を指定し、`IfExists` が消失成功側である。
+  [SHA1_Close](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Close.xaml) では `EnableIfNotExists="False"` で失敗側を無効化する。
+  [SHA1_Open_TC](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Open_TC.xaml) では結果の
+  `Exists` と `OutUiElement` が `OutArgument`／`VariableReference` で束縛される。
+- Check App State の専用ノードは、Classic Element Exists の真偽値代入よりも
+  待機と分岐を表現できる。UIA の `wait('exists')`／`wait_not('exists')` を使い、
+  待機のタイムアウトだけを失敗分岐へ送る。既定の待機は 5 秒。
+  未確認モード、非リテラルの待機時間、束縛済みの結果・UIElement 引数、
+  明示的な非既定の可視性は TODO とする。UIA の存在判定を使うため、
+  Fuzzy 等のフォールバックと Interactive 可視性は再現しない。
+  [UiPath Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state)、
+  [pywinauto WindowSpecification](https://pywinauto.readthedocs.io/en/latest/code/pywinauto.application.html)。
+- ショートカットは知見288の例に加え、
+  [Ctrl+End](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/2024/Projects/July%202024/Rushabh/Basics/Task%2025/Main.xaml)、
+  [Ctrl+Shift+S と同一括弧内の修飾キー](https://github.com/phanikvr/UiPathWorkShop/blob/83ff44f734709b8535129019fe264ae309751f56/PDF%20filling/Main.xaml)、
+  [Shift+F3](https://github.com/UiPath-LAB-TEC/OCS_OrderToCashSAP/blob/a42ef98be00cfb6f1d722ffc608581e9e5d73e53/Processes/SO_SAPEntry.xaml)、
+  [Ctrl+V](https://github.com/Kavi1711/220701121-ARPA_LAB/blob/b12354e1408f2b5b16dfeeec1ed15ffa42f46ac0/Send_Hotkey/Send_Hotkey/Main.xaml) を確認した。
+  [Del を含む複数操作](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) は単一操作に分解して生成しない。
+  `[d(hk)]…[u(hk)]` 内の `d/u/k` と一文字の英小文字・数字を解析し、
+  確認済みの名前付きキーと、逆順で解放する Ctrl・Alt・Shift だけを許可する。
+  複数打鍵、未知のキー名、修飾キーの不一致は TODO。
+  [UiPath Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts)、
+  [Type Into のキーイベント構文](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into)、
+  [Studio のキー名](https://docs.uipath.com/studio/standalone/latest/user-guide/keyboard-shortcuts)。
+
+両活動のターゲットは `TargetAnchorable` の Scope+Full を連結し、
+`ModernTargetInfo` に Fuzzy、SearchSteps、未知属性名を保持する。
+MIT の FormFilling から両活動を抜粋し、デスクトップ向けの正系は別途再構成した。
+フィクスチャの先頭に取得元・日付・ライセンスを記録し、抜粋の画像データは除いた。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

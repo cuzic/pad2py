@@ -17486,3 +17486,76 @@ def test_modern_hover_excerpt_with_dynamic_selector_generates_todo():
     assert "# TODO: Hover with no selector captured" in code
     assert ".click_input(" not in code
     _compiles(code)
+
+
+def test_modern_select_check_and_shortcut_generate_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".child_window(title='Options').select(_vb_cstr('Sample'))" in code
+    assert ".child_window(title='Progress').wait_not('exists', timeout=15.0)" in code
+    assert "import pywinauto.timings" in code
+    assert "except pywinauto.timings.TimeoutError:" in code
+    failure, success = code.split("except pywinauto.timings.TimeoutError:", 1)[1].split("else:", 1)
+    assert "Wait timed out" in failure
+    assert "Wait succeeded" in success
+    assert ".child_window(title='Editor').type_keys('^+s')" in code
+    assert "# Fuzzy selector (not used):" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("replacement", "present", "absent"),
+    [
+        ('Exists="{x:Null}"', ".wait('exists', timeout=5.0)", ".wait_not("),
+        (
+            'Mode="WaitDisappear" EnableIfNotExists="False"',
+            ".wait_not('exists', timeout=5.0)",
+            "Wait timed out",
+        ),
+        ('Mode="WaitWindowInactive"', "unsupported Modern options (Mode)", ".wait("),
+        ('Timeout="[seconds]"', "unsupported Modern options (Timeout)", ".wait("),
+        ('Exists="[state]"', "unsupported Modern options (Exists)", ".wait("),
+    ],
+)
+def test_modern_check_state_modes_flags_and_unsupported_options(tmp_path, replacement, present, absent):
+    fixture = _MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml"
+    xml = fixture.read_text(encoding="utf-8").replace(
+        'Exists="{x:Null}" Mode="WaitDisappear" Timeout="15"', replacement
+    )
+    path = tmp_path / "Main.xaml"
+    path.write_text(xml, encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert present in code
+    assert absent not in code
+    _compiles(code)
+
+
+def test_modern_select_check_mit_excerpt_compiles():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_form_filling_excerpt.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_check_state_todo_keeps_both_branch_bodies():
+    """条件を変換できない Check App State でも分岐本体を捨てず、
+    どちらも実行されない `if False:` の下に残す。"""
+    from dump_daemon.uipath_dsl import MessageBoxNode, ModernCheckStateNode, ModernTargetInfo
+    from dump_daemon.uipath_dsl.types import Literal
+
+    node = ModernCheckStateNode(
+        selector=None,
+        modern_target=ModernTargetInfo(),
+        then_body=[MessageBoxNode(text=Literal("found"))],
+        else_body=[MessageBoxNode(text=Literal("missing"))],
+    )
+    from dump_daemon.uipath_codegen import _generate_modern_check_state
+
+    code = "\n".join(_generate_modern_check_state(node, 0))
+    assert "# TODO: Check App State with no selector captured" in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "found" in code and "missing" in code
+    compile(code, "<generated>", "exec")

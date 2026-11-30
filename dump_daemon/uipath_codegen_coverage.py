@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .uipath_codegen import generate_python
@@ -37,6 +37,8 @@ from .uipath_dsl import (
     ExcelApplicationScopeNode,
     ForEachNode,
     IfNode,
+    ModernApplicationCardNode,
+    ModernCheckStateNode,
     Node,
     ParallelNode,
     SequenceNode,
@@ -118,6 +120,10 @@ def _strip_children(node: Node) -> Node:
         return SequenceNode(variables=node.variables, body=[], display_name=node.display_name)
     if isinstance(node, IfNode):
         return IfNode(condition=node.condition, then_body=[], else_body=[])
+    if isinstance(node, ModernCheckStateNode):
+        return replace(node, then_body=[], else_body=[])
+    if isinstance(node, ModernApplicationCardNode):
+        return replace(node, body=[])
     if isinstance(node, ForEachNode):
         return ForEachNode(
             item_var=node.item_var, values=node.values, body=[], type_arguments=node.type_arguments
@@ -181,8 +187,10 @@ def iter_units(node: Node) -> Iterator[Unit]:
 def _children(node: Node) -> list[Node]:
     if isinstance(node, SequenceNode):
         return list(node.body)
-    if isinstance(node, IfNode):
+    if isinstance(node, (IfNode, ModernCheckStateNode)):
         return [*node.then_body, *node.else_body]
+    if isinstance(node, ModernApplicationCardNode):
+        return list(node.body)
     if isinstance(node, ForEachNode):
         return list(node.body)
     if isinstance(node, TryCatchNode):

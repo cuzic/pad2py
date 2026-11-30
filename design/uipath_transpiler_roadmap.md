@@ -4152,3 +4152,11 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      の連結と Classic の Hover/SendHotkey 生成を再利用した。Hover の滞留は
      警告する。Keyboard Shortcuts は確認済みの単一操作を変換し、複数操作、
      対象なし、未対応オプションは TODO に倒す。段階Bの `NCheck` 等は未着手。
+
+244. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NSelectItem` と `uix:NCheckState` に対応(知見289)。
+     Select Item は既存の選択生成を使用。Check App State は Scope+Full の
+     対象が出現または消失するまで待機し、成功・タイムアウトの分岐を生成する。
+     両活動は `CommentOut` の外にある実例を各2ファイル以上確認した。
+     `NKeyboardShortcuts` は完全一致表を構文解析に置き換え、
+     確認済みのキー表記による単一操作を変換する。

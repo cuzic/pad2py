@@ -3094,6 +3094,7 @@ class SelectItemNode:
     delay_after: Expr = None
     continue_on_error: Expr = None
     alter_if_disabled: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -3165,6 +3166,22 @@ class UiElementExistsNode:
     selector: str | None = None
     display_name: str | None = None
     exists: Expr = None
+
+
+@dataclass
+class ModernCheckStateNode:
+    """`uix:NCheckState` (知見289)。Classic の UiElementExists は真偽値
+    の代入のみ。Modern はイベント待機と分岐を1活動で表現するため専用ノード
+    とする。IfExists は待機成功側で、WaitDisappear では対象が消えた側。
+    """
+
+    selector: str | None = None
+    display_name: str | None = None
+    wait_for_disappearance: bool = False
+    timeout_seconds: float = 5.0
+    then_body: list[Node] = field(default_factory=list)
+    else_body: list[Node] = field(default_factory=list)
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
 
 
 @dataclass
@@ -6167,6 +6184,7 @@ Node = (
     | SelectItemNode
     | SelectMultipleItemsNode
     | UiElementExistsNode
+    | ModernCheckStateNode
     | WaitUiElementAppearNode
     | DatabaseConnectNode
     | DatabaseDisconnectNode

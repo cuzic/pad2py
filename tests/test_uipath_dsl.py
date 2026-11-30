@@ -144,6 +144,7 @@ from dump_daemon.uipath_dsl import (
     ManagePdfPasswordNode,
     MessageBoxNode,
     ModernApplicationCardNode,
+    ModernCheckStateNode,
     ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
@@ -5938,7 +5939,7 @@ def test_modern_nclick_unknown_attrs_recorded_and_namespaced_ignored():
 def test_other_uix_activity_stays_unknown():
     """段階A・Bの対象外の `uix:` 活動は引き続き `UnknownActivityNode` に
     なること(`NTypeInto`/`NGetText` は段階Bで対応済みのため対象から外す)。"""
-    for tag in ("NCheck", "NSelectItem"):
+    for tag in ("NCheck",):
         xml = f"<uix:{tag} {_UIX_XMLNS} DisplayName=\"{tag}\" />"
         node = parse_activity(etree.fromstring(xml))
         assert isinstance(node, UnknownActivityNode), tag
@@ -6200,3 +6201,65 @@ def test_modern_hover_excerpt_keeps_dynamic_full_selector_unresolved():
     assert hover.modern_target is not None
     assert hover.modern_target.search_steps == "Selector"
     assert "BrowserURL" in hover.modern_target.unknown_attributes
+
+
+def test_modern_select_and_check_parse_mit_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_form_filling_excerpt.xaml")
+    select, check = wf.root.body
+    assert isinstance(select, SelectItemNode)
+    assert select.item == VbExpr(text='CurrentRow("Loan Term").ToString')
+    assert select.selector is not None and select.selector.startswith("<html ")
+    assert isinstance(check, ModernCheckStateNode)
+    assert not check.wait_for_disappearance
+    assert check.timeout_seconds == 5
+    assert check.modern_target.unsupported_options == []
+    assert isinstance(check.then_body[0], SequenceNode)
+    assert check.then_body[0].display_name == "Target appears"
+    assert isinstance(check.else_body[0], SequenceNode)
+    assert check.else_body[0].display_name == "Target does not appear"
+
+
+def test_modern_select_check_and_shortcut_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml")
+    select, check, shortcut = wf.root.body
+    assert isinstance(select, SelectItemNode)
+    assert select.selector == "<wnd cls='DemoWindow' /><ctrl name='Options' />"
+    assert select.item == Literal("Sample")
+    assert select.modern_target is not None
+    assert select.modern_target.fuzzy_selector == "<ctrl name='Opt*' />"
+    assert select.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(select)
+    assert isinstance(check, ModernCheckStateNode)
+    assert check.wait_for_disappearance
+    assert check.timeout_seconds == 15
+    assert check.then_body[0].display_name == "Target disappears"
+    assert check.else_body[0].display_name == "Target does not disappear"
+    assert isinstance(shortcut, SendHotkeyNode)
+    assert shortcut.key == Literal("s")
+    assert shortcut.key_modifiers == Literal("Ctrl, Shift")
+
+
+@pytest.mark.parametrize(
+    ("body", "key", "modifiers"),
+    [
+        ("[k(TaB)]", "tab", "None"),
+        ("[d(ctrl)][k(End)][u(ctrl)]", "end", "Ctrl"),
+        ("[d(ctrl)][d(shift)]v[u(shift)][u(ctrl)]", "v", "Ctrl, Shift"),
+        ("[d(shift)][k(f3)][u(shift)]", "f3", "Shift"),
+        ("[k(F22)]", None, None),
+        ("[k(unknown)]", None, None),
+        ("[d(ctrl)]a[u(alt)]", None, None),
+        ("[d(ctrl)d(ctrl)]a[u(ctrl)u(ctrl)]", None, None),
+        ("[d(win)]a[u(win)]", None, None),
+        ("[k(tab)]junk", None, None),
+        ("[k(tab)][u(hk)][d(hk)][k(enter)]", None, None),
+    ],
+)
+def test_modern_keyboard_shortcuts_parse_one_balanced_chord(body, key, modifiers):
+    xml = f'<uix:NKeyboardShortcuts {_UIX_XMLNS} Shortcuts="[d(hk)]{body}[u(hk)]" />'
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, SendHotkeyNode)
+    assert node.key == (Literal(key) if key is not None else None)
+    assert node.key_modifiers == (Literal(modifiers) if modifiers is not None else None)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == ([] if key is not None else ["Shortcuts format"])

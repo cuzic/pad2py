@@ -12,6 +12,7 @@ design/uipath_xaml_findings.md 知見1の利点をそのまま活かす設計)�
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -156,6 +157,7 @@ from .types import (
     ManagePdfPasswordNode,
     MessageBoxNode,
     ModernApplicationCardNode,
+    ModernCheckStateNode,
     ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
@@ -1010,15 +1012,20 @@ _MODERN_SHORTCUT_DEFAULTS = {
 _MODERN_NSHORTCUTS_KNOWN_ATTRS = frozenset(
     {"DisplayName", "Shortcuts", *_MODERN_SHORTCUT_DEFAULTS}
 )
-_MODERN_SINGLE_SHORTCUTS = {
-    "[d(hk)][k(tab)][u(hk)]": ("tab", "None"),
-    "[d(hk)][k(Enter)][u(hk)]": ("enter", "None"),
-    "[d(hk)][k(Down)][u(hk)]": ("down", "None"),
-    "[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]": ("a", "Ctrl"),
-    "[d(hk)][d(ctrl)]c[u(ctrl)][u(hk)]": ("c", "Ctrl"),
-    "[d(hk)][d(alt)]s[u(alt)][u(hk)]": ("s", "Alt"),
-    "[d(hk)][d(alt)][k(F4)][u(alt)][u(hk)]": ("f4", "Alt"),
-}
+_MODERN_SHORTCUT_PART = re.compile(r"\[((?:[duk]\([A-Za-z0-9]+\))+)\]|([a-z0-9])")
+_MODERN_SHORTCUT_EVENT = re.compile(r"([duk])\(([A-Za-z0-9]+)\)")
+_MODERN_SHORTCUT_MODIFIERS = {"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift"}
+_MODERN_SHORTCUT_NAMED_KEYS = frozenset({"tab", "enter", "down", "end", "del", "f3", "f4"})
+_MODERN_SELECT_GUARDED = (
+    "AlterIfDisabled", "ContinueOnError", "DelayAfter", "DelayBefore",
+    "InteractionMode", "InUiElement", "OutUiElement",
+)
+_MODERN_SELECT_KNOWN_ATTRS = frozenset({"DisplayName", "Item", *_MODERN_SELECT_GUARDED})
+_MODERN_CHECK_GUARDED = ("Exists", "InUiElement", "OutUiElement", "DelayBefore")
+_MODERN_CHECK_KNOWN_ATTRS = frozenset({
+    "DisplayName", "Mode", "Timeout", "EnableIfExists", "EnableIfNotExists",
+    *_MODERN_CHECK_GUARDED,
+})
 _MODERN_TARGET_KNOWN_ATTRS = frozenset(
     {
         "ElementType",
@@ -1064,6 +1071,15 @@ def _modern_selector_part(raw: str | None) -> str | None:
     return expr.value
 
 
+def _modern_target_anchor(elem: etree._Element) -> etree._Element | None:
+    target_prop = _find_property_element(elem, "Target")
+    if target_prop is not None:
+        for child in _direct_children(target_prop):
+            if _split_tag(child.tag)[1] == "TargetAnchorable":
+                return child
+    return None
+
+
 def _parse_modern_target(
     elem: etree._Element, known_attrs: frozenset[str]
 ) -> tuple[str | None, ModernTargetInfo]:
@@ -1074,14 +1090,7 @@ def _parse_modern_target(
     を作る。`VerifyOptions` 子要素があれば `has_verify_options` を立てる
     (実行後の検証は再現しないが `# WARNING:` に留める、段階Aの Fuzzy
     フォールバックと同じ基準)。"""
-    target_anchor: etree._Element | None = None
-    target_prop = _find_property_element(elem, "Target")
-    if target_prop is not None:
-        for child in _direct_children(target_prop):
-            _, local = _split_tag(child.tag)
-            if local == "TargetAnchorable":
-                target_anchor = child
-                break
+    target_anchor = _modern_target_anchor(elem)
     selector: str | None = None
     fuzzy_selector: str | None = None
     search_steps: str | None = None
@@ -1234,8 +1243,51 @@ def _parse_modern_hover(elem: etree._Element) -> HoverNode:
     )
 
 
+def _parse_modern_single_shortcut(raw: str | None) -> tuple[str, str] | None:
+    """hk で囲んだ1打鍵を読み、前後の修飾キーが逆順で対応することを確認する。
+    同方向の複数イベントを一つの角括弧にまとめた Studio の記録形も扱う。
+    """
+    if raw is None or not raw.startswith("[d(hk)]") or not raw.endswith("[u(hk)]"):
+        return None
+    body = raw[len("[d(hk)]"):-len("[u(hk)]")]
+    events: list[tuple[str, str]] = []
+    end = 0
+    for part in _MODERN_SHORTCUT_PART.finditer(body):
+        if part.start() != end:
+            return None
+        end = part.end()
+        group, character = part.groups()
+        if group is None:
+            events.append(("literal", character))
+            continue
+        tokens = _MODERN_SHORTCUT_EVENT.findall(group.lower())
+        if len(tokens) > 1 and {action for action, _ in tokens} not in ({"d"}, {"u"}):
+            return None
+        events.extend(tokens)
+    if end != len(body):
+        return None
+
+    presses = [i for i, (action, _) in enumerate(events) if action in ("k", "literal")]
+    if len(presses) != 1:
+        return None
+    press = presses[0]
+    action, key = events[press]
+    if action == "k" and key not in _MODERN_SHORTCUT_NAMED_KEYS:
+        return None
+    modifiers = [name for _, name in events[:press]]
+    if len(set(modifiers)) != len(modifiers) or any(
+        name not in _MODERN_SHORTCUT_MODIFIERS for name in modifiers
+    ):
+        return None
+    if events[:press] != [("d", name) for name in modifiers] or events[press + 1:] != [
+        ("u", name) for name in reversed(modifiers)
+    ]:
+        return None
+    return key, ", ".join(_MODERN_SHORTCUT_MODIFIERS[name] for name in modifiers) or "None"
+
+
 def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
-    """記録済みの単一操作だけを Classic の Key/KeyModifiers に写す。
+    """記録形式の単一操作だけを Classic の Key/KeyModifiers に写す。
     複数操作、未確認のキー表記や VB 式はキーとして解釈しない。
     ActivateBefore=False は現在のウィンドウへの送信になるため、ターゲット
     に送信する Classic の Activate=False には写さない。クリック・待機・
@@ -1248,7 +1300,7 @@ def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
             modern.unsupported_options.append(f"{name}={raw!r}")
         if _find_property_element(elem, name) is not None:
             modern.unsupported_options.append(f"{name} property element")
-    shortcut = _MODERN_SINGLE_SHORTCUTS.get(_attr(elem, "Shortcuts"))
+    shortcut = _parse_modern_single_shortcut(_attr(elem, "Shortcuts"))
     if shortcut is None or _find_property_element(elem, "Shortcuts") is not None:
         modern.unsupported_options.append("Shortcuts format")
         shortcut = None
@@ -1258,6 +1310,86 @@ def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
         key=Literal(shortcut[0]) if shortcut is not None else None,
         key_modifiers=Literal(shortcut[1]) if shortcut is not None else None,
         activate=Literal("True") if _attr(elem, "ActivateBefore") == "True" else None,
+        modern_target=modern,
+    )
+
+
+def _modern_argument_is_bound(elem: etree._Element, name: str) -> bool:
+    """属性値、または空の InArgument/OutArgument 以外のプロパティを検出する。"""
+    if _attr_or_none(elem, name) is not None:
+        return True
+    prop = _find_property_element(elem, name)
+    if prop is None:
+        return False
+    return bool((prop.text or "").strip()) or any(
+        _split_tag(child.tag)[1] not in {"InArgument", "OutArgument"}
+        or _direct_children(child)
+        or (child.text or "").strip()
+        or any(not key.startswith("{") for key in child.attrib)
+        for child in _direct_children(prop)
+    )
+
+
+def _parse_modern_select_item(elem: etree._Element) -> SelectItemNode:
+    """実例の Item 属性は Classic と同じ。Items の一覧は設計時の候補。
+    実行方式や UIElement 引数を伴う選択は汎用 select() で代用しない。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_SELECT_KNOWN_ATTRS)
+    modern.unsupported_options.extend(
+        name for name in _MODERN_SELECT_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    if _find_property_element(elem, "Item") is not None:
+        modern.unsupported_options.append("Item property element")
+    return SelectItemNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        item=_attr_expr(elem, "Item"),
+        modern_target=modern,
+    )
+
+
+def _parse_modern_check_state(elem: etree._Element) -> ModernCheckStateNode:
+    """省略時は出現待ち。WaitDisappear でも IfExists は待機成功側。
+    False の分岐フラグは Studio が保存した空の Sequence も無効にする。
+    非リテラルの待機時間と変数参照の出力は TODO に残す。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_CHECK_KNOWN_ATTRS)
+    modern.unsupported_options.extend(
+        name for name in _MODERN_CHECK_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    mode = _attr(elem, "Mode")
+    if mode not in (None, "WaitDisappear") or _find_property_element(elem, "Mode") is not None:
+        modern.unsupported_options.append("Mode")
+
+    target = _modern_target_anchor(elem)
+    if target is not None and (
+        _attr(target, "Visibility") not in (None, "Interactive")
+        or _find_property_element(target, "Visibility") is not None
+    ):
+        modern.unsupported_options.append("Visibility")
+
+    timeout = _attr_expr(elem, "Timeout") or _in_argument_property_expr(elem, "Timeout")
+    timeout_seconds = 5.0
+    if isinstance(timeout, Literal) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", timeout.value):
+        timeout_seconds = float(timeout.value)
+        if not math.isfinite(timeout_seconds):
+            modern.unsupported_options.append("Timeout")
+    elif timeout is not None or _modern_argument_is_bound(elem, "Timeout"):
+        modern.unsupported_options.append("Timeout")
+
+    for name in ("EnableIfExists", "EnableIfNotExists"):
+        if _attr(elem, name) not in (None, "False") or _find_property_element(elem, name) is not None:
+            modern.unsupported_options.append(name)
+
+    return ModernCheckStateNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        wait_for_disappearance=mode == "WaitDisappear",
+        timeout_seconds=timeout_seconds,
+        then_body=_single_body(_find_property_element(elem, "IfExists"))
+        if _attr(elem, "EnableIfExists") != "False" else [],
+        else_body=_single_body(_find_property_element(elem, "IfNotExists"))
+        if _attr(elem, "EnableIfNotExists") != "False" else [],
         modern_target=modern,
     )
 
@@ -4184,6 +4316,8 @@ _DISPATCH = {
     (UIX_NS, "NGetText"): _parse_modern_get_text,
     (UIX_NS, "NHover"): _parse_modern_hover,
     (UIX_NS, "NKeyboardShortcuts"): _parse_modern_keyboard_shortcuts,
+    (UIX_NS, "NSelectItem"): _parse_modern_select_item,
+    (UIX_NS, "NCheckState"): _parse_modern_check_state,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,
