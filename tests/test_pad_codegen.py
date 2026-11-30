@@ -2503,6 +2503,30 @@ def test_generate_python_from_wait_for_window_content_not_contain_element_conver
         exec(code, {})
 
 
+@pytest.mark.parametrize(("action", "present"), [
+    ("WindowToContainElement", True),
+    ("WindowToNotContainElement", False),
+])
+def test_wait_for_window_content_with_window_only_element_waits_for_window(action, present) -> None:
+    from fake_pywinauto import FakeRegistry, fake_pywinauto_desktop
+
+    text = (
+        FIXTURES_DIR / "looptest_whole_subflow_with_wait_for_window_content.txt"
+    ).read_text(encoding="utf-8")
+    text = text.replace("WindowToContainElement", action).replace(
+        "['Document \\'Text Editor\\'']", "", 1,
+    )
+    code = generate_python(build_block_tree(parse_dsl(text)), repository=parse_control_repository(text))
+    assert "NotImplementedError" not in code
+    assert "wait_for_window_element(" not in code
+
+    registry = FakeRegistry()
+    if present:
+        registry.register_window(title="Untitled - Notepad", predicate_func=ProcessPredicate("notepad"))
+    with fake_pywinauto_desktop(registry):
+        exec(code, {})
+
+
 def test_generate_python_from_wait_for_window_content_in_state_converts(monkeypatch) -> None:
     # design/dsl_format_findings.md 知見196(decompile確認済み): `State`列挙値は
     # `Enabled`/`Disabled`の2値のみ——pywinautoの`.is_enabled()`と対応付けた。

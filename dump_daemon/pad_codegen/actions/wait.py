@@ -16,6 +16,10 @@ _WAIT_ACTION_TARGETS: dict[str, tuple[str, str, str]] = {
     "UIAutomation.WaitForWindow.ToClose": ("Window", "wait_not", "exists"),
     "UIAutomation.WaitForWindow.ToBecomeFocused": ("Window", "wait", "active"),
     "UIAutomation.WaitForWindow.ToLoseFocus": ("Window", "wait_not", "active"),
+    # 2段以上の要素参照は下の`wait_for_window_element()`で扱う。ここに残るのはウィンドウ自体を
+    # 指す1段の参照だけで、その存在待ちになる。
+    "UIAutomation.WaitForWindowContent.WindowToContainElement": ("Element", "wait", "exists"),
+    "UIAutomation.WaitForWindowContent.WindowToNotContainElement": ("Element", "wait_not", "exists"),
 }
 
 # design/dsl_format_findings.md 知見190・191(decompile確認済み): `conditions.py`の
