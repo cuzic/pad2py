@@ -663,6 +663,34 @@ class ParallelNode:
 
 
 @dataclass
+class ModernTargetInfo:
+    """Modern UI Automation(`uix:`名前空間)のターゲット記述子が持つ、
+    Classic の `ui:Target` には無い固有の情報(知見39、
+    design/adr-uipath-modern-ui.md 段階A)。`ClickNode.modern_target`
+    専用の補助データクラスであり、`Node`合併型には加えない
+    (`SwitchArm`/`CatchArm`/`IfElseIfBlockNode`と同じ扱い)。
+
+    `fuzzy_selector`/`search_steps`/`element_type`/`friendly_name`は
+    `uix:TargetAnchorable` の同名属性の生テキスト(`{x:Null}`は`None`へ
+    正規化済み)。`unknown_attributes`は `uix:NClick` 要素と
+    `uix:TargetAnchorable` 要素に現れた、段階Aで確認済みの属性の
+    許可リストに無い属性名の一覧(ソート済み)——コード生成時に
+    `# WARNING:` へ列挙する。`design_time_attributes`は値を保持しない
+    デザイン時メタデータ(`ImageBase64`/`DesignTimeRectangle`/
+    `InformativeScreenshot`)のうち実際に属性として存在したものの名前
+    (ソート済み)——Base64 の値を生成コードやテスト出力へ流さないため、
+    存在だけを記録する。
+    """
+
+    fuzzy_selector: str | None = None
+    search_steps: str | None = None
+    element_type: str | None = None
+    friendly_name: str | None = None
+    unknown_attributes: list[str] = field(default_factory=list)
+    design_time_attributes: list[str] = field(default_factory=list)
+
+
+@dataclass
 class ClickNode:
     """`<ui:Click>`(知見9)。`selector`は`ui:Click.Target`配下の`ui:Target`
     要素の`Selector`属性(素のXML文字列、意味論は知見37参照——本パーサーでは
@@ -700,7 +728,16 @@ class ClickNode:
     列挙型属性とは異なりnullable——`_attr_expr`経由で`Expr`として捕捉し、
     `{x:Null}`は正しく`None`になる)。`delay_ms`は同じ`DelayMS`属性だが
     公式ドキュメントに記載が無く意味論が未確認のため、捕捉はするが
-    コード生成では確認済みの既定値(`None`)以外は`# TODO`へ倒す。"""
+    コード生成では確認済みの既定値(`None`)以外は`# TODO`へ倒す。
+
+    段階A(design/adr-uipath-modern-ui.md): Modern の `uix:NClick`
+    (知見39)もこのノードへ正規化して再利用する——パーサーが
+    `ScopeSelectorArgument`+`FullSelectorArgument`を連結して
+    `selector`へ入れ、実機確認済みの列挙値だけ Classic の語彙
+    (`Single`→`CLICK_SINGLE`、`Left`→`BTN_LEFT`)へ写す。`modern_target`
+    はその Modern 固有の情報を保持する省略可能なフィールドで、
+    Classic の `ui:Click` からは常に `None`(既定値)のまま——Classic の
+    挙動は一切変えない。"""
 
     selector: str | None = None
     display_name: str | None = None
@@ -712,6 +749,7 @@ class ClickNode:
     cursor_offset_y: str | None = None
     delay_before: Expr = None
     delay_ms: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -4579,6 +4617,32 @@ class ExcelReadCellNode:
 
 
 @dataclass
+class ModernApplicationCardNode:
+    """`<uix:NApplicationCard>`(Modern の Use Application/Browser、知見39、
+    design/adr-uipath-modern-ui.md 段階A)。`.Body` は `ActivityAction`+
+    `DelegateInArgument`(`Name` は `"WSSessionData"` 固定)で、
+    `ForEach`/`ExcelApplicationScope` と同じ構造(知見22)。
+
+    `AttachWindowNode`(知見153)と同じく透過ラッパーとして扱う——各
+    ターゲットが自分の `ScopeSelectorArgument` を持っていて自己完結的に
+    解決できるため、スコープ変数は作らない。`selector`はカード側に
+    ターゲットアプリのセレクタがあればその生の値(`Selector`属性、無ければ
+    `NApplicationCard.TargetApp` 配下の `TargetApp` 要素の `Selector` 属性
+    ——後者は実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml` で確認)。
+    `file_path`は `FilePath` 属性の生の値(アプリ起動の根拠になるが、
+    段階Aでは起動を実装しないため注釈と `# TODO:` にしか使わない)。
+    `attach_mode`/`open_mode`も生テキストのまま保持し、値の意味論の
+    推測はしない。"""
+
+    display_name: str | None = None
+    attach_mode: str | None = None
+    open_mode: str | None = None
+    selector: str | None = None
+    file_path: Expr = None
+    body: list["Node"] = field(default_factory=list)
+
+
+@dataclass
 class AttachWindowNode:
     """`<ui:AttachWindow Selector="...">...</ui:AttachWindow>`(知見153、
     `UiPath.Core.Activities`。GitHub code searchで1100件ヒット)。
@@ -6114,6 +6178,7 @@ Node = (
     | ExcelReadCellNode
     | ExcelWriteCellNode
     | AttachWindowNode
+    | ModernApplicationCardNode
     | OpenApplicationNode
     | OpenBrowserNode
     | ExcelApplicationScopeNode

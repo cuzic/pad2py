@@ -171,6 +171,8 @@ from dump_daemon.uipath_dsl import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     OpenApplicationNode,
@@ -17157,3 +17159,148 @@ def test_generate_project_python_discovers_invoke_workflow_file_nested_in_flowch
     _compiles(code)
     assert "# TODO: unresolved Invoke Workflow File" not in code
     assert "Sub1()" in code
+
+
+_MODERN_FIXTURE_DIR = Path(__file__).parent / "fixtures"
+
+
+def test_modern_nclick_finding39_generates_pywinauto_chain():
+    """design/adr-uipath-modern-ui.md 段階Aの検証: 知見39の例から Classic
+    と同じ pywinauto の呼び出し連鎖が生成され、`app`/`aaname`/`role`
+    について既存の WARNING が出ること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_notepad.xaml")
+    code = generate_python(wf)
+    assert (
+        'Desktop(backend="uia")'
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='Edit')"
+        ".child_window(title='Text Editor')"
+        ".click_input()" in code
+    )
+    assert "# WARNING:" in code
+    assert "app='notepad.exe'" in code
+    assert "aaname='Horizontal'" in code
+    assert "role='editable text'" in code
+    _compiles(code)
+
+
+def test_modern_nclick_emits_note_fuzzy_and_warning_comments():
+    """`modern_target` があるときは NOTE(Fuzzy/Image フォールバック非再現)、
+    Fuzzy セレクタのコメント、未知属性名の WARNING が付くこと。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        display_name="Click 'editable text'",
+        click_type="CLICK_SINGLE",
+        mouse_button="BTN_LEFT",
+        modern_target=ModernTargetInfo(
+            fuzzy_selector="<wnd cls='Notepad' automationid='' />",
+            search_steps="Selector, FuzzySelector, Image",
+            unknown_attributes=["BrowserURL", "TextSelector"],
+        ),
+    )
+    code = generate_python(_wrap([node]))
+    assert (
+        "# NOTE: Modern target — FuzzySelector/Image fallback "
+        "(SearchSteps=Selector, FuzzySelector, Image) not reproduced; "
+        "strict selector only" in code
+    )
+    assert (
+        "# Fuzzy selector (not used): <wnd cls='Notepad' automationid='' />"
+        in code
+    )
+    assert (
+        "# WARNING: unconfirmed Modern target attributes ignored: "
+        "BrowserURL, TextSelector" in code
+    )
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_nclick_with_no_selector_is_todo_with_note():
+    """セレクタ欠落の Modern クリックは既存の「no selector captured」の
+    `# TODO` に倒れ、NOTE も付くこと。"""
+    node = ClickNode(
+        selector=None,
+        display_name="Click 'x'",
+        modern_target=ModernTargetInfo(search_steps="FuzzySelector, Image"),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Click with no selector captured" in code
+    assert "# NOTE: Modern target" in code
+    assert "(SearchSteps=FuzzySelector, Image)" in code
+    _compiles(code)
+
+
+def test_modern_nclick_double_right_is_todo():
+    """実機未確認の列挙値(`Double`/`Right`)は生のまま `# TODO` に倒れること。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        click_type="Double",
+        mouse_button="Right",
+        modern_target=ModernTargetInfo(),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Click with non-default ClickType/MouseButton/KeyModifiers" in code
+    assert "ClickType='Double'" in code
+    assert "MouseButton='Right'" in code
+    _compiles(code)
+
+
+def test_modern_application_card_is_transparent_wrapper():
+    """`NApplicationCard` は `AttachWindow` と同様の透過ラッパーとして生成
+    されること——カード情報はコメント、起動は実装せず NOTE、子は再帰生成。"""
+    card = ModernApplicationCardNode(
+        display_name="Use Application: Untitled - Notepad",
+        attach_mode="ByInstance",
+        body=[
+            ClickNode(
+                selector="<wnd cls='Notepad' />",
+                display_name="Click 'x'",
+                modern_target=ModernTargetInfo(search_steps="Selector"),
+            )
+        ],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# Use Application: Untitled - Notepad" in code
+    assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
+    assert (
+        "# NOTE: target application must already be running — "
+        "launching from OpenMode/FilePath is not implemented" in code
+    )
+    assert ".click_input()" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_application_card_with_launch_values_is_todo_but_continues_children():
+    """起動を必要とする値(`OpenMode`/`FilePath`)が明示されていても起動
+    コードは作らず、カードの位置に `# TODO:` を出して子の生成は続けること。"""
+    card = ModernApplicationCardNode(
+        display_name="Use Application: app",
+        open_mode="Always",
+        file_path=Literal(value="C:\\app\\app.exe"),
+        selector="<wnd app='app.exe' />",
+        body=[ClickNode(selector="<wnd cls='App' />")],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert "OpenMode='Always'" in code
+    assert "# Attach window: <wnd app='app.exe' />" in code
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_github_browser_excerpt_generates_note_warning_and_todo():
+    """GitHub 上の実在 Modern XAML の抜粋フィクスチャ
+    (取得元 https://github.com/atenbensel/AMS-Alert-Reponse/blob/main/Main.xaml、
+    取得日 2026-11-30——`CommentOut` を含まないことを確認済み)。
+    Web セレクタ(`html`/`webctrl`)はマッピング可能な属性が無いため
+    `# TODO` に倒れ、NOTE と未知属性の WARNING が付くこと。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    assert "BrowserURL" in code
+    assert "# TODO: Click selector had no mappable attributes" in code
+    assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
+    assert "# Attach window: <html app='chrome.exe' title='Care Center AMS'/>" in code
+    _compiles(code)

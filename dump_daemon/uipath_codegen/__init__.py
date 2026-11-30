@@ -192,6 +192,8 @@ from ..uipath_dsl.types import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     Node,
@@ -1146,6 +1148,8 @@ def _generate_node(
         return _generate_download_file_from_url(node, indent)
     if isinstance(node, AttachWindowNode):
         return _generate_attach_window(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, ModernApplicationCardNode):
+        return _generate_modern_application_card(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, OpenApplicationNode):
         return _generate_open_application(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, StartProcessNode):
@@ -2807,10 +2811,37 @@ def _generate_click(node: ClickNode, indent: int) -> list[str]:
     text'"`)は捕捉済みだがこれまで未活用だった——`# TODO`に倒れる場合も
     含め、どの`Click`を指しているか一目で分かるようコメントとして
     先頭に追記する(知見75・79と同系統の「捕捉済みデータを活かす」改善、
-    コメントのみなので挙動は変えない)。"""
+    コメントのみなので挙動は変えない)。
+
+    design/adr-uipath-modern-ui.md 段階A: `uix:NClick` 由来の `ClickNode`
+    (`modern_target` あり)は同じ `_generate_click_body` を通し、その前に
+    NOTE(Fuzzy/Image フォールバック非再現)・Fuzzy セレクタのコメント・
+    未知属性名の WARNING を付ける。Classic の `ClickNode`
+    (`modern_target` は `None`)の出力は一切変えない。"""
     prefix = INDENT * indent
     lines = _generate_click_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _modern_target_comment_lines(modern: ModernTargetInfo, prefix: str) -> list[str]:
+    """`uix:NClick` 由来の `ClickNode` に付ける Modern 固有の注記行。"""
+    search_steps = modern.search_steps if modern.search_steps else "(not set)"
+    lines = [
+        f"{prefix}# NOTE: Modern target — FuzzySelector/Image fallback "
+        f"(SearchSteps={search_steps}) not reproduced; strict selector only"
+    ]
+    if modern.fuzzy_selector:
+        # 知見141と同種の防御: 万一改行を含む場合でも単一行のコメントに。
+        fuzzy = modern.fuzzy_selector.replace("\n", "\\n")
+        lines.append(f"{prefix}# Fuzzy selector (not used): {fuzzy}")
+    if modern.unknown_attributes:
+        lines.append(
+            f"{prefix}# WARNING: unconfirmed Modern target attributes ignored: "
+            + ", ".join(modern.unknown_attributes)
+        )
+    return lines
 
 
 def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
@@ -8160,6 +8191,53 @@ def _generate_attach_window_body(
     return _ensure_nonempty_suite(lines, indent)
 
 
+# design/adr-uipath-modern-ui.md 段階A: `uix:NApplicationCard`(Modern の
+# Use Application/Browser)。`AttachWindow`(知見153)と同じ透過ラッパー——
+# スコープ変数は作らず、カードの情報はコメントとして出し、子は
+# `_generate_body` で再帰的に生成する。アプリの起動(`OpenMode`/`FilePath`
+# に基づく起動)は実装せず、対象アプリが起動済みであることを前提にする。
+def _generate_modern_application_card(
+    node: ModernApplicationCardNode, indent: int,
+    invoke_resolver: dict[str, str] | None = None,
+    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+) -> list[str]:
+    prefix = INDENT * indent
+    lines = _generate_modern_application_card_body(node, indent, invoke_resolver, out_arg_resolver)
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _generate_modern_application_card_body(
+    node: ModernApplicationCardNode, indent: int,
+    invoke_resolver: dict[str, str] | None = None,
+    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+) -> list[str]:
+    prefix = INDENT * indent
+    details = []
+    if node.attach_mode is not None:
+        details.append(f"AttachMode={node.attach_mode!r}")
+    if node.open_mode is not None:
+        details.append(f"OpenMode={node.open_mode!r}")
+    if details:
+        lines = [f"{prefix}# Modern ApplicationCard ({', '.join(details)})"]
+    else:
+        lines = [f"{prefix}# Modern ApplicationCard"]
+    lines.append(
+        f"{prefix}# NOTE: target application must already be running — "
+        "launching from OpenMode/FilePath is not implemented"
+    )
+    if node.open_mode is not None or node.file_path is not None:
+        lines.append(
+            f"{prefix}# TODO: Modern ApplicationCard requests application launch "
+            f"(OpenMode={node.open_mode!r}, "
+            f"FilePath={_describe_expr_for_comment(node.file_path)}) — launching "
+            "is not implemented, assuming the app is already running"
+        )
+    if node.selector:
+        lines.append(f"{prefix}# Attach window: {node.selector}")
+    lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    return _ensure_nonempty_suite(lines, indent)
+
+
 # 知見154: `ui:OpenApplication`。`AttachWindow`(知見153)と同じ理由
 # (子活動が`selector`を自己完結的に保持する設計)で`ContextTarget`
 # (`ActivityAction`+`DelegateInArgument`の束縛変数)は束縛しない。
@@ -10841,7 +10919,15 @@ def _child_node_lists(node: Node) -> list[list[Node]]:
         return [node.branches]
     if isinstance(node, (ExcelApplicationScopeNode, WordApplicationScopeNode)):
         return [node.body]
-    if isinstance(node, (AttachWindowNode, OpenApplicationNode, OpenBrowserNode)):
+    if isinstance(
+        node,
+        (
+            AttachWindowNode,
+            ModernApplicationCardNode,
+            OpenApplicationNode,
+            OpenBrowserNode,
+        ),
+    ):
         return [node.body]
     return []
 

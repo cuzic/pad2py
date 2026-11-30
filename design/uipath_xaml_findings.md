@@ -13698,6 +13698,59 @@ discovery-fresh-pass-13が報告した残りの候補(`ui:GetSheets`・
 `exchangelib`待ちの`GetExchangeMailMessages`/`SendExchangeMail`)は
 未実装のまま残る。
 
+## 286. Modern UI Automation 段階Aを実装——Phase 8 の「Modern はスコープ外」を design/adr-uipath-modern-ui.md で撤回し、`uix:NApplicationCard`/`uix:NClick` を Classic と同じ pywinauto 連鎖へ変換する
+
+Phase 8 の「Modern はスコープ外」(ロードマップ項目192の「`uix:`
+名前空間全体を候補から除外」を含む)を design/adr-uipath-modern-ui.md
+で撤回し、実機で XAML 形を確認済みの `uix:NApplicationCard` と
+`uix:NClick` だけを段階Aとして対応範囲へ加えた。Classic のパーサーを
+拡張するのではなく、`xaml_tree.py` に `UIX_NS` 定数を追加して別の
+ディスパッチ系統とし、そのほかの `uix:` 活動はこれまでどおり
+`UnknownActivityNode` のまま残す。
+
+**セレクタの合成規則**: 同じ `uix:TargetAnchorable` の
+`ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結し、
+`ClickNode.selector` にする。連結結果は Classic の1本のセレクタと同じ形
+(`<wnd .../><wnd .../><ctrl .../>`)になり、`selector_text_to_pywinauto`
+にそのまま渡せる。どちらかが欠けている場合、値が `{x:Null}` か空の場合、
+変数参照など文字列リテラルでない場合はセレクタを `None` にし、既存の
+「no selector captured」の `# TODO` に倒れる。`ScopeSelectorArgument`
+が無いときに祖先カードのセレクタで補うことは実機未確認のためしない。
+
+**列挙値の写像表**(実機確認済みの値のみ、知見39): `ClickType` の
+`Single` → `CLICK_SINGLE`、`MouseButton` の `Left` → `BTN_LEFT`、
+`KeyModifiers` の `None` はそのまま。それ以外の値(`Double`/`Right`
+等)は写さず生のまま保持し、既存の `_CLICK_TYPE_KWARGS`/
+`_MOUSE_BUTTON_KWARGS` に無い値として `# TODO` に倒れる。
+
+**段階Aの範囲**: `NApplicationCard` は `AttachWindow`(知見153)と同じ
+透過ラッパーとして生成する(スコープ変数無し、カード情報はコメント、
+アプリの起動は実装せず `# NOTE:` で起動済み前提を明示、起動を必要と
+する値が明示されていれば `# TODO:` を出して子の生成は続ける)。
+`NClick` は既存の `_generate_click_body` を通し、`modern_target`
+があるときは NOTE(Fuzzy/Image フォールバック非再現)・Fuzzy セレクタ
+のコメント・未知属性名の WARNING を付ける。`ImageBase64` 等の値は
+保持せず存在のみ記録する。Object Repository の解決、FuzzySelector の
+近似、アプリの起動は範囲外。段階B以降は活動ごとに実際の XAML を2件
+以上確認してから追加する(ADR 参照)。
+
+実装中の副産物として、GitHub 上の実在 Modern XAML
+(`atenbensel/AMS-Alert-Reponse` の `Main.xaml`、`CommentOut` 無し、
+2026-11-30 取得)から `NApplicationCard` 部分木を抜粋した
+`tests/fixtures/uix_nclick_github_ams.xaml` を追加した——この実例で、
+カード側のアプリセレクタが `NApplicationCard.TargetApp` 配下の
+`TargetApp` 要素の `Selector` 属性として現れること、実在の
+`TargetAnchorable` が知見39に無い属性(`BrowserURL`/`Text`/
+`TextMethod`/`TextSelector`)を持つこと、`SearchSteps` が
+`"FuzzySelector, Image"`(`"Selector"` 抜き)になりうることを確認した。
+いずれも段階Aの設計(許可リスト外は `# WARNING:`、`SearchSteps` は値
+をそのまま NOTE へ)で吸収できる。
+
+回帰テスト追加(`tests/test_uipath_dsl.py` 9件・
+`tests/test_uipath_codegen.py` 7件、知見39再構成フィクスチャ
+`tests/fixtures/uix_nclick_notepad.xaml` を含む)、リポジトリ全体で
+全2536件通過(28件skip、本対応の16件分の純増)。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造

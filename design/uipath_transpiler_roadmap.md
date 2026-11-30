@@ -267,6 +267,10 @@ Phase 7本来の目的自体は、既に`tests/test_uipath_dsl.py`・
   2層分離のセレクタ構造)も判明済みだが、v1スコープはClassicのみという
   Phase 1の決定は変えず、Modern対応自体はPhase 8のスコープ外のまま据え置く
   (新Studio問題(知見33〜35)の解消を待たずにここまでは調査できた)
+  ——**追記(2026-11-30)**: この決定のうち「Modern対応自体はスコープ外」
+  の部分は design/adr-uipath-modern-ui.md で撤回し、`uix:NApplicationCard`/
+  `uix:NClick` を段階Aとして対応範囲へ加えた(知見286)。`.objects/` の解決・
+  FuzzySelector の近似・アプリの起動は引き続き範囲外のまま据え置く。
 - **State Machine**: Phase 1でスコープに含めると決めた場合のみ着手
 - **Orchestratorのキュー/アセット/トリガー連携**: 実際のOrchestrator
   接続を伴い共有状態への副作用リスクがある(`uipath_migration_priorities.md`
@@ -3233,6 +3237,11 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      (前tickの`uix:NMouseScroll`誤認の反省)——これにより
      UIAutomationNext(`uix:`)名前空間全体を今後の候補から除外する
      方針を確定した(`ueab:`Modern Excel系、知見230と同じ扱い)。
+     **追記(2026-11-30)**: この除外方針は design/adr-uipath-modern-ui.md
+     で部分的に撤回し、`uix:NApplicationCard`/`uix:NClick` を段階Aとして
+     対応範囲へ加えた(知見286)。ただし本項目が確立した厳格な方法論
+     (活動ごとに実際のXAMLを2件以上確認、`CommentOut`無効化の明示確認、
+     Classicからの類推禁止)は段階B以降も維持する。
      同じ発見パスで`ui:CreateDirectory`(1760件ヒット)・
      `ui:MergeDataTable`(319件ヒット)・`ui:FormatValue`(13件ヒット)
      を次の候補として記録。

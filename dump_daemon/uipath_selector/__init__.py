@@ -7,8 +7,11 @@ design/uipath_xaml_findings.md 知見37(公式ドキュメント調査、VM不�
 
 1. **Classic Selector(`WND`/`CTRL`タグ)のみ対応**。Dynamic Selector
    (`{{Value}}`)・Anchor Base・Computer Vision・Modern活動の
-   `Fuzzy selector`/`Strict selector`(知見37、実XAML形が未確認のまま)は
-   対象外。
+   `Fuzzy selector`(知見37)は対象外。Modern の `Strict selector`
+   (`FullSelectorArgument`)は、`ScopeSelectorArgument` との連結により
+   Classic の1本のセレクタと同じ形になるため、段階A
+   (design/adr-uipath-modern-ui.md、知見286)で対応済み——連結自体は
+   `uipath_dsl` の責務で、本モジュールは連結後の文字列を受けるだけ。
 2. **`cls`→`class_name`・`name`→`title`は実機のUIAツリーと一致することを
    確認済み**(知見38)——実際のNotepadの`Edit`コントロールに対し、
    `class_name='Edit'`は一意にマッチし、その要素の実`name`属性値も

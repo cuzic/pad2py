@@ -155,6 +155,8 @@ from .types import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     Node,
@@ -242,6 +244,11 @@ WF_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities"
 UI_NS = "http://schemas.uipath.com/workflow/activities"
 X_NS = "http://schemas.microsoft.com/winfx/2006/xaml"
 SAP_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+# 知見39: Modern UI Automation 活動(`uix:NApplicationCard`/`uix:NClick`等)
+# の名前空間。design/adr-uipath-modern-ui.md 段階Aで `NApplicationCard` と
+# `NClick` だけを `_DISPATCH` に登録し、そのほかの `uix:` 活動はこれまで
+# どおり `UnknownActivityNode` のまま残す。
+UIX_NS = "http://schemas.uipath.com/workflow/activities/uix"
 # 知見193・知見200: `UiPath.PDF.Activities`パッケージのうち
 # `GetPDFPageCount`/`JoinPDF`/`ExtractPDFPageRange`等のPDFファイル
 # 操作系活動群だけが使う、本調査で初めて遭遇した非`http://schemas.
@@ -958,6 +965,124 @@ def _target_selector(elem: etree._Element) -> str | None:
     if selector == "{x:Null}":
         return None
     return selector
+
+
+# design/adr-uipath-modern-ui.md 段階A: `uix:NClick` と
+# `uix:TargetAnchorable` の確認済み属性の許可リスト(知見39の実機 Notepad 例
+# + 実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml`(2026-11-30 取得)の
+# `NClick` 要素構成で確認)。ここに無い非名前空間属性は
+# `ModernTargetInfo.unknown_attributes` へ記録し、コード生成時に
+# `# WARNING:` へ列挙する——挙動に影響しうる未知の属性があっても
+# `# TODO` にはしない(実際の XAML には版ごとに属性が増えるため)。
+_MODERN_NCLICK_KNOWN_ATTRS = frozenset(
+    {"ClickType", "DisplayName", "KeyModifiers", "MouseButton"}
+)
+_MODERN_TARGET_KNOWN_ATTRS = frozenset(
+    {
+        "ElementType",
+        "FriendlyName",
+        "FullSelectorArgument",
+        "FuzzySelectorArgument",
+        "ScopeSelectorArgument",
+        "SearchSteps",
+        "ImageBase64",
+        "InformativeScreenshot",
+        "DesignTimeRectangle",
+    }
+)
+# 値を保持せず存在だけ記録するデザイン時メタデータ(Base64 の値を
+# 生成コードやテスト出力へ流さないため)。
+_MODERN_TARGET_DESIGN_TIME_ATTRS = frozenset(
+    {"ImageBase64", "DesignTimeRectangle", "InformativeScreenshot"}
+)
+# 実機確認済みの列挙値だけ Classic の語彙へ写す(知見39)。ここに無い値
+# (`Double`/`Right` 等)は生のまま保持し、既存の `_CLICK_TYPE_KWARGS`/
+# `_MOUSE_BUTTON_KWARGS` に無い値として `# TODO` へ倒れる。
+_MODERN_CLICK_TYPE_MAP = {"Single": "CLICK_SINGLE"}
+_MODERN_MOUSE_BUTTON_MAP = {"Left": "BTN_LEFT"}
+
+
+def _modern_unknown_attrs(elem: etree._Element, known: frozenset[str]) -> list[str]:
+    """許可リストに無い非名前空間属性名をソート済みで返す。`sap:`/
+    `sap2010:` 等の名前空間付き属性(デザイナーの表示用メタデータ)は
+    判定の対象外とする。"""
+    return sorted(key for key in elem.attrib if not key.startswith("{") and key not in known)
+
+
+def _modern_selector_part(raw: str | None) -> str | None:
+    """`ScopeSelectorArgument`/`FullSelectorArgument` の1片を取り出す。
+    欠落・`{x:Null}`・空・変数参照など文字列リテラルでない場合は `None`
+    (呼び出し側がセレクタ全体を `None` にし、既存の「no selector
+    captured」の `# TODO` に倒れる)。"""
+    expr = _parse_expr(raw)
+    if not isinstance(expr, Literal):
+        return None
+    if not expr.value.strip():
+        return None
+    return expr.value
+
+
+def _parse_modern_click(elem: etree._Element) -> ClickNode:
+    """`uix:NClick`(知見39、design/adr-uipath-modern-ui.md 段階A)を既存の
+    `ClickNode` へ正規化する。セレクタは同じ `TargetAnchorable` の
+    `ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結した
+    もの(連結結果は Classic の1本のセレクタと同じ形になり、
+    `selector_text_to_pywinauto` にそのまま渡せる)。`ScopeSelectorArgument`
+    が無いときに祖先カードのセレクタで補うことは、実機で確認できていない
+    のでしない——パーサーは文脈に依存せず、カードの外の `NClick` も同じ
+    規則で扱う。Modern 固有の情報は `modern_target` に保持する(捨てない)。
+    """
+    target_anchor: etree._Element | None = None
+    target_prop = _find_property_element(elem, "Target")
+    if target_prop is not None:
+        for child in _direct_children(target_prop):
+            _, local = _split_tag(child.tag)
+            if local == "TargetAnchorable":
+                target_anchor = child
+                break
+    selector: str | None = None
+    fuzzy_selector: str | None = None
+    search_steps: str | None = None
+    element_type: str | None = None
+    friendly_name: str | None = None
+    design_time_attributes: list[str] = []
+    target_unknowns: list[str] = []
+    if target_anchor is not None:
+        scope = _modern_selector_part(_attr(target_anchor, "ScopeSelectorArgument"))
+        full = _modern_selector_part(_attr(target_anchor, "FullSelectorArgument"))
+        if scope is not None and full is not None:
+            selector = scope + full
+        fuzzy_selector = _attr_or_none(target_anchor, "FuzzySelectorArgument")
+        search_steps = _attr_or_none(target_anchor, "SearchSteps")
+        element_type = _attr_or_none(target_anchor, "ElementType")
+        friendly_name = _attr_or_none(target_anchor, "FriendlyName")
+        design_time_attributes = sorted(
+            name
+            for name in _MODERN_TARGET_DESIGN_TIME_ATTRS
+            if _attr_or_none(target_anchor, name) is not None
+        )
+        target_unknowns = _modern_unknown_attrs(target_anchor, _MODERN_TARGET_KNOWN_ATTRS)
+    click_unknowns = _modern_unknown_attrs(elem, _MODERN_NCLICK_KNOWN_ATTRS)
+    raw_click_type = _attr(elem, "ClickType")
+    raw_mouse_button = _attr(elem, "MouseButton")
+    return ClickNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        click_type=_MODERN_CLICK_TYPE_MAP.get(raw_click_type, raw_click_type),
+        mouse_button=_MODERN_MOUSE_BUTTON_MAP.get(raw_mouse_button, raw_mouse_button),
+        # `KeyModifiers`: 実機確認済みの `None` はそのまま、それ以外の値も
+        # 生で保持する(既存の `_KEY_MODIFIERS_CONFIRMED_DEFAULTS` に無い値
+        # として `# TODO` へ倒れる)。
+        key_modifiers=_attr(elem, "KeyModifiers"),
+        modern_target=ModernTargetInfo(
+            fuzzy_selector=fuzzy_selector,
+            search_steps=search_steps,
+            element_type=element_type,
+            friendly_name=friendly_name,
+            unknown_attributes=sorted(set(click_unknowns) | set(target_unknowns)),
+            design_time_attributes=design_time_attributes,
+        ),
+    )
 
 
 def _parse_click(elem: etree._Element) -> ClickNode:
@@ -2989,6 +3114,36 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
     )
 
 
+def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCardNode:
+    """`uix:NApplicationCard`(Modern の Use Application/Browser、知見39、
+    design/adr-uipath-modern-ui.md 段階A)。`.Body` は `ActivityAction`+
+    `DelegateInArgument`(`OpenApplication`/`WindowScope` と同じ抽出方法)。
+    カード側のターゲットアプリのセレクタは `Selector` 属性、無ければ
+    `NApplicationCard.TargetApp` 配下の `TargetApp` 要素の `Selector` 属性
+    (実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml` で確認)から
+    生の値のまま捕捉する。"""
+    body_elem = _find_property_element(elem, "Body")
+    action = _find_activity_action(body_elem) if body_elem is not None else None
+    body = _unwrap_body_sequence(action) if action is not None else []
+    selector = _attr_or_none(elem, "Selector")
+    if selector is None:
+        target_app_prop = _find_property_element(elem, "TargetApp")
+        if target_app_prop is not None:
+            for child in _direct_children(target_app_prop):
+                _, local = _split_tag(child.tag)
+                if local == "TargetApp":
+                    selector = _attr_or_none(child, "Selector")
+                    break
+    return ModernApplicationCardNode(
+        display_name=_attr(elem, "DisplayName"),
+        attach_mode=_attr_or_none(elem, "AttachMode"),
+        open_mode=_attr_or_none(elem, "OpenMode"),
+        selector=selector,
+        file_path=_attr_expr(elem, "FilePath"),
+        body=body,
+    )
+
+
 def _parse_open_application(elem: etree._Element) -> OpenApplicationNode:
     body_elem = _find_property_element(elem, "Body")
     action = _find_activity_action(body_elem) if body_elem is not None else None
@@ -3846,6 +4001,8 @@ _DISPATCH = {
     (UI_NS, "AttachWindow"): _parse_attach_window,
     (UI_NS, "WindowScope"): _parse_window_scope,
     (UI_NS, "BrowserScope"): _parse_browser_scope,
+    (UIX_NS, "NApplicationCard"): _parse_modern_application_card,
+    (UIX_NS, "NClick"): _parse_modern_click,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,
