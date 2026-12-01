@@ -128,9 +128,13 @@ def _web_remaining(deadline):
     return max(1, remaining)
 
 
+class _WebPageNotFound(RuntimeError):
+    pass
+
+
 def _web_select(
     title, url, browser_type, *, expected_browser_type=None, use_scope=False,
-    timeout=None, deadline=None, open_url=None, open_url_unresolved=False,
+    timeout=None, deadline=None, open_url=None, open_url_unresolved=False, probe=False,
 ):
     global _web_page
     if deadline is not None:
@@ -149,7 +153,7 @@ def _web_select(
         deadline = _web_deadline(timeout)
     url = _web_url(url)
     pages = _web_matches(contexts, title, url)
-    while not pages and deadline is not None:
+    while not pages and deadline is not None and not probe:
         remaining = deadline - _web_time.monotonic()
         if remaining <= 0:
             break
@@ -159,7 +163,8 @@ def _web_select(
         return _web_open(open_url(), browser_type)
     if len(pages) != 1:
         reason = "; launch URL could not be converted" if not pages and open_url_unresolved else ""
-        raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1){reason}")
+        error = RuntimeError if pages else _WebPageNotFound
+        raise error(f"Web page selector matched {len(pages)} pages (expected 1){reason}")
     if not element_lookup:
         _web_page = pages[0]
     return pages[0]
@@ -230,16 +235,24 @@ def _web_toggle(find, *, timeout=None):
 
 
 def _web_wait(find, state, *, timeout=None):
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    """知見298: 複数一致時の UiPath の規則は未確認。存在判定は1件以上とする。
 
-    deadline = _web_deadline(timeout)
-    locator = find(deadline)
-    deadline = _web_first_action_deadline(deadline)
-    try:
-        locator.wait_for(state=state, timeout=_web_remaining(deadline))
-    except PlaywrightTimeout:
-        return False
-    return True
+    first は有無の判定にだけ使い、要素を操作しない。毎回ページから検索し、
+    遷移後に HTML 条件が外れた場合も対象全体の消滅として扱う。
+    """
+    deadline = _web_first_action_deadline(_web_deadline(timeout))
+    expected = state in ("attached", "visible")
+    while True:
+        try:
+            found = bool(find(deadline).first.count())
+        except _WebPageNotFound:
+            found = False
+        if found == expected:
+            return True
+        remaining = deadline - _web_time.monotonic()
+        if remaining <= 0:
+            return False
+        _web_time.sleep(min(0.05, remaining))
 
 
 @_web_contextmanager

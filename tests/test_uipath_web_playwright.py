@@ -488,12 +488,14 @@ def _w2_target(prefix, activity, selector, timeout=2000):
 
 @pytest.mark.parametrize("prefix", ["ui", "uix"])
 def test_w2_element_actions_and_iframe(tmp_path, monkeypatch, prefix):
+    inner = tmp_path / "inner.html"
+    inner.write_text("""<iframe srcdoc="<button aria-label='Hover me' onmouseover=&quot;this.textContent='hovered'&quot;>idle</button>"></iframe>""", encoding="utf-8")
     page = tmp_path / "iframe.html"
     page.write_text('''<title>W2</title>
-      <iframe srcdoc="<button aria-label='Hover me' onmouseover=&quot;this.textContent='hovered'&quot;>idle</button>"></iframe>
+      <iframe src="inner.html"></iframe>
       <select id="choices"><option>A</option><option>B</option></select>
       <input id="check" type="checkbox" onchange="document.querySelector('p').textContent += this.checked ? '1' : '0'">
-      <p id="status">initial</p><div id="parent"><span>target text</span></div><div><span>other</span></div>
+      <p id="status">initial</p><div id="parent"><span id="target">target text<span hidden>hidden text</span></span></div><div><span>other</span></div>
     ''', encoding="utf-8")
 
     def activity(name, selector, attrs="", output=""):
@@ -504,18 +506,18 @@ def test_w2_element_actions_and_iframe(tmp_path, monkeypatch, prefix):
         return f'<{prefix}:{name} {attrs}>{target}{result}</{prefix}:{name}>'
 
     status = _classic_target("GetText", "<html/><webctrl tag='P' id='status'/>")
-    hover_text = _classic_target("GetText", "<html/><webctrl tag='IFRAME'/><webctrl tag='BUTTON' aria-label='Hover me'/>")
-    body = activity("Hover", "<webctrl tag='IFRAME'/><webctrl tag='BUTTON' aria-label='Hover me'/>")
+    hover_text = _classic_target("GetText", "<html/><webctrl tag='IFRAME'/><webctrl tag='IFRAME'/><webctrl tag='BUTTON' aria-label='Hover me'/>")
+    body = activity("Hover", "<webctrl tag='IFRAME'/><webctrl tag='IFRAME'/><webctrl tag='BUTTON' aria-label='Hover me'/>")
     body += activity("SelectItem", "<webctrl tag='SELECT' id='choices'/>", 'Item="B"')
     body += "".join(activity("Check", "<webctrl tag='INPUT' id='check'/>", f'Action="{action}"')
                     for action in ("Check", "Uncheck", "Toggle"))
-    body += activity("GetAttribute", "<webctrl tag='SPAN' parentid='parent'/>", 'Attribute="innerText"', "attr")
+    body += activity("GetAttribute", "<webctrl tag='SPAN' id='target'/>", 'Attribute="visibleinnertext"', "attr")
     body += (f'<ui:GetText Text="[state]">{status}</ui:GetText><WriteLine Text="[state]"/>'
              f'<ui:GetText Text="[hovered]">{hover_text}</ui:GetText><WriteLine Text="[hovered]"/>'
              '<WriteLine Text="[attr]"/>')
     code = _workflow(tmp_path, _open(page.as_uri(), body))
     for marker in (".frame_locator(", "'hover'", "'select_option'", "'check'", "'uncheck'",
-                   "_web_toggle(lambda", "attr = _web_action(", ":is([id="):
+                   "_web_toggle(lambda", "attr = _web_action(", ".frame_locator('css=iframe').frame_locator("):
         assert marker in code
     run = _run_chromium(tmp_path, monkeypatch, code, entry=(
         "Web(); print(_web_current().locator('#choices').input_value())"))
@@ -542,7 +544,7 @@ def test_w2_waits_for_appearance_and_disappearance(tmp_path, monkeypatch):
             '<uix:NCheckState.IfNotExists><WriteLine Text="missing"/></uix:NCheckState.IfNotExists>'
             '</uix:NCheckState>')
     code = _workflow(tmp_path, _open(page.as_uri(), body))
-    assert "'attached'" in code and "'detached'" in code
+    assert "'attached'" in code and "'hidden'" in code
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
     assert run.stdout.splitlines() == ["True", "gone", "missing"]
@@ -620,3 +622,91 @@ def test_w2_partial_desktop_selector_keeps_legacy_calls(tmp_path):
     assert f"{chain}.select(_vb_cstr('OK'))" in code
     assert f"present = {chain}.exists()" in code
     assert "sync_playwright" not in code
+
+
+def _w2_state(title, selector, label, *, visibility=None, vanish=False, timeout="0"):
+    scope = quoteattr(f"<html title='{title}'/>")
+    attrs = f' Visibility="{visibility}"' if visibility is not None else ""
+    mode = ' Mode="WaitDisappear"' if vanish else ""
+    return (
+        f'<uix:NCheckState Timeout="{timeout}"{mode}>'
+        '<uix:NCheckState.Target>'
+        f'<uix:TargetAnchorable ScopeSelectorArgument={scope} FullSelectorArgument={quoteattr(selector)}{attrs}/>'
+        '</uix:NCheckState.Target>'
+        f'<uix:NCheckState.IfExists><WriteLine Text="{label}: yes"/></uix:NCheckState.IfExists>'
+        f'<uix:NCheckState.IfNotExists><WriteLine Text="{label}: no"/></uix:NCheckState.IfNotExists>'
+        '</uix:NCheckState>'
+    )
+
+
+def test_w2_page_absence_is_a_state_and_title_change_is_disappearance(tmp_path, monkeypatch):
+    page = tmp_path / "wait-page.html"
+    page.write_text(
+        """<title>Original</title><p id='target'>text</p>
+        <button onclick="setTimeout(() => document.title = 'New', 350)">Change page title</button>""",
+        encoding="utf-8",
+    )
+    selector = "<webctrl tag='P' id='target'/>"
+    missing = _classic_target("UiElementExists", "<html title='Missing'/>" + selector, timeout=0)
+    timer = _classic_target("Click", "<html/><webctrl tag='BUTTON'/>")
+    body = (
+        f'<ui:UiElementExists Exists="[found]">{missing}</ui:UiElementExists><WriteLine Text="[found]"/>'
+        + _w2_state("Missing", selector, "appearance")
+        + _w2_state("Missing", selector, "already absent", vanish=True)
+        + f'<ui:Click>{timer}</ui:Click>'
+        + _w2_state("Original", selector, "title changed", vanish=True, timeout="3")
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["False", "appearance: no", "already absent: yes", "title changed: yes"]
+
+
+def test_w2_wait_multiple_elements_and_visibility_modes(tmp_path, monkeypatch):
+    page = tmp_path / "visibility.html"
+    page.write_text(
+        "<title>Visibility</title><button hidden>A</button><button>B</button>"
+        "<div id='hidden' style='display:none'>hidden</div>", encoding="utf-8",
+    )
+    hidden = "<webctrl tag='DIV' id='hidden'/>"
+    multi = "<webctrl tag='BUTTON'/>"
+    classic_multi = _classic_target("UiElementExists", "<html/>" + multi, timeout=0)
+    classic_hidden = _classic_target("UiElementExists", "<html/>" + hidden, timeout=0)
+    body = (
+        f'<ui:UiElementExists Exists="[found]">{classic_multi}</ui:UiElementExists><WriteLine Text="[found]"/>'
+        f'<ui:UiElementExists Exists="[found]">{classic_hidden}</ui:UiElementExists><WriteLine Text="[found]"/>'
+        + _w2_state("Visibility", multi, "any visible")
+        + _w2_state("Visibility", hidden, "interactive", visibility="Interactive")
+        + _w2_state("Visibility", hidden, "none", visibility="None")
+        + _w2_state("Visibility", hidden, "hide", vanish=True)
+    )
+    run = _run_chromium(tmp_path, monkeypatch, _workflow(tmp_path, _open(page.as_uri(), body)))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [
+        "True", "True", "any visible: yes", "interactive: no", "none: yes", "hide: yes",
+    ]
+
+
+def test_w2_unconfirmed_parentid_innertext_and_visibility_are_todo(tmp_path):
+    parent = _classic_target("Click", "<html/><webctrl tag='B' parentid='box'/>")
+    attribute = _classic_target("GetAttribute", "<html/><webctrl tag='B'/>")
+    code = _workflow(tmp_path,
+        f'<ui:Click>{parent}</ui:Click><ui:GetAttribute Attribute="innertext">{attribute}'
+        '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
+        + _w2_state("Visibility", "<webctrl tag='P'/>", "full", visibility="FullyVisible")
+    )
+    assert "unconfirmed Web attribute semantics: parentid" in code
+    assert "Web attribute 'innertext' mapping unconfirmed" in code
+    assert "unsupported Modern options (Visibility)" in code
+    assert code.count("if False:") == 2
+
+
+def test_w2_existence_does_not_treat_ambiguous_page_as_not_found(tmp_path, monkeypatch):
+    page = tmp_path / "duplicate.html"
+    page.write_text("<title>Duplicate</title><button>OK</button>", encoding="utf-8")
+    target = _classic_target("UiElementExists", "<html title='Duplicate'/><webctrl tag='BUTTON'/>", timeout=0)
+    code = _workflow(tmp_path, _open(page.as_uri()) + _open(page.as_uri())
+                     + f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists>')
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "matched 2 pages" in run.stderr

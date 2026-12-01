@@ -2947,7 +2947,7 @@ def _generate_web_w2(node, indent: int, label: str, method: str, *,
                      arguments: tuple[str, ...] = (), target: str = "") -> list[str]:
     """知見298: W1 と同じ期限を使い、選択結果や属性値を必要に応じて代入する。"""
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
+    rendered = selector_text_to_playwright(node.selector, deadline="_deadline", probe=method == "_web_wait")
     if not rendered.expr:
         return _web_selector_todo(label, rendered.warnings, prefix)
     todo: list[str] = []
@@ -3518,8 +3518,8 @@ def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:
     return _with_scope_child_display_name(node, lines, prefix)
 
 
-# 知見298: UiPath の InnerText は DOM の innerText プロパティ。
-_WEB_ATTRIBUTE_METHODS = {"innertext": "inner_text"}
+# 知見298: UiPath v22.4 は visibleInnerText を DOM の innerText と定義する。
+_WEB_ATTRIBUTE_METHODS = {"visibleinnertext": "inner_text"}
 
 
 def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[str]:
@@ -3538,7 +3538,7 @@ def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[st
             "error-continuation mapping not confirmed, refusing to guess"
         ]
     if is_web_selector(node.selector):
-        # Browser DOM の innerText だけが実例で確認済み。checked の返却型は未確定。
+        # innertext と visibleinnertext の意味の違いを推測しない。
         method = _WEB_ATTRIBUTE_METHODS.get((node.attribute or "").lower())
         if method is None:
             return [f"{prefix}# TODO: GetAttribute Web attribute {node.attribute!r} mapping unconfirmed"]
@@ -6770,14 +6770,19 @@ def _generate_modern_check_state(
             indent, invoke_resolver, out_arg_resolver,
         )
     if is_web_selector(node.selector):
-        web = selector_text_to_playwright(node.selector, deadline="_deadline")
+        web = selector_text_to_playwright(
+            node.selector, deadline="_deadline", probe=True, visible=node.web_check_visibility,
+        )
         if not web.expr:
             return _modern_check_state_todo(
                 node, lines, f"Check App State Web selector: {'; '.join(web.warnings)}",
                 indent, invoke_resolver, out_arg_resolver,
             )
         lines.extend(f"{prefix}# WARNING: {warning}" for warning in web.warnings)
-        state = "detached" if node.wait_for_disappearance else "attached"
+        appeared, disappeared = (
+            ("visible", "hidden") if node.web_check_visibility else ("attached", "detached")
+        )
+        state = disappeared if node.wait_for_disappearance else appeared
         lines.append(f"{prefix}if _web_wait(lambda _deadline: {web.expr}, {state!r}, timeout={node.timeout_seconds * 1000!r}):")
         lines.extend(_ensure_nonempty_suite(
             _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1

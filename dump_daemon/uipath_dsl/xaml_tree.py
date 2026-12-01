@@ -1466,8 +1466,10 @@ def _parse_modern_check_state(elem: etree._Element) -> ModernCheckStateNode:
         modern.unsupported_options.append("Mode")
 
     target = _modern_target_anchor(elem)
+    visibility = _attr(target, "Visibility") if target is not None else None
+    supported_visibility = (None, "Interactive", "None") if is_web_selector(selector) else (None, "Interactive")
     if target is not None and (
-        _attr(target, "Visibility") not in (None, "Interactive")
+        visibility not in supported_visibility
         or _find_property_element(target, "Visibility") is not None
     ):
         modern.unsupported_options.append("Visibility")
@@ -1489,6 +1491,7 @@ def _parse_modern_check_state(elem: etree._Element) -> ModernCheckStateNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         wait_for_disappearance=mode == "WaitDisappear",
+        web_check_visibility=visibility != "None",
         timeout_seconds=timeout_seconds,
         then_body=_single_body(_find_property_element(elem, "IfExists"))
         if _attr(elem, "EnableIfExists") != "False" else [],

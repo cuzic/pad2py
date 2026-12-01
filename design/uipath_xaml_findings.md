@@ -14614,3 +14614,53 @@ Hover、ラベルによる選択、チェック状態の変化、DOM テキス�
 新たな1件は標本7の Check App State。上位カードに未対応のプロパティ要素形
 OpenMode があるため、状態確認を別のページで実行せず未結合エラーにする。
 標本18・20の VB 式による既存の生成例外は両版に残る。
+
+### W2 の存在判定と属性対応のレビュー修正
+
+- Element Exists と Check App State は、共通期限内で HTML ページと要素を
+  繰り返し調べる。0件のページ一致は要素なしとして扱う。出現待ちでは
+  期限に False、消滅待ちでは True になる。待機中にページのタイトルが変わって
+  HTML 条件から外れた場合も同じ。ページの複数一致や未結合のスコープの例外は伝播する。
+- 存在確認時の複数要素一致について、公式資料に規則を確認できなかった。
+  要素を操作せず真偽値だけを判断するため、`first.count()` で1件以上を
+  存在とする。消滅は全候補がなくなった時点で成立する。クリックなどの
+  一意性の方針は維持する。
+- Classic Element Exists の公式資料は “even if it is not visible” と記載する。
+  DOM に接続されていれば存在扱いにする。Modern Check App State の
+  Visibility の None は “Does not check for visibility.”、既定の Interactive は
+  “Checks if the element is potentially visible” とあり、None は attached / detached、
+  Interactive と省略は Playwright の visible / hidden に写す。Interactive は
+  Playwright の DOM 可視性で近似する。Fully visible と未確認値は TODO。
+  [Element Exists](https://docs.uipath.com/activities/other/latest/ui-automation/ui-element-exists) ·
+  [Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state)。
+- UiPath 公式 Skills の `parentid` の説明は “Parent element's ID” に留まる。
+  直接の親か、ID を持つ直近の祖先かを公式資料と取得済み XAML から区別できず、
+  条件を無視した検索も避けるため、該当セレクタを TODO に戻した。
+  [UiPath Selector Guide](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md)。
+- Get Attribute の `innertext` は非表示の子を含むか確定できず TODO に戻した。
+  一方、UiPath v22.4 は `visibleInnerText` を “the actual innerText of the
+  underlying HTML element” と定義し、実例にも `visibleinnertext` がある。
+  この名前に限り `inner_text()` に写す。非表示の子のテキストを含まないことを
+  実ブラウザーで確認した。
+  [UiPath v22.4](https://docs.uipath.com/activities/other/latest/ui-automation/release-notes-uipath-uiautomation-activities-v22-4) ·
+  [Get Attribute の実例](https://github.com/Gayatrisyadav/Full_google_form_automation/blob/0ee96b0fe3cd802e5ef784b4216971395b012930/Main.xaml)。
+- 2段の iframe を使い、Classic と Modern の Hover で最内側のボタンを操作した。
+  デスクトップの15組の出力は引き続き `031a2e9` と完全一致した。
+
+| 版 | selector_todo | html_todo | 実行時に拒否される Web 操作 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W2 レビュー前 | 12 | 35 | 1 | 23 |
+| W2 レビュー後 | 17 | 40 | 1 | 23 |
+
+同じ25標本を再計測した。両版とも既存の VB 式の例外は2件。未結合の Web 操作
+1件は引き続き標本7で、ページを結合できない上位カードの下にある。
+
+**未確認のまま残る点（レビューで指摘、2026-12-01）**:
+- Check App State の Visibility の既定値は、公式ドキュメントで「Interactive
+  *(for Fuzzy Selector)*」と書かれている。この既定が Fuzzy セレクタを使う場合に
+  だけ効くのだとすると、通常のセレクタでは実際には None（DOM への接続だけを見る）
+  と同じ挙動の可能性がある。現在は省略時を Interactive（Playwright の visible/hidden）
+  として扱っており、これは近似である。
+- Playwright は大きさが 0 の要素を「表示されていない」とみなす。空の要素は既定の
+  Visibility では「出現した」と判定されない。UiPath の「potentially visible」が
+  大きさ 0 の要素を含むかは未確認（実際の対象は大きさを持つことが多く、影響は小さい）。
