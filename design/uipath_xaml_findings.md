@@ -14563,3 +14563,54 @@ TODO に戻した。リテラルとして比較する HTTP(S) URL は、空パ�
   挙動を変えないよう、一般の変換規則は変更していない。
 - ページを開く・選ぶコードを生成できず、本体にも直接・間接の Web 操作が
   ない場合は、ページヘルパーとスコープを出さず、本体だけを保持する。
+
+## 298. Playwright の Web 活動と iframe を追加（ADR W2）
+
+2026-12-01 に知見288〜290・293の記録と原本を照合し、GitHub Code Search で
+Modern Navigate Browser と Get Attribute の XAML を追加確認した。
+
+| 活動 | Web の生成と確認資料 |
+| --- | --- |
+| Hover | 標準の中心への移動を `hover()` に写す。カーソル座標系の違いがあるオフセットは TODO、Modern の滞留時間は警告。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-hover) · [MenuHoverExercise](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml) |
+| Select Item | HTML select の表示ラベルを `select_option(label=…)` で選ぶ。無効化された要素の操作を指定する形は TODO。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item) · [ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) |
+| Check / Uncheck / Toggle | `check()`、`uncheck()`、現在値を読んで `set_checked()`。反転の読み取りと書き込みは同じ期限を共有する。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-check) · [Toggle 実例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml) |
+| Element Exists / Check App State | DOM への出現・消滅を attached / detached で待つ。要素待機のタイムアウトだけを False・失敗分岐へ渡す。ページ未確定、複数一致、分岐本体の例外は伝播する。未対応条件でも両分岐を保持する。[Element Exists](https://docs.uipath.com/activities/other/latest/ui-automation/ui-element-exists) · [Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state) · [WaitDisappear 実例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml) |
+| Get Attribute | `innerText` を DOM プロパティとして `inner_text()` で読む。Classic と Modern の実例で属性名を確認した。`checked` は返却型、`relativeVisibility` と `tableRow` は値の定義を確定できず TODO。[Get Attribute](https://docs.uipath.com/activities/other/latest/ui-automation/get-attribute) · [UiPath v23.4 の DOM innerText 記述](https://docs.uipath.com/activities/other/latest/ui-automation/release-notes-uipath-uiautomation-activities-v23-4) · [Classic 実例](https://github.com/iamgauravjoshi/Shopping-Bot-using-RPA/blob/a179a4c95ebd86fa1645ef26b7f61fc0dab92857/AmazonSequence.xaml) · [Modern 実例](https://github.com/HarshShindeTR/APISanity/blob/5ba87e5a503b8f60bb0d8d3399212b097a71f93c/CommonFunctions-SCD/Seq_SearchBinderInLowerPanel.xaml) |
+| Go Back / Refresh / Close Tab | Classic のキー送信を `go_back()`、`reload()`、`close()` へ置き換えた。Modern の `NNavigateBrowser` は Action 省略、Refresh、CloseTab を対応させた。明示ブラウザー変数、未確認の Action や追加入力は TODO。閉じた現在ページの代わりを選ぶのは残る候補が1件のときだけ。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-navigate-browser) · [Go Back](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NNavigateBrowser.xaml) · [Refresh](https://github.com/Sundsvallskommun/RPA-SundsvallsAutomatiskaMigrering/blob/9351bced65803475e2a078173e91665a9342f4b0/Sitevision/General/Refresh%20Site.xaml) · [Close Tab](https://github.com/revaturelabs/uipath-automation-2/blob/76cbec66220a0cc94360432fa6bae4fde5ee90a5/Framework/CloseAllApplications.xaml) |
+
+セレクタでは `parentid` を直接の親の ID、`aria-label` を DOM 属性の完全一致
+として写す。`aaname`、`innertext`、`visibleinnertext`、`class` については、
+セレクタ照合時の空白・トークン・アクセシビリティ名の規則を確定できず、
+W1 と同様に警告として残す。AMS の3回目の Click では `parentid` が絞り込みに
+加わる。実サイトでの一意性は未検証。
+[UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors) ·
+[UiPath 公式 Skills の parentid 定義](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md) ·
+[AMS 実例](https://github.com/atenbensel/AMS-Alert-Reponse/blob/main/Main.xaml) ·
+[aria-label 実例](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/2024/Projects/Feb%202024/Sirisha/Task21/Main.xaml)。
+
+標本13・19・24の `IFRAME` の後に枠内の `webctrl` が続く形を
+`frame_locator()` に写した。対象が iframe 自体の場合は通常の locator を
+使う。legacy FRAME、CSS パス内のフレーム境界、idx は引き続き TODO。
+[標本13](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) ·
+[標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) ·
+[Playwright FrameLocator](https://playwright.dev/python/docs/api/class-framelocator)。
+
+待機付き活動は W1 の期限を共有する。ページが見つからず、起動用 URL の式も
+変換できなかったカードは、例外にその理由を添える。Chromium でフレーム内の
+Hover、ラベルによる選択、チェック状態の変化、DOM テキスト取得、遅延出現・
+消滅、履歴・再読込・タブ終了を検証した。デスクトップの5活動と3セレクタ形の
+15組は `031a2e9` と生成出力が完全に一致した。
+
+### 知見293の25標本の再計測
+
+知見297と同様に構文木で未結合スコープ下の Web 操作を数える。W2 の
+新規ヘルパーも対象に加え、取得済みの同じ25ファイルを使った。
+
+| 版 | selector_todo | html_todo | 実行時に拒否される Web 操作 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W2 前 `dda9682` | 23 | 46 | 0 | 23 |
+| W2 後 | 12 | 35 | 1 | 23 |
+
+新たな1件は標本7の Check App State。上位カードに未対応のプロパティ要素形
+OpenMode があるため、状態確認を別のページで実行せず未結合エラーにする。
+標本18・20の VB 式による既存の生成例外は両版に残る。

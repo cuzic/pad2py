@@ -816,7 +816,7 @@ def _collect_imports(body: list[str]) -> list[str]:
 def _uses_web_page(lines: list[str]) -> bool:
     return any(
         not line.lstrip().startswith("#")
-        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "with _web_scope("))
+        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "_web_close_tab(", "with _web_scope("))
         for line in lines
     )
 
@@ -2943,6 +2943,25 @@ def _web_action_options(
     return lines, timeout
 
 
+def _generate_web_w2(node, indent: int, label: str, method: str, *,
+                     arguments: tuple[str, ...] = (), target: str = "") -> list[str]:
+    """知見298: W1 と同じ期限を使い、選択結果や属性値を必要に応じて代入する。"""
+    prefix = INDENT * indent
+    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
+    if not rendered.expr:
+        return _web_selector_todo(label, rendered.warnings, prefix)
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    args = [f"lambda _deadline: {rendered.expr}", *arguments]
+    if timeout:
+        args.append(timeout)
+    return todo or [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *delays, f"{prefix}{target}{method}({', '.join(args)})", *after,
+    ]
+
+
 def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
     prefix = INDENT * indent
     rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
@@ -3121,6 +3140,10 @@ def _generate_hover_body(node: HoverNode, indent: int) -> list[str]:
             "technology\" per UiPath docs convention for other Simulate* "
             "attributes, exact mechanism not confirmed, refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        if coords_kwargs:
+            return [f"{prefix}# TODO: Hover Web offset references a different coordinate box"]
+        return _generate_web_w2(node, indent, "Hover", "_web_action", arguments=(repr("hover"),))
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3224,12 +3247,17 @@ def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
     if not node.selector:
         return [f"{prefix}# TODO: Check with no selector captured"]
     action_lower = (node.action or "").lower()
-    modern_toggle = modern is not None and node.action == "Toggle"
+    modern_toggle = (modern is not None or is_web_selector(node.selector)) and node.action == "Toggle"
     if action_lower not in _CHECK_ACTION_CHECKED and not modern_toggle:
         return [
             f"{prefix}# TODO: Check with unrecognized Action "
             f"({node.action!r}) — refusing to guess"
         ]
+    if is_web_selector(node.selector) and node.continue_on_error is None:
+        if modern_toggle:
+            return _generate_web_w2(node, indent, "Check", "_web_toggle")
+        method = "check" if _CHECK_ACTION_CHECKED[action_lower] else "uncheck"
+        return _generate_web_w2(node, indent, "Check", "_web_action", arguments=(repr(method),))
     if node.delay_after is not None:
         return [
             f"{prefix}# TODO: Check with DelayAfter set "
@@ -3490,6 +3518,10 @@ def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:
     return _with_scope_child_display_name(node, lines, prefix)
 
 
+# 知見298: UiPath の InnerText は DOM の innerText プロパティ。
+_WEB_ATTRIBUTE_METHODS = {"innertext": "inner_text"}
+
+
 def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.modern_target is not None and node.modern_target.unsupported_options:
@@ -3505,6 +3537,15 @@ def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[st
             f"({_describe_expr_for_comment(node.continue_on_error)}) — "
             "error-continuation mapping not confirmed, refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        # Browser DOM の innerText だけが実例で確認済み。checked の返却型は未確定。
+        method = _WEB_ATTRIBUTE_METHODS.get((node.attribute or "").lower())
+        if method is None:
+            return [f"{prefix}# TODO: GetAttribute Web attribute {node.attribute!r} mapping unconfirmed"]
+        todo: list[str] = []
+        target = _render_value_or_todo(node.result, prefix, todo)
+        return todo or _generate_web_w2(node, indent, "GetAttribute", "_web_action",
+                                        arguments=(repr(method),), target=f"{target} = ")
     attribute_desc = f"Attribute={node.attribute!r}" if node.attribute else "no Attribute set"
     return [
         f"{prefix}# TODO: GetAttribute ({attribute_desc}) — no pywinauto/UIA "
@@ -5787,15 +5828,9 @@ def _generate_close_tab_body(node: CloseTabNode, indent: int) -> list[str]:
             f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
             "variable reference not modeled, refusing to guess"
         ]
-    return [f"{prefix}send_keys('^w')"]
+    return [f"{prefix}_web_close_tab()"]
 
 
-# 知見175: `ui:RefreshBrowser`(GitHub code searchで59件ヒット)。
-# `CloseTab`(知見170)と属性構成・意味論が同型——`Browser`が
-# `{x:Null}`の場合は「現在のページを再読み込みする」という意味論に
-# なり、主要ブラウザ共通の標準キーボードショートカット`F5`
-# (pywinautoの`.venv`ソース`keyboard.py`のCODESグラマーで確認済みの
-# 特殊キー構文)で実現する。
 def _generate_refresh_browser(node: RefreshBrowserNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_refresh_browser_body(node, indent)
@@ -5810,7 +5845,7 @@ def _generate_refresh_browser_body(node: RefreshBrowserNode, indent: int) -> lis
             f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
             "variable reference not modeled, refusing to guess"
         ]
-    return [f"{prefix}send_keys('{{F5}}')"]
+    return [f"{prefix}_web_current().reload()"]
 
 
 def _generate_go_back(node: GoBackNode, indent: int) -> list[str]:
@@ -5820,9 +5855,7 @@ def _generate_go_back(node: GoBackNode, indent: int) -> list[str]:
 
 
 def _generate_go_back_body(node: GoBackNode, indent: int) -> list[str]:
-    """知見242: `ui:GoBack`。`RefreshBrowser`(知見175)と全く同じ
-    `Browser`属性構成——`{x:Null}`(既定、現在アタッチ中のブラウザ)
-    の場合のみ主要ブラウザ共通の`Alt+Left`(履歴を1つ戻る)に対応する。"""
+    """知見298: 履歴操作はスコープで結合したページに送る。"""
     prefix = INDENT * indent
     if node.browser is not None:
         return [
@@ -5830,7 +5863,7 @@ def _generate_go_back_body(node: GoBackNode, indent: int) -> list[str]:
             f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
             "variable reference not modeled, refusing to guess"
         ]
-    return [f"{prefix}send_keys('%{{LEFT}}')"]
+    return [f"{prefix}_web_current().go_back()"]
 
 
 def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
@@ -6478,6 +6511,13 @@ def _generate_select_item_body(node: SelectItemNode, indent: int) -> list[str]:
             "refusing to guess how to reproduce False with pywinauto's "
             "select()"
         ]
+    if is_web_selector(node.selector):
+        if node.alter_if_disabled is not None:
+            return [f"{prefix}# TODO: Select Item Web AlterIfDisabled is not reproduced"]
+        todo: list[str] = []
+        item = _render_value_or_todo(node.item, prefix, todo)
+        return todo or _generate_web_w2(node, indent, "Select Item", "_web_action",
+                                        arguments=(repr("select_option"), f"label={VB_CSTR_HELPER_NAME}({item})"))
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6616,6 +6656,11 @@ def _generate_ui_element_exists_body(node: UiElementExistsNode, indent: int) -> 
         return [f"{prefix}# TODO: Element Exists with no selector captured"]
     if node.exists is None:
         return [f"{prefix}# TODO: Element Exists with no output Exists captured"]
+    if is_web_selector(node.selector):
+        todo: list[str] = []
+        target = _render_value_or_todo(node.exists, prefix, todo)
+        return todo or _generate_web_w2(node, indent, "Element Exists", "_web_wait",
+                                        arguments=(repr("attached"),), target=f"{target} = ")
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6724,6 +6769,25 @@ def _generate_modern_check_state(
             node, lines, "Check App State with no selector captured",
             indent, invoke_resolver, out_arg_resolver,
         )
+    if is_web_selector(node.selector):
+        web = selector_text_to_playwright(node.selector, deadline="_deadline")
+        if not web.expr:
+            return _modern_check_state_todo(
+                node, lines, f"Check App State Web selector: {'; '.join(web.warnings)}",
+                indent, invoke_resolver, out_arg_resolver,
+            )
+        lines.extend(f"{prefix}# WARNING: {warning}" for warning in web.warnings)
+        state = "detached" if node.wait_for_disappearance else "attached"
+        lines.append(f"{prefix}if _web_wait(lambda _deadline: {web.expr}, {state!r}, timeout={node.timeout_seconds * 1000!r}):")
+        lines.extend(_ensure_nonempty_suite(
+            _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+        ))
+        if node.else_body:
+            lines.append(f"{prefix}else:")
+            lines.extend(_ensure_nonempty_suite(
+                _generate_body(node.else_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+            ))
+        return _with_scope_child_display_name(node, lines, prefix)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return _modern_check_state_todo(
@@ -8724,7 +8788,9 @@ def _generate_modern_browser_card(
                         todo = []
                         url = _render_value_or_todo(node.url, prefix, todo)
                         lines.extend(todo)
-                        if not todo:
+                        if todo:
+                            page = f"{page[:-1]}, open_url_unresolved=True)"
+                        else:
                             page = f"{page[:-1]}, open_url=lambda: {VB_CSTR_HELPER_NAME}({url}))"
     else:
         lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")

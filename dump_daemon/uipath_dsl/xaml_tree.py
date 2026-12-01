@@ -1341,6 +1341,7 @@ def _parse_modern_hover(elem: etree._Element) -> HoverNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
         hover_time=hover_time,
     )
 
@@ -1447,6 +1448,7 @@ def _parse_modern_select_item(elem: etree._Element) -> SelectItemNode:
         display_name=_attr(elem, "DisplayName"),
         item=_attr_expr(elem, "Item"),
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -1524,6 +1526,7 @@ def _parse_modern_check(elem: etree._Element) -> CheckNode:
         display_name=_attr(elem, "DisplayName"),
         action=action,
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -1544,6 +1547,7 @@ def _parse_modern_get_attribute(elem: etree._Element) -> GetAttributeNode:
         attribute=_attr(elem, "Attribute"),
         result=_in_argument_property_expr(elem, "Result"),
         modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -1671,6 +1675,7 @@ def _parse_hover(elem: etree._Element) -> HoverNode:
         delay_ms=_attr_expr(elem, "DelayMS"),
         send_window_messages=_attr_expr(elem, "SendWindowMessages"),
         simulate_hover=_attr_expr(elem, "SimulateHover"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -1686,13 +1691,15 @@ def _parse_activate(elem: etree._Element) -> ActivateNode:
 
 
 def _parse_check(elem: etree._Element) -> CheckNode:
+    selector = _target_selector(elem)
     return CheckNode(
-        selector=_target_selector(elem),
+        selector=selector,
         display_name=_attr(elem, "DisplayName"),
         action=_attr(elem, "Action"),
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_after=_attr_expr(elem, "DelayAfter"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -1765,12 +1772,14 @@ def _parse_generate_data_table(elem: etree._Element) -> GenerateDataTableNode:
 
 
 def _parse_get_attribute(elem: etree._Element) -> GetAttributeNode:
+    selector = _target_selector(elem)
     return GetAttributeNode(
-        selector=_target_selector(elem),
+        selector=selector,
         display_name=_attr(elem, "DisplayName"),
         attribute=_attr(elem, "Attribute"),
         result=_in_argument_property_expr(elem, "Result"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -2558,6 +2567,19 @@ def _parse_go_back(elem: etree._Element) -> GoBackNode:
     )
 
 
+def _parse_modern_navigate_browser(elem: etree._Element) -> Node:
+    """知見298: Studio の Go Back は Action を省略して保存する。"""
+    action = _attr_or_none(elem, "Action")
+    factory = {None: GoBackNode, "Refresh": RefreshBrowserNode, "CloseTab": CloseTabNode}.get(action)
+    options = ("InUiElement", "InScope", "ContinueOnError", "DelayBefore", "DelayAfter", "TimeoutMS")
+    if (
+        factory is None or _find_property_element(elem, "Action") is not None
+        or any(_modern_argument_is_bound(elem, name) for name in options)
+    ):
+        return UnknownActivityNode(tag=elem.tag, display_name=_attr(elem, "DisplayName"), attrs=dict(elem.attrib))
+    return factory(display_name=_attr(elem, "DisplayName"))
+
+
 def _parse_navigate_to(elem: etree._Element) -> NavigateToNode:
     return NavigateToNode(
         browser=_attr_expr(elem, "Browser"),
@@ -2728,6 +2750,7 @@ def _parse_select_item(elem: etree._Element) -> SelectItemNode:
         delay_after=_attr_expr(elem, "DelayAfter"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
         alter_if_disabled=_attr_expr(elem, "AlterIfDisabled"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -2751,6 +2774,7 @@ def _parse_ui_element_exists(elem: etree._Element) -> UiElementExistsNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         exists=_attr_expr(elem, "Exists"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -4589,6 +4613,7 @@ _DISPATCH = {
     (UIX_NS, "NCheckState"): _parse_modern_check_state,
     (UIX_NS, "NCheck"): _parse_modern_check,
     (UIX_NS, "NGetAttribute"): _parse_modern_get_attribute,
+    (UIX_NS, "NNavigateBrowser"): _parse_modern_navigate_browser,
     (UIX_NS, "NGoToUrl"): _parse_modern_go_to_url,
     (UIX_NS, "NMouseScroll"): _parse_modern_mouse_scroll,
     (UIX_NS, "NSetText"): _parse_modern_set_text,

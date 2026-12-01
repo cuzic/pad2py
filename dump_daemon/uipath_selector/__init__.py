@@ -221,8 +221,8 @@ def selector_text_to_playwright(
             if node.tag != "webctrl":
                 return unsupported(f"Web selector node {node.tag!r} is unsupported")
             tag = node.attrs.get("tag", "").lower()
-            if tag in {"iframe", "frame"}:
-                return unsupported("iframe Web selector")
+            if tag == "frame":
+                return unsupported("legacy frame Web selector")
             if "tag" in node.attrs and not re.fullmatch(r"[a-z][a-z0-9-]*", tag):
                 return unsupported("invalid Web element tag")
             if require_text_tag and index == len(nodes) - 1 and tag in {"", "input", "textarea", "select"}:
@@ -230,7 +230,7 @@ def selector_text_to_playwright(
             unconfirmed = sorted(node.attrs.keys() & {"type", "href"})
             if unconfirmed:
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
-            allowed = {"tag", "id", "name", "css-selector"}
+            allowed = {"tag", "id", "name", "css-selector", "parentid", "aria-label"}
             css = tag
             if "css-selector" in node.attrs:
                 if index != 1:
@@ -248,10 +248,14 @@ def selector_text_to_playwright(
                         f"\\{ord(char):x} " if char in '\\"' or ord(char) < 32 else char
                         for char in value
                     )
-                    css += f'[{key}="{escaped}"]'
+                    if key == "parentid":
+                        css += f':is([id="{escaped}"] > *)'
+                    else:
+                        css += f'[{key}="{escaped}"]'
             if not css:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
-            expr += f".locator({('css=' + css)!r})"
+            method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
+            expr += f".{method}({('css=' + css)!r})"
         ignored = sorted(node.attrs.keys() - allowed)
         if ignored:
             warnings.append(f"Web selector node {index}: ignored attributes {', '.join(ignored)}")

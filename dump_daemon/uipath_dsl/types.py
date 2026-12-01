@@ -814,6 +814,8 @@ class HoverNode:
     simulate_hover: Expr = None
     modern_target: ModernTargetInfo | None = None
     hover_time: str | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -879,6 +881,7 @@ class CheckNode:
     delay_after: Expr = None
     continue_on_error: Expr = None
     modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
 
 
 @dataclass
@@ -1065,6 +1068,9 @@ class GetAttributeNode:
     result: Expr = None
     continue_on_error: Expr = None
     modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -3115,6 +3121,7 @@ class SelectItemNode:
     continue_on_error: Expr = None
     alter_if_disabled: Expr = None
     modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
 
 
 @dataclass
@@ -3186,6 +3193,9 @@ class UiElementExistsNode:
     selector: str | None = None
     display_name: str | None = None
     exists: Expr = None
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass

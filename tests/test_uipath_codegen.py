@@ -7565,24 +7565,22 @@ def test_create_file_with_continue_on_error_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_close_tab_sends_ctrl_w_via_global_send_keys():
-    """知見170: `ui:CloseTab`(GitHub code searchで782件ヒット)。
-    主要ブラウザ共通の標準キーボードショートカット`Ctrl+W`を
-    pywinautoの`keyboard.send_keys()`(対象を指定しないグローバルな
-    キー送信)で実現する。"""
+def test_close_tab_closes_current_page():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([CloseTabNode()])
     code = generate_python(wf)
-    assert "send_keys('^w')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_close_tab()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_close_tab_display_name_becomes_a_comment():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([CloseTabNode(display_name="Close Tab")])
     code = generate_python(wf)
     assert "# Close Tab" in code
-    assert "send_keys('^w')" in code
+    assert "_web_close_tab()" in code
     _compiles(code)
 
 
@@ -7597,23 +7595,22 @@ def test_close_tab_with_browser_variable_reference_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_refresh_browser_sends_f5_via_global_send_keys():
-    """知見175: `ui:RefreshBrowser`(GitHub code searchで59件ヒット)。
-    `CloseTab`(知見170)の`send_keys('^w')`と同じ経路で、主要ブラウザ
-    共通の標準キーボードショートカット`F5`を送る。"""
+def test_refresh_browser_reloads_current_page():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([RefreshBrowserNode()])
     code = generate_python(wf)
-    assert "send_keys('{F5}')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_current().reload()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_refresh_browser_display_name_becomes_a_comment():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([RefreshBrowserNode(display_name="Refresh Browser")])
     code = generate_python(wf)
     assert "# Refresh Browser" in code
-    assert "send_keys('{F5}')" in code
+    assert "_web_current().reload()" in code
     _compiles(code)
 
 
@@ -7628,14 +7625,12 @@ def test_refresh_browser_with_browser_variable_reference_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_go_back_sends_alt_left_via_global_send_keys():
-    """知見242: `ui:GoBack`(タグ名限定GitHub検索で88件ヒット)。
-    `RefreshBrowser`(知見175)と同じ経路で、主要ブラウザ共通の標準
-    キーボードショートカット`Alt+Left`(履歴を1つ戻る)を送る。"""
+def test_go_back_uses_current_page_history():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([GoBackNode()])
     code = generate_python(wf)
-    assert "send_keys('%{LEFT}')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_current().go_back()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -17386,7 +17381,7 @@ def test_modern_acme_login_fixture_can_attach_with_unresolved_open_url():
     assert "BrowserURL" in code
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
     assert ".press_sequentially(" in code
-    assert "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge')):" in code
+    assert "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge', open_url_unresolved=True)):" in code
     assert "# TODO: unresolved VB expression:" in code
     assert "in_Config['ACME_URL']" not in code
     assert "with _web_scope(None):" not in code

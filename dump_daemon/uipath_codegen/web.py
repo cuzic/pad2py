@@ -130,7 +130,7 @@ def _web_remaining(deadline):
 
 def _web_select(
     title, url, browser_type, *, expected_browser_type=None, use_scope=False,
-    timeout=None, deadline=None, open_url=None,
+    timeout=None, deadline=None, open_url=None, open_url_unresolved=False,
 ):
     global _web_page
     if deadline is not None:
@@ -158,7 +158,8 @@ def _web_select(
     if not pages and open_url is not None:
         return _web_open(open_url(), browser_type)
     if len(pages) != 1:
-        raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1)")
+        reason = "; launch URL could not be converted" if not pages and open_url_unresolved else ""
+        raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1){reason}")
     if not element_lookup:
         _web_page = pages[0]
     return pages[0]
@@ -177,11 +178,15 @@ def _web_current():
     return page
 
 
-def _web_click(find, method, *, timeout=None, **options):
+def _web_action(find, method, *, timeout=None, **options):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
-    getattr(locator, method)(timeout=_web_remaining(deadline), **options)
+    return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
+
+
+def _web_click(find, method, *, timeout=None, **options):
+    _web_action(find, method, timeout=timeout, **options)
 
 
 def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None):
@@ -204,6 +209,37 @@ def _web_get_text(find, *, timeout=None):
     deadline = _web_first_action_deadline(deadline)
     locator.wait_for(state="visible", timeout=_web_remaining(deadline))
     return locator.inner_text(timeout=_web_remaining(deadline))
+
+
+def _web_close_tab():
+    global _web_page
+    page = _web_current()
+    page.close()
+    if _web_page is page:
+        # 順序だけで別タブを選ばない。候補が一つなら現在ページに戻す。
+        pages = [candidate for context in _web_contexts for candidate in context.pages]
+        _web_page = pages[0] if len(pages) == 1 else None
+
+
+def _web_toggle(find, *, timeout=None):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    checked = locator.is_checked(timeout=_web_remaining(deadline))
+    locator.set_checked(not checked, timeout=_web_remaining(deadline))
+
+
+def _web_wait(find, state, *, timeout=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    try:
+        locator.wait_for(state=state, timeout=_web_remaining(deadline))
+    except PlaywrightTimeout:
+        return False
+    return True
 
 
 @_web_contextmanager
