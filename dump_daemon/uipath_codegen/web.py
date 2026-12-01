@@ -85,10 +85,15 @@ def _web_open(url, browser_type):
 
 
 def _web_url(url):
-    # Chromium は HTTP(S) の空パスを / として直列化する（知見297）。
-    if url:
-        return _web_re.sub(r"^(https?://[^/?#\\s]+)(?=[?#]|$)", r"\\1/", url, flags=_web_re.IGNORECASE)
-    return url
+    # Chromium と同じく HTTP(S) のスキーム・ホストを小文字にし、空パスに / を補う。
+    match = _web_re.fullmatch(r"(https?)://([^/?#\\s]+)(.*)", url or "", flags=_web_re.IGNORECASE)
+    if not match:
+        return url
+    scheme, authority, suffix = match.groups()
+    credentials, separator, host = authority.rpartition("@")
+    if not suffix.startswith("/"):
+        suffix = "/" + suffix
+    return f"{scheme.lower()}://{credentials}{separator}{host.lower()}{suffix}"
 
 
 def _web_matches(contexts, title, url):
@@ -107,12 +112,13 @@ def _web_deadline(timeout):
 def _web_first_action_deadline(deadline):
     """知見297: 1 ms では IPC やフレーム待ちだけで期限切れになる。
 
-    最初の操作の残りが 20 ms 未満なら、1回の試行用に 150 ms を確保する。
+    最初の操作の期限は、残り時間と150 msの長い方を採用する。
+    150 ms は Chromium で IPC・描画フレームをまたぐ初回試行を確認した下限。
     この猶予は一度だけで、複数ステップの操作も同じ期限を使う。
     Playwright の timeout=0 は無制限なので渡さない。
     """
     now = _web_time.monotonic()
-    return now + 0.150 if deadline - now < 0.020 else deadline
+    return max(deadline, now + 0.150)
 
 
 def _web_remaining(deadline):
@@ -124,7 +130,7 @@ def _web_remaining(deadline):
 
 def _web_select(
     title, url, browser_type, *, expected_browser_type=None, use_scope=False,
-    timeout=None, deadline=None,
+    timeout=None, deadline=None, open_url=None,
 ):
     global _web_page
     if deadline is not None:
@@ -149,6 +155,8 @@ def _web_select(
             break
         _web_time.sleep(min(0.05, remaining))
         pages = _web_matches(contexts, title, url)
+    if not pages and open_url is not None:
+        return _web_open(open_url(), browser_type)
     if len(pages) != 1:
         raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1)")
     if not element_lookup:

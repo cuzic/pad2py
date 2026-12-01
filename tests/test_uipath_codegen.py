@@ -17267,6 +17267,7 @@ def test_modern_github_browser_excerpt_generates_click_and_warnings():
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
     assert "_web_click(lambda _deadline: " in code
+    assert "with _web_scope(_web_select('Care Center AMS', None, 'Chrome', open_url=lambda:" in code
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
     assert "_web_select('Care Center AMS', None, None, expected_browser_type='Chrome', deadline=_deadline)" in code
     _compiles(code)
@@ -17377,16 +17378,16 @@ def test_modern_get_text_no_output_is_todo_with_note():
     _compiles(code)
 
 
-def test_modern_acme_login_fixture_retains_web_body_on_unsupported_url():
-    """知見297: 起動 URL の式が TODO でもカード本体を実行可能な位置に保持する。"""
+def test_modern_acme_login_fixture_binds_page_with_lazy_config_url():
+    """知見297: 型宣言された ACME の設定辞書から起動用 URL を読む。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
     assert ".press_sequentially(" in code
-    assert "# TODO: Modern Use Browser IfNotOpen URL matching rules are unconfirmed" in code
-    assert "with _web_scope(None):" in code
+    assert "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge', open_url=lambda: _vb_cstr(in_Config['ACME_URL']))):" in code
+    assert "with _web_scope(None):" not in code
     assert "if False:" not in code
     assert "OpenMode='IfNotOpen'" in code
     _compiles(code)
@@ -17639,11 +17640,16 @@ def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
 
 
 def test_modern_card_mit_excerpt_keeps_unsupported_launch_and_close_explicit():
-    """知見297: URL 照合規則を確定できない IfNotOpen は TODO にする。"""
+    """知見297: 空の UiBank 本体にページ管理は不要。Web の子を加えると結合する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
     code = generate_python(wf)
     assert "unsupported options (Arguments)" in code
-    assert "# TODO: Modern Use Browser IfNotOpen URL matching rules are unconfirmed" in code
+    assert "def _web_context(" not in code
+    card = next(node for node in wf.root.body if isinstance(node, ModernApplicationCardNode) and node.browser_type)
+    card.body.append(NavigateToNode(url=Literal("https://example.test/next")))
+    bound = generate_python(wf)
+    assert "with _web_scope(_web_select('UiBank', None, 'Chrome', open_url=lambda: _vb_cstr(strUiBankUrl))):" in bound
+    _compiles(bound)
     assert "CloseMode='IfOpenedByAppBrowser' — closing is not implemented" in code
     assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
     _compiles(code)

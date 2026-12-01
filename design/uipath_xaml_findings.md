@@ -14502,3 +14502,49 @@ W1 に残ったセレクタ TODO は `type` 7件、`href` 1件、ワイルドカ
   フラグメントは保持する。ローカル HTTP 上の空パス、`?q`、`#f` を
   Chromium がそれぞれ `/`、`/?q`、`/#f` に直列化することを確認した。
   この処理は明示的な HTML ページセレクタの照合に適用する。
+
+### W1 の IfNotOpen に関するユーザー判断と再計測（2026-12-01）
+
+Modern Use Browser の明示的な `IfNotOpen` と、URL があり OpenMode を省略した
+カードは、TargetApp の HTML セレクタに一致するページを探す。1件ならその
+ページを結合し、0件なら起動用 URL を開き、複数件なら例外にする。
+セレクタ内の `url` はセレクタ条件として扱う。カードの起動用 `Url` は
+一致条件に追加せず、0件の場合にだけ評価する。title・url の両条件が空の
+セレクタは TODO にする。
+
+UiPath の説明 “Open a new browser window, if none matches the selector and the URL.”
+のうち、起動用 URL による追加照合を省く近似である。専用プロファイルは
+このワークフロー自身のタブを運用するためのもので、同名タイトルの別サイト
+と衝突する可能性は低い。CDP 接続では既存の無関係なタブが対象に入るため、
+セレクタで意図したページを一意に識別できることを確認する。両方の前提を
+生成コードの NOTE に出す。
+[UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card#options)。
+
+ACME の起動 URL では、宣言型が確認できる Dictionary 引数の文字列キーを
+添字アクセスに変換する。変換範囲はカードの起動 URL に限定する。
+UiBank の既存抜粋の本体は空のため、そのままではスコープもブラウザー
+ヘルパーも出力しない。Web の子を追加したテストで結合を確認した。
+プロジェクト変換では、呼び出し先が Web を使う場合もスコープを維持する。
+[.NET Dictionary の既定 Item プロパティ](https://learn.microsoft.com/dotnet/api/system.collections.generic.dictionary-2.item)。
+
+最初の操作には残り時間と150 msの長い方を使う。150 ms は IPC と描画
+フレームをまたぐ Chromium の初回操作に猶予を与える下限で、後続処理も
+同じ期限を共有する。HTML セレクタの `?` は一文字のワイルドカードとして
+TODO に戻した。リテラルとして比較する HTTP(S) URL は、空パスの `/`
+補完に加えてスキームとホストを小文字にする。
+[UiPath Selectors With Wildcards](https://docs.uipath.com/activities/other/latest/ui-automation/selectors-with-wildcards)。
+
+同じ25標本を単一ファイルとして再計測した。「未結合で拒否」は生成 Python の
+構文木で `_web_scope(None)` の下にある Web 要素操作と現在ページ操作を数えた。
+内側の結合済みスコープと静的に無効な `if False:` の本体は集計外。
+実行可能な構文上の件数であり、標本の実サイト上での成功件数ではない。
+
+| 版 | Web セレクタ TODO（うち W1） | html ノードの TODO 全体 | 未結合スコープで実行時に拒否 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W1 前 `031a2e9` | 38（27） | 73 | 0 | 23 |
+| 今回の修正前 `698a518` | 22（11） | 58 | 15 | 23 |
+| 今回の修正後 | 23（12） | 44 | 0 | 23 |
+
+既存 VB 式による生成例外は全版とも標本18・20の2件。修正後に増えた
+セレクタ TODO は、`?` を含むページ URL を再びワイルドカード扱いに
+したことによる。

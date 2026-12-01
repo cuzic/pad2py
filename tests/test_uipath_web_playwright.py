@@ -233,18 +233,18 @@ def test_web_typing_spends_one_deadline():
     def action(*args, timeout, **kwargs):
         nonlocal now
         timeouts.append(timeout)
-        now += 0.020
+        now += 0.045
 
     def find(deadline):
         nonlocal now
-        assert deadline == 0.080
+        assert deadline == 0.180
         now += 0.015
         return SimpleNamespace(click=action, press=action, press_sequentially=action)
 
     env["_web_time"] = SimpleNamespace(monotonic=lambda: now)
     with pytest.raises(TimeoutError, match="deadline expired"):
-        env["_web_type_into"](find, "test", click_before=True, clear=True, timeout=80)
-    assert timeouts == pytest.approx([65, 45, 25, 5])
+        env["_web_type_into"](find, "test", click_before=True, clear=True, timeout=180)
+    assert timeouts == pytest.approx([165, 120, 75, 30])
 
 
 @pytest.fixture
@@ -274,9 +274,9 @@ def demo_origin():
             worker.join()
 
 
-@pytest.mark.parametrize("suffix", ["", "?q", "#f"])
+@pytest.mark.parametrize("suffix", ["", "#f"])
 def test_root_url_normalization(tmp_path, monkeypatch, demo_origin, suffix):
-    expected = demo_origin + suffix
+    expected = demo_origin.upper() + suffix
     target = _classic_target("GetText", f"<html url='{expected}'/><webctrl tag='P' id='result'/>")
     body = f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
     code = _workflow(tmp_path, _open(expected, body))
@@ -285,20 +285,64 @@ def test_root_url_normalization(tmp_path, monkeypatch, demo_origin, suffix):
     assert run.stdout.splitlines() == ["home", demo_origin + "/" + suffix]
 
 
-def test_if_not_open_with_uncertain_url_matching_does_not_open_or_attach(tmp_path, capsys):
+@pytest.mark.parametrize("pages, explicit", [(0, False), (1, True), (2, True)])
+def test_if_not_open_binds_only_one_matching_page(tmp_path, monkeypatch, demo_origin, pages, explicit):
+    old = tmp_path / "existing.html"
+    old.write_text("<title>Home</title><p id='result'>existing</p>", encoding="utf-8")
     selector = quoteattr("<html title='Home'/>")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    mode = ' OpenMode="IfNotOpen"' if explicit else ""
+    code = _workflow(tmp_path, _open(old.as_uri()) * pages + (
+        f'<uix:NApplicationCard{mode} CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector} Url={quoteattr(demo_origin)}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    ))
+    assert "matches only the page selector" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().url)")
+    if pages == 2:
+        assert run.returncode != 0
+        assert "matched 2 pages" in run.stderr
+    else:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.splitlines() == (["existing", old.as_uri()] if pages else ["home", demo_origin + "/"])
+
+
+def test_if_not_open_without_selector_condition_leaves_no_helper_in_non_web_body(tmp_path):
     code = _workflow(tmp_path, (
         '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
-        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector} Url="https://example.test/"/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.TargetApp><uix:TargetApp Selector="&lt;html app=&quot;chrome.exe&quot;/&gt;" Url="https://example.test/"/></uix:NApplicationCard.TargetApp>'
         '<uix:NApplicationCard.Body><ActivityAction><WriteLine Text="kept"/></ActivityAction></uix:NApplicationCard.Body>'
         '</uix:NApplicationCard>'
     ))
-    assert "IfNotOpen URL matching rules are unconfirmed" in code
+    assert "requires a page selector condition" in code
+    assert "_web_scope(" not in code
+    assert "sync_playwright" not in code
+
+
+def test_web_first_action_timeout_is_monotonic():
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
+
     env = {}
-    exec(code, env)
-    env["Web"]()
-    assert env["_web_contexts"] is None
-    assert capsys.readouterr().out.strip() == "kept"
+    exec(WEB_HELPER_SOURCE, env)
+    budgets = []
+    for timeout in (-1, 0, 1, 19, 25, 40, 150, 300):
+        env["_web_time"] = SimpleNamespace(monotonic=lambda: 0)
+        deadline = env["_web_deadline"](timeout)
+        env["_web_time"] = SimpleNamespace(monotonic=lambda: 0.004)
+        budgets.append(env["_web_remaining"](env["_web_first_action_deadline"](deadline)))
+    assert budgets == pytest.approx([150] * 7 + [296])
+    assert budgets == sorted(budgets)
+
+
+@pytest.mark.parametrize("url", ["http://example.test?q", "https://example.test/a?c"])
+def test_question_mark_in_page_url_is_a_wildcard(url):
+    rendered = selector_text_to_playwright(f"<html url='{url}'/>", page_only=True)
+    assert not rendered.expr
+    assert "wildcard" in rendered.warnings[-1]
 
 
 @pytest.mark.parametrize("present", [False, True])
@@ -329,6 +373,7 @@ def test_unsupported_modern_browser_launch_keeps_body_executable(tmp_path, capsy
     ''')
     # URL を持つカードを認識させつつ、起動先の式は変換できない形にする。
     assert "# TODO:" in code
+    assert "_web_scope(" not in code and "sync_playwright" not in code
     env = {}
     exec(code, env)
     env["Web"]()
@@ -385,3 +430,27 @@ else:
     assert run.stdout.splitlines() == [
         "kept", "Modern Use Browser scope has no bound page", bank.as_uri(), "Bank",
     ]
+
+
+@pytest.mark.parametrize("uses_web", [False, True])
+def test_browser_card_scope_accounts_for_invoked_workflow(tmp_path, uses_web):
+    from dump_daemon.uipath_codegen import generate_project_python
+
+    call = '<ui:InvokeWorkflowFile WorkflowFileName="Next.xaml"/>'
+    _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        '<uix:NApplicationCard.TargetApp><uix:TargetApp Url="https://example.test/"/></uix:NApplicationCard.TargetApp>'
+        f'<uix:NApplicationCard.Body><ActivityAction>{call}</ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    entry = tmp_path / "Web.xaml"
+    header = entry.read_text(encoding="utf-8").split("<Sequence>", 1)[0]
+    next_body = '<ui:NavigateTo Url="https://example.test/next"/>' if uses_web else '<WriteLine Text="kept"/>'
+    (tmp_path / "Next.xaml").write_text(
+        header.replace('x:Class="Web"', 'x:Class="Next"') + f"<Sequence>{next_body}</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_project_python(entry)
+    assert ("    with _web_scope(_web_open(" in code) is uses_web
+    assert ("def _web_context(" in code) is uses_web
+    compile(code, str(entry), "exec")

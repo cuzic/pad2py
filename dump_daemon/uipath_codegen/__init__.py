@@ -451,6 +451,10 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
         json_object_vars=frozenset(json_object_vars),
+        string_dictionary_args=frozenset(
+            name.lower() for name, kind in workflow.arguments.items()
+            if kind.lower() == "inargument(scg:dictionary(x:string, x:object))"
+        ),
     )
 
 
@@ -459,6 +463,7 @@ def generate_python(
     invoke_resolver: dict[str, str] | None = None,
     func_name: str | None = None,
     out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    *, web_workflow_functions: frozenset[str] | None = None,
 ) -> str:
     """`WorkflowFile`(`uipath_dsl.parse_workflow_file()`の戻り値)から
     スタンドアロンのPython関数定義ソースを生成する(末尾改行付き)。
@@ -495,7 +500,7 @@ def generate_python(
     params = list(workflow.arguments.keys())
     name = func_name or _safe_func_name(workflow.class_name)
     header = f"def {name}({', '.join(params)}):"
-    scope = _build_scope_info(workflow)
+    scope = dataclasses.replace(_build_scope_info(workflow), web_workflow_functions=web_workflow_functions)
     with use_scope(scope):
         body = _generate_node(
             workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
@@ -807,13 +812,17 @@ def _collect_imports(body: list[str]) -> list[str]:
     for triggers, append_lines in helper_triggers:
         if any(trigger in line for line in body for trigger in triggers):
             imports.extend(append_lines)
-    if any(
-        line.lstrip() and not line.lstrip().startswith("#")
-        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "with _web_scope("))
-        for line in body
-    ):
+    if _uses_web_page(body):
         imports.append(WEB_HELPER_SOURCE)
     return imports
+
+
+def _uses_web_page(lines: list[str]) -> bool:
+    return any(
+        not line.lstrip().startswith("#")
+        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "with _web_scope("))
+        for line in lines
+    )
 
 
 def _generate_body(
@@ -8665,6 +8674,22 @@ def _generate_modern_application_card_body(
     return _ensure_nonempty_suite(lines, indent)
 
 
+def _modern_browser_open_url(expr, prefix: str, todo: list[str]) -> str:
+    """知見297: ACME の宣言済み Dictionary 引数の既定 Item を参照する。
+
+    URL 用の確認済みの文字列キーと ToString に限定する。ほかの活動や If
+    の式レンダリングは従来の規則を使う。
+    """
+    scope = get_active_scope()
+    if scope and isinstance(expr, VbExpr):
+        match = re.fullmatch(r'([a-z_][a-z_0-9]*)\("((?:[^"]|"")*)"\)\.ToString(?:\(\))?', expr.text, re.IGNORECASE)
+        if match and match[1].lower() in scope.string_dictionary_args:
+            name = scope.canonical_names[match[1].lower()]
+            key = match[2].replace('""', '"')
+            return f"{name}[{key!r}]"
+    return _render_value_or_todo(expr, prefix, todo)
+
+
 def _generate_modern_browser_card(
     node: ModernApplicationCardNode, indent: int, lines: list[str],
     invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
@@ -8695,22 +8720,48 @@ def _generate_modern_browser_card(
             lines.extend(todo)
             if not todo:
                 page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
-    elif mode == "IfNotOpen":
-        lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen URL matching rules are unconfirmed")
-    elif mode in (None, "Never") and node.selector:
+    elif mode in (None, "Never", "IfNotOpen") and node.selector:
         rendered = selector_text_to_playwright(node.selector, page_only=True, browser_type=node.browser_type)
         if not rendered.expr:
             lines.extend(_web_selector_todo("Modern Use Browser", rendered.warnings, prefix))
         else:
             lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
             page = rendered.expr
+            if mode == "IfNotOpen":
+                attrs = parse_selector(node.selector)[0].attrs
+                if not (attrs.get("title") or attrs.get("url")) or node.url is None:
+                    lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires a page selector condition and an opening URL")
+                    page = None
+                else:
+                    todo = []
+                    url = _modern_browser_open_url(node.url, prefix, todo)
+                    lines.extend(todo)
+                    if todo:
+                        page = None
+                    else:
+                        lines.extend([
+                            f"{prefix}# NOTE: IfNotOpen matches only the page selector; it approximates UiPath by skipping its additional launch URL comparison.",
+                            f"{prefix}# NOTE: The dedicated profile is intended for this workflow's own tabs, limiting same-title collisions.",
+                            f"{prefix}# NOTE: PAD2PY_WEB_CDP_ENDPOINT can expose unrelated tabs; check that the selector uniquely identifies the intended page.",
+                        ])
+                        page = f"{page[:-1]}, open_url=lambda: {VB_CSTR_HELPER_NAME}({url}))"
     else:
         lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
         lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
-    if page is None and not node.body:
-        return lines
-    return _web_scope_lines(node.body, indent, lines, page or "None", invoke_resolver, out_arg_resolver)
+    children = _generate_body(node.body, indent, invoke_resolver, out_arg_resolver)
+    scope = get_active_scope()
+    web_functions = scope.web_workflow_functions if scope else None
+    called_functions = {
+        invoke_resolver[child.workflow_file] for child in _iter_invoke_nodes(node.body)
+        if invoke_resolver and child.workflow_file in invoke_resolver
+    }
+    may_invoke_web = called_functions if web_functions is None else called_functions & web_functions
+    if not (_uses_web_page(children) or may_invoke_web):
+        return [*lines, *children]
+    nested = [INDENT + line if line else line for line in children]
+    return [*lines, f"{prefix}with _web_scope({page or 'None'}):",
+            *_ensure_nonempty_suite(nested, indent + 1)]
 
 
 def _modern_card_mode(raw: str | None, kind: str) -> str | None:
@@ -11615,23 +11666,34 @@ def generate_project_python(
     _discover_workflow_files(entry, cache, order, root, ObjectRepository(root))
     func_names = _unique_func_names(order, cache)
 
-    parts = []
-    web_used = False
-    for p in order:
-        wf = cache[p]
-        resolver = _build_invoke_resolver(p, wf, func_names)
-        out_arg_resolver = _build_out_arg_resolver(p, wf, func_names, cache)
-        part = generate_python(
-            wf,
-            invoke_resolver=resolver,
+    resolvers = {p: _build_invoke_resolver(p, cache[p], func_names) for p in order}
+
+    def render_file(p: Path, web_functions: frozenset[str]) -> str:
+        return generate_python(
+            cache[p],
+            invoke_resolver=resolvers[p],
             func_name=func_names[p],
-            out_arg_resolver=out_arg_resolver,
+            out_arg_resolver=_build_out_arg_resolver(p, cache[p], func_names, cache),
+            web_workflow_functions=web_functions,
         ).rstrip("\n")
-        if WEB_HELPER_SOURCE in part:
-            web_used = True
-            part = part.replace(WEB_HELPER_SOURCE + "\n", "", 1)
-        parts.append(part)
-    if web_used:
+
+    rendered = {p: render_file(p, frozenset()) for p in order}
+    # 呼び出しだけを含むカードも、呼び出し先が Web を操作するならページが必要。
+    web_functions = {func_names[p] for p, part in rendered.items() if WEB_HELPER_SOURCE in part}
+    while True:
+        callers = {
+            func_names[p] for p, resolver in resolvers.items()
+            if web_functions.intersection(resolver.values())
+        }
+        if callers <= web_functions:
+            break
+        web_functions.update(callers)
+    parts = []
+    for p, part in rendered.items():
+        if func_names[p] in callers:
+            part = render_file(p, frozenset(web_functions))
+        parts.append(part.replace(WEB_HELPER_SOURCE + "\n", "", 1))
+    if web_functions:
         parts.insert(0, WEB_HELPER_SOURCE)
     return "\n\n\n".join(parts) + "\n"
 
