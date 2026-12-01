@@ -163,7 +163,7 @@ def step(flow: Flow, state: State, request: Request | None, fact: dict) -> tuple
     if action.operation == "if_present" and request.kind == "resolve":
         if outcome == "unique":
             return step(flow, State(index=state.index + 1), None, {})
-        if outcome == "missing" and fact.get("stage", 0) > 1:
+        if outcome == "missing":
             return step(flow, State(index=state.index + 2), None, {})
         return replace(state, status="not_sent", reason=fact.get("reason", outcome)), None
     action_complete = (

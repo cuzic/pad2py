@@ -13,7 +13,7 @@ from zipfile import ZipFile
 import pytest
 
 from dump_daemon.pad2py_cli import main
-from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
+from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, FakeWrapperObject, fake_pywinauto_desktop
 
 
 FLOW = Path(__file__).resolve().parents[1] / "experiments" / "gauntlet" / "flow.txt"
@@ -3280,6 +3280,16 @@ def test_wait_for_window_text_refuses_match_returned_after_deadline(monkeypatch)
 
         with pytest.raises(TimeoutError, match="window text"):
             ui_selector_actions.wait_for_window_text("window", "保存", present=False, timeout=0.2)
+
+
+@pytest.mark.parametrize("window", [FakeWrapperObject(), "window"])
+def test_window_text_condition_requires_window_specification(window):
+    from dump_daemon.pad_action_lib import ui_selector_actions
+
+    with pytest.raises(TypeError, match="requires a pywinauto WindowSpecification"):
+        ui_selector_actions.window_text_matches(window, "保存", instant_check=True)
+    with pytest.raises(TypeError, match="requires a pywinauto WindowSpecification"):
+        ui_selector_actions.wait_for_window_text(window, "保存", present=True, timeout=0)
 
 
 @pytest.mark.parametrize("present", [True, False])
