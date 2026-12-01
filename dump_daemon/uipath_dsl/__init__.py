@@ -126,6 +126,7 @@ from .types import (
     RepeatNumberOfTimesXNode,
     GenerateDataTableNode,
     GetAttributeNode,
+    ModernExtractTableNode,
     GetOcrTextNode,
     GetOutlookMailMessagesNode,
     MarkMailAsReadXNode,

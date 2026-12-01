@@ -1074,6 +1074,20 @@ class GetAttributeNode:
 
 
 @dataclass
+class ModernExtractTableNode:
+    """知見299の単一 HTML 表。列は元ヘッダー名と出力名の組。"""
+
+    selector: str
+    output: Expr
+    columns: tuple[tuple[str, str], ...] = ()
+    display_name: str | None = None
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
+
+
+@dataclass
 class GetPasswordNode:
     """`<ui:GetPassword>`(知見176、GitHub code searchで540件ヒット
     ——うち大半が1つの学習用リポジトリの類似演習の重複だが、それを
@@ -6189,6 +6203,7 @@ Node = (
     | WindowStateNode
     | GenerateDataTableNode
     | GetAttributeNode
+    | ModernExtractTableNode
     | GetPasswordNode
     | LoadImageNode
     | LookupDataTableNode

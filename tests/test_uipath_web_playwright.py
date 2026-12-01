@@ -58,7 +58,7 @@ def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
 @pytest.mark.parametrize("suffix, reason", [
     ("<webctrl tag='BUTTON' idx='1'/>", "idx"),
     ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
-    ("<webctrl tag='BUTTON' id='save*'/>", "wildcard"),
+    ("<webctrl tag='BUTTON' id='sa*ve'/>", "wildcard"),
     ("<webctrl aaname='Save'/>", "no mappable"),
 ])
 def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
@@ -343,8 +343,8 @@ def test_web_first_action_timeout_is_monotonic():
 @pytest.mark.parametrize("url", ["http://example.test?q", "https://example.test/a?c"])
 def test_question_mark_in_page_url_is_a_wildcard(url):
     rendered = selector_text_to_playwright(f"<html url='{url}'/>", page_only=True)
-    assert not rendered.expr
-    assert "wildcard" in rendered.warnings[-1]
+    assert "_web_re.compile(" in rendered.expr
+    compile(rendered.expr, "<url selector>", "eval")
 
 
 @pytest.mark.parametrize("present", [False, True])
@@ -710,3 +710,98 @@ def test_w2_existence_does_not_treat_ambiguous_page_as_not_found(tmp_path, monke
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0
     assert "matched 2 pages" in run.stderr
+
+
+# 2026-12-01。実例の構造をもとに再構成。ライセンス未確認の原文は使用しない。
+# Generic: https://github.com/dariiing/Flight-Finder-Automation/blob/bcfc74d2dfa4db1e625819ef8e50a280b52b52ed/Find%20flight.xaml
+# Generic Result 確認: https://github.com/bogdanripa/Order-Food-Now/blob/c9946bbe2edc2114e797fe6bacbabf7a87cc4cb3/Pick%20Options.xaml
+# Extract: https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml
+def _w3_table_activity(*, limit="0", child="", tag="TABLE"):
+    metadata = (
+        "<extract-table get_columns_name='1' get_empty_columns='1' columns_name_source='Longest'>"
+        "<column name='Product' attr='text'/><column name='Price' attr='text'/></extract-table>"
+    )
+    settings = (
+        "<Table xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' Type='Table'>"
+        "<Column xsi:type='DataColumn' ReferenceName='Product' ReferenceIdx='0' Name='Item'>"
+        "<Format xsi:type='TextColumnFormat'/></Column>"
+        "<Column xsi:type='DataColumn' ReferenceName='Price' ReferenceIdx='1' Name='Price'>"
+        "<Format xsi:type='TextColumnFormat'/></Column></Table>"
+    )
+    return (
+        f'<uix:NExtractData DataTable="[data]" AppendResults="False" LimitExtractionTo="Rows" MaximumResults="{limit}" '
+        f'ExtractMetadata={quoteattr(metadata)} ExtractDataSettings={quoteattr(settings)}>'
+        + _w2_target("uix", "NExtractData", f"<webctrl tag='{tag}' id='orders'/>")
+        + child + "</uix:NExtractData>"
+    )
+
+
+def test_w3_extract_dictionary_rows_and_generic_attribute(tmp_path, monkeypatch):
+    page = tmp_path / "orders.html"
+    page.write_text(
+        "<title>W3 Orders 42</title><p id='label'>Ready<span hidden>ignored</span></p>"
+        "<table id='orders'><thead><tr><th>Product</th><th>Price</th></tr></thead>"
+        "<tbody><tr><td>Tea</td><td>100</td></tr><tr><td>Coffee</td><td>200</td></tr></tbody></table>",
+        encoding="utf-8",
+    )
+    title_selector = quoteattr("<html title='W3 Orders ??'/>")
+    label_selector = quoteattr("<webctrl tag='P' id='label*'/>")
+    generic = (
+        '<uix:NGetAttributeGeneric x:TypeArguments="x:String" Attribute="visibleInnerText" Result="[label]">'
+        '<uix:NGetAttributeGeneric.Target><uix:TargetAnchorable '
+        f'ScopeSelectorArgument={title_selector} '
+        f'FullSelectorArgument={label_selector}/>'
+        '</uix:NGetAttributeGeneric.Target></uix:NGetAttributeGeneric>'
+    )
+    code = _workflow(tmp_path, _open(
+        page.as_uri(), generic + '<WriteLine Text="[label]"/>' + _w3_table_activity() + '<WriteLine Text="[data]"/>',
+    ))
+    assert "label = _web_action(" in code
+    assert "data = _web_extract_table(" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    import ast
+    label, data = run.stdout.splitlines()
+    assert label == "Ready"
+    assert ast.literal_eval(data) == [{"Item": "Tea", "Price": "100"}, {"Item": "Coffee", "Price": "200"}]
+
+
+def test_w3_wildcards_match_whole_values_case_sensitively(tmp_path, monkeypatch):
+    page = tmp_path / "wildcard.html"
+    page.write_text("<title>Orders 42</title><button id='item42done'>OK</button>", encoding="utf-8")
+
+    def exists(selector):
+        target = _classic_target("UiElementExists", selector, timeout=0)
+        return f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists><WriteLine Text="[found]"/>'
+
+    root = "<html title='Orders ??'/>"
+    by_url = quoteattr(page.as_uri().replace("wildcard.html", "wild?ard.*"))
+    selectors = [
+        root + "<webctrl tag='BUTTON' id='*42*'/>",
+        f"<html url={by_url}/><webctrl id='*done'/>",
+        "<html title='orders ??'/><webctrl id='item*'/>",
+        "<html title='Orders ?'/><webctrl id='item*'/>",
+        root + "<webctrl id='ITEM*'/>",
+        root + "<webctrl id='*other*'/>",
+    ]
+    code = _workflow(tmp_path, _open(page.as_uri(), "".join(map(exists, selectors))))
+    assert ".compile(" in code and "id*=" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["True", "True", "False", "False", "False", "False"]
+
+
+def test_w3_unconfirmed_extraction_generic_and_patterns_are_todo(tmp_path):
+    generic = (
+        '<uix:NGetAttributeGeneric x:TypeArguments="x:Int32" Attribute="visibleInnerText">'
+        + _w2_target("uix", "NGetAttributeGeneric", "<webctrl tag='P'/>")
+        + '<uix:NGetAttributeGeneric.Result><OutArgument>[value]</OutArgument></uix:NGetAttributeGeneric.Result>'
+        '</uix:NGetAttributeGeneric>'
+    )
+    table = _w3_table_activity(limit="10", child='<uix:NExtractData.NextLink><uix:TargetAnchorable/></uix:NExtractData.NextLink>')
+    code = _workflow(tmp_path, generic + table)
+    assert "TypeArguments='x:Int32'" in code
+    assert "NextLink, extraction limit" in code
+    assert "_web_extract_table(" not in code
+    assert not selector_text_to_playwright("<html title='A*'/><webctrl id='a?b'/>").expr
+    assert not selector_text_to_playwright(r"<html title='A\*'/><webctrl id='a'/>").expr

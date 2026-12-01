@@ -156,6 +156,7 @@ from ..uipath_dsl.types import (
     RepeatNumberOfTimesXNode,
     GenerateDataTableNode,
     GetAttributeNode,
+    ModernExtractTableNode,
     GetOcrTextNode,
     ReadPDFWithOCRNode,
     GetOutlookMailMessagesNode,
@@ -428,6 +429,10 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
                 # (`currentItem("picture")`)対象として追跡する。
                 register_name(obj.item_var)
                 json_object_vars.add(obj.item_var.lower())
+        elif isinstance(obj, ModernExtractTableNode):
+            if isinstance(obj.output, VbExpr) and obj.columns and not obj.modern_target.unsupported_options:
+                register_name(obj.output.text)
+                data_table_columns[obj.output.text.lower()] = [name for _, name in obj.columns]
         elif isinstance(obj, BuildDataTableNode):
             if isinstance(obj.data_table, VbExpr):
                 register_name(obj.data_table.text)
@@ -1095,6 +1100,8 @@ def _generate_node(
         return _generate_get_text(node, indent)
     if isinstance(node, GenerateDataTableNode):
         return _generate_generate_data_table(node, indent)
+    if isinstance(node, ModernExtractTableNode):
+        return _generate_modern_extract_table(node, indent)
     if isinstance(node, GetAttributeNode):
         return _generate_get_attribute(node, indent)
     if isinstance(node, GetPasswordNode):
@@ -3508,6 +3515,23 @@ def _generate_generate_data_table_body(
         f"[_l.split({sep}) for _l in {input_text}.splitlines() if _l]",
         f"{prefix}{target} = [dict(zip(_gdt_header, _row)) for _row in _gdt_rows]",
     ]
+
+
+def _generate_modern_extract_table(node: ModernExtractTableNode, indent: int) -> list[str]:
+    """知見299: 確認済みの表設定を辞書行リストに変換する。"""
+    prefix = INDENT * indent
+    lines = _modern_target_comment_lines(node.modern_target, prefix)
+    if node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        lines.append(f"{prefix}# TODO: Extract Table Data with unsupported settings ({options})")
+    else:
+        todo: list[str] = []
+        output = _render_value_or_todo(node.output, prefix, todo)
+        lines.extend(todo or _generate_web_w2(
+            node, indent, "Extract Table Data", "_web_extract_table",
+            arguments=(repr(node.columns),), target=f"{output} = ",
+        ))
+    return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:

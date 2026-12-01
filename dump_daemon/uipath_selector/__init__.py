@@ -170,6 +170,32 @@ def is_window_selector(text: str | None) -> bool:
     return bool(text and re.match(r"\s*<wnd(?=[\s/>])", text))
 
 
+def _page_condition(value: str | None) -> str:
+    """知見299: ワイルドカードは大文字小文字を区別する全体照合。"""
+    if value is None or not any(char in value for char in "*?"):
+        return repr(value)
+    pattern = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in value)
+    return f"_web_re.compile({pattern!r}, _web_re.DOTALL)"
+
+
+def _css_web_attribute(key: str, value: str) -> str | None:
+    """知見299: CSS で等価に表現できる端の * のみを写す。"""
+    operator = "="
+    if "*" in value or "?" in value:
+        if value == "*":
+            return f"[{key}]"
+        leading, trailing = value.startswith("*"), value.endswith("*")
+        value = value.removeprefix("*").removesuffix("*")
+        if not (leading or trailing) or not value or "*" in value or "?" in value:
+            return None
+        operator = "*=" if leading and trailing else "$=" if leading else "^="
+    escaped = "".join(
+        f"\\{ord(char):x} " if char in '\\"' or ord(char) < 32 else char
+        for char in value
+    )
+    return f'[{key}{operator}"{escaped}"]'
+
+
 def selector_text_to_playwright(
     selector_text: str, *, page_only: bool = False, browser_type: str | None = None,
     deadline: str | None = None, require_text_tag: bool = False,
@@ -200,7 +226,7 @@ def selector_text_to_playwright(
         return unsupported("BrowserType disagrees with html app")
     if app and not inferred:
         warnings.append(f"unknown html app {app!r}")
-    args = [repr(page.get("title")), repr(page.get("url")), repr(browser_type)]
+    args = [_page_condition(page.get("title")), _page_condition(page.get("url")), repr(browser_type)]
     if inferred and not browser_type:
         args.append(f"expected_browser_type={inferred!r}")
     if not page_only and page.get("title") is None and page.get("url") is None:
@@ -214,8 +240,12 @@ def selector_text_to_playwright(
         for key, value in node.attrs.items():
             if node.tag == "html" and key == "app":
                 continue
-            if "{{" in value or "*" in value or "?" in value:
+            if "{{" in value:
                 return unsupported("wildcard or dynamic Web selector")
+            if "*" in value or "?" in value:
+                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label"}
+                if key not in supported or "\\" in value or any(":" in attr for attr in node.attrs):
+                    return unsupported("unsupported Web wildcard or matching modifier")
         if "idx" in node.attrs:
             return unsupported("Web selector idx ordering is unconfirmed")
         if index == 0:
@@ -247,11 +277,10 @@ def selector_text_to_playwright(
                 css = path + (f":is({tag})" if tag else "")
             for key, value in node.attrs.items():
                 if key in allowed - {"tag", "css-selector"}:
-                    escaped = "".join(
-                        f"\\{ord(char):x} " if char in '\\"' or ord(char) < 32 else char
-                        for char in value
-                    )
-                    css += f'[{key}="{escaped}"]'
+                    condition = _css_web_attribute(key, value)
+                    if condition is None:
+                        return unsupported("unsupported Web wildcard inside DOM attribute")
+                    css += condition
             if not css:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
             if visible and index == len(nodes) - 1:

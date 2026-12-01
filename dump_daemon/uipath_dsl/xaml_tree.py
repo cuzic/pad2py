@@ -121,6 +121,7 @@ from .types import (
     RepeatNumberOfTimesXNode,
     GenerateDataTableNode,
     GetAttributeNode,
+    ModernExtractTableNode,
     GetOcrTextNode,
     ReadPDFWithOCRNode,
     GetOutlookMailMessagesNode,
@@ -1551,6 +1552,103 @@ def _parse_modern_get_attribute(elem: etree._Element) -> GetAttributeNode:
         result=_in_argument_property_expr(elem, "Result"),
         modern_target=modern,
         **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _unhandled_modern_activity(elem: etree._Element) -> UnknownActivityNode:
+    return UnknownActivityNode(tag=elem.tag, display_name=_attr(elem, "DisplayName"), attrs=dict(elem.attrib))
+
+
+def _parse_modern_get_attribute_generic(elem: etree._Element) -> Node:
+    """知見299: Web の String 出力を既存の属性取得へ正規化する。"""
+    node = _parse_modern_get_attribute(elem)
+    if not is_web_selector(node.selector):
+        return _unhandled_modern_activity(elem)
+    type_argument = elem.get("{http://schemas.microsoft.com/winfx/2006/xaml}TypeArguments")
+    if type_argument != "x:String":
+        node.modern_target.unsupported_options.append(f"TypeArguments={type_argument!r}")
+    if _modern_argument_is_bound(elem, "Timeout"):
+        node.modern_target.unsupported_options.append("Timeout")
+    node.result = _attr_expr(elem, "Result") or node.result
+    if not isinstance(node.result, VbExpr) or not re.fullmatch(r"[A-Za-z_]\w*", node.result.text):
+        node.modern_target.unsupported_options.append("Result needs a simple variable")
+    return node
+
+
+_XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
+
+
+def _extract_table_columns(metadata: str, settings: str) -> tuple[tuple[str, str], ...]:
+    """知見299: 自動認識された単一表のテキスト列だけを受ける。"""
+    try:
+        documents = [
+            etree.fromstring(value.encode(), parser=etree.XMLParser(resolve_entities=False, no_network=True))
+            for value in (metadata, settings)
+        ]
+    except etree.XMLSyntaxError:
+        return ()
+    if any(doc.getroottree().docinfo.doctype for doc in documents):
+        return ()
+    extract, table = documents
+    if (
+        extract.tag != "extract-table"
+        or dict(extract.attrib) != {"get_columns_name": "1", "get_empty_columns": "1", "columns_name_source": "Longest"}
+        or table.tag != "Table" or dict(table.attrib) != {"Type": "Table"}
+        or not len(extract) or len(extract) != len(table)
+    ):
+        return ()
+    columns = []
+    for index, (column, configured) in enumerate(zip(extract, table)):
+        source = column.get("name")
+        output = configured.get("Name")
+        if (
+            not source or not output or column.tag != "column" or len(column)
+            or dict(column.attrib) != {"name": source, "attr": "text"}
+            or configured.tag != "Column" or dict(configured.attrib) != {
+                _XSI_TYPE: "DataColumn", "ReferenceName": source, "ReferenceIdx": str(index), "Name": output,
+            }
+            or len(configured) != 1 or configured[0].tag != "Format" or len(configured[0])
+            or dict(configured[0].attrib) != {_XSI_TYPE: "TextColumnFormat"}
+        ):
+            return ()
+        columns.append((source, output))
+    if len({name for _, name in columns}) != len(columns):
+        return ()
+    return tuple(columns)
+
+
+def _parse_modern_extract_data(elem: etree._Element) -> Node:
+    guard = ("NextLink", "InUiElement", "OutUiElement", "DelayBetweenPages", "InteractionMode",
+             "AppendResults", "ContinueOnError", "GenerateDataType", "Timeout")
+    selector, modern = _parse_modern_target(elem, frozenset({
+        "DisplayName", "DataTable", "ExtractMetadata", "ExtractDataSettings",
+        "LimitExtractionTo", "MaximumResults", *guard,
+    }))
+    if not is_web_selector(selector):
+        return _unhandled_modern_activity(elem)
+    for name in guard:
+        if not _modern_argument_is_bound(elem, name):
+            continue
+        if name in ("AppendResults", "ContinueOnError", "GenerateDataType") and (
+            _attr(elem, name) == "False" and _find_property_element(elem, name) is None
+        ):
+            continue
+        modern.unsupported_options.append(name)
+    if (
+        _attr(elem, "MaximumResults") != "0"
+        or _attr(elem, "LimitExtractionTo") not in (None, "None", "Rows")
+        or any(_find_property_element(elem, name) is not None for name in ("MaximumResults", "LimitExtractionTo"))
+    ):
+        modern.unsupported_options.append("extraction limit")
+    output = _attr_expr(elem, "DataTable") or _in_argument_property_expr(elem, "DataTable")
+    if not isinstance(output, VbExpr) or not re.fullmatch(r"[A-Za-z_]\w*", output.text):
+        modern.unsupported_options.append("DataTable needs a simple variable")
+    columns = _extract_table_columns(_attr(elem, "ExtractMetadata") or "", _attr(elem, "ExtractDataSettings") or "")
+    if not columns:
+        modern.unsupported_options.append("ExtractMetadata/ExtractDataSettings")
+    return ModernExtractTableNode(
+        selector=selector, output=output, columns=columns, display_name=_attr(elem, "DisplayName"),
+        modern_target=modern, **_modern_web_timings(elem, selector, modern),
     )
 
 
@@ -4616,6 +4714,8 @@ _DISPATCH = {
     (UIX_NS, "NCheckState"): _parse_modern_check_state,
     (UIX_NS, "NCheck"): _parse_modern_check,
     (UIX_NS, "NGetAttribute"): _parse_modern_get_attribute,
+    (UIX_NS, "NGetAttributeGeneric"): _parse_modern_get_attribute_generic,
+    (UIX_NS, "NExtractData"): _parse_modern_extract_data,
     (UIX_NS, "NNavigateBrowser"): _parse_modern_navigate_browser,
     (UIX_NS, "NGoToUrl"): _parse_modern_go_to_url,
     (UIX_NS, "NMouseScroll"): _parse_modern_mouse_scroll,

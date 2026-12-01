@@ -14664,3 +14664,66 @@ OpenMode があるため、状態確認を別のページで実行せず未結�
 - Playwright は大きさが 0 の要素を「表示されていない」とみなす。空の要素は既定の
   Visibility では「出現した」と判定されない。UiPath の「potentially visible」が
   大きさ 0 の要素を含むかは未確認（実際の対象は大きさを持つことが多く、影響は小さい）。
+
+## 299. Web ワイルドカード、Generic 属性取得、単純な表抽出（ADR W3）
+
+### 実装前の調査（2026-12-01）
+
+- UiPath は `*` を0文字以上、`?` を1文字と定義し、ケース区別の
+  既定は true と記載する。標本8に `title='*Bank Statement*'` と
+  `id='*application-BankStatement*'` がある。HTML の title/url は
+  全体に正規表現を照合し、webctrl の確認済み DOM 属性は CSS で等価な
+  先頭・末尾・包含の `*` に限る。エスケープと内部の複雑なパターンは保留。
+  [公式 Wildcards](https://docs.uipath.com/activities/other/latest/ui-automation/selectors-with-wildcards) ·
+  [公式 Case-sensitive selectors](https://docs.uipath.com/activities/other/latest/ui-automation/case-sensitive-selectors)。
+- Generic 属性取得は標本21・24・25で `x:TypeArguments` と `Attribute`、
+  `Result="[変数]"` を確認した。文字列型かつ Web セレクタが解決できるものを
+  W2 の同じマッピングに渡す。型付き数値や UIElement 経由は再現しない。
+  [公式 Get Attribute Generic](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-attribute-generic)。
+- 抽出の標本23は `extract-table` 直下の `column(name, attr=text)` と
+  `ExtractDataSettings` の `Table Type=Table`、`ReferenceName`、
+  `ReferenceIdx`、`Name`、`TextColumnFormat` を持つ。標本17・18は
+  `extract` 直下の row と相対 webctrl の列チェーン、`idx`、href/fulltext を
+  持ち、標本17・26に `NextLink/TargetAnchorable` と待機・制限の組み合わせがある。
+  標本23の単一 HTML 表の形に絞り、列が順序どおりのテキスト列で、次ページ・
+  追加取り込み・継続実行がなく、制限が明示的な0件（無制限）の場合を扱う。
+  DOM は単純なヘッダー1行と矩形のデータ行に限定し、出力は既存の辞書行リスト。
+  位置 `idx` やリンク値の意味が未確定の構造化定義、次ページ、有限の制限は TODO。
+  [公式 Table Extraction](https://docs.uipath.com/activities/other/latest/ui-automation/table-extraction) ·
+  [公式 Extract Table Data](https://docs.uipath.com/activities/other/latest/ui-automation/n-extract-data) ·
+  [表の実例・標本23](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) ·
+  [構造化の実例・標本18](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) ·
+  [次ページの実例・標本26](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml)。
+
+### 実装と検証
+
+HTML の title/url は文字列全体に照合する。固定の URL は W1 と同じ正規化を
+通し、ワイルドカード付き URL のパターンは記録された文字列を使う。
+webctrl の id・name・aria-label は CSS の前方・後方・包含・属性ありに
+等価な `*` の形を扱う。途中にある `*`、DOM 属性の `?`、エスケープ付き
+パターン、照合修飾は TODO。後者に Playwright のテキスト用正規表現を
+流用すると DOM 属性の値を検査できないため採用しなかった。
+[標本8の実例](https://github.com/Orica-4S/Capybara_Fin009_Performer/blob/4de322acbeb7a38b5b5b07ab61910509e7e8197b/GiroProcessing.xaml) ·
+[Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+Generic は W2 の `visibleInnerText` マッピングを再利用する。実例には
+属性形式の Result と、OutArgument の中に CSharpReference を持つ Result が
+ある。対応は Web の String と単純な VB 変数への出力に限る。C#、UIElement
+入力、未知の属性名は未対応。HTML セレクタが解決できない形には従来の
+Unknown を維持した。
+[属性形式の実例](https://github.com/dariiing/Flight-Finder-Automation/blob/bcfc74d2dfa4db1e625819ef8e50a280b52b52ed/Find%20flight.xaml) ·
+[OutArgument/CSharpReference の実例](https://github.com/bogdanripa/Order-Food-Now/blob/c9946bbe2edc2114e797fe6bacbabf7a87cc4cb3/Pick%20Options.xaml)。
+
+表抽出は W1 の期限で単一の表を特定し、ヘッダーと列設定が対応することを
+検査して `list[dict]` を作る。列設定の Name が出力キーになる。ヘッダーの
+自動推定、結合セル、入れ子の表などは扱わない。標本の抽出4件は認識するが、
+ページ送りや継続設定などがあるため生成は TODO。正系は標本23の形式を
+再構成し、自作 HTML の2行を Chromium で検証した。
+
+| 25標本 | selector_todo | html_todo | 未結合で実行時に拒否 | Unknown Generic | Unknown Extract | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| W3 前 `d1914eb` | 17 | 40 | 1 | 5 | 4 | 23 |
+| W3 後 | 15 | 43 | 1 | 3 | 0 | 23 |
+
+既存の VB 式による生成例外は両版とも2件。Unknown の減少には、活動を
+認識して理由付き TODO を出すケースも含まれる。

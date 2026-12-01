@@ -96,11 +96,17 @@ def _web_url(url):
     return f"{scheme.lower()}://{credentials}{separator}{host.lower()}{suffix}"
 
 
+def _web_matches_value(value, condition):
+    if isinstance(condition, _web_re.Pattern):
+        return condition.fullmatch(value) is not None
+    return value == condition
+
+
 def _web_matches(contexts, title, url):
     return [
         page for context in contexts for page in context.pages
-        if (title is None or page.title() == title)
-        and (url is None or _web_url(page.url) == url)
+        if (title is None or _web_matches_value(page.title(), title))
+        and (url is None or _web_matches_value(_web_url(page.url), url))
     ]
 
 
@@ -151,7 +157,8 @@ def _web_select(
         return _web_current()
     if timeout is not None:
         deadline = _web_deadline(timeout)
-    url = _web_url(url)
+    if isinstance(url, str):
+        url = _web_url(url)
     pages = _web_matches(contexts, title, url)
     while not pages and deadline is not None and not probe:
         remaining = deadline - _web_time.monotonic()
@@ -232,6 +239,39 @@ def _web_toggle(find, *, timeout=None):
     deadline = _web_first_action_deadline(deadline)
     checked = locator.is_checked(timeout=_web_remaining(deadline))
     locator.set_checked(not checked, timeout=_web_remaining(deadline))
+
+
+def _web_extract_table(find, columns, *, timeout=None):
+    """知見299: 1行のヘッダーと矩形の HTML 表だけを辞書行へ変換する。"""
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    return locator.evaluate(
+        """(table, columns) => {
+            if (table.tagName !== 'TABLE' || table.querySelector('table') ||
+                table.tFoot || !table.tHead || table.tHead.rows.length !== 1 ||
+                table.querySelector('[rowspan], [colspan]')) {
+                throw new Error('Extract Table Data requires a simple HTML table');
+            }
+            const header = Array.from(table.tHead.rows[0].cells);
+            if (header.length !== columns.length ||
+                header.some((cell, index) => cell.tagName !== 'TH' ||
+                          cell.innerText.trim() !== columns[index][0])) {
+                throw new Error('Extract Table Data header does not match the metadata');
+            }
+            return Array.from(table.tBodies).flatMap(body =>
+                Array.from(body.rows, row => {
+                    const cells = Array.from(row.cells);
+                    if (cells.length !== columns.length || cells.some(cell =>
+                        cell.tagName !== 'TD' || cell.getClientRects().length === 0)) {
+                        throw new Error('Extract Table Data requires visible rectangular data rows');
+                    }
+                    return Object.fromEntries(columns.map(([, name], index) =>
+                        [name, cells[index].innerText]));
+                }));
+        }""",
+        columns, timeout=_web_remaining(deadline),
+    )
 
 
 def _web_wait(find, state, *, timeout=None):
