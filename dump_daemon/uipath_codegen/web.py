@@ -86,8 +86,8 @@ def _web_open(url, browser_type):
 
 def _web_url(url):
     # Chromium は HTTP(S) の空パスを / として直列化する（知見297）。
-    if url and _web_re.fullmatch(r"https?://[^/?#\\s]+", url):
-        return url + "/"
+    if url:
+        return _web_re.sub(r"^(https?://[^/?#\\s]+)(?=[?#]|$)", r"\\1/", url, flags=_web_re.IGNORECASE)
     return url
 
 
@@ -100,8 +100,19 @@ def _web_matches(contexts, title, url):
 
 
 def _web_deadline(timeout):
-    """知見297: Locator の timeout=0 は無制限。0 以下は最短の 1 ms とする。"""
+    """ページ選択は期限が切れていても最初の照合を一度行う。"""
     return _web_time.monotonic() + max(1, 30000 if timeout is None else timeout) / 1000
+
+
+def _web_first_action_deadline(deadline):
+    """知見297: 1 ms では IPC やフレーム待ちだけで期限切れになる。
+
+    最初の操作の残りが 20 ms 未満なら、1回の試行用に 150 ms を確保する。
+    この猶予は一度だけで、複数ステップの操作も同じ期限を使う。
+    Playwright の timeout=0 は無制限なので渡さない。
+    """
+    now = _web_time.monotonic()
+    return now + 0.150 if deadline - now < 0.020 else deadline
 
 
 def _web_remaining(deadline):
@@ -112,10 +123,12 @@ def _web_remaining(deadline):
 
 
 def _web_select(
-    title, url, browser_type, *, expected_browser_type=None, open_url=None, use_scope=False,
+    title, url, browser_type, *, expected_browser_type=None, use_scope=False,
     timeout=None, deadline=None,
 ):
     global _web_page
+    if deadline is not None:
+        _web_require_bound_scope()
     contexts = _web_context(browser_type)
     if (
         expected_browser_type and _web_engine
@@ -136,8 +149,6 @@ def _web_select(
             break
         _web_time.sleep(min(0.05, remaining))
         pages = _web_matches(contexts, title, url)
-    if not pages and open_url is not None:
-        return _web_open(open_url, browser_type)
     if len(pages) != 1:
         raise RuntimeError(f"Web page selector matched {len(pages)} pages (expected 1)")
     if not element_lookup:
@@ -145,7 +156,13 @@ def _web_select(
     return pages[0]
 
 
+def _web_require_bound_scope():
+    if _web_scopes and _web_scopes[-1] is None:
+        raise RuntimeError("Modern Use Browser scope has no bound page")
+
+
 def _web_current():
+    _web_require_bound_scope()
     page = _web_scopes[-1] if _web_scopes else _web_page
     if page is None or page.is_closed():
         raise RuntimeError("No current Web page; open or attach a browser first")
@@ -155,6 +172,7 @@ def _web_current():
 def _web_click(find, method, *, timeout=None, **options):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
     getattr(locator, method)(timeout=_web_remaining(deadline), **options)
 
 
@@ -163,6 +181,7 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
     if click_before:
         locator.click(timeout=_web_remaining(deadline))
     if clear:
@@ -174,6 +193,7 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
 def _web_get_text(find, *, timeout=None):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
     locator.wait_for(state="visible", timeout=_web_remaining(deadline))
     return locator.inner_text(timeout=_web_remaining(deadline))
 

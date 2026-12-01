@@ -17385,7 +17385,8 @@ def test_modern_acme_login_fixture_retains_web_body_on_unsupported_url():
     assert "BrowserURL" in code
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
     assert ".press_sequentially(" in code
-    assert "# TODO: unresolved VB expression:" in code
+    assert "# TODO: Modern Use Browser IfNotOpen URL matching rules are unconfirmed" in code
+    assert "with _web_scope(None):" in code
     assert "if False:" not in code
     assert "OpenMode='IfNotOpen'" in code
     _compiles(code)
@@ -17638,11 +17639,11 @@ def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
 
 
 def test_modern_card_mit_excerpt_keeps_unsupported_launch_and_close_explicit():
-    """知見297: IfNotOpen の完全一致と起動 URL をページ選択に渡す。"""
+    """知見297: URL 照合規則を確定できない IfNotOpen は TODO にする。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
     code = generate_python(wf)
     assert "unsupported options (Arguments)" in code
-    assert "_web_select('UiBank', None, 'Chrome', open_url=_vb_cstr(strUiBankUrl))" in code
+    assert "# TODO: Modern Use Browser IfNotOpen URL matching rules are unconfirmed" in code
     assert "CloseMode='IfOpenedByAppBrowser' — closing is not implemented" in code
     assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
     _compiles(code)

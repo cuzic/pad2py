@@ -809,7 +809,7 @@ def _collect_imports(body: list[str]) -> list[str]:
             imports.extend(append_lines)
     if any(
         line.lstrip() and not line.lstrip().startswith("#")
-        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current("))
+        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "with _web_scope("))
         for line in body
     ):
         imports.append(WEB_HELPER_SOURCE)
@@ -8669,7 +8669,11 @@ def _generate_modern_browser_card(
     node: ModernApplicationCardNode, indent: int, lines: list[str],
     invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
 ) -> list[str]:
-    """知見297: IfNotOpen の一致がゼロ件のときだけ URL を開く。"""
+    """知見297: Classic と同様、ページ未確定時には Web 操作を許可しない。
+
+    Classic の未対応スコープは if False で本体を保持する。Modern は旧版で
+    実行していた非 Web の子を保つため、未結合のスコープで本体を実行する。
+    """
     prefix = INDENT * indent
     mode = _modern_card_mode(node.open_mode, "Open")
     if mode is None and node.url is not None:
@@ -8691,32 +8695,22 @@ def _generate_modern_browser_card(
             lines.extend(todo)
             if not todo:
                 page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
-    elif mode in (None, "Never", "IfNotOpen") and node.selector:
+    elif mode == "IfNotOpen":
+        lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen URL matching rules are unconfirmed")
+    elif mode in (None, "Never") and node.selector:
         rendered = selector_text_to_playwright(node.selector, page_only=True, browser_type=node.browser_type)
         if not rendered.expr:
             lines.extend(_web_selector_todo("Modern Use Browser", rendered.warnings, prefix))
         else:
             lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
             page = rendered.expr
-            if mode == "IfNotOpen":
-                todo = []
-                if node.url is None or not any(
-                    parse_selector(node.selector)[0].attrs.get(key) for key in ("title", "url")
-                ):
-                    todo.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires identifying an existing tab by selector and requires an opening URL")
-                else:
-                    url = _render_value_or_todo(node.url, prefix, todo)
-                    page = f"{page[:-1]}, open_url={VB_CSTR_HELPER_NAME}({url}))"
-                if todo:
-                    page = None
-                    lines.extend(todo)
     else:
         lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
         lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
-    if page is None:
-        return [*lines, *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver)]
-    return _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
+    if page is None and not node.body:
+        return lines
+    return _web_scope_lines(node.body, indent, lines, page or "None", invoke_resolver, out_arg_resolver)
 
 
 def _modern_card_mode(raw: str | None, kind: str) -> str | None:

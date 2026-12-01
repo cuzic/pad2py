@@ -14413,21 +14413,24 @@ TODO のままとし、未対応のオプションでカードのページを確
 
 ### 知見293の25標本を再計測
 
-知見293と同じ25ファイルを、W1 直前の `031a2e9` と W1 実装後で
+知見293と同じ25ファイルを、W1 直前の `031a2e9` と W1 レビュー再確認後の作業ツリーで
 `parse_workflow_file` → `generate_python` → `compile()` に通した。
 セレクタ先頭が `html` のノード自身が出した TODO 行を分類し、子の行の
 重複と Check App State の分岐保持コメントを除いた。
 
-| 件数 | 直前 | W1 実装後 |
+| 件数 | 直前 | W1 レビュー再確認後 |
 | --- | ---: | ---: |
-| Web セレクタ由来の TODO | 38 | 15 |
-| うち W1 活動 | 27 | 4 |
+| Web セレクタ由来の TODO | 38 | 22 |
+| うち W1 活動 | 27 | 11 |
 | うち W2 以降の活動 | 11 | 11 |
-| `html` ノードの TODO 全体（オプション・起動・終了等を含む） | 73 | 41 |
+| `html` ノードの TODO 全体（オプション・起動・終了等を含む） | 73 | 58 |
 | 生成・compile 成功 | 23 | 23 |
 | 既存の VB 条件式で生成例外 | 2 | 2 |
 
-W1 に残ったセレクタ TODO はワイルドカードまたは動的指定3件と iframe 1件。
+W1 に残ったセレクタ TODO は `type` 7件、`href` 1件、ワイルドカードまたは
+動的指定2件、iframe 1件。この標本では入力欄・タグ未指定の Get Text と
+後続ノードの絶対 CSS が、最初に検出された TODO 理由になる例はなかった。
+両条件は再構成した回帰テストで検証した。
 標本18の連鎖メンバー参照と標本20の LINQ ラムダの例外は引き続き伝播する。
 この集計はソース生成の結果を示す。ローカル HTML を使った別のテストでは、
 ヘッドレス Chromium で入力、遅延要素のクリック、DOM テキスト取得、
@@ -14469,3 +14472,33 @@ W1 に残ったセレクタ TODO はワイルドカードまたは動的指定3�
 13. ローカル HTTP サーバーで Chromium が空パスを `/` にするケースを検証した。
     HTTP(S) のホスト直後の空パスと単独の `/` を同一として比較する。
     それ以外のパスやフラグメントは完全一致を使う。
+
+### W1 レビュー再確認での修正
+
+以下は上のレビュー記録にあるカードとタイムアウトの挙動を更新する。
+
+- ページを結合できない Modern Use Browser は `_web_scope(None)` で本体を
+  実行する。直接のページ参照も、タイトルや URL が指定された要素検索も、
+  未結合を検出した時点で RuntimeError を返す。Classic の起動・接続 TODO
+  では従来の `if False:` を使う。Modern は従来実行していた非 Web の子を
+  保持するため、Web 操作だけを未結合エラーにする。Chromium で遷移と
+  要素操作を試み、以前に開いた別タブの URL とタイトルが変わらないことを
+  確認した。
+- ページは最低1回照合する。最初の操作までに期限が尽きた場合や残りが
+  20 ms 未満の場合、IPC と描画フレームを含む最初の試行に限り150 msの
+  猶予を確保する。後続の操作は同じ期限を使う。Playwright の無制限待ちを
+  指定する `timeout=0` は渡さない。0 ms と2 ms それぞれで要素の有無を
+  Chromium で検証した。
+  [Playwright Locator API](https://playwright.dev/python/docs/api/class-locator)。
+- UiPath の Use Application/Browser の Options にある If not open の説明は
+  “Open a new browser window, if none matches the selector and the URL.”
+  と記載する。URL の完全一致・前方一致・比較対象部分は明記されていない。
+  プロジェクト設定の説明にも詳細な URL 照合規則はなかった。W1 の明示的な
+  `IfNotOpen` と、URL 付きカードでのその既定動作は TODO にし、起動も
+  既存タブの再利用も生成しない。
+  [UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card#options)、
+  [UiPath UI Automation Project Settings](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-cross-platform)。
+- ページセレクタの HTTP(S) URL では、空パスを `/` に補う。クエリ・
+  フラグメントは保持する。ローカル HTTP 上の空パス、`?q`、`#f` を
+  Chromium がそれぞれ `/`、`/?q`、`/#f` に直列化することを確認した。
+  この処理は明示的な HTML ページセレクタの照合に適用する。

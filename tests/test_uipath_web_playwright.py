@@ -41,7 +41,7 @@ def _open(url, body=""):
     )
 
 
-def _run_chromium(tmp_path, monkeypatch, code):
+def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
     playwright = pytest.importorskip("playwright.sync_api")
     with playwright.sync_playwright() as driver:
         if not Path(driver.chromium.executable_path).is_file():
@@ -50,7 +50,7 @@ def _run_chromium(tmp_path, monkeypatch, code):
     monkeypatch.setenv("PAD2PY_WEB_PROFILE", str(tmp_path / "profile"))
     monkeypatch.delenv("PAD2PY_WEB_CDP_ENDPOINT", raising=False)
     script = tmp_path / "web.py"
-    script.write_text(code + "\nWeb()\n", encoding="utf-8")
+    script.write_text(code + f"\n{entry}\n", encoding="utf-8")
     return subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=30)
 
 
@@ -274,31 +274,48 @@ def demo_origin():
             worker.join()
 
 
-def test_root_url_normalization_and_if_not_open_reuses_redirected_page(tmp_path, monkeypatch, demo_origin):
-    opening_url = demo_origin + "/entry"
-    card_selector = quoteattr("<html title='Home'/>")
-    target = _classic_target("GetText", f"<html url='{demo_origin}'/><webctrl tag='P' id='result'/>")
-    card = (
-        '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
-        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={card_selector} Url={quoteattr(opening_url)}/>'
-        '</uix:NApplicationCard.TargetApp><uix:NApplicationCard.Body><ActivityAction><Sequence>'
-        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
-        '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
-    )
-    code = _workflow(tmp_path, _open(opening_url) + card)
-    run = _run_chromium(tmp_path, monkeypatch, code)
+@pytest.mark.parametrize("suffix", ["", "?q", "#f"])
+def test_root_url_normalization(tmp_path, monkeypatch, demo_origin, suffix):
+    expected = demo_origin + suffix
+    target = _classic_target("GetText", f"<html url='{expected}'/><webctrl tag='P' id='result'/>")
+    body = f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+    code = _workflow(tmp_path, _open(expected, body))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().url)")
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == "home"
+    assert run.stdout.splitlines() == ["home", demo_origin + "/" + suffix]
 
 
-def test_zero_element_timeout_does_not_wait_for_missing_element(tmp_path, monkeypatch):
-    html = tmp_path / "empty.html"
-    html.write_text("<title>Empty</title>", encoding="utf-8")
-    target = _classic_target("Click", "<html title='Empty'/><webctrl tag='BUTTON'/>", timeout=0)
+def test_if_not_open_with_uncertain_url_matching_does_not_open_or_attach(tmp_path, capsys):
+    selector = quoteattr("<html title='Home'/>")
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector} Url="https://example.test/"/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><WriteLine Text="kept"/></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    assert "IfNotOpen URL matching rules are unconfirmed" in code
+    env = {}
+    exec(code, env)
+    env["Web"]()
+    assert env["_web_contexts"] is None
+    assert capsys.readouterr().out.strip() == "kept"
+
+
+@pytest.mark.parametrize("present", [False, True])
+@pytest.mark.parametrize("timeout", [0, 2])
+def test_short_element_timeout_attempts_click(tmp_path, monkeypatch, present, timeout):
+    html = tmp_path / "short.html"
+    button = """<button onclick="document.title='Clicked'">OK</button>""" if present else ""
+    html.write_text("<title>Before</title>" + button, encoding="utf-8")
+    target = _classic_target("Click", "<html title='Before'/><webctrl tag='BUTTON'/>", timeout=timeout)
     code = _workflow(tmp_path, _open(html.as_uri(), f'<ui:Click>{target}</ui:Click>'))
-    run = _run_chromium(tmp_path, monkeypatch, code)
-    assert run.returncode != 0
-    assert "TimeoutError" in run.stderr
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().title())")
+    if present:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == "Clicked"
+    else:
+        assert run.returncode != 0
+        assert "Locator.click: Timeout 150ms exceeded" in run.stderr or "waiting for locator" in run.stderr
 
 
 def test_unsupported_modern_browser_launch_keeps_body_executable(tmp_path, capsys):
@@ -333,3 +350,38 @@ def test_element_lookup_leaves_current_page_for_unscoped_navigation(tmp_path, mo
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "first page"
+
+
+@pytest.mark.parametrize("operation", ["navigation", "unqualified_locator", "qualified_locator"])
+def test_unbound_modern_browser_does_not_touch_existing_tab(tmp_path, monkeypatch, operation):
+    bank = tmp_path / "bank.html"
+    bank.write_text("<title>Bank</title><button onclick=\"document.title='Clicked'\">OK</button>", encoding="utf-8")
+    other = tmp_path / "other.html"
+    other.write_text("<title>Other</title>", encoding="utf-8")
+    if operation == "navigation":
+        web_child = f'<uix:NGoToUrl Url={quoteattr(other.as_uri())}/>'
+    else:
+        root = "<html/>" if operation == "unqualified_locator" else "<html title='Bank'/>"
+        target = _classic_target("Click", root + "<webctrl tag='BUTTON'/>")
+        web_child = f'<ui:Click>{target}</ui:Click>'
+    card = (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp FilePath="chrome.exe" Url={quoteattr(other.as_uri())}/>'
+        '</uix:NApplicationCard.TargetApp><uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<WriteLine Text="kept"/>{web_child}'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    )
+    code = _workflow(tmp_path, _open(bank.as_uri()) + card)
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""try:
+    Web()
+except RuntimeError as error:
+    print(error)
+    print(_web_current().url)
+    print(_web_current().title())
+else:
+    raise AssertionError("Unbound operation succeeded")
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [
+        "kept", "Modern Use Browser scope has no bound page", bank.as_uri(), "Bank",
+    ]

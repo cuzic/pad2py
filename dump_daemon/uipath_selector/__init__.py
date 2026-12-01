@@ -208,12 +208,13 @@ def selector_text_to_playwright(
         args.append(f"deadline={deadline}")
     expr = f"_web_select({', '.join(args)})"
     for index, node in enumerate(nodes):
-        if any(
-            "{{" in value or ("*" in value or "?" in value)
-            for key, value in node.attrs.items()
-            if key != "app" or node.tag != "html"
-        ):
-            return unsupported("wildcard or dynamic Web selector")
+        for key, value in node.attrs.items():
+            if node.tag == "html" and key == "app":
+                continue
+            # HTTP(S) URL の最初の ? はクエリ区切り。以降の ? は未確認のまま。
+            wildcard_value = re.sub(r"^(https?://[^?#]+)\?(?![^#]*\?)", r"\1", value, flags=re.IGNORECASE) if node.tag == "html" and key == "url" else value
+            if "{{" in value or "*" in value or "?" in wildcard_value:
+                return unsupported("wildcard or dynamic Web selector")
         if "idx" in node.attrs:
             return unsupported("Web selector idx ordering is unconfirmed")
         if index == 0:
