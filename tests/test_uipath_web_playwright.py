@@ -285,25 +285,26 @@ def test_root_url_normalization(tmp_path, monkeypatch, demo_origin, suffix):
     assert run.stdout.splitlines() == ["home", demo_origin + "/" + suffix]
 
 
-@pytest.mark.parametrize("pages, explicit", [(0, False), (1, True), (2, True)])
-def test_if_not_open_binds_only_one_matching_page(tmp_path, monkeypatch, demo_origin, pages, explicit):
+@pytest.mark.parametrize("pages, explicit, has_url", [(0, False, True), (1, True, True), (2, True, True), (0, True, False), (1, True, False), (2, True, False)])
+def test_if_not_open_binds_only_one_matching_page(tmp_path, monkeypatch, demo_origin, pages, explicit, has_url):
     old = tmp_path / "existing.html"
     old.write_text("<title>Home</title><p id='result'>existing</p>", encoding="utf-8")
     selector = quoteattr("<html title='Home'/>")
     target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
     mode = ' OpenMode="IfNotOpen"' if explicit else ""
+    url = f" Url={quoteattr(demo_origin)}" if has_url else ""
     code = _workflow(tmp_path, _open(old.as_uri()) * pages + (
         f'<uix:NApplicationCard{mode} CloseMode="Never">'
-        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector} Url={quoteattr(demo_origin)}/></uix:NApplicationCard.TargetApp>'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector}{url}/></uix:NApplicationCard.TargetApp>'
         '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
         f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
         '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
     ))
-    assert "matches only the page selector" in code
+    assert "Inferred, not confirmed: IfNotOpen matches only the page selector" in code
     run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().url)")
-    if pages == 2:
+    if pages > 1 or (pages == 0 and not has_url):
         assert run.returncode != 0
-        assert "matched 2 pages" in run.stderr
+        assert f"matched {pages} pages" in run.stderr
     else:
         assert run.returncode == 0, run.stderr
         assert run.stdout.splitlines() == (["existing", old.as_uri()] if pages else ["home", demo_origin + "/"])
@@ -439,7 +440,7 @@ def test_browser_card_scope_accounts_for_invoked_workflow(tmp_path, uses_web):
     call = '<ui:InvokeWorkflowFile WorkflowFileName="Next.xaml"/>'
     _workflow(tmp_path, (
         '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
-        '<uix:NApplicationCard.TargetApp><uix:TargetApp Url="https://example.test/"/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.TargetApp><uix:TargetApp Url="[Unsupported()]"/></uix:NApplicationCard.TargetApp>'
         f'<uix:NApplicationCard.Body><ActivityAction>{call}</ActivityAction></uix:NApplicationCard.Body>'
         '</uix:NApplicationCard>'
     ))
@@ -451,6 +452,27 @@ def test_browser_card_scope_accounts_for_invoked_workflow(tmp_path, uses_web):
         encoding="utf-8",
     )
     code = generate_project_python(entry)
-    assert ("    with _web_scope(_web_open(" in code) is uses_web
+    assert ("    with _web_scope(None):" in code) is uses_web
     assert ("def _web_context(" in code) is uses_web
     compile(code, str(entry), "exec")
+
+
+def test_empty_always_card_opens_page_for_later_never_card(tmp_path, monkeypatch, demo_origin):
+    url = quoteattr(demo_origin)
+    selector = quoteattr("<html title='Home'/>")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Url={url} Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '</uix:NApplicationCard>'
+        '<uix:NApplicationCard OpenMode="Never" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    assert "with _web_scope(_web_open(" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "home"

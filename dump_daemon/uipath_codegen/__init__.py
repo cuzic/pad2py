@@ -451,10 +451,6 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
         json_object_vars=frozenset(json_object_vars),
-        string_dictionary_args=frozenset(
-            name.lower() for name, kind in workflow.arguments.items()
-            if kind.lower() == "inargument(scg:dictionary(x:string, x:object))"
-        ),
     )
 
 
@@ -8674,22 +8670,6 @@ def _generate_modern_application_card_body(
     return _ensure_nonempty_suite(lines, indent)
 
 
-def _modern_browser_open_url(expr, prefix: str, todo: list[str]) -> str:
-    """知見297: ACME の宣言済み Dictionary 引数の既定 Item を参照する。
-
-    URL 用の確認済みの文字列キーと ToString に限定する。ほかの活動や If
-    の式レンダリングは従来の規則を使う。
-    """
-    scope = get_active_scope()
-    if scope and isinstance(expr, VbExpr):
-        match = re.fullmatch(r'([a-z_][a-z_0-9]*)\("((?:[^"]|"")*)"\)\.ToString(?:\(\))?', expr.text, re.IGNORECASE)
-        if match and match[1].lower() in scope.string_dictionary_args:
-            name = scope.canonical_names[match[1].lower()]
-            key = match[2].replace('""', '"')
-            return f"{name}[{key!r}]"
-    return _render_value_or_todo(expr, prefix, todo)
-
-
 def _generate_modern_browser_card(
     node: ModernApplicationCardNode, indent: int, lines: list[str],
     invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
@@ -8698,6 +8678,8 @@ def _generate_modern_browser_card(
 
     Classic の未対応スコープは if False で本体を保持する。Modern は旧版で
     実行していた非 Web の子を保つため、未結合のスコープで本体を実行する。
+    起動や接続はカード自身の操作なので、本体が空でも生成する。
+    IfNotOpen で起動用 URL がない場合や式が未対応の場合は接続だけを行う。
     """
     prefix = INDENT * indent
     mode = _modern_card_mode(node.open_mode, "Open")
@@ -8729,22 +8711,21 @@ def _generate_modern_browser_card(
             page = rendered.expr
             if mode == "IfNotOpen":
                 attrs = parse_selector(node.selector)[0].attrs
-                if not (attrs.get("title") or attrs.get("url")) or node.url is None:
-                    lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires a page selector condition and an opening URL")
+                if not (attrs.get("title") or attrs.get("url")):
+                    lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires a page selector condition")
                     page = None
                 else:
-                    todo = []
-                    url = _modern_browser_open_url(node.url, prefix, todo)
-                    lines.extend(todo)
-                    if todo:
-                        page = None
-                    else:
-                        lines.extend([
-                            f"{prefix}# NOTE: IfNotOpen matches only the page selector; it approximates UiPath by skipping its additional launch URL comparison.",
-                            f"{prefix}# NOTE: The dedicated profile is intended for this workflow's own tabs, limiting same-title collisions.",
-                            f"{prefix}# NOTE: PAD2PY_WEB_CDP_ENDPOINT can expose unrelated tabs; check that the selector uniquely identifies the intended page.",
-                        ])
-                        page = f"{page[:-1]}, open_url=lambda: {VB_CSTR_HELPER_NAME}({url}))"
+                    lines.extend([
+                        f"{prefix}# NOTE: Inferred, not confirmed: IfNotOpen matches only the page selector; UiPath also compares the launch URL.",
+                        f"{prefix}# NOTE: The dedicated profile is intended for this workflow's own tabs, limiting same-title collisions.",
+                        f"{prefix}# NOTE: PAD2PY_WEB_CDP_ENDPOINT can expose unrelated tabs; check that the selector uniquely identifies the intended page.",
+                    ])
+                    if node.url is not None:
+                        todo = []
+                        url = _render_value_or_todo(node.url, prefix, todo)
+                        lines.extend(todo)
+                        if not todo:
+                            page = f"{page[:-1]}, open_url=lambda: {VB_CSTR_HELPER_NAME}({url}))"
     else:
         lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
@@ -8757,7 +8738,7 @@ def _generate_modern_browser_card(
         if invoke_resolver and child.workflow_file in invoke_resolver
     }
     may_invoke_web = called_functions if web_functions is None else called_functions & web_functions
-    if not (_uses_web_page(children) or may_invoke_web):
+    if page is None and not (_uses_web_page(children) or may_invoke_web):
         return [*lines, *children]
     nested = [INDENT + line if line else line for line in children]
     return [*lines, f"{prefix}with _web_scope({page or 'None'}):",

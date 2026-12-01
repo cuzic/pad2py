@@ -17378,15 +17378,17 @@ def test_modern_get_text_no_output_is_todo_with_note():
     _compiles(code)
 
 
-def test_modern_acme_login_fixture_binds_page_with_lazy_config_url():
-    """知見297: 型宣言された ACME の設定辞書から起動用 URL を読む。"""
+def test_modern_acme_login_fixture_can_attach_with_unresolved_open_url():
+    """知見297: 起動用 URL の辞書式は TODO とし、既存ページには接続できる。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
     assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
     assert ".press_sequentially(" in code
-    assert "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge', open_url=lambda: _vb_cstr(in_Config['ACME_URL']))):" in code
+    assert "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge')):" in code
+    assert "# TODO: unresolved VB expression:" in code
+    assert "in_Config['ACME_URL']" not in code
     assert "with _web_scope(None):" not in code
     assert "if False:" not in code
     assert "OpenMode='IfNotOpen'" in code
@@ -17640,16 +17642,11 @@ def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
 
 
 def test_modern_card_mit_excerpt_keeps_unsupported_launch_and_close_explicit():
-    """知見297: 空の UiBank 本体にページ管理は不要。Web の子を加えると結合する。"""
+    """知見297: 空の UiBank 本体でもページの選択または起動を生成する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
     code = generate_python(wf)
     assert "unsupported options (Arguments)" in code
-    assert "def _web_context(" not in code
-    card = next(node for node in wf.root.body if isinstance(node, ModernApplicationCardNode) and node.browser_type)
-    card.body.append(NavigateToNode(url=Literal("https://example.test/next")))
-    bound = generate_python(wf)
-    assert "with _web_scope(_web_select('UiBank', None, 'Chrome', open_url=lambda: _vb_cstr(strUiBankUrl))):" in bound
-    _compiles(bound)
+    assert "with _web_scope(_web_select('UiBank', None, 'Chrome', open_url=lambda: _vb_cstr(strUiBankUrl))):\n        pass" in code
     assert "CloseMode='IfOpenedByAppBrowser' — closing is not implemented" in code
     assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
     _compiles(code)

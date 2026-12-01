@@ -79,7 +79,6 @@ class ScopeInfo:
     data_table_columns: dict[str, list[str] | None] = field(default_factory=dict)
     has_log_fields: bool = False
     json_object_vars: frozenset[str] = frozenset()
-    string_dictionary_args: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 
