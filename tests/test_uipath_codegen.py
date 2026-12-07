@@ -17636,13 +17636,16 @@ def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
     _compiles(code)
 
 
-def test_modern_card_mit_excerpt_keeps_unsupported_launch_and_close_explicit():
+def test_modern_card_mit_excerpt_tracks_open_and_keeps_unsupported_desktop_launch():
     """知見297: 空の UiBank 本体でもページの選択または起動を生成する。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
     code = generate_python(wf)
     assert "unsupported options (Arguments)" in code
-    assert "with _web_scope(_web_select('UiBank', None, 'Chrome', open_url=lambda: _vb_cstr(strUiBankUrl))):\n        pass" in code
-    assert "CloseMode='IfOpenedByAppBrowser' — closing is not implemented" in code
+    assert (
+        "with _web_scope(_web_select('UiBank', None, 'Chrome', "
+        "open_url=lambda: _vb_cstr(strUiBankUrl), track_open=True), close_if_opened=True):\n        pass"
+    ) in code
+    assert "CloseMode closes only the bound tab after successful completion" in code
     assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
     _compiles(code)
 

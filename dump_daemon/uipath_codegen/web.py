@@ -151,7 +151,7 @@ class _WebPageNotFound(RuntimeError):
 
 def _web_select(
     title, url, browser_type, *, expected_browser_type=None, use_scope=False,
-    timeout=None, deadline=None, open_url=None, open_url_unresolved=False, probe=False,
+    timeout=None, deadline=None, open_url=None, open_url_unresolved=False, probe=False, track_open=False,
 ):
     global _web_page
     if deadline is not None:
@@ -178,14 +178,15 @@ def _web_select(
         _web_time.sleep(min(0.05, remaining))
         pages = _web_matches(contexts, title, url)
     if not pages and open_url is not None:
-        return _web_open(open_url(), browser_type)
+        page = _web_open(open_url(), browser_type)
+        return (page, True) if track_open else page
     if len(pages) != 1:
         reason = "; launch URL could not be converted" if not pages and open_url_unresolved else ""
         error = RuntimeError if pages else _WebPageNotFound
         raise error(f"Web page selector matched {len(pages)} pages (expected 1){reason}")
     if not element_lookup:
         _web_page = pages[0]
-    return pages[0]
+    return (pages[0], False) if track_open else pages[0]
 
 
 def _web_require_bound_scope():
@@ -212,12 +213,14 @@ def _web_click(find, method, *, timeout=None, **options):
     _web_action(find, method, timeout=timeout, **options)
 
 
-def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None):
+def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False):
     if any(token in text for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
+    if simulate:
+        return locator.fill(text, timeout=_web_remaining(deadline))
     if click_before:
         locator.click(timeout=_web_remaining(deadline))
     if clear:
@@ -235,9 +238,13 @@ def _web_get_text(find, *, timeout=None):
 
 
 def _web_close_tab():
+    _web_close_page(_web_current())
+
+
+def _web_close_page(page):
     global _web_page
-    page = _web_current()
-    page.close()
+    if not page.is_closed():
+        page.close()
     if _web_page is page:
         # 順序だけで別タブを選ばない。候補が一つなら現在ページに戻す。
         pages = [candidate for context in _web_contexts for candidate in context.pages]
@@ -307,10 +314,14 @@ def _web_wait(find, state, *, timeout=None):
 
 
 @_web_contextmanager
-def _web_scope(page):
+def _web_scope(page, *, close=False, close_if_opened=False):
+    if close_if_opened:
+        page, close = page
     _web_scopes.append(page)
     try:
         yield
+        if close:
+            _web_close_page(page)
     finally:
         _web_scopes.pop()
 '''.strip()

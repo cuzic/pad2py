@@ -53,6 +53,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+from contextvars import ContextVar
 from pathlib import Path, PureWindowsPath
 
 from openpyxl.utils import column_index_from_string
@@ -2969,6 +2970,30 @@ def _generate_web_w2(node, indent: int, label: str, method: str, *,
     ]
 
 
+_web_card_interaction_mode: ContextVar[str | None] = ContextVar(
+    "web_card_interaction_mode", default=None,
+)
+
+
+def _web_input_mode(
+    target: ModernTargetInfo | None, prefix: str, label: str,
+) -> tuple[str | None, list[str]]:
+    mode = target.web_interaction_mode if target else None
+    if mode is None:
+        return None, []
+    if mode == "SameAsCard":
+        mode = _web_card_interaction_mode.get()
+        if mode is None:
+            return None, [f"{prefix}# TODO: {label} Web SameAsCard requires a literal card InteractionMode"]
+    if mode == "HardwareEvents":
+        return mode, [f"{prefix}# WARNING: {label} HardwareEvents uses Playwright browser input without physical mouse or keyboard input."]
+    if mode == "DebuggerApi":
+        return mode, []
+    if mode == "Simulate":
+        return mode, [f"{prefix}# WARNING: {label} Simulate uses Playwright DOM input. UiPath accessibility event details are unconfirmed."]
+    return None, [f"{prefix}# TODO: {label} Web InteractionMode={mode!r}"]
+
+
 def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
     prefix = INDENT * indent
     rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
@@ -2982,19 +3007,27 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
         return [f"{prefix}# TODO: Click with unsupported Modern options {node.modern_target.unsupported_options!r}"]
     if node.web_unsupported_options:
         return [f"{prefix}# TODO: Click Web input options {node.web_unsupported_options!r}"]
+    mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Click")
+    if mode is None and mode_lines:
+        return mode_lines
+    if mode == "Simulate" and (click_type != "CLICK_SINGLE" or mouse != "BTN_LEFT"):
+        return [f"{prefix}# TODO: Click Web Simulate requires a single left click"]
     todo: list[str] = []
     delays, timeout = _web_action_options(node, prefix, todo)
     after = _web_delay_after(node, prefix, todo)
     button = _MOUSE_BUTTON_KWARGS[mouse].get("button")
     method = "dblclick" if click_type == "CLICK_DOUBLE" else "click"
     args = [f"lambda _deadline: {rendered.expr}", f"{method!r}"]
-    if button:
+    if mode == "Simulate":
+        args[1] = repr("dispatch_event")
+        args.append('type="click"')
+    elif button:
         args.append(f"button={button!r}")
     if timeout:
         args.append(timeout)
     return todo or [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
-        *delays, f"{prefix}_web_click({', '.join(args)})", *after,
+        *mode_lines, *delays, f"{prefix}_web_click({', '.join(args)})", *after,
     ]
 
 
@@ -6008,6 +6041,15 @@ def _generate_web_type_into(
         return _web_selector_todo("Type Into", rendered.warnings, prefix)
     if isinstance(node.text, Literal) and any(token in node.text.value for token in ("[k(", "[d(", "[u(")):
         return [f"{prefix}# TODO: Type Into Web special-key notation"]
+    mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Type Into")
+    if mode is None and mode_lines:
+        return mode_lines
+    if node.modern_target is not None and _literal_str(node.activate_before) == "False":
+        return [f"{prefix}# TODO: Type Into Web ActivateBefore=False targets the active window"]
+    if mode == "Simulate" and (
+        click_before == "True" or clear or node.delay_between_keys is not None
+    ):
+        return [f"{prefix}# TODO: Type Into Web Simulate does not support click before typing, key delay or explicit clearing"]
     todo: list[str] = []
     delays, timeout = _web_action_options(node, prefix, todo)
     text = _render_value_or_todo(node.text, prefix, todo)
@@ -6018,6 +6060,8 @@ def _generate_web_type_into(
     if todo:
         return todo
     args = [f"lambda _deadline: {rendered.expr}", f"{VB_CSTR_HELPER_NAME}({text})"]
+    if mode == "Simulate":
+        args.append("simulate=True")
     if click_before == "True":
         args.append("click_before=True")
     if clear:
@@ -6028,7 +6072,7 @@ def _generate_web_type_into(
         args.append(timeout)
     return [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
-        *delays,
+        *mode_lines, *delays,
         f"{prefix}_web_type_into({', '.join(args)})",
         *after,
     ]
@@ -6069,7 +6113,10 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
     clear_keys: str | None = None
     if node.modern_target is not None and _literal_str(node.empty_field) == "SingleLine":
         clear_keys = "{END}+{HOME}{DELETE}"
-    elif _literal_str(node.empty_field) not in (None, "False"):
+    elif _literal_str(node.empty_field) not in (None, "False") and not (
+        node.modern_target is not None and _literal_str(node.empty_field) == "None"
+        and is_web_selector(node.selector)
+    ):
         return [
             f"{prefix}# TODO: Type Into with EmptyField set "
             f"({node.empty_field!r}) — exact field-clearing mechanism not "
@@ -6234,6 +6281,38 @@ def _generate_send_hotkey(node: SendHotkeyNode, indent: int) -> list[str]:
     return _with_scope_child_display_name(node, lines, prefix)
 
 
+_WEB_SHORTCUT_KEYS = {
+    "tab": "Tab", "enter": "Enter", "down": "ArrowDown", "end": "End",
+    "del": "Delete", "f3": "F3", "f4": "F4",
+}
+_WEB_SHORTCUT_MODIFIERS = {"Ctrl": "Control", "Alt": "Alt", "Shift": "Shift"}
+
+
+def _generate_web_keyboard_shortcut(node: SendHotkeyNode, indent: int) -> list[str]:
+    prefix = INDENT * indent
+    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
+    if not rendered.expr:
+        return _web_selector_todo("Keyboard Shortcuts", rendered.warnings, prefix)
+    mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Keyboard Shortcuts")
+    if mode is None and mode_lines:
+        return mode_lines
+    if mode == "Simulate":
+        return [f"{prefix}# TODO: Keyboard Shortcuts Web Simulate hotkey semantics are unconfirmed"]
+    key = _literal_str(node.key) or ""
+    modifiers = _literal_str(node.key_modifiers)
+    keys = [] if modifiers == "None" else (modifiers or "").split(",")
+    if modifiers is None or any(modifier not in _WEB_SHORTCUT_MODIFIERS for modifier in keys):
+        return [f"{prefix}# TODO: Keyboard Shortcuts Web modifiers are unsupported"]
+    if key not in _WEB_SHORTCUT_KEYS and not re.fullmatch(r"[a-z0-9]", key):
+        return [f"{prefix}# TODO: Keyboard Shortcuts Web key {key!r} is unsupported"]
+    shortcut = "+".join([*(_WEB_SHORTCUT_MODIFIERS[mod] for mod in keys), _WEB_SHORTCUT_KEYS.get(key, key)])
+    return [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *mode_lines,
+        f"{prefix}_web_action(lambda _deadline: {rendered.expr}, 'press', key={shortcut!r})",
+    ]
+
+
 def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.modern_target is not None and node.modern_target.unsupported_options:
@@ -6246,6 +6325,8 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
             f"{prefix}# TODO: SendHotkey with no Target captured (global/"
             "active-window send not yet supported)"
         ]
+    if node.modern_target is not None and is_web_selector(node.selector):
+        return _generate_web_keyboard_shortcut(node, indent)
     key_literal = _literal_str(node.key)
     if key_literal is None:
         return [f"{prefix}# TODO: SendHotkey with no confirmed literal Key captured"]
@@ -8762,7 +8843,11 @@ def _generate_modern_application_card_body(
     if node.selector:
         selector_comment = node.selector.replace("\r", "\\r").replace("\n", "\\n")
         lines.append(f"{prefix}# Attach window: {selector_comment}")
-    lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    token = _web_card_interaction_mode.set(None)
+    try:
+        lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    finally:
+        _web_card_interaction_mode.reset(token)
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
         lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
     return _ensure_nonempty_suite(lines, indent)
@@ -8780,10 +8865,10 @@ def _generate_modern_browser_card(
     IfNotOpen で起動用 URL がない場合や式が未対応の場合は接続だけを行う。
     """
     prefix = INDENT * indent
-    mode = _modern_card_mode(node.open_mode, "Open")
-    if mode is None and node.url is not None:
-        mode = "IfNotOpen"
+    mode = _modern_card_mode(node.open_mode, "Open") or "IfNotOpen"
+    close_mode = _modern_card_mode(node.close_mode, "Close") or "IfOpenedByAppBrowser"
     page = None
+    can_open_on_miss = False
     options = list(node.unsupported_launch_options)
     for name, value in (("FilePath", node.file_path), ("Arguments", node.arguments),
                         ("WorkingDirectory", node.working_directory)):
@@ -8800,7 +8885,7 @@ def _generate_modern_browser_card(
             lines.extend(todo)
             if not todo:
                 page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
-    elif mode in (None, "Never", "IfNotOpen") and node.selector:
+    elif mode in ("Never", "IfNotOpen") and node.selector:
         rendered = selector_text_to_playwright(node.selector, page_only=True, browser_type=node.browser_type)
         if not rendered.expr:
             lines.extend(_web_selector_todo("Modern Use Browser", rendered.warnings, prefix))
@@ -8809,7 +8894,7 @@ def _generate_modern_browser_card(
             page = rendered.expr
             if mode == "IfNotOpen":
                 attrs = parse_selector(node.selector)[0].attrs
-                if not (attrs.get("title") or attrs.get("url")):
+                if node.url is not None and not (attrs.get("title") or attrs.get("url")):
                     lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires a page selector condition")
                     page = None
                 else:
@@ -8825,12 +8910,25 @@ def _generate_modern_browser_card(
                         if todo:
                             page = f"{page[:-1]}, open_url_unresolved=True)"
                         else:
+                            can_open_on_miss = True
                             page = f"{page[:-1]}, open_url=lambda: {VB_CSTR_HELPER_NAME}({url}))"
     else:
         lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
-    if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
-        lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
-    children = _generate_body(node.body, indent, invoke_resolver, out_arg_resolver)
+    scope_options = ""
+    if close_mode not in ("Never", "Always", "IfOpenedByAppBrowser"):
+        lines.append(f"{prefix}# TODO: Modern Use Browser CloseMode={node.close_mode!r}")
+    elif page is not None and close_mode != "Never":
+        lines.append(f"{prefix}# NOTE: CloseMode closes only the bound tab after successful completion.")
+        if close_mode == "Always" or mode == "Always":
+            scope_options = ", close=True"
+        elif can_open_on_miss:
+            page = f"{page[:-1]}, track_open=True)"
+            scope_options = ", close_if_opened=True"
+    token = _web_card_interaction_mode.set(node.web_interaction_mode)
+    try:
+        children = _generate_body(node.body, indent, invoke_resolver, out_arg_resolver)
+    finally:
+        _web_card_interaction_mode.reset(token)
     scope = get_active_scope()
     web_functions = scope.web_workflow_functions if scope else None
     called_functions = {
@@ -8841,7 +8939,7 @@ def _generate_modern_browser_card(
     if page is None and not (_uses_web_page(children) or may_invoke_web):
         return [*lines, *children]
     nested = [INDENT + line if line else line for line in children]
-    return [*lines, f"{prefix}with _web_scope({page or 'None'}):",
+    return [*lines, f"{prefix}with _web_scope({page or 'None'}{scope_options}):",
             *_ensure_nonempty_suite(nested, indent + 1)]
 
 

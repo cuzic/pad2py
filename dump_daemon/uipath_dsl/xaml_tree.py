@@ -19,7 +19,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from ..uipath_selector import is_web_selector
+from ..uipath_selector import is_web_selector, is_window_selector
 from .object_repository import ObjectRepository, UIX_NS
 from .types import (
     ActivateNode,
@@ -1230,6 +1230,12 @@ def _modern_web_timings(elem: etree._Element, selector: str | None, modern: Mode
     return {"timeout_ms": _attr_expr(elem, "TimeoutMS")}
 
 
+def _web_interaction_mode(elem: etree._Element) -> str | None:
+    if _find_property_element(elem, "InteractionMode") is not None:
+        return "(property element)"
+    return _attr_or_none(elem, "InteractionMode")
+
+
 def _parse_modern_click(elem: etree._Element) -> ClickNode:
     """`uix:NClick`(知見39、design/adr-uipath-modern-ui.md 段階A)を既存の
     `ClickNode` へ正規化する。セレクタは同じ `TargetAnchorable` の
@@ -1245,8 +1251,9 @@ def _parse_modern_click(elem: etree._Element) -> ClickNode:
     raw_mouse_button = _attr(elem, "MouseButton")
     web_options = []
     if is_web_selector(selector):
-        for name in ("InteractionMode", "ContinueOnError", "InUiElement", "OutUiElement"):
-            default = "HardwareEvents" if name == "InteractionMode" else "False" if name == "ContinueOnError" else None
+        modern.web_interaction_mode = _web_interaction_mode(elem)
+        for name in ("ContinueOnError", "InUiElement", "OutUiElement"):
+            default = "False" if name == "ContinueOnError" else None
             if _modern_argument_is_bound(elem, name) and (
                 _attr_or_none(elem, name) != default or _find_property_element(elem, name) is not None
             ):
@@ -1279,7 +1286,7 @@ def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
     ドキュメントで `[End, Shift+Home, Del]` と確認済みのためコード生成側が
     再現する。それ以外は既存のガードで `# TODO`)。`Text` 属性が無ければ
     `SecureText` 属性を使う(Classic の `ui:TypeSecureText` と同じ判断)。
-    `InteractionMode` は `"HardwareEvents"`(生成コードの `type_keys()`
+    デスクトップの `InteractionMode` は `"HardwareEvents"`(生成コードの `type_keys()`
     そのもの、ドキュメント上の語彙)以外が明示されれば
     `unsupported_options` へ入れて `# TODO` に倒す(`SameAsCard` はカード
     継承の解決が未確認のため再現できない)。`ClipboardMode` も `"Never"`
@@ -1304,7 +1311,16 @@ def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
     if raw_clipboard is not None and raw_clipboard != "Never":
         modern.unsupported_options.append(f"ClipboardMode={raw_clipboard!r}")
     raw_interaction = _attr_or_none(elem, "InteractionMode")
-    if raw_interaction is not None and raw_interaction != "HardwareEvents":
+    if is_web_selector(selector):
+        modern.web_interaction_mode = _web_interaction_mode(elem)
+        modern.unsupported_options.extend(
+            name for name in ("ClickBeforeMode", "EmptyFieldMode", "ClipboardMode", "ActivateBefore",
+                              "DelayBetweenKeys", "DeselectAfter", "InUiElement", "OutUiElement")
+            if _find_property_element(elem, name) is not None
+            or (name in ("DelayBetweenKeys", "DeselectAfter", "InUiElement", "OutUiElement")
+                and _modern_argument_is_bound(elem, name))
+        )
+    elif raw_interaction is not None and raw_interaction != "HardwareEvents":
         modern.unsupported_options.append(f"InteractionMode={raw_interaction!r}")
     modern.unsupported_options.sort()
     return TypeIntoNode(
@@ -1411,7 +1427,12 @@ def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
     入力方式の明示的な非既定オプションも推測せず TODO にする。
     """
     selector, modern = _parse_modern_target(elem, _MODERN_NSHORTCUTS_KNOWN_ATTRS)
+    web = is_web_selector(selector)
+    if web:
+        modern.web_interaction_mode = _web_interaction_mode(elem)
     for name, expected in _MODERN_SHORTCUT_DEFAULTS.items():
+        if web and name == "InteractionMode":
+            continue
         raw = _attr(elem, name)
         if raw not in (None, expected):
             modern.unsupported_options.append(f"{name}={raw!r}")
@@ -3795,6 +3816,30 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
     )
 
 
+def _parse_modern_card_mode(elem: etree._Element, kind: str, *, web: bool) -> str | None:
+    name = f"{kind}Mode"
+    prop = _find_property_element(elem, name)
+    if prop is None:
+        return _attr_or_none(elem, name)
+    if web:
+        children = _direct_children(prop)
+        if len(children) == 1 and _split_tag(children[0].tag)[1] == "InArgument":
+            values = _direct_children(children[0])
+            if not values:
+                return (children[0].text or "").strip() or "(property element)"
+            if len(values) == 1:
+                value = values[0]
+                if _split_tag(value.tag)[1] == "Literal" and _attr(value, "Value") is not None:
+                    return _attr(value, "Value")
+                if _split_tag(value.tag)[1] == "CSharpValue":
+                    qualified = (value.text or "").strip()
+                    if qualified.startswith(f"UiPath.UIAutomationNext.Enums.NApp{kind}Mode."):
+                        return f"[{qualified}]"
+        elif not children and (prop.text or "").strip():
+            return prop.text.strip()
+    return "(property element)"
+
+
 def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCardNode:
     """起動情報は TargetApp の属性と InArgument から取り出す(知見292)。
     空の InArgument は未設定扱いとし、未対応の式形は起動を止める。
@@ -3837,12 +3882,12 @@ def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCar
             or _find_property_element(elem, name) is not None
         ):
             unsupported.append(name)
-    open_mode = _attr_or_none(elem, "OpenMode")
-    close_mode = _attr_or_none(elem, "CloseMode")
-    if _find_property_element(elem, "OpenMode") is not None:
-        open_mode = "(property element)"
-    if _find_property_element(elem, "CloseMode") is not None:
-        close_mode = "(property element)"
+    browser_type = _attr_or_none(target, "BrowserType") if target is not None else None
+    web = is_web_selector(selector) or (
+        not is_window_selector(selector) and (browser_type is not None or url is not None)
+    )
+    open_mode = _parse_modern_card_mode(elem, "Open", web=web)
+    close_mode = _parse_modern_card_mode(elem, "Close", web=web)
     return ModernApplicationCardNode(
         display_name=_attr(elem, "DisplayName"),
         attach_mode=_attr_or_none(elem, "AttachMode"),
@@ -3851,10 +3896,11 @@ def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCar
         selector=selector,
         file_path=file_path,
         url=url,
-        browser_type=_attr_or_none(target, "BrowserType") if target is not None else None,
+        browser_type=browser_type,
         arguments=arguments,
         working_directory=working_directory,
         unsupported_launch_options=unsupported,
+        web_interaction_mode=_web_interaction_mode(elem) if web else None,
         body=body,
     )
 

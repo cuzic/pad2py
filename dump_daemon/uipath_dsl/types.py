@@ -714,6 +714,7 @@ class ModernTargetInfo:
     has_verify_options: bool = False
     object_reference: str | None = None
     object_repository_status: str | None = None
+    web_interaction_mode: str | None = None
 
 
 @dataclass
@@ -4774,6 +4775,7 @@ class ModernApplicationCardNode:
     arguments: Expr = None
     working_directory: Expr = None
     unsupported_launch_options: list[str] = field(default_factory=list)
+    web_interaction_mode: str | None = None
 
 
 @dataclass

@@ -14741,3 +14741,82 @@ Unknown を維持した。
   止まる。UiPath が非表示の行を黙って飛ばすかは未確認。
 - 抽出結果に対する For Each Row と Get Row Item は、レビューの実ブラウザーの試験で
   動くことを確かめたが、リポジトリのテストにはまだ無い。
+
+## 300. W4a のブラウザー開閉とモードのプロパティ要素
+
+- 公式の Use Browser は既定の Open を `IfNotOpen`、既定の Close を
+  `IfOpenedByAppBrowser` とする。後者はこの活動が開いたブラウザーだけが対象。
+  標本3は `OpenMode="Never" CloseMode="Always"`、標本9は明示的な
+  `IfNotOpen` と `IfOpenedByAppBrowser`。標本7では両方が
+  `InArgument` 配下の `CSharpValue` で、完全修飾された `Always` と
+  `Never` の定数だった。
+  [Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card) ·
+  [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
+  [標本7](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) ·
+  [標本9](https://github.com/ojoaovf/avaliacao-uipath-t2c/blob/e4e255b057f73836e2fa52002422972db0b395b3/wf_CapturarAvaliacoes.xaml)。
+- 一意に結び付いた Playwright のページを対象にする。Close が `Always` なら
+  既存ページでも閉じる。`IfOpenedByAppBrowser` はそのカードの起動経路で
+  作成したページに限る。公式資料の browser window がタブとウィンドウの
+  どちらに対応するか、また例外終了時にも閉じるかは確定できなかった。
+  ADR の代替規則に従って正常終了時だけタブを閉じ、生成コードに NOTE を出す。
+  `IfNotOpen` は W1 のページセレクタによる照合を使用する。公式のセレクタと
+  URL の照合との差は生成コードの NOTE に残す。
+- 列挙値のプロパティ要素は直接テキスト、`InArgument` のリテラル、標本7の
+  完全修飾定数を静的に解決する。式でモードを選ぶ場合は TODO。起動 URL は
+  属性や `InArgument` のリテラル・変換可能な VB 式を使い、VB 式は起動時に
+  評価する。標本1の空の URL 引数は未設定として扱う。標本19の
+  `TargetApp.Url` の構造は確認できたが、実値は C# のグローバル変数参照で
+  あるため TODO のまま。FormFilling の URL 属性で VB 変数参照の実例を確認し、
+  プロパティ要素の VB 正系は同じ引数構造を使った再構成テストで検証した。
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml) ·
+  [標本1](https://github.com/PeymanGB/NewProject/blob/7faa0574f310dba35ac0e776c715ee294721ba17/CheckAgeandthenClick.xaml) ·
+  [標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml)。
+
+## 301. W4b の Web 入力方式と 24 標本の再計測
+
+- 標本17・22のカードや活動に `DebuggerApi`、`HardwareEvents`、
+  `Simulate` が現れ、標本4には `SameAsCard` がある。公式では Chromium API
+  はデバッガー API、Hardware Events は OS へのハードウェア入力と説明される。
+  どちらも ADR の指定どおり Playwright の通常のブラウザー入力に写し、
+  Hardware Events には物理入力との差を警告する。Type Into の逐次入力は
+  UiPath の Chromium API が文書化する一括入力とはイベント列が異なる。
+  `SameAsCard` は最も近い Use Browser カードの明示的なリテラルを使用する。
+  [Input methods](https://docs.uipath.com/activities/other/latest/ui-automation/input-methods) ·
+  [Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts) ·
+  [標本4](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) ·
+  [標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) ·
+  [標本22](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml)。
+- 公式の Simulate はアクセシビリティ API によるバックグラウンド操作で、
+  Click は左単クリック、Type Into は一括入力とされる。Click は
+  `dispatch_event("click")`、Type Into は `fill()` で DOM の効果を
+  再現する。UiPath の正確なイベント列、非表示の入力欄の扱い、Type Into の
+  Complete イベントは確定できず、生成コードで差を警告する。Simulate の
+  ショートカットは公式の一般説明と個別活動の列挙からキー送信の等価性を
+  確定できないため TODO。その他の未知・動的なモードも TODO。
+  [Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click) ·
+  [Type Into](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into) ·
+  [Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+知見293の固定コミットから用意された24標本を、提供の `measure.py` で
+生成・`compile()` し、成功した出力の `# TODO` 行を数えた。
+元リポジトリが削除された標本24は欠番。3段階とも22件が成功し、標本18・20は
+既存の VB 式で生成例外になった。
+
+| TODO の理由 | W4 前 | W4a 後 | W4b 後 |
+| --- | ---: | ---: | ---: |
+| Web カードの CloseMode | 5 | 0 | 0 |
+| Web カードの OpenMode | 1 | 0 | 0 |
+| Web カードの URL 式 | 1 | 1 | 1 |
+| Click・Type Into・Keyboard Shortcuts の入力方式 | 8 | 8 | 3 |
+| Type Into の入力値が取得できない | 3 | 3 | 7 |
+| デスクトップカードの OpenMode 省略 | 3 | 3 | 3 |
+| 全 TODO | 141 | 135 | 134 |
+
+W4b の解消5行のうち、標本17の Click 1件は操作を生成できた。
+残る4件は標本17・22の Type Into で、入力方式の診断に代わって入力値の
+TODO が出た。入力方式の残存3行は Web ターゲットを確定できなかった
+標本4・7・17の活動で出ている。Chromium のローカル HTML テストで
+開閉、VB の起動 URL、通常入力と Simulate の DOM 変化、要素への Enter
+送信を実行した。デスクトップの Click・Type Into・Get Text・Hover・
+Select Item と `ctrl`・`uia`・`wnd` の15組は `031a2e9` と
+生成コードがバイト単位で一致した。
