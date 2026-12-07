@@ -25,7 +25,7 @@ def _concatenation(expr):
     return []
 
 
-def web_selector_template(scope: str, expression: str) -> tuple[str, dict[str, str]] | None:
+def web_selector_template(scope: str, expression: str) -> tuple[str, dict[str, str], str | None, bool] | None:
     """Replace variable uses with XML-safe markers, then verify their parsed positions."""
     expr, _ = parse_vb_expr(expression)
     bindings: dict[str, str] = {}
@@ -39,8 +39,9 @@ def web_selector_template(scope: str, expression: str) -> tuple[str, dict[str, s
         bindings[token] = part.name
         return token
 
+    is_format = isinstance(expr, FuncCall) and expr.name.casefold() == "string.format"
     try:
-        if isinstance(expr, FuncCall) and expr.name.casefold() == "string.format":
+        if is_format:
             if len(expr.args) < 2 or not isinstance(expr.args[0], StringLiteral):
                 return None
             template = expr.args[0].value
@@ -66,4 +67,4 @@ def web_selector_template(scope: str, expression: str) -> tuple[str, dict[str, s
             return None
         if any(token in node.tag or any(token in key for key in node.attrs) for node in nodes):
             return None
-    return selector, bindings
+    return selector, bindings, None if is_format else full, is_format

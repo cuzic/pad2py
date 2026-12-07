@@ -716,6 +716,8 @@ class ModernTargetInfo:
     object_repository_status: str | None = None
     web_interaction_mode: str | None = None
     web_selector_variables: dict[str, str] = field(default_factory=dict)
+    web_selector_concat: tuple[str, str] | None = None
+    web_selector_format: bool = False
 
 
 @dataclass
@@ -3225,7 +3227,7 @@ class ModernMouseScrollNode:
     direction: str | None = None
     movement_units: Expr = None
     modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
-    scroll_to_element: bool = False
+    searched_target: ModernTargetInfo | None = None
 
 
 @dataclass

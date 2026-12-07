@@ -32,6 +32,11 @@ _web_parent_engine = """
         const [css, id] = JSON.parse(encoded.replace(/../g, pair =>
             String.fromCharCode(parseInt(pair, 16))
         ));
+        // The native query does not pierce open shadow roots like Playwright CSS.
+        if (root.shadowRoot?.childElementCount ||
+            Array.from(root.querySelectorAll('*')).some(element => element.shadowRoot?.childElementCount)) {
+            throw new Error('Web selector parentid: open shadow root may contain additional candidates');
+        }
         const matches = [];
         for (const element of root.querySelectorAll(css)) {
             const parent = element.parentElement;
@@ -48,6 +53,31 @@ _web_parent_engine = """
     return { queryAll, query(root, encoded) { return queryAll(root, encoded)[0]; } };
 })()
 """
+
+
+def _web_selector_value(value):
+    if any(char in value for char in ("*", "?", "'", chr(34), "&", "<", ">", chr(10), chr(13), chr(9))):
+        raise ValueError("Unsupported XML or wildcard character in dynamic Web selector value")
+    if any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF or ord(char) in (0xFFFE, 0xFFFF) for char in value):
+        raise ValueError("Invalid code point in dynamic Web selector value")
+    return value
+
+
+def _web_format_selector_value(value):
+    if not isinstance(value, str):
+        message = "Web selector String.Format requires a String: .NET formatting and array expansion are unsupported"
+        _web_warnings.warn(message, stacklevel=2)
+        raise ValueError(message)
+    return _web_selector_value(value)
+
+
+def _web_check_selector_concat(value, template, markers, values):
+    replacements = dict(zip(markers, values))
+    pattern = "|".join(map(_web_re.escape, markers))
+    expected = _web_re.sub(pattern, lambda match: replacements[match[0]], template)
+    if value != expected:
+        raise ValueError("VB concatenation changed the structure or values of the dynamic Web selector")
+    return values
 
 
 def _web_css_string(value):

@@ -17598,7 +17598,7 @@ def test_modern_scroll_set_text_and_wait_generate_reconstructed_xaml():
         (
             '<uix:NSetText Text="[replacement]">',
             '<uix:NSetText><uix:NSetText.Text><InArgument>[replacement]</InArgument></uix:NSetText.Text>',
-            "set_edit_text(_vb_cstr(replacement))", "Text property element",
+            "Text property element", ".set_edit_text(",
         ),
         (
             '<uix:NSetText Text="[replacement]">',

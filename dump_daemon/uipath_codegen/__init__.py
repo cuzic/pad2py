@@ -2952,17 +2952,33 @@ def _web_action_options(
     return lines, timeout
 
 
-def _render_web_target(node, **options) -> RenderedSelector:
-    modern = getattr(node, "modern_target", None)
-    bindings = {}
-    if modern is not None:
-        for marker, name in modern.web_selector_variables.items():
-            try:
-                variable = render_expr(VbExpr(name))
-            except NotImplementedError:
-                return RenderedSelector("", ["unsupported Web selector variable"])
-            bindings[marker] = f"{VB_CSTR_HELPER_NAME}({variable})"
-    return selector_text_to_playwright(node.selector, bindings=bindings, **options)
+def _render_web_target(node, *, modern_target=None, **options) -> RenderedSelector:
+    modern = modern_target if modern_target is not None else getattr(node, "modern_target", None)
+    if modern is None or not modern.web_selector_variables:
+        return selector_text_to_playwright(node.selector, **options)
+    bindings = {
+        marker: f"_web_values[{index}]"
+        for index, marker in enumerate(modern.web_selector_variables)
+    }
+    rendered = selector_text_to_playwright(node.selector, bindings=bindings, **options)
+    if not rendered.expr:
+        return rendered
+    try:
+        values = [render_expr(VbExpr(name)) for name in modern.web_selector_variables.values()]
+        if modern.web_selector_format:
+            checked = [f"_web_format_selector_value({value})" for value in values]
+        else:
+            checked = [f"_web_selector_value({VB_CSTR_HELPER_NAME}({value}))" for value in values]
+        prepared = f"({', '.join(checked)},)"
+        if modern.web_selector_concat is not None:
+            expression, template = modern.web_selector_concat
+            evaluated = render_expr(VbExpr(expression))
+            prepared = (
+                f"_web_check_selector_concat({evaluated}, {template!r}, {tuple(bindings)!r}, {prepared})"
+            )
+    except NotImplementedError:
+        return RenderedSelector("", ["unsupported Web selector expression"])
+    return RenderedSelector(f"(lambda _web_values: {rendered.expr})({prepared})", rendered.warnings)
 
 
 def _generate_web_w2(node, indent: int, label: str, method: str, *,
@@ -6811,23 +6827,28 @@ def _generate_modern_target_action(
     is_scroll = isinstance(node, ModernMouseScrollNode)
     activity = "Mouse Scroll" if is_scroll else "Set Text"
     lines = _modern_target_comment_lines(modern, prefix)
+    searched_target = node.searched_target if isinstance(node, ModernMouseScrollNode) else None
+    if searched_target is not None:
+        for warning in _modern_target_comment_lines(searched_target, prefix):
+            if warning not in lines:
+                lines.append(warning)
     if modern.unsupported_options:
         options = ", ".join(modern.unsupported_options)
         return [*lines, f"{prefix}# TODO: {activity} with unsupported Modern options ({options})"]
     if not node.selector:
         return [*lines, f"{prefix}# TODO: {activity} with no selector captured"]
-    if isinstance(node, ModernMouseScrollNode) and node.scroll_to_element:
+    if searched_target is not None:
         if node.direction not in (None, "Up", "Down", "Left", "Right"):
             return [*lines, f"{prefix}# TODO: Mouse Scroll with unsupported Direction ({node.direction!r})"]
         units = _literal_str(node.movement_units)
         if node.movement_units is not None and (units is None or not re.fullmatch(r"[1-9][0-9]*", units)):
             return [*lines, f"{prefix}# TODO: Mouse Scroll requires positive literal MovementUnits"]
-        rendered = _render_web_target(node, deadline="_deadline")
+        rendered = _render_web_target(node, modern_target=searched_target, deadline="_deadline")
         if not rendered.expr:
             return [*lines, *_web_selector_todo(activity, rendered.warnings, prefix)]
         lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
         lines.extend([
-            f"{prefix}# WARNING: Mouse Scroll brings the existing element into view without incremental wheel events.",
+            f"{prefix}# WARNING: Mouse Scroll brings the existing element into view without incremental wheel events and can scroll against Direction.",
             f"{prefix}_web_action(lambda _deadline: {rendered.expr}, 'scroll_into_view_if_needed')",
         ])
         return _with_scope_child_display_name(node, lines, prefix)

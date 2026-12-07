@@ -14853,14 +14853,17 @@ Click・Type Into・Get Text・Hover・Select Item と `ctrl`・`uia`・`wnd`
   が実例。W4c では Playwright のカスタムセレクタで同一 DOM を一度ずつ
   照合し、直接の親の ID と最も近い ID 付き祖先から得られる候補の集合を
   段ごとに比較する。差があれば例外とし、集合が等しいときだけその候補を
-  返す。ネイティブ DOM を使用するため、シャドウルート境界を越える
-  探索は扱わない。Chromium で、直接の子だけの DOM ではクリックでき、
+  返す。通常の Playwright CSS は open shadow root を探索するため、
+  ネイティブ DOM の照合範囲内に子要素を持つ open shadow root があれば
+  例外にする。Chromium で、内部の候補を黙って見落とさないことを確認した。
+  直接の子だけの DOM ではクリックでき、
   一方の解釈だけに一致する要素を追加すると、Click・Element Exists・
   Check App State のいずれも例外になることを確認した。
   [UiPath 公式 Skills](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md) ·
   [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
   [標本5](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml) ·
-  [Playwright selectors](https://playwright.dev/python/docs/api/class-selectors)。
+  [Playwright selectors](https://playwright.dev/python/docs/api/class-selectors) ·
+  [Playwright CSS locator](https://playwright.dev/docs/other-locators#css-locator)。
 
 ## 303. W4d の完全・動的セレクタ、引数とスクロール
 
@@ -14875,15 +14878,22 @@ Click・Type Into・Get Text・Hover・Select Item と `ctrl`・`uia`・`wnd`
   では `String.Format` と文字列の `+` 連結を確認した。変換対象は単純な
   変数参照、修飾のない番号付き書式、リテラルと変数による `+` / `&`
   の連結。XML を静的に解析し、位置が確認できた属性値だけを実行時に組み立てる。
-  CSS に渡す変数値は16進 CSS エスケープを使う。Chromium で引用符、逆斜線、
-  改行、ワイルドカード文字を含む値の完全一致を確認した。標本中の
+  実行時の値に `*`・`?`・引用符・`&`・山括弧・改行・タブがあれば、
+  XML の解釈やワイルドカードによる意味の変化を再現できないため、
+  ページ照合の前に例外にする。許可した値は16進 CSS エスケープを使う。
+  `+` は既存の VB 加算規則で式全体を評価し、値の差し込みで再現できる
+  セレクタと一致する場合に限る。`&` には既存の文字列変換を使う。
+  `String.Format` の数値・日付のカルチャ依存書式と配列引数の展開は
+  未対応のため、実行時の値が文字列でなければ警告して例外にする。標本中の
   `aaname`、`tableRow`、`visibleinnertext` などは未確認のため TODO。
   [Dynamic Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/dynamic-selectors) ·
+  [.NET String.Format](https://learn.microsoft.com/dotnet/api/system.string.format) ·
   [Advanced descriptor configuration](https://docs.uipath.com/activities/other/latest/ui-automation/advanced-descriptor-configuration) ·
   [標本10](https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml)。
 - `Set Text.Text`、`Select Item.Item`、`Go to URL.Url`、
   `Keyboard Shortcuts.Shortcuts` は、`InArgument` のリテラルや対応 VB 式を
-  属性と同じ IR に渡す。ショートカットは既存の単一記録形式、または
+  Web で属性と同じ IR に渡す。`Literal.Value` にある角括弧は文字列の
+  一部として保持する。ショートカットは既存の単一記録形式、または
   その形式を結果とする VB 文字列定数まで対応する。標本17・19・22の
   対象プロパティは `CSharpValue` のため TODO。固定標本には
   `Shortcuts` の属性例があり、プロパティ要素の正系は既知の引数構造から
@@ -14897,30 +14907,36 @@ Click・Type Into・Get Text・Hover・Select Item と `ctrl`・`uia`・`wnd`
   標本19・25の `SearchedElement.Target` と空のタイムアウト引数から、
   Web の対象を取り出して `scroll_into_view_if_needed()` に写す。
   異なるスクロール起点や明示的な検索タイムアウト・要素参照を伴う形は TODO。
-  元のホイール反復や遅延読み込みの誘発には相当しないため WARNING を出す。
+  元のホイール反復や遅延読み込みの誘発には相当せず、指定と逆向きにも
+  スクロールしうるため WARNING を出す。活動本体と検索対象の両方の警告を
+  保持する。Chromium で次の活動を実行する直前にスクロール位置を取得した。
   標本17の検索対象は `idx` を含むため生成は TODO。
   [Mouse Scroll](https://docs.uipath.com/activities/other/latest/ui-automation/n-mouse-scroll) ·
   [Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
 
-固定24標本を同じ `measure.py` で計測した。各段階で22件が生成・
+固定24標本を同じ `measure.py` で計測した。レビュー前後で TODO の理由と
+件数は同じだった。各段階で22件が生成・
 `compile()` に成功し、標本18・20は既存の VB 式で生成例外になった。
 一つの診断が複数の未対応属性を列挙することがあり、下表は理由別の行数。
 
-| TODO の理由 | W4c 前 | W4c 後 | W4d 後 |
-| --- | ---: | ---: | ---: |
-| `parentid` の意味が未確認 | 6 | 0 | 0 |
-| `type` の意味が未確認 | 7 | 7 | 7 |
-| `aaname`・`class`・`parentclass` を無視できない存在確認 | 4 | 5 | 5 |
-| セレクタが取得できない | 13 | 13 | 5 |
-| 動的な属性の照合が未対応 | 0 | 0 | 4 |
-| Mouse Scroll の `SearchedElement` が未対応 | 3 | 3 | 0 |
-| Mouse Scroll の `idx` が未対応 | 0 | 0 | 1 |
-| W4d 対象の引数プロパティ要素が未対応 | 4 | 4 | 4 |
-| Object Repository の記述子なし | 4 | 4 | 4 |
-| 全 TODO | 135 | 132 | 130 |
+| TODO の理由 | W4c 前 | W4c 後 | W4d 初回 | レビュー後 |
+| --- | ---: | ---: | ---: | ---: |
+| `parentid` の意味が未確認 | 6 | 0 | 0 | 0 |
+| `type` の意味が未確認 | 7 | 7 | 7 | 7 |
+| `aaname`・`class`・`parentclass` を無視できない存在確認 | 4 | 5 | 5 | 5 |
+| セレクタが取得できない | 13 | 13 | 5 | 5 |
+| 動的な属性の照合が未対応 | 0 | 0 | 4 | 4 |
+| Mouse Scroll の `SearchedElement` が未対応 | 3 | 3 | 0 | 0 |
+| Mouse Scroll の `idx` が未対応 | 0 | 0 | 1 | 1 |
+| W4d 対象の引数プロパティ要素が未対応 | 4 | 4 | 4 | 4 |
+| Object Repository の記述子なし | 4 | 4 | 4 | 4 |
+| 全 TODO | 135 | 132 | 130 | 130 |
 
 `parentid` の解決後、標本3の存在確認では別の未確認属性が診断に現れた。
 W4d では固定標本19・25の Mouse Scroll 2件が生成可能になった。
 動的セレクタの認識により、セレクタ欠落から属性・活動固有の診断に変わった
 ケースを含む。デスクトップの Click・Type Into・Get Text・Hover・Select Item
 と `ctrl`・`uia`・`wnd` の15組は `031a2e9` と生成出力が完全一致した。
+
+デスクトップのプロパティ要素とショートカットの回帰ケースは
+`8df9d31`（`4903de2~1`）の生成出力と一致した。
