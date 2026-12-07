@@ -92,6 +92,48 @@ Playwright は、`pyproject.toml` の任意依存のグループ `web` に入れ
 
 各段階で、セレクタの属性の意味と活動の列挙値を実例と公式ドキュメントで確認し、知見ログに記録する。確認できない値は TODO にする方針は Modern 対応と同じ。
 
+### 7. 段階 W4（2026-12-07 追加）
+
+W3 の後、知見293の標本を取り直して再計測した。標本24は元のリポジトリが削除されていたため 24 件である。今の版で変換すると TODO は 141 行で、生成例外は VB 式による 2 件（標本18・20）。このうち、Windows や UiPath の実行環境を使わずに Playwright だけで減らせる見込みのものが約 55 行ある。W4 はこれを対象にする。VB 式、Log Message、Invoke Workflow File、Out 引数など、Web と関係しない TODO は対象外。
+
+W1〜W3 と同じく、意味は UiPath の公式ドキュメントと公開 XAML の実例で確認し、確認できないものは TODO のまま残す。根拠と再計測の結果は知見ログ（新しい番号）に記録する。グループの順に実装し、グループごとにテストを追加する。
+
+**W4a ブラウザーの開閉**（Use Browser カード、約 10 行）
+
+- `CloseMode`：標本の値は `Never` 5、`Always` 3、`IfOpenedByAppBrowser` 1、プロパティ要素 1。`Never` は何もしない。`Always` はカードの本体が終わったあとに、カードが結び付けたページを閉じる。`IfOpenedByAppBrowser` は、そのカードが自分でページを開いた場合だけ閉じる。閉じる単位がタブかブラウザーのウィンドウか、また本体が例外で終わった場合にも閉じるかは、公式ドキュメントで確認してから決める。確認できなければ、正常終了の場合だけタブを閉じ、違いを NOTE に書く。
+- `OpenMode` の省略（3 行）：公式ドキュメントで既定値を確認し、その値として扱う（`IfNotOpen` のはず）。確認できなければ TODO のまま。
+- プロパティ要素の形（`<uix:NApplicationCard.OpenMode>` など）と、`TargetApp.Url` が VB 式の場合：中身がリテラルなら属性と同じに扱い、式なら実行時に評価する。列挙値を式で選ぶ形は TODO のまま。
+
+**W4b Web の入力方式**（InteractionMode、約 8 行）
+
+- Web の要素に対する Click、Type Into、Keyboard Shortcuts の `InteractionMode` を写す。標本の値は `DebuggerApi`（Chromium API）、`HardwareEvents`、`Simulate`、`SameAsCard`。
+- `DebuggerApi` と `HardwareEvents` は、Playwright の通常の操作（`click()`、`press_sequentially()`、`keyboard.press()`）にする。Playwright 自体が DevTools のプロトコルで入力を送るので、`DebuggerApi` と同じ仕組みにあたる。`HardwareEvents` との違い（実際のマウスやキーボードを使わない）は WARNING に書く。
+- `Simulate` は、公式ドキュメントの説明（JavaScript でイベントを送る、要素が見えていなくてもよい、など）を確認してから決める。候補は、Click は `dispatch_event("click")`、Type Into は `fill()`。確認できなければ TODO のまま。
+- `SameAsCard` は、囲むカードの `InteractionMode` がリテラルで分かればその値を使う。分からなければ TODO。
+- デスクトップ（pywinauto）側の扱いは変えない。
+
+**W4c セレクタの属性**（約 17 行）
+
+- `type`（7 行）：標本では `type=''` が 96 回、`button`、`text`、`submit`、`password`、`email` などが続く。`SPAN` や `P` にも `type=''` が付いているので、UiPath は DOM のプロパティを読んでいる可能性がある。その場合、`type` 属性の無い `INPUT` は `type='text'` として記録される。公式ドキュメントと実例で、HTML の属性とプロパティのどちらと照合するかを確認する。確認できた規則を CSS で表す（たとえば、プロパティ規則なら `type='text'` を `[type="text" i], input:not([type])` にする）。CSS で表せない組み合わせは TODO のまま。
+- `parentid`（4 行）：直接の親の id か、id を持つ最も近い祖先の id かを、W2 では決められなかった。今回は「両方の解釈で同じ要素に一致した場合だけ操作し、結果が違えば例外にする」ように実行時に確かめる。どちらの解釈を選んでも、別の要素を黙って操作することは起きない。公式資料でどちらかに決まれば、そちらを優先する。
+- 存在確認（Element Exists、Check App State）で無視できない属性（`aaname`、`class`、`parentclass`、約 4 行）：`aaname` と `class` の照合方法（完全一致か、空白を正規化するか、クラスの一部でよいか）を公式資料で確認する。確認できた属性は、操作と存在確認の両方で検索条件にする。確認できない属性は、存在確認では TODO のまま、操作では従来どおり WARNING にする。
+- 途中に入るワイルドカード、`Get Text` の入力欄、`idx` は W1〜W3 の判断のまま変えない。
+
+**W4d セレクタが無い・式の場合と、引数の形**（約 20 行）
+
+- Scope selector が無く、Full selector が `<html` で始まる場合（標本19 の 3 行）：Full selector だけで完全なセレクタになっているので、そのまま使う。祖先のカードの Selector を連結して補うことはしない（知見294 の判断を守る）。Full の `<html>` でページを選ぶので、カードと違うページを指していても、そのページを操作する。
+- Full selector が VB 式の場合（約 5 行）：`String.Format("…{0}…", x)` と、リテラルと変数を `+` / `&` でつないだ形だけを扱う。式から取り出したひな形が、静的に解析できるセレクタになり、可変の部分が属性値の中だけにあるときに限る。属性値は実行時に組み立て、CSS 用にエスケープしてロケーターに渡す。可変部分がタグや属性名にかかる場合や、その他の式は TODO のまま。標本の式で使われている `aaname`、`tableRow`、`visibleinnertext` が W4c で扱えないままなら、この形でも TODO になる。
+- プロパティ要素の形の引数（Set Text の `Text`、Select Item の `Item`、Go to URL の `Url`、Keyboard Shortcuts の `Shortcuts`）：`<活動名.引数><InArgument …>[式]</InArgument></活動名.引数>` の形を、属性の形と同じ値として読む。形は標本の XAML で確かめる。
+- Mouse Scroll の `SearchedElement`（3 行）：要素が見つかるまでスクロールする指定である。公式ドキュメントで意味を確認し、Web なら `scroll_into_view_if_needed()` に写す。確認できなければ TODO のまま。
+- Object Repository の記述子が無い場合（4 行）、Navigate Browser の Go Home（1 行）、Get Attribute の `OutUiElement`（1 行）、表抽出の次ページ（1 行）は対象外とする。
+
+**検証**
+
+- 生成のテスト（文字列と `compile()`）と、ローカルの HTML に対して headless の Chromium で生成コードを実行するテストを、グループごとに追加する。特に、`CloseMode` でページが閉じること、`Simulate` と通常の入力で DOM が同じように変わること、`parentid` の 2 つの解釈が食い違ったときに例外になること、`type` の規則で属性の無い `INPUT` に一致すること、を実ブラウザーで確かめる。
+- 24 標本を再計測する。TODO の行数をグループごとに、W4 の前後で記録する。
+- デスクトップの 15 組の出力が `031a2e9` と同じであること、リポジトリ全体のテストがすべて通ることを確かめる。
+- Windows の実機は使わない。UiPath が実際にどう動くか（`Simulate` が何をするか、など）は公式ドキュメントで確かめ、文書に書かれていないことは TODO または WARNING に残す。
+
 ## 検証
 
 - **生成のテスト**：今までどおり、生成されたコードの文字列と `compile()` を確かめる。Playwright が無い環境でも通る。
