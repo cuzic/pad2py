@@ -107,7 +107,7 @@ def test_generated_workflow_changes_dom_and_waits_for_delayed_button(tmp_path, m
     result = _classic_target("GetText", page + "<webctrl tag='OUTPUT' id='result'/>")
     code = _workflow(tmp_path, _open(html.as_uri(),
         f'<ui:TypeInto Text="Hello W1">{field}</ui:TypeInto>'
-        f'<uix:NClick ClickType="Single" MouseButton="Left" TimeoutMS="2000"><uix:NClick.Target>'
+        f'<uix:NClick ClickType="Single" MouseButton="Left" TimeoutMS="2000" InteractionMode="DebuggerApi"><uix:NClick.Target>'
         f'<uix:TargetAnchorable ScopeSelectorArgument={quoteattr(page)} FullSelectorArgument={button}/>'
         f'</uix:NClick.Target></uix:NClick>'
         f'<ui:GetText Text="[result]">{result}</ui:GetText><WriteLine Text="[result]"/>'
@@ -821,19 +821,22 @@ def _w4_target_app(url, title):
     return f"<uix:TargetApp Selector={quoteattr(f'<html title={quoteattr(title)}/>')} Url={quoteattr(url)}/>"
 
 
-@pytest.mark.parametrize(("close_mode", "reuse", "closed"), [
-    ("Always", True, True),
-    ("Never", False, False),
-    ("IfOpenedByAppBrowser", True, False),
-    ("IfOpenedByAppBrowser", False, True),
-    (None, False, True),
+@pytest.mark.parametrize(("close_mode", "reuse", "closed", "never_open"), [
+    ("Always", True, True, False),
+    ("Never", False, False, False),
+    ("IfOpenedByAppBrowser", True, False, False),
+    ("IfOpenedByAppBrowser", False, True, False),
+    (None, False, True, False),
+    (None, True, False, True),
 ])
-def test_w4a_close_mode_leaves_unrelated_pages_open(tmp_path, monkeypatch, close_mode, reuse, closed):
+def test_w4a_close_mode_leaves_unrelated_pages_open(tmp_path, monkeypatch, close_mode, reuse, closed, never_open):
     other = tmp_path / "other.html"
     other.write_text("<title>Other</title>", encoding="utf-8")
     page = tmp_path / "demo.html"
     page.write_text("<title>Demo</title><p>reached</p>", encoding="utf-8")
     options = f'CloseMode="{close_mode}"' if close_mode else ""
+    if never_open:
+        options += ' OpenMode="Never"'
     target = _classic_target("GetText", "<html/><webctrl tag='P'/>")
     card = _w4_card(
         _w4_target_app(page.as_uri(), "Demo"),
@@ -842,8 +845,8 @@ def test_w4a_close_mode_leaves_unrelated_pages_open(tmp_path, monkeypatch, close
     )
     code = _workflow(tmp_path, _open(other.as_uri()) + (_open(page.as_uri()) if reuse else "") + card)
     assert "# TODO: Modern Use Browser" not in code
-    if closed:
-        assert "CloseMode closes only the bound tab after successful completion" in code
+    can_close = not never_open and close_mode != "Never"
+    assert ("CloseMode closes only the bound tab after successful completion" in code) is can_close
     run = _run_chromium(tmp_path, monkeypatch, code, entry=(
         "Web(); print(','.join(sorted(p.title() for p in _web_contexts[0].pages)))"
     ))
@@ -888,40 +891,50 @@ def test_w4a_dynamic_enum_is_todo(tmp_path):
 
 
 @pytest.mark.parametrize(("mode", "card_mode"), [
-    ("DebuggerApi", None), ("HardwareEvents", None), ("Simulate", None), ("SameAsCard", "Simulate"),
+    ("DebuggerApi", None), ("HardwareEvents", None), ("Simulate", None),
+    ("SameAsCard", "Simulate"), (None, "DebuggerApi"), (None, "Simulate"),
 ])
 def test_w4b_web_input_changes_dom(tmp_path, monkeypatch, mode, card_mode):
     simulate = mode == "Simulate" or card_mode == "Simulate"
+    debugger_api = mode == "DebuggerApi" or card_mode == "DebuggerApi"
     page = tmp_path / "inputs.html"
     page.write_text("""
         <title>Inputs</title>
         <button id="button" onclick="document.querySelector('#status').textContent = 'clicked'">Click</button>
-        <input id="text" oninput="document.querySelector('#status').textContent += ':' + this.value"
-          onkeydown="if (event.key === 'Enter') document.querySelector('#status').textContent += ':enter'">
+        <input id="text" value="pre"
+          oninput="document.querySelector('#status').textContent += ':' + this.value"
+          onkeydown="if (event.key === 'Tab' && event.ctrlKey && event.shiftKey) {
+            event.preventDefault(); document.querySelector('#status').textContent += ':ctrl-shift-tab';
+          }">
         <p id="status"></p>
     """, encoding="utf-8")
     click = _w2_target("uix", "NClick", "<webctrl tag='BUTTON' id='button'/>")
     typing = _w2_target("uix", "NTypeInto", "<webctrl tag='INPUT' id='text'/>")
     shortcut = _w2_target("uix", "NKeyboardShortcuts", "<webctrl tag='INPUT' id='text'/>")
     options = 'CloseMode="Never"' + (f' InteractionMode="{card_mode}"' if card_mode else "")
+    activity_mode = f' InteractionMode="{mode}"' if mode else ""
+    empty_field = ' EmptyFieldMode="None"' if not simulate else ""
+    shortcut_mode = "" if card_mode == "DebuggerApi" else ' InteractionMode="DebuggerApi"'
     body = (
-        f'<uix:NClick InteractionMode="{mode}">{click}</uix:NClick>'
-        f'<uix:NTypeInto InteractionMode="{mode}" Text="abc">{typing}</uix:NTypeInto>'
-        f'<uix:NKeyboardShortcuts InteractionMode="DebuggerApi" Shortcuts="[d(hk)][k(enter)][u(hk)]">'
+        f'<uix:NClick{activity_mode}>{click}</uix:NClick>'
+        f'<uix:NTypeInto{activity_mode}{empty_field} Text="abc">{typing}</uix:NTypeInto>'
+        f'<uix:NKeyboardShortcuts{shortcut_mode} Shortcuts="[d(hk)][d(ctrl)d(shift)][k(tab)][u(shift)u(ctrl)][u(hk)]">'
         f'{shortcut}</uix:NKeyboardShortcuts>'
     )
     code = _workflow(tmp_path, _w4_card(_w4_target_app(page.as_uri(), "Inputs"), body, options=options))
     assert ("'dispatch_event', type=\"click\"" in code) is simulate
     assert ("simulate=True)" in code) is simulate
     assert ("without physical mouse or keyboard input" in code) is (mode == "HardwareEvents")
-    assert "'press', key='Enter'" in code
+    assert ("fill(), which replaces existing text" in code) is simulate
+    assert ("per-character Playwright events" in code) is debugger_api
+    assert "'press', key='Control+Shift+Tab'" in code
     run = _run_chromium(tmp_path, monkeypatch, code, entry=(
         'Web(); print(_web_current().locator("#status").inner_text()); '
         'print(_web_current().locator("#text").input_value())'
     ))
     assert run.returncode == 0, run.stderr
-    status = "clicked:abc:enter" if simulate else "clicked:a:ab:abc:enter"
-    assert run.stdout.splitlines() == [status, "abc"]
+    status = "clicked:abc" if simulate else "clicked:apre:abpre:abcpre"
+    assert run.stdout.splitlines() == [f"{status}:ctrl-shift-tab", "abc" if simulate else "abcpre"]
 
 
 def test_w4b_unresolved_inheritance_and_simulate_hotkeys_are_todo(tmp_path):
@@ -934,6 +947,19 @@ def test_w4b_unresolved_inheritance_and_simulate_hotkeys_are_todo(tmp_path):
     ))
     assert "SameAsCard requires a literal card InteractionMode" in code
     assert "Simulate hotkey semantics are unconfirmed" in code
+
+
+def test_w4b_card_without_mode_and_simulate_preserve_text_are_todo(tmp_path):
+    target = _w4_target_app("https://example.test/", "Demo")
+    typing = _w2_target("uix", "NTypeInto", "<webctrl tag='INPUT'/>")
+    body = f'<uix:NTypeInto Text="abc">{typing}</uix:NTypeInto>'
+    preserve = f'<uix:NTypeInto Text="abc" EmptyFieldMode="None">{typing}</uix:NTypeInto>'
+    code = _workflow(tmp_path, _w4_card(target, body) + _w4_card(
+        target, preserve, options='InteractionMode="Simulate"',
+    ))
+    assert "Type Into Web SameAsCard requires a literal card InteractionMode" in code
+    assert 'Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text' in code
+    assert "_web_type_into(lambda" not in code
 
 
 def test_w4a_body_exception_keeps_bound_tab_open(tmp_path, monkeypatch):

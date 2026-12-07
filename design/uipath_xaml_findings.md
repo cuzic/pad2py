@@ -14749,7 +14749,9 @@ Unknown を維持した。
   標本3は `OpenMode="Never" CloseMode="Always"`、標本9は明示的な
   `IfNotOpen` と `IfOpenedByAppBrowser`。標本7では両方が
   `InArgument` 配下の `CSharpValue` で、完全修飾された `Always` と
-  `Never` の定数だった。
+  `Never` の定数だった。標本9は既定値と同じ値を明示しているため、
+  属性がない場合に既定値を適用する判断は公式資料に基づく。標本9は
+  省略の実例には当たらない。
   [Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card) ·
   [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
   [標本7](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) ·
@@ -14779,8 +14781,13 @@ Unknown を維持した。
   はデバッガー API、Hardware Events は OS へのハードウェア入力と説明される。
   どちらも ADR の指定どおり Playwright の通常のブラウザー入力に写し、
   Hardware Events には物理入力との差を警告する。Type Into の逐次入力は
-  UiPath の Chromium API が文書化する一括入力とはイベント列が異なる。
-  `SameAsCard` は最も近い Use Browser カードの明示的なリテラルを使用する。
+  UiPath の Chromium API が文書化する一括入力とはイベント列が異なるため、
+  生成コードで警告する。活動のモード省略と明示的な `SameAsCard` は、
+  最も近い Use Browser カードのリテラルを継承する。標本22ではカードが
+  `DebuggerApi` を指定し、子の Click と Type Into がモードを省略している。
+  カード自身のモードが省略されたときの値は、公式のカード説明と
+  ブラウザー別のプロジェクト設定から確定できなかったため TODO にする。
+  [UI Automation Modern Project Settings](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-next) ·
   [Input methods](https://docs.uipath.com/activities/other/latest/ui-automation/input-methods) ·
   [Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts) ·
   [標本4](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) ·
@@ -14790,7 +14797,9 @@ Unknown を維持した。
   Click は左単クリック、Type Into は一括入力とされる。Click は
   `dispatch_event("click")`、Type Into は `fill()` で DOM の効果を
   再現する。UiPath の正確なイベント列、非表示の入力欄の扱い、Type Into の
-  Complete イベントは確定できず、生成コードで差を警告する。Simulate の
+  Complete イベントは確定できず、生成コードで差を警告する。`fill()` が
+  既存値を置き換えることも警告する。明示的な `EmptyFieldMode="None"` は
+  既存値の保持を再現できないため TODO。Simulate の
   ショートカットは公式の一般説明と個別活動の列挙からキー送信の等価性を
   確定できないため TODO。その他の未知・動的なモードも TODO。
   [Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click) ·
@@ -14799,24 +14808,25 @@ Unknown を維持した。
 
 知見293の固定コミットから用意された24標本を、提供の `measure.py` で
 生成・`compile()` し、成功した出力の `# TODO` 行を数えた。
-元リポジトリが削除された標本24は欠番。3段階とも22件が成功し、標本18・20は
+元リポジトリが削除された標本24は欠番。各段階で22件が成功し、標本18・20は
 既存の VB 式で生成例外になった。
 
-| TODO の理由 | W4 前 | W4a 後 | W4b 後 |
-| --- | ---: | ---: | ---: |
-| Web カードの CloseMode | 5 | 0 | 0 |
-| Web カードの OpenMode | 1 | 0 | 0 |
-| Web カードの URL 式 | 1 | 1 | 1 |
-| Click・Type Into・Keyboard Shortcuts の入力方式 | 8 | 8 | 3 |
-| Type Into の入力値が取得できない | 3 | 3 | 7 |
-| デスクトップカードの OpenMode 省略 | 3 | 3 | 3 |
-| 全 TODO | 141 | 135 | 134 |
+| TODO の理由 | W4 前 | W4a 後 | W4b 初回 | W4b レビュー後 |
+| --- | ---: | ---: | ---: | ---: |
+| Web カードの CloseMode | 5 | 0 | 0 | 0 |
+| Web カードの OpenMode | 1 | 0 | 0 | 0 |
+| Web カードの URL 式 | 1 | 1 | 1 | 1 |
+| Click・Type Into・Keyboard Shortcuts の入力方式 | 8 | 8 | 3 | 4 |
+| Type Into の入力値が取得できない | 3 | 3 | 7 | 7 |
+| デスクトップカードの OpenMode 省略 | 3 | 3 | 3 | 3 |
+| 全 TODO | 141 | 135 | 134 | 135 |
 
 W4b の解消5行のうち、標本17の Click 1件は操作を生成できた。
 残る4件は標本17・22の Type Into で、入力方式の診断に代わって入力値の
 TODO が出た。入力方式の残存3行は Web ターゲットを確定できなかった
-標本4・7・17の活動で出ている。Chromium のローカル HTML テストで
-開閉、VB の起動 URL、通常入力と Simulate の DOM 変化、要素への Enter
-送信を実行した。デスクトップの Click・Type Into・Get Text・Hover・
-Select Item と `ctrl`・`uia`・`wnd` の15組は `031a2e9` と
-生成コードがバイト単位で一致した。
+標本4・7・17の活動で出ている。レビュー後は、カード・活動ともに入力方式を
+省略した標本5の Type Into に TODO が1行増えた。Chromium のローカル HTML
+テストで開閉、VB の起動 URL、空でない入力欄への通常入力と Simulate による
+置換の違い、要素への Ctrl+Shift+Tab 送信を実行した。デスクトップの
+Click・Type Into・Get Text・Hover・Select Item と `ctrl`・`uia`・`wnd`
+の15組は `031a2e9` と生成コードがバイト単位で一致した。

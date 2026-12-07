@@ -2978,10 +2978,10 @@ _web_card_interaction_mode: ContextVar[str | None] = ContextVar(
 def _web_input_mode(
     target: ModernTargetInfo | None, prefix: str, label: str,
 ) -> tuple[str | None, list[str]]:
-    mode = target.web_interaction_mode if target else None
-    if mode is None:
+    if target is None:
         return None, []
-    if mode == "SameAsCard":
+    mode = target.web_interaction_mode
+    if mode in (None, "SameAsCard"):
         mode = _web_card_interaction_mode.get()
         if mode is None:
             return None, [f"{prefix}# TODO: {label} Web SameAsCard requires a literal card InteractionMode"]
@@ -6046,6 +6046,8 @@ def _generate_web_type_into(
         return mode_lines
     if node.modern_target is not None and _literal_str(node.activate_before) == "False":
         return [f"{prefix}# TODO: Type Into Web ActivateBefore=False targets the active window"]
+    if mode == "Simulate" and _literal_str(node.empty_field) == "None":
+        return [f'{prefix}# TODO: Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text']
     if mode == "Simulate" and (
         click_before == "True" or clear or node.delay_between_keys is not None
     ):
@@ -6062,6 +6064,11 @@ def _generate_web_type_into(
     args = [f"lambda _deadline: {rendered.expr}", f"{VB_CSTR_HELPER_NAME}({text})"]
     if mode == "Simulate":
         args.append("simulate=True")
+        mode_lines.append(f"{prefix}# WARNING: Type Into Simulate uses fill(), which replaces existing text.")
+    elif mode == "DebuggerApi":
+        mode_lines.append(
+            f"{prefix}# WARNING: Type Into DebuggerApi sends per-character Playwright events instead of UiPath Chromium API bulk input."
+        )
     if click_before == "True":
         args.append("click_before=True")
     if clear:
@@ -6300,7 +6307,7 @@ def _generate_web_keyboard_shortcut(node: SendHotkeyNode, indent: int) -> list[s
         return [f"{prefix}# TODO: Keyboard Shortcuts Web Simulate hotkey semantics are unconfirmed"]
     key = _literal_str(node.key) or ""
     modifiers = _literal_str(node.key_modifiers)
-    keys = [] if modifiers == "None" else (modifiers or "").split(",")
+    keys = [] if modifiers == "None" else [part.strip() for part in (modifiers or "").split(",")]
     if modifiers is None or any(modifier not in _WEB_SHORTCUT_MODIFIERS for modifier in keys):
         return [f"{prefix}# TODO: Keyboard Shortcuts Web modifiers are unsupported"]
     if key not in _WEB_SHORTCUT_KEYS and not re.fullmatch(r"[a-z0-9]", key):
@@ -8918,12 +8925,13 @@ def _generate_modern_browser_card(
     if close_mode not in ("Never", "Always", "IfOpenedByAppBrowser"):
         lines.append(f"{prefix}# TODO: Modern Use Browser CloseMode={node.close_mode!r}")
     elif page is not None and close_mode != "Never":
-        lines.append(f"{prefix}# NOTE: CloseMode closes only the bound tab after successful completion.")
         if close_mode == "Always" or mode == "Always":
             scope_options = ", close=True"
         elif can_open_on_miss:
             page = f"{page[:-1]}, track_open=True)"
             scope_options = ", close_if_opened=True"
+    if scope_options:
+        lines.append(f"{prefix}# NOTE: CloseMode closes only the bound tab after successful completion.")
     token = _web_card_interaction_mode.set(node.web_interaction_mode)
     try:
         children = _generate_body(node.body, indent, invoke_resolver, out_arg_resolver)

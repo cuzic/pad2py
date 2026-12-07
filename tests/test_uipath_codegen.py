@@ -17255,16 +17255,16 @@ def test_modern_application_card_always_launches_and_continues_children():
     _compiles(code)
 
 
-def test_modern_github_browser_excerpt_generates_click_and_warnings():
-    """知見297: Web クリックはページ検索と同じ期限を使い、html app でブラウザーを確認する。"""
+def test_modern_github_browser_excerpt_requires_card_input_mode_for_click():
+    """知見301: カードと子活動の両方が入力方式を省略した実例。"""
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
-    assert "_web_click(lambda _deadline: " in code
+    assert "Click Web SameAsCard requires a literal card InteractionMode" in code
+    assert "_web_click(lambda _deadline: " not in code
     assert "with _web_scope(_web_select('Care Center AMS', None, 'Chrome', open_url=lambda:" in code
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
-    assert "_web_select('Care Center AMS', None, None, expected_browser_type='Chrome', deadline=_deadline)" in code
     _compiles(code)
 
 
