@@ -17742,8 +17742,13 @@ def test_vb_math_floor_helper_preserves_overload_type_and_special_values():
         context.prec = 3
         value = floor(Decimal("-123456789.01"))
     assert type(value) is Decimal and value == Decimal("-123456790")
-    with pytest.raises(TypeError, match="Double or finite Decimal"):
+    # VB は Integer を Decimal の版で解決する(コードレビューの指摘、2026-12-01)。
+    assert type(floor(5)) is Decimal and floor(5) == Decimal(5)
+    assert floor(-3) == Decimal(-3)
+    with pytest.raises(TypeError, match="Double, Decimal or integer"):
         floor("1.25")
+    with pytest.raises(TypeError, match="Double, Decimal or integer"):
+        floor(True)
 
 
 def test_modern_object_repository_resolves_only_in_project_conversion():
@@ -17866,3 +17871,57 @@ def test_sequence_x_without_excel_activities_runs_as_plain_sequence(tmp_path, ca
     exec(compile(code, "<generated>", "exec"), namespace)
     namespace["SequenceXExample"]()
     assert capsys.readouterr().out == "outer value\ninner value\nlast child\n"
+
+
+def test_ship_review_fixes_modern_web_delay_seconds_become_todo():
+    """Modern の DelayBefore/DelayAfter は秒単位で、Classic のミリ秒へ渡すと
+    待機が約 1000 分の 1 になる。値があれば TODO にする（コードレビュー、2026-12-01）。"""
+    from lxml import etree
+
+    from dump_daemon.uipath_dsl import ModernTargetInfo
+    from dump_daemon.uipath_dsl.xaml_tree import _modern_web_timings
+
+    elem = etree.fromstring('<NClick DelayAfter="2" TimeoutMS="5000"/>')
+    modern = ModernTargetInfo(unknown_attributes=["DelayAfter", "TimeoutMS"])
+    fields = _modern_web_timings(elem, "<html title='T'/><webctrl id='b'/>", modern)
+    assert "delay_after" not in fields and "delay_before" not in fields
+    assert fields["timeout_ms"] is not None
+    assert modern.unsupported_options == ["DelayAfter"]
+    assert modern.unknown_attributes == []
+
+
+def test_ship_review_fixes_existence_check_does_not_ignore_attributes():
+    """存在確認は strict mode の歯止めが無いので、属性を無視して一致を広げない。"""
+    from dump_daemon.uipath_selector import selector_text_to_playwright
+
+    selector = "<html title='T'/><webctrl tag='SPAN' innertext='Error'/>"
+    assert selector_text_to_playwright(selector, probe=True).expr == ""
+    assert selector_text_to_playwright(selector).expr  # 操作では WARNING のまま
+
+
+def test_ship_review_fixes_url_wildcard_pattern_is_normalized_like_page_url():
+    from dump_daemon.uipath_selector import _normalize_url_pattern
+
+    assert _normalize_url_pattern("https://Example.com/*") == "https://example.com/*"
+    assert _normalize_url_pattern("https://example.com?x=1") == "https://example.com/?x=1"
+    assert _normalize_url_pattern("https://ex*.com/a") == "https://ex*.com/a"
+
+
+def test_ship_review_fixes_sequence_x_detects_excel_inside_any_container():
+    from dump_daemon.uipath_codegen import _contains_modern_excel_activity
+    from dump_daemon.uipath_dsl import RetryScopeNode, UnknownActivityNode
+
+    excel = UnknownActivityNode(
+        tag="{clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities}WriteCellX"
+    )
+    assert _contains_modern_excel_activity([RetryScopeNode(body=[excel])])
+    assert not _contains_modern_excel_activity([RetryScopeNode(body=[])])
+
+
+def test_ship_review_fixes_html_window_scope_keeps_window_guard():
+    from dump_daemon.uipath_codegen import _generate_attach_window
+    from dump_daemon.uipath_dsl import AttachWindowNode
+
+    node = AttachWindowNode(selector="<html title='X'/>", window=VbExpr(text="w"))
+    code = "\n".join(_generate_attach_window(node, 0))
+    assert "# TODO: BrowserScope with Window set" in code

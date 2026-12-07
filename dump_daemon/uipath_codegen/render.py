@@ -1139,7 +1139,13 @@ def _vb_math_floor(value):
         if value == 0.0 or not math.isfinite(value):
             return value
         return float(math.floor(value))
-    raise TypeError("Math.Floor requires a Double or finite Decimal")
+    # VB は Integer/Long を Decimal と Double のどちらにも暗黙に広げられ、
+    # Decimal は Double へ広げられるのでより限定的な Decimal の版が選ばれる
+    # (コードレビューの指摘、2026-12-01)。bool は VB の Boolean で、
+    # 数値として扱わない。
+    if isinstance(value, int) and not isinstance(value, bool):
+        return Decimal(value)
+    raise TypeError("Math.Floor requires a Double, Decimal or integer")
 """
 
 

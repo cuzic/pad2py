@@ -29,6 +29,17 @@ def _web_context(browser_type):
     engine = _web_channels.get(browser_type)
     if _web_contexts is not None:
         if engine and engine != _web_engine and not endpoint:
+            # 最初の活動が BrowserType を指定せず同梱の Chromium で起動した後に、
+            # Chrome/Edge を指定した活動が来ることがある（どの活動が先に動くかで
+            # 結果が変わらないように）。同じ Chromium 系なので警告して続ける。
+            # Firefox との食い違いや Chrome と Edge の食い違いは従来どおりエラー
+            # （コードレビューの指摘、2026-12-01）。
+            if _web_engine is None and engine in ("chrome", "msedge"):
+                _web_warnings.warn(
+                    f"BrowserType {browser_type!r} requested after bundled Chromium was started; "
+                    "continuing with bundled Chromium", stacklevel=2,
+                )
+                return _web_contexts
             raise RuntimeError("Requested BrowserType differs from the active browser")
         return _web_contexts
     from playwright.sync_api import sync_playwright

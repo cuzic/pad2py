@@ -1209,12 +1209,25 @@ def _recover_repository_selector(
 
 
 def _modern_web_timings(elem: etree._Element, selector: str | None, modern: ModernTargetInfo) -> dict[str, Expr]:
-    """Web だけで使用するミリ秒の XAML 属性（知見297）。"""
+    """Web だけで使用するミリ秒の XAML 属性（知見297）。
+
+    Modern の `DelayBefore`/`DelayAfter` は秒単位（`_parse_modern_check` と同じ
+    前提）で、Classic のミリ秒のフィールドへ渡すと待機が約 1000 分の 1 になる。
+    暗黙に変換せず、値が設定されていれば `unsupported_options` に入れて TODO に
+    する（コードレビューの指摘、2026-12-01）。`TimeoutMS` はミリ秒の属性なので
+    そのまま渡す。
+    """
     if not is_web_selector(selector):
         return {}
-    names = {"DelayBefore": "delay_before", "DelayAfter": "delay_after", "TimeoutMS": "timeout_ms"}
-    modern.unknown_attributes = [name for name in modern.unknown_attributes if name not in names]
-    return {field: _attr_expr(elem, name) for name, field in names.items()}
+    seconds = ("DelayBefore", "DelayAfter")
+    modern.unknown_attributes = [
+        name for name in modern.unknown_attributes if name not in (*seconds, "TimeoutMS")
+    ]
+    modern.unsupported_options.extend(
+        name for name in seconds
+        if _modern_argument_is_bound(elem, name) and name not in modern.unsupported_options
+    )
+    return {"timeout_ms": _attr_expr(elem, "TimeoutMS")}
 
 
 def _parse_modern_click(elem: etree._Element) -> ClickNode:

@@ -170,10 +170,33 @@ def is_window_selector(text: str | None) -> bool:
     return bool(text and re.match(r"\s*<wnd(?=[\s/>])", text))
 
 
-def _page_condition(value: str | None) -> str:
+def _normalize_url_pattern(value: str) -> str:
+    """ワイルドカードを含む url を、照合相手の page.url と同じ規則で正規化する。
+
+    生成コードの `_web_url` は page.url の HTTP(S) のスキームとホストを小文字にし、
+    空のパスに / を補う。パターン側もそろえないと、`https://Example.com/*` や
+    `https://example.com?x=1` が一致しなくなる（コードレビューの指摘、
+    2026-12-01）。ホスト部分にワイルドカードがある場合は、どこまでがホストか
+    決められないので変えない。
+    """
+    match = re.fullmatch(r"(https?)://([^/?#*\s]+)(.*)", value, flags=re.IGNORECASE | re.DOTALL)
+    if not match:
+        return value
+    scheme, authority, suffix = match.groups()
+    if suffix and suffix[0] not in "/?#*":
+        return value
+    credentials, separator, host = authority.rpartition("@")
+    if not suffix.startswith(("/", "*")):
+        suffix = "/" + suffix
+    return f"{scheme.lower()}://{credentials}{separator}{host.lower()}{suffix}"
+
+
+def _page_condition(value: str | None, *, url: bool = False) -> str:
     """知見299: ワイルドカードは大文字小文字を区別する全体照合。"""
     if value is None or not any(char in value for char in "*?"):
         return repr(value)
+    if url:
+        value = _normalize_url_pattern(value)
     pattern = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in value)
     return f"_web_re.compile({pattern!r}, _web_re.DOTALL)"
 
@@ -226,7 +249,7 @@ def selector_text_to_playwright(
         return unsupported("BrowserType disagrees with html app")
     if app and not inferred:
         warnings.append(f"unknown html app {app!r}")
-    args = [_page_condition(page.get("title")), _page_condition(page.get("url")), repr(browser_type)]
+    args = [_page_condition(page.get("title")), _page_condition(page.get("url"), url=True), repr(browser_type)]
     if inferred and not browser_type:
         args.append(f"expected_browser_type={inferred!r}")
     if not page_only and page.get("title") is None and page.get("url") is None:
@@ -289,5 +312,14 @@ def selector_text_to_playwright(
             expr += f".{method}({('css=' + css)!r})"
         ignored = sorted(node.attrs.keys() - allowed)
         if ignored:
+            if probe:
+                # 存在確認（Element Exists / Check App State）は「1 つ以上あるか」で
+                # 判定し、strict mode の歯止めが無い。属性を無視して一致を広げると、
+                # 別の要素を見つけて誤って True になるので、TODO にする
+                # （コードレビューの指摘、2026-12-01）。
+                return unsupported(
+                    f"Web selector node {index}: existence check cannot ignore "
+                    f"attributes {', '.join(ignored)}"
+                )
             warnings.append(f"Web selector node {index}: ignored attributes {', '.join(ignored)}")
     return RenderedSelector(expr, warnings)

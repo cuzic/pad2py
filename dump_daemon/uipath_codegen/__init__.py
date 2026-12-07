@@ -8611,6 +8611,11 @@ def _generate_browser_scope(
     options = (
         ("Browser set", node.browser), ("UiBrowser output binding set", node.ui_browser),
         ("ContinueOnError set", node.continue_on_error), ("SearchScope set", node.search_scope),
+        # AttachWindow/WindowScope の html セレクタもここを通る。従来の
+        # `_generate_attach_window_body` が TODO にしていた 2 つを落とさない
+        # （コードレビューの指摘、2026-12-01）。
+        ("ApplicationWindow output binding set", node.application_window),
+        ("Window set", node.window),
     )
     for name, value in options:
         if value is not None:
@@ -11570,15 +11575,30 @@ def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
 def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
     """子孫に Modern Excel 活動(`UiPath.Excel.Activities` 系の名前空間の
     未対応活動)があるかを調べる(知見296、`SequenceX` のスコープ判定用)。
-    入れ子の `SequenceX` 自身はスコープの入れ子なので判定対象にせず、
-    その中身だけを見る。"""
-    stack = list(nodes)
+
+    `_child_node_lists` は一部の入れ物(RetryScope、IfElseIfV2、Flowchart、
+    ForEachRow など)をたどらないため、ここでは dataclass のフィールドを総当たり
+    でたどり、入れ物の種類によらず見落とさないようにする(コードレビューの指摘、
+    2026-12-01)。Flowchart のグラフは循環しうるので、たどった物の id を記録する。
+    """
+
+    seen: set[int] = set()
+    stack: list[object] = list(nodes)
     while stack:
-        node = stack.pop()
-        if isinstance(node, UnknownActivityNode) and "UiPath.Excel.Activities" in node.tag:
-            return True
-        for children in _child_node_lists(node):
-            stack.extend(children)
+        obj = stack.pop()
+        if id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        if isinstance(obj, UnknownActivityNode):
+            if "UiPath.Excel.Activities" in obj.tag:
+                return True
+            continue
+        if isinstance(obj, (list, tuple)):
+            stack.extend(obj)
+        elif isinstance(obj, dict):
+            stack.extend(obj.values())
+        elif dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            stack.extend(getattr(obj, f.name) for f in dataclasses.fields(obj))
     return False
 
 
