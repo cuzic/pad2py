@@ -285,6 +285,7 @@ from ..uipath_dsl.xaml_tree import parse_workflow_file
 from lxml.etree import XMLSyntaxError
 
 from ..uipath_selector import (
+    RenderedSelector,
     is_web_selector,
     is_window_selector,
     map_selector_nodes,
@@ -2951,11 +2952,24 @@ def _web_action_options(
     return lines, timeout
 
 
+def _render_web_target(node, **options) -> RenderedSelector:
+    modern = getattr(node, "modern_target", None)
+    bindings = {}
+    if modern is not None:
+        for marker, name in modern.web_selector_variables.items():
+            try:
+                variable = render_expr(VbExpr(name))
+            except NotImplementedError:
+                return RenderedSelector("", ["unsupported Web selector variable"])
+            bindings[marker] = f"{VB_CSTR_HELPER_NAME}({variable})"
+    return selector_text_to_playwright(node.selector, bindings=bindings, **options)
+
+
 def _generate_web_w2(node, indent: int, label: str, method: str, *,
                      arguments: tuple[str, ...] = (), target: str = "") -> list[str]:
     """知見298: W1 と同じ期限を使い、選択結果や属性値を必要に応じて代入する。"""
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector, deadline="_deadline", probe=method == "_web_wait")
+    rendered = _render_web_target(node, deadline="_deadline", probe=method == "_web_wait")
     if not rendered.expr:
         return _web_selector_todo(label, rendered.warnings, prefix)
     todo: list[str] = []
@@ -2996,7 +3010,7 @@ def _web_input_mode(
 
 def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
+    rendered = _render_web_target(node, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Click", rendered.warnings, prefix)
     if node.cursor_position not in _CURSOR_POSITION_CONFIRMED_DEFAULTS or (
@@ -6036,7 +6050,7 @@ def _generate_web_type_into(
 ) -> list[str]:
     """単一行の消去は確認済みのキー列を使い、残りは順次入力する。"""
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
+    rendered = _render_web_target(node, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Type Into", rendered.warnings, prefix)
     if isinstance(node.text, Literal) and any(token in node.text.value for token in ("[k(", "[d(", "[u(")):
@@ -6297,7 +6311,7 @@ _WEB_SHORTCUT_MODIFIERS = {"Ctrl": "Control", "Alt": "Alt", "Shift": "Shift"}
 
 def _generate_web_keyboard_shortcut(node: SendHotkeyNode, indent: int) -> list[str]:
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector, deadline="_deadline")
+    rendered = _render_web_target(node, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Keyboard Shortcuts", rendered.warnings, prefix)
     mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Keyboard Shortcuts")
@@ -6446,7 +6460,7 @@ def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
 def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     """Get Text は可視テキスト。フォーム値の抽出は別活動のため保留する。"""
     prefix = INDENT * indent
-    rendered = selector_text_to_playwright(node.selector, deadline="_deadline", require_text_tag=True)
+    rendered = _render_web_target(node, deadline="_deadline", require_text_tag=True)
     if not rendered.expr:
         return _web_selector_todo("Get Text", rendered.warnings, prefix)
     if node.full_text:
@@ -6802,6 +6816,21 @@ def _generate_modern_target_action(
         return [*lines, f"{prefix}# TODO: {activity} with unsupported Modern options ({options})"]
     if not node.selector:
         return [*lines, f"{prefix}# TODO: {activity} with no selector captured"]
+    if isinstance(node, ModernMouseScrollNode) and node.scroll_to_element:
+        if node.direction not in (None, "Up", "Down", "Left", "Right"):
+            return [*lines, f"{prefix}# TODO: Mouse Scroll with unsupported Direction ({node.direction!r})"]
+        units = _literal_str(node.movement_units)
+        if node.movement_units is not None and (units is None or not re.fullmatch(r"[1-9][0-9]*", units)):
+            return [*lines, f"{prefix}# TODO: Mouse Scroll requires positive literal MovementUnits"]
+        rendered = _render_web_target(node, deadline="_deadline")
+        if not rendered.expr:
+            return [*lines, *_web_selector_todo(activity, rendered.warnings, prefix)]
+        lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+        lines.extend([
+            f"{prefix}# WARNING: Mouse Scroll brings the existing element into view without incremental wheel events.",
+            f"{prefix}_web_action(lambda _deadline: {rendered.expr}, 'scroll_into_view_if_needed')",
+        ])
+        return _with_scope_child_display_name(node, lines, prefix)
     try:
         selector_nodes = parse_selector(node.selector)
     except XMLSyntaxError:
@@ -6882,8 +6911,8 @@ def _generate_modern_check_state(
             indent, invoke_resolver, out_arg_resolver,
         )
     if is_web_selector(node.selector):
-        web = selector_text_to_playwright(
-            node.selector, deadline="_deadline", probe=True, visible=node.web_check_visibility,
+        web = _render_web_target(
+            node, deadline="_deadline", probe=True, visible=node.web_check_visibility,
         )
         if not web.expr:
             return _modern_check_state_todo(

@@ -6195,13 +6195,14 @@ def test_modern_hover_and_shortcuts_require_scope_and_full(tag):
     assert node.selector is None
 
 
-def test_modern_hover_excerpt_keeps_dynamic_full_selector_unresolved():
+def test_modern_hover_excerpt_retains_dynamic_full_selector_template():
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
     hover = wf.root.body[0]
     assert isinstance(hover, HoverNode)
     assert hover.hover_time == "2"
-    assert hover.selector is None
+    assert hover.selector is not None and hover.selector.startswith("<html ")
     assert hover.modern_target is not None
+    assert list(hover.modern_target.web_selector_variables.values()) == ["rowPosition"]
     assert hover.modern_target.search_steps == "Selector"
     assert "BrowserURL" in hover.modern_target.unknown_attributes
 

@@ -687,15 +687,13 @@ def test_w2_wait_multiple_elements_and_visibility_modes(tmp_path, monkeypatch):
     ]
 
 
-def test_w2_unconfirmed_parentid_innertext_and_visibility_are_todo(tmp_path):
-    parent = _classic_target("Click", "<html/><webctrl tag='B' parentid='box'/>")
+def test_w2_unconfirmed_innertext_and_visibility_are_todo(tmp_path):
     attribute = _classic_target("GetAttribute", "<html/><webctrl tag='B'/>")
     code = _workflow(tmp_path,
-        f'<ui:Click>{parent}</ui:Click><ui:GetAttribute Attribute="innertext">{attribute}'
+        f'<ui:GetAttribute Attribute="innertext">{attribute}'
         '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
         + _w2_state("Visibility", "<webctrl tag='P'/>", "full", visibility="FullyVisible")
     )
-    assert "unconfirmed Web attribute semantics: parentid" in code
     assert "Web attribute 'innertext' mapping unconfirmed" in code
     assert "unsupported Modern options (Visibility)" in code
     assert code.count("if False:") == 2
@@ -982,3 +980,158 @@ else:
 """)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "Exception"
+
+
+@pytest.mark.parametrize(("indirect", "activity"), [
+    (False, "Click"), (True, "Click"), (False, "UiElementExists"), (True, "UiElementExists"),
+    (False, "CheckState"), (True, "CheckState"),
+])
+def test_w4c_parentid_agrees_or_raises_before_using_result(tmp_path, monkeypatch, indirect, activity):
+    page = tmp_path / "parent.html"
+    button = '<button onclick="document.title = \'clicked\'">OK</button>'
+    candidates = button + (f"<section>{button}</section>" if indirect else "")
+    page.write_text(f'<title>Demo</title><main id="box">{candidates}</main>', encoding="utf-8")
+    selector = "<webctrl tag='BUTTON' parentid='box'/>"
+    target = _classic_target(activity, "<html/>" + selector)
+    if activity == "CheckState":
+        body = _w2_state("Demo", selector, "found", visibility="Interactive")
+    elif activity == "Click":
+        body = f"<ui:Click>{target}</ui:Click>"
+    else:
+        body = f'<ui:UiElementExists Exists="[present]">{target}</ui:UiElementExists><WriteLine Text="[present]"/>'
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "_web_parent_selector('button', 'box')" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""try:
+    Web()
+except Exception as error:
+    print(error)
+print(_web_current().title())
+""")
+    assert run.returncode == 0, run.stderr
+    if indirect:
+        assert "direct parent and nearest ID ancestor disagree" in run.stdout
+        assert run.stdout.splitlines()[-1] == "Demo"
+        assert not {"True", "found: yes", "found: no"}.intersection(run.stdout.splitlines())
+    else:
+        expected = {"Click": ["clicked"], "UiElementExists": ["True", "Demo"], "CheckState": ["found: yes", "Demo"]}
+        assert run.stdout.splitlines() == expected[activity]
+
+
+def test_w4c_type_without_dom_attribute_remains_todo(tmp_path, monkeypatch):
+    page = tmp_path / "type.html"
+    page.write_text('<input id="field" value="original">', encoding="utf-8")
+    target = _classic_target("TypeInto", "<html/><webctrl tag='INPUT' type='text' id='field'/>")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto Text="changed">{target}</ui:TypeInto>'))
+    assert "unconfirmed Web attribute semantics: type" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+field = _web_current().locator('#field')
+print(field.get_attribute('type'), field.evaluate('(element) => element.type'), field.input_value())
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "None text original"
+
+
+def _w4_full_target(activity, full, scope=None):
+    scope_attr = f" ScopeSelectorArgument={quoteattr(scope)}" if scope is not None else ""
+    return (
+        f'<uix:{activity}.Target><uix:TargetAnchorable FullSelectorArgument={quoteattr(full)}'
+        f'{scope_attr}/></uix:{activity}.Target>'
+    )
+
+
+@pytest.mark.parametrize("style", ["literal", "format", "plus", "ampersand"])
+def test_w4d_full_selector_targets_its_own_page_and_escapes_values(tmp_path, monkeypatch, style):
+    from html import escape
+
+    current, other = tmp_path / "current.html", tmp_path / "other.html"
+    current.write_text("<title>Current</title><button onclick='document.title = \"wrong\"'>Wrong</button>")
+    value = '\'"\\\n >> css=button *? [x] É'
+    other.write_text(
+        f'<title>Other</title><button id="{escape(value, quote=True)}" '
+        f'onclick="document.title = \'clicked\'">Correct</button>'
+        '<button onclick="document.title = \'wrong\'">Other</button>',
+        encoding="utf-8",
+    )
+    root = "<html title='Other'/>"
+    scope = None
+    if style == "format":
+        full = f'[String.Format("{root}<webctrl tag=\'BUTTON\' id=\'{{0}}\'/>", selected)]'
+    elif style in ("plus", "ampersand"):
+        op = "+" if style == "plus" else "&"
+        full = f'["<webctrl tag=\'BUTTON\' id=\'" {op} selected {op} "\'/>"]'
+        scope = root
+    else:
+        full = root + "<webctrl tag='BUTTON' id='" + escape(value, quote=True).replace(
+            "\n", "&#10;"
+        ).replace("*?", "") + "'/>"
+        # Static selector wildcards remain subject to W3 rules. Change the DOM ID for this case.
+        other.write_text(other.read_text().replace("*?", ""), encoding="utf-8")
+    target = _w4_full_target("NClick", full, scope)
+    body = f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>'
+    code = _workflow(tmp_path, _open(other.as_uri()) + _w4_card(
+        _w4_target_app(current.as_uri(), "Current"), body, options='OpenMode="Always" CloseMode="Never"',
+    ))
+    assert "_web_click(lambda _deadline: _web_select('Other'" in code
+    assert ("_web_css_string(_vb_cstr(selected))" in code) is (style != "literal")
+    run = _run_chromium(tmp_path, monkeypatch, f"selected = {value!r}\n" + code, entry=(
+        "Web(); print(','.join(sorted(p.title() for p in _web_contexts[0].pages)))"
+    ))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "Current,clicked"
+
+
+@pytest.mark.parametrize("expression", [
+    """[String.Format("<webctrl {0}='field' tag='INPUT'/>", variable)]""",
+    """[String.Format("<webctrl tag='{0}'/>", variable)]""",
+    """[String.Format("<webctrl aaname='{0}' tag='INPUT'/>", variable)]""",
+    """[String.Format("<webctrl id='{0:000}' tag='INPUT'/>", variable)]""",
+    """[GetSelector(variable)]""",
+])
+def test_w4d_unconfirmed_dynamic_selector_shapes_stay_todo(tmp_path, expression):
+    target = _w4_full_target("NClick", expression, "<html title='Demo'/>")
+    code = _workflow(tmp_path, f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>')
+    assert "# TODO: Click" in code
+    assert "_web_click(lambda" not in code
+
+
+def test_w4d_property_arguments_and_scroll_to_web_element(tmp_path, monkeypatch):
+    current, destination = tmp_path / "current.html", tmp_path / "destination.html"
+    current.write_text("<title>Current</title>")
+    destination.write_text("""
+        <title>Destination</title><div style="height: 2400px"></div>
+        <select id="choice" onkeydown="if(event.key==='Enter') document.title = this.value">
+          <option>First</option><option>Second</option>
+        </select>
+    """, encoding="utf-8")
+    nav = (
+        "<uix:NGoToUrl><uix:NGoToUrl.Url><InArgument>[destination]</InArgument>"
+        "</uix:NGoToUrl.Url></uix:NGoToUrl>"
+    )
+    selector = "<html title='Destination'/><webctrl tag='SELECT' id='choice'/>"
+    scroll = (
+        '<uix:NMouseScroll InteractionMode="HardwareEvents" Direction="Down" MovementUnits="10">'
+        "<uix:NMouseScroll.SearchedElement><uix:SearchedElement>"
+        + _w4_full_target("SearchedElement", selector)
+        + "<uix:SearchedElement.Timeout><InArgument/></uix:SearchedElement.Timeout>"
+        "</uix:SearchedElement></uix:NMouseScroll.SearchedElement></uix:NMouseScroll>"
+    )
+    select = (
+        "<uix:NSelectItem><uix:NSelectItem.Item><InArgument>[choice]</InArgument></uix:NSelectItem.Item>"
+        + _w4_full_target("NSelectItem", selector) + "</uix:NSelectItem>"
+    )
+    keys = (
+        '<uix:NKeyboardShortcuts InteractionMode="DebuggerApi"><uix:NKeyboardShortcuts.Shortcuts>'
+        '<InArgument>["[d(hk)][k(enter)][u(hk)]"]</InArgument></uix:NKeyboardShortcuts.Shortcuts>'
+        + _w4_full_target("NKeyboardShortcuts", selector) + "</uix:NKeyboardShortcuts>"
+    )
+    code = _workflow(tmp_path, _open(current.as_uri(), nav + scroll + select + keys))
+    assert "'scroll_into_view_if_needed'" in code
+    assert "_web_current().goto(_vb_cstr(destination))" in code
+    assert "label=_vb_cstr(choice)" in code
+    assert "'press', key='Enter'" in code
+    prefix = f"destination = {destination.as_uri()!r}\nchoice = 'Second'\n"
+    run = _run_chromium(tmp_path, monkeypatch, prefix + code, entry=(
+        "Web(); print(_web_current().title()); print(_web_current().evaluate('scrollY > 0'))"
+    ))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["Second", "True"]

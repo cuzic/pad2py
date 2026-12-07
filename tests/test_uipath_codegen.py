@@ -17445,7 +17445,8 @@ def test_modern_hover_and_shortcuts_unsupported_options_are_todos(
 def test_modern_hover_excerpt_with_dynamic_selector_generates_todo():
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
     code = generate_python(wf)
-    assert "# TODO: Hover with no selector captured" in code
+    assert "# TODO: Hover Web selector: dynamic Web selector attribute 'tableRow' is unsupported" in code
+    assert "_web_action(lambda" not in code
     assert ".click_input(" not in code
     _compiles(code)
 
@@ -17594,6 +17595,11 @@ def test_modern_scroll_set_text_and_wait_generate_reconstructed_xaml():
         ('InteractionMode="HardwareEvents"', 'InteractionMode="SameAsCard"', "requires HardwareEvents", ".wheel_mouse_input("),
         ("&lt;wnd cls='Edit' /&gt;", "&lt;webctrl name='Edit' /&gt;", "requires a native UIA edit target", ".set_edit_text("),
         ('Text="[replacement]"', 'Text=""', "set_edit_text(_vb_cstr(''))", "no Text captured"),
+        (
+            '<uix:NSetText Text="[replacement]">',
+            '<uix:NSetText><uix:NSetText.Text><InArgument>[replacement]</InArgument></uix:NSetText.Text>',
+            "set_edit_text(_vb_cstr(replacement))", "Text property element",
+        ),
         (
             '<uix:NSetText Text="[replacement]">',
             '<uix:NSetText><uix:NSetText.Text><InArgument><CSharpValue>value</CSharpValue>'

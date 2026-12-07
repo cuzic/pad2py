@@ -19,7 +19,9 @@ from pathlib import Path
 
 from lxml import etree
 
+from ..uipath_expr import StringLiteral, parse_vb_expr
 from ..uipath_selector import is_web_selector, is_window_selector
+from ..uipath_selector.dynamic import web_selector_template
 from .object_repository import ObjectRepository, UIX_NS
 from .types import (
     ActivateNode,
@@ -1126,6 +1128,7 @@ def _parse_modern_target(
     target_unknowns: list[str] = []
     reference = None
     repository_status = None
+    web_selector_variables: dict[str, str] = {}
     if target_anchor is not None:
         raw_scope = _attr_or_none(target_anchor, "ScopeSelectorArgument")
         raw_full = _attr_or_none(target_anchor, "FullSelectorArgument")
@@ -1134,8 +1137,18 @@ def _parse_modern_target(
         fuzzy_selector = _attr_or_none(target_anchor, "FuzzySelectorArgument")
         search_steps = _attr_or_none(target_anchor, "SearchSteps")
         reference = _attr_or_none(target_anchor, "Reference")
+        scope_missing = raw_scope is None or not raw_scope.strip()
+        full_expr = _parse_expr(raw_full)
+        if scope_missing and is_web_selector(full):
+            selector = full
+        elif isinstance(full_expr, VbExpr) and (scope_missing or is_web_selector(scope)):
+            dynamic = web_selector_template(scope or "", full_expr.text)
+            if dynamic is not None:
+                selector, web_selector_variables = dynamic
         if reference:
-            if scope is not None and full is not None:
+            # Retain the existing repository diagnostic for expressions; a
+            # descriptor must not take precedence over an inline VB template.
+            if (selector is not None and not web_selector_variables) or (scope is not None and full is not None):
                 repository_status = "inline"
             else:
                 repo = _OBJECT_REPOSITORY.get()
@@ -1149,7 +1162,7 @@ def _parse_modern_target(
                         raw_scope, raw_full, search_steps, descriptor
                     )
                     search_steps = search_steps or repo_steps
-                    if recovered is not None:
+                    if recovered is not None and not web_selector_variables:
                         scope, full = recovered
         if scope is not None and full is not None:
             selector = scope + full
@@ -1172,6 +1185,7 @@ def _parse_modern_target(
         has_verify_options=_find_property_element(elem, "VerifyOptions") is not None,
         object_reference=reference,
         object_repository_status=repository_status,
+        web_selector_variables=web_selector_variables,
     )
     return selector, modern
 
@@ -1419,6 +1433,29 @@ def _parse_modern_single_shortcut(raw: str | None) -> tuple[str, str] | None:
     return key, ", ".join(_MODERN_SHORTCUT_MODIFIERS[name] for name in modifiers) or "None"
 
 
+def _modern_string_argument(elem: etree._Element, name: str, modern: ModernTargetInfo) -> Expr:
+    """Recognize the Inline InArgument form without treating C# as a literal."""
+    prop = _find_property_element(elem, name)
+    if prop is None:
+        return _attr_expr(elem, name)
+    children = _direct_children(prop)
+    if (
+        _attr_or_none(elem, name) is None and not (prop.text or "").strip()
+        and len(children) == 1 and _split_tag(children[0].tag)[1] == "InArgument"
+    ):
+        arg = children[0]
+        nested = _direct_children(arg)
+        if not nested or (
+            len(nested) == 1 and _split_tag(nested[0].tag)[1] == "Literal"
+            and not (arg.text or "").strip() and not _direct_children(nested[0])
+        ):
+            value = _in_argument_property_expr(elem, name)
+            if value is not None:
+                return value
+    modern.unsupported_options.append(f"{name} property element")
+    return None
+
+
 def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
     """記録形式の単一操作だけを Classic の Key/KeyModifiers に写す。
     複数操作、未確認のキー表記や VB 式はキーとして解釈しない。
@@ -1438,10 +1475,17 @@ def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
             modern.unsupported_options.append(f"{name}={raw!r}")
         if _find_property_element(elem, name) is not None:
             modern.unsupported_options.append(f"{name} property element")
-    shortcut = _parse_modern_single_shortcut(_attr(elem, "Shortcuts"))
-    if shortcut is None or _find_property_element(elem, "Shortcuts") is not None:
+    shortcut_arg = _modern_string_argument(elem, "Shortcuts", modern)
+    if isinstance(shortcut_arg, VbExpr):
+        raw_shortcut = f"[{shortcut_arg.text}]"
+        if not raw_shortcut.startswith("[d(hk)]"):
+            constant, _ = parse_vb_expr(shortcut_arg.text)
+            raw_shortcut = constant.value if isinstance(constant, StringLiteral) else None
+    else:
+        raw_shortcut = shortcut_arg.value if isinstance(shortcut_arg, Literal) else None
+    shortcut = _parse_modern_single_shortcut(raw_shortcut)
+    if shortcut is None and "Shortcuts property element" not in modern.unsupported_options:
         modern.unsupported_options.append("Shortcuts format")
-        shortcut = None
     return SendHotkeyNode(
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
@@ -1476,12 +1520,10 @@ def _parse_modern_select_item(elem: etree._Element) -> SelectItemNode:
     modern.unsupported_options.extend(
         name for name in _MODERN_SELECT_GUARDED if _modern_argument_is_bound(elem, name)
     )
-    if _find_property_element(elem, "Item") is not None:
-        modern.unsupported_options.append("Item property element")
     return SelectItemNode(
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
-        item=_attr_expr(elem, "Item"),
+        item=_modern_string_argument(elem, "Item", modern),
         modern_target=modern,
         **_modern_web_timings(elem, selector, modern),
     )
@@ -1697,9 +1739,7 @@ def _parse_modern_go_to_url(elem: etree._Element) -> NavigateToNode:
     modern.unsupported_options.extend(
         name for name in _MODERN_GO_TO_URL_OPTIONS if _modern_argument_is_bound(elem, name)
     )
-    url = _attr_expr(elem, "Url")
-    if _find_property_element(elem, "Url") is not None:
-        modern.unsupported_options.append("Url property element")
+    url = _modern_string_argument(elem, "Url", modern)
     return NavigateToNode(display_name=_attr(elem, "DisplayName"), url=url, modern_target=modern)
 
 
@@ -1713,15 +1753,47 @@ _MODERN_SET_TEXT_GUARDED = (
 )
 
 
+def _modern_web_scroll_target(
+    elem: etree._Element, main_selector: str | None, main_target: ModernTargetInfo,
+) -> tuple[str, ModernTargetInfo] | None:
+    prop = _find_property_element(elem, "SearchedElement")
+    if prop is None or _attr_or_none(elem, "SearchedElement") is not None:
+        return None
+    children = _direct_children(prop)
+    if len(children) != 1 or children[0].tag != f"{{{UIX_NS}}}SearchedElement":
+        return None
+    searched = children[0]
+    if any(_modern_argument_is_bound(searched, name) for name in ("Timeout", "InUiElement", "OutUiElement")):
+        return None
+    supported_properties = {"Target", "Timeout", "InUiElement", "OutUiElement"}
+    if _modern_unknown_attrs(searched, frozenset(supported_properties)) or any(
+        _split_tag(child.tag)[1].removeprefix("SearchedElement.") not in supported_properties
+        for child in _direct_children(searched)
+    ):
+        return None
+    selector, modern = _parse_modern_target(searched, frozenset())
+    if not is_web_selector(selector):
+        return None
+    if _find_property_element(elem, "Target") is not None and (
+        main_selector != selector or main_target.web_selector_variables != modern.web_selector_variables
+    ):
+        return None
+    return selector, modern
+
+
 def _parse_modern_mouse_scroll(elem: etree._Element) -> ModernMouseScrollNode:
-    """SearchedElement のない実例では固定距離の縦スクロールを確認した。
-    カードの入力方式継承と、明示された修飾キーや反復探索は再現しない。
-    """
+    """Web の検索対象へのスクロールと、既存の固定距離操作を区別する。"""
     selector, modern = _parse_modern_target(elem, frozenset({
         "DisplayName", "Direction", "MovementUnits", "InteractionMode", *_MODERN_MOUSE_SCROLL_GUARDED,
     }))
+    searched = _modern_web_scroll_target(elem, selector, modern)
+    if searched is not None:
+        selector, searched_target = searched
+        searched_target.unknown_attributes = sorted(set(modern.unknown_attributes + searched_target.unknown_attributes))
+        modern = searched_target
     modern.unsupported_options.extend(
-        name for name in _MODERN_MOUSE_SCROLL_GUARDED if _modern_argument_is_bound(elem, name)
+        name for name in _MODERN_MOUSE_SCROLL_GUARDED
+        if (name != "SearchedElement" or searched is None) and _modern_argument_is_bound(elem, name)
     )
     if _attr(elem, "InteractionMode") != "HardwareEvents" or _find_property_element(elem, "InteractionMode") is not None:
         modern.unsupported_options.append("InteractionMode (requires HardwareEvents)")
@@ -1731,7 +1803,7 @@ def _parse_modern_mouse_scroll(elem: etree._Element) -> ModernMouseScrollNode:
     return ModernMouseScrollNode(
         selector=selector, display_name=_attr(elem, "DisplayName"),
         direction=_attr(elem, "Direction"), movement_units=_attr_expr(elem, "MovementUnits"),
-        modern_target=modern,
+        modern_target=modern, scroll_to_element=searched is not None,
     )
 
 
@@ -1745,10 +1817,8 @@ def _parse_modern_set_text(elem: etree._Element) -> ModernSetTextNode:
     modern.unsupported_options.extend(
         name for name in _MODERN_SET_TEXT_GUARDED if _modern_argument_is_bound(elem, name)
     )
-    if _find_property_element(elem, "Text") is not None:
-        modern.unsupported_options.append("Text property element")
     return ModernSetTextNode(
-        selector=selector, display_name=_attr(elem, "DisplayName"), text=_attr_expr(elem, "Text"),
+        selector=selector, display_name=_attr(elem, "DisplayName"), text=_modern_string_argument(elem, "Text", modern),
         modern_target=modern,
     )
 

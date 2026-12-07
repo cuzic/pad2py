@@ -219,10 +219,28 @@ def _css_web_attribute(key: str, value: str) -> str | None:
     return f'[{key}{operator}"{escaped}"]'
 
 
+def _web_value_source(value: str, bindings: dict[str, str], *, css: bool = False) -> str:
+    if not bindings:
+        return repr(value)
+    pattern = "|".join(map(re.escape, bindings))
+    chunks: list[str] = []
+    start = 0
+    for match in re.finditer(pattern, value):
+        if match.start() > start:
+            chunks.append(repr(value[start:match.start()]))
+        expression = bindings[match[0]]
+        chunks.append(f"_web_css_string({expression})" if css else expression)
+        start = match.end()
+    if start < len(value) or not chunks:
+        chunks.append(repr(value[start:]))
+    return " + ".join(chunks)
+
+
 def selector_text_to_playwright(
     selector_text: str, *, page_only: bool = False, browser_type: str | None = None,
     deadline: str | None = None, require_text_tag: bool = False,
     probe: bool = False, visible: bool = False,
+    bindings: dict[str, str] | None = None,
 ) -> RenderedSelector:
     """知見297: 確認済みの完全一致だけを CSS とページ条件へ写す。
 
@@ -230,6 +248,7 @@ def selector_text_to_playwright(
     順序は公式資料から一意に決められないため操作を生成しない。
     """
     warnings: list[str] = []
+    bindings = bindings or {}
 
     def unsupported(reason: str) -> RenderedSelector:
         return RenderedSelector("", [*warnings, reason])
@@ -242,6 +261,12 @@ def selector_text_to_playwright(
         return unsupported("Web selector must begin with html")
     if page_only != (len(nodes) == 1):
         return unsupported("expected a page selector" if page_only else "no webctrl target")
+    for index, node in enumerate(nodes):
+        for key, value in node.attrs.items():
+            if any(marker in value for marker in bindings):
+                allowed_dynamic = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "parentid"}
+                if key not in allowed_dynamic or any(char in value for char in "*?"):
+                    return unsupported(f"dynamic Web selector attribute {key!r} is unsupported")
     page = nodes[0].attrs
     app = page.get("app")
     inferred = _WEB_APPS.get(app.casefold()) if app else None
@@ -249,7 +274,14 @@ def selector_text_to_playwright(
         return unsupported("BrowserType disagrees with html app")
     if app and not inferred:
         warnings.append(f"unknown html app {app!r}")
-    args = [_page_condition(page.get("title")), _page_condition(page.get("url"), url=True), repr(browser_type)]
+    args = []
+    for key in ("title", "url"):
+        value = page.get(key)
+        if value is not None and any(marker in value for marker in bindings):
+            args.append(_web_value_source(value, bindings))
+        else:
+            args.append(_page_condition(value, url=key == "url"))
+    args.append(repr(browser_type))
     if inferred and not browser_type:
         args.append(f"expected_browser_type={inferred!r}")
     if not page_only and page.get("title") is None and page.get("url") is None:
@@ -283,10 +315,10 @@ def selector_text_to_playwright(
                 return unsupported("invalid Web element tag")
             if require_text_tag and index == len(nodes) - 1 and tag in {"", "input", "textarea", "select"}:
                 return unsupported("Get Text needs an explicit non-form HTML tag")
-            unconfirmed = sorted(node.attrs.keys() & {"type", "href", "parentid"})
+            unconfirmed = sorted(node.attrs.keys() & {"type", "href"})
             if unconfirmed:
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
-            allowed = {"tag", "id", "name", "css-selector", "aria-label"}
+            allowed = {"tag", "id", "name", "css-selector", "aria-label", "parentid"}
             css = tag
             if "css-selector" in node.attrs:
                 if index != 1:
@@ -299,17 +331,26 @@ def selector_text_to_playwright(
                     return unsupported("iframe Web selector")
                 css = path + (f":is({tag})" if tag else "")
             for key, value in node.attrs.items():
-                if key in allowed - {"tag", "css-selector"}:
+                if key in allowed - {"tag", "css-selector", "parentid"}:
                     condition = _css_web_attribute(key, value)
                     if condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")
                     css += condition
-            if not css:
+            parent_id = node.attrs.get("parentid")
+            if not css and parent_id is None:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
-            if visible and index == len(nodes) - 1:
-                css += ":visible"
             method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
-            expr += f".{method}({('css=' + css)!r})"
+            needs_visibility = visible and index == len(nodes) - 1
+            if parent_id is not None:
+                css_source = _web_value_source(css or "*", bindings, css=True)
+                id_source = _web_value_source(parent_id, bindings)
+                expr += f".{method}(_web_parent_selector({css_source}, {id_source}))"
+                if needs_visibility:
+                    expr += ".filter(visible=True)"
+            else:
+                if needs_visibility:
+                    css += ":visible"
+                expr += f".{method}({_web_value_source('css=' + css, bindings, css=True)})"
         ignored = sorted(node.attrs.keys() - allowed)
         if ignored:
             if probe:

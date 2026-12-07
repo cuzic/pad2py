@@ -715,6 +715,7 @@ class ModernTargetInfo:
     object_reference: str | None = None
     object_repository_status: str | None = None
     web_interaction_mode: str | None = None
+    web_selector_variables: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -3216,7 +3217,7 @@ class UiElementExistsNode:
 @dataclass
 class ModernMouseScrollNode:
     """`uix:NMouseScroll`。指定対象の縦ホイールを固定ノッチ数だけ送る。
-    検索対象付きの反復スクロールやカードの暗黙の対象は TODO にする。
+    Web の検索対象が確定する場合は、その要素をビューポートへ移動する。
     """
 
     selector: str | None = None
@@ -3224,6 +3225,7 @@ class ModernMouseScrollNode:
     direction: str | None = None
     movement_units: Expr = None
     modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+    scroll_to_element: bool = False
 
 
 @dataclass

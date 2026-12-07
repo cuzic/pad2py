@@ -7,6 +7,7 @@ PAD2PY_WEB_HEADLESS=1 はテスト用の非表示起動を指定する。
 
 WEB_HELPER_SOURCE = '''
 import atexit as _web_atexit
+import json as _web_json
 import os as _web_os
 import re as _web_re
 import time as _web_time
@@ -21,6 +22,44 @@ _web_engine = None
 _web_channels = {"Chrome": "chrome", "Edge": "msedge", "Firefox": "firefox"}
 _web_page = None
 _web_scopes = []
+
+
+# Compare both interpretations during every Playwright selector resolution.
+# The direct-parent matches are always a subset of the nearest-ID matches.
+_web_parent_engine = """
+(() => {
+    function queryAll(root, encoded) {
+        const [css, id] = JSON.parse(encoded.replace(/../g, pair =>
+            String.fromCharCode(parseInt(pair, 16))
+        ));
+        const matches = [];
+        for (const element of root.querySelectorAll(css)) {
+            const parent = element.parentElement;
+            const direct = parent?.getAttribute('id') === id;
+            const nearest = parent?.closest('[id]')?.getAttribute('id') === id;
+            if (direct !== nearest) {
+                throw new Error('Web selector parentid: direct parent and nearest ID ancestor disagree');
+            }
+            if (direct) matches.push(element);
+        }
+        return matches;
+    }
+
+    return { queryAll, query(root, encoded) { return queryAll(root, encoded)[0]; } };
+})()
+"""
+
+
+def _web_css_string(value):
+    if any(ord(char) == 0 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
+        raise ValueError("Invalid code point in Web selector value")
+    # Hex escapes with a terminator cannot end a CSS string or add a selector clause.
+    return "".join(chr(92) + f"{ord(char):x} " for char in value)
+
+
+def _web_parent_selector(css, parent_id):
+    payload = _web_json.dumps([css, parent_id], ensure_ascii=True).encode("ascii").hex()
+    return "pad2py_parentid=" + payload
 
 
 def _web_context(browser_type):
@@ -48,6 +87,7 @@ def _web_context(browser_type):
         _web_warnings.warn(f"Unknown BrowserType {browser_type!r}; using Chromium", stacklevel=2)
     _web_driver = sync_playwright().start()
     try:
+        _web_driver.selectors.register("pad2py_parentid", _web_parent_engine, content_script=True)
         if endpoint:
             if engine == "firefox":
                 raise RuntimeError("CDP is supported only for Chromium-based browsers")
