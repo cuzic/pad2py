@@ -50,6 +50,7 @@ docstringへ`ForEach.Values`を正式に明記することで方針を確定し�
 """
 from __future__ import annotations
 
+import ast
 import dataclasses
 import json
 import re
@@ -494,6 +495,9 @@ def generate_python(
         # を跨いでも同じローカル変数を共有できるよう、関数本体の先頭
         # (変数初期化より前)で1回だけ宣言する。
         body = [f"{INDENT}_log_fields: dict[str, str] = {{}}", *body]
+    # 知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行の
+    # セレクタ等)の改行が生のコード行として漏れると`compile()`できない。
+    body = [line.replace("\r", "\\r").replace("\n", "\\n") if line.lstrip().startswith("#") else line for line in body]
     body = _ensure_nonempty_suite(body, indent=1)
     imports = _collect_imports(body)
     lines = [*imports, ""] if imports else []
@@ -836,6 +840,22 @@ def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     except NotImplementedError as e:
         todo_lines.extend(_todo_value(prefix, str(e)))
         return "None"
+
+
+def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
+    """代入先用の`_render_value_or_todo`。描画結果が`None`・関数呼び出し等の
+    代入できない式なら(`None = ...`のような構文エラーを作らず)`# TODO`へ倒す。
+    呼び出し側は値用と同じく「todoが1件でもあれば代入文を作らない」規約に従う。"""
+    target = _render_value_or_todo(expr, prefix, todo_lines)
+    try:
+        assignable = isinstance(
+            ast.parse(f"{target} = None").body[0].targets[0], (ast.Name, ast.Attribute, ast.Subscript)
+        )
+    except SyntaxError:
+        assignable = False
+    if not assignable:
+        todo_lines.append(f"{prefix}# TODO: output target {target!r} is not an assignable Python expression")
+    return target
 
 
 def _generate_node(
@@ -1263,11 +1283,10 @@ def _generate_assign(node: AssignNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.target is None:
         return [f"{prefix}# TODO: Assign with no target (To) captured"]
-    try:
-        target = render_expr(node.target)
-    except NotImplementedError as e:
-        return _todo_value(prefix, str(e))
     todo: list[str] = []
+    target = _render_target_or_todo(node.target, prefix, todo)
+    if todo:
+        return todo
     value = _render_value_or_todo(node.value, prefix, todo)
     return [*todo, f"{prefix}{target} = {value}"]
 
@@ -1360,7 +1379,7 @@ def _generate_input_dialog(node: InputDialogNode, indent: int) -> list[str]:
         return [f"{prefix}# TODO: Input Dialog with no output Result captured"]
     todo: list[str] = []
     label = _render_value_or_todo(node.label, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if node.title is None:
         if todo:
             return todo
@@ -2041,7 +2060,7 @@ def _generate_read_text_file(node: ReadTextFileNode, indent: int) -> list[str]:
         ]
     todo: list[str] = []
     file_name = _render_value_or_todo(node.file_name, prefix, todo)
-    target = _render_value_or_todo(node.content, prefix, todo)
+    target = _render_target_or_todo(node.content, prefix, todo)
     # 知見138: `target`(`node.content`、代入先)のレンダリングが失敗した
     # 場合、ここで`if todo: return todo`無しに代入文を組み立てると知見
     # 136・137と同じ`None = ...`という構文的に無効なコードを生成して
@@ -2271,7 +2290,7 @@ def _generate_is_match_body(node: IsMatchNode, indent: int) -> list[str]:
     todo: list[str] = []
     input_ = _render_value_or_todo(node.input, prefix, todo)
     pattern = _render_value_or_todo(node.pattern, prefix, todo)
-    result = _render_value_or_todo(node.result, prefix, todo)
+    result = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     flags = ", re.IGNORECASE" if "IgnoreCase" in options else ""
@@ -2312,7 +2331,7 @@ def _generate_replace_body(node: ReplaceNode, indent: int) -> list[str]:
     input_ = _render_value_or_todo(node.input, prefix, todo)
     pattern = _render_value_or_todo(node.pattern, prefix, todo)
     replacement = _render_value_or_todo(node.replacement, prefix, todo)
-    result = _render_value_or_todo(node.result, prefix, todo)
+    result = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     flags = ", flags=re.IGNORECASE" if "IgnoreCase" in options else ""
@@ -2618,7 +2637,7 @@ def _generate_modify_text_body(node: ModifyTextNode, indent: int) -> list[str]:
         return [f"{prefix}# TODO: ModifyText with missing SourceText/OutputText"]
     todo: list[str] = []
     source_text = _render_value_or_todo(node.source_text, prefix, todo)
-    output_text = _render_value_or_todo(node.output_text, prefix, todo)
+    output_text = _render_target_or_todo(node.output_text, prefix, todo)
     if todo:
         return todo
     lines = [f"{prefix}_mod_text = {VB_CSTR_HELPER_NAME}({source_text})"]
@@ -2694,7 +2713,7 @@ def _generate_modify_date_body(node: ModifyDateNode, indent: int) -> list[str]:
             ]
     todo: list[str] = []
     source_date = _render_value_or_todo(node.source_date, prefix, todo)
-    out_date = _render_value_or_todo(node.out_date, prefix, todo)
+    out_date = _render_target_or_todo(node.out_date, prefix, todo)
     if todo:
         return todo
     lines = [f"{prefix}_mod_date = {source_date}"]
@@ -2740,10 +2759,10 @@ def _generate_get_from_clipboard_body(node: GetFromClipboardNode, indent: int) -
     prefix = INDENT * indent
     if node.result is None:
         return [f"{prefix}# TODO: GetFromClipboard with no Result captured"]
-    try:
-        target = render_expr(node.result)
-    except NotImplementedError as e:
-        return _todo_value(prefix, str(e))
+    todo: list[str] = []
+    target = _render_target_or_todo(node.result, prefix, todo)
+    if todo:
+        return todo
     return [f"{prefix}{target} = pyperclip.paste()"]
 
 
@@ -3407,13 +3426,12 @@ def _generate_get_secure_credential_body(
     except NotImplementedError as e:
         return _todo_value(prefix, str(e))
     targets: dict[str, str] = {}
+    todo: list[str] = []
     for label, expr in (("result", node.result), ("username", node.username), ("password", node.password)):
-        if expr is None:
-            continue
-        try:
-            targets[label] = render_expr(expr)
-        except NotImplementedError as e:
-            return _todo_value(prefix, str(e))
+        if expr is not None:
+            targets[label] = _render_target_or_todo(expr, prefix, todo)
+    if todo:
+        return todo
     lines = [
         f"{prefix}_cred = {_WIN32_CRED_READ_HELPER_NAME}({VB_CSTR_HELPER_NAME}({target}), "
         f"{_CREDENTIAL_TYPE_CONSTANTS['Generic']})",
@@ -3522,18 +3540,14 @@ def _generate_request_credential_body(node: RequestCredentialNode, indent: int) 
             f"({_describe_expr_for_comment(node.continue_on_error)}) — "
             "error-continuation mapping not confirmed, refusing to guess"
         ]
-    try:
-        username_target = render_expr(node.username)
-        password_target = render_expr(node.password)
-    except NotImplementedError as e:
-        return _todo_value(prefix, str(e))
+    todo: list[str] = []
+    username_target = _render_target_or_todo(node.username, prefix, todo)
+    password_target = _render_target_or_todo(node.password, prefix, todo)
     result_target: str | None = None
     if node.result is not None:
-        try:
-            result_target = render_expr(node.result)
-        except NotImplementedError as e:
-            return _todo_value(prefix, str(e))
-    todo: list[str] = []
+        result_target = _render_target_or_todo(node.result, prefix, todo)
+    if todo:
+        return todo
     lines: list[str] = []
     if node.message is not None:
         message = _render_value_or_todo(node.message, prefix, todo)
@@ -3750,7 +3764,7 @@ def _generate_sort_data_table_body(node: SortDataTableNode, indent: int) -> list
         ]
     todo: list[str] = []
     data_table = _render_value_or_todo(node.data_table, prefix, todo)
-    output_data_table = _render_value_or_todo(node.output_data_table, prefix, todo)
+    output_data_table = _render_target_or_todo(node.output_data_table, prefix, todo)
     column_name = _render_value_or_todo(node.column_name, prefix, todo)
     if todo:
         return todo
@@ -3859,7 +3873,7 @@ def _generate_filter_data_table_body(node: FilterDataTableNode, indent: int) -> 
     if todo:
         return todo
     data_table = _render_value_or_todo(node.data_table, prefix, todo)
-    output_data_table = _render_value_or_todo(node.output_data_table, prefix, todo)
+    output_data_table = _render_target_or_todo(node.output_data_table, prefix, todo)
     if todo:
         return todo
     cond_expr = " and ".join(conditions)
@@ -3978,7 +3992,7 @@ def _generate_join_data_tables_body(node: JoinDataTablesNode, indent: int) -> li
         return todo
     data_table1 = _render_value_or_todo(node.data_table1, prefix, todo)
     data_table2 = _render_value_or_todo(node.data_table2, prefix, todo)
-    output_data_table = _render_value_or_todo(node.output_data_table, prefix, todo)
+    output_data_table = _render_target_or_todo(node.output_data_table, prefix, todo)
     if todo:
         return todo
     renamed2 = _dedupe_join_columns(cols1, cols2)
@@ -4029,7 +4043,7 @@ def _generate_remove_duplicate_rows_body(
         ]
     todo: list[str] = []
     data_table = _render_value_or_todo(node.data_table, prefix, todo)
-    output_data_table = _render_value_or_todo(node.output_data_table, prefix, todo)
+    output_data_table = _render_target_or_todo(node.output_data_table, prefix, todo)
     if todo:
         return todo
     inner = INDENT * (indent + 1)
@@ -5261,7 +5275,7 @@ def _generate_execute_xpath_body(node: ExecuteXPathNode, indent: int) -> list[st
         ]
     todo: list[str] = []
     xpath_expression = _render_value_or_todo(node.xpath_expression, prefix, todo)
-    result = _render_value_or_todo(node.result, prefix, todo)
+    result = _render_target_or_todo(node.result, prefix, todo)
     if node.xml_string is not None:
         xml_string = _render_value_or_todo(node.xml_string, prefix, todo)
         if todo:
@@ -5415,7 +5429,7 @@ def _generate_invoke_vbscript_body(node: InvokeVBScriptNode, indent: int) -> lis
         ]
     todo: list[str] = []
     file_name = _render_value_or_todo(node.file_name, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     args = [_render_value_or_todo(a, prefix, todo) for a in node.arguments]
     if todo:
         return todo
@@ -6778,7 +6792,7 @@ def _generate_extract_text_body(node: ExtractTextNode, indent: int) -> list[str]
     source = _render_value_or_todo(node.source, prefix, todo)
     starting_text = _render_value_or_todo(node.starting_text, prefix, todo)
     ending_text = _render_value_or_todo(node.ending_text, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     lines = [
@@ -6838,7 +6852,7 @@ def _generate_find_and_replace_body(node: FindAndReplaceNode, indent: int) -> li
     source = _render_value_or_todo(node.source, prefix, todo)
     value_to_find = _render_value_or_todo(node.value_to_find, prefix, todo)
     replace_with = _render_value_or_todo(node.replace_with, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     flags = "" if node.match_case == "True" else ", flags=re.IGNORECASE"
@@ -6870,7 +6884,7 @@ def _generate_change_case_body(node: ChangeCaseNode, indent: int) -> list[str]:
         ]
     todo: list[str] = []
     source = _render_value_or_todo(node.source, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     method = "lower" if node.change_case_options == "LowerCase" else "upper"
@@ -6905,7 +6919,7 @@ def _generate_split_text_body(node: SplitTextNode, indent: int) -> list[str]:
         ]
     todo: list[str] = []
     source = _render_value_or_todo(node.source, prefix, todo)
-    target = _render_value_or_todo(node.results, prefix, todo)
+    target = _render_target_or_todo(node.results, prefix, todo)
     if todo:
         return todo
     separator = _UAST_SEPARATOR_KEY_VALUES[node.separator_key]
@@ -6930,7 +6944,7 @@ def _generate_combine_text_body(node: CombineTextNode, indent: int) -> list[str]
         ]
     todo: list[str] = []
     source = _render_value_or_todo(node.source, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     separator = _UAST_SEPARATOR_KEY_VALUES[node.separator_key]
@@ -7129,7 +7143,7 @@ def _generate_verify_expression_body(node: VerifyExpressionNode, indent: int) ->
     todo: list[str] = []
     expression = _render_value_or_todo(node.expression, prefix, todo)
     target = (
-        _render_value_or_todo(node.result, prefix, todo)
+        _render_target_or_todo(node.result, prefix, todo)
         if node.result is not None
         else None
     )
@@ -7214,7 +7228,7 @@ def _generate_verify_expression_with_operator_body(
     first = _render_value_or_todo(node.first_expression, prefix, todo)
     second = _render_value_or_todo(node.second_expression, prefix, todo)
     target = (
-        _render_value_or_todo(node.result, prefix, todo)
+        _render_target_or_todo(node.result, prefix, todo)
         if node.result is not None
         else None
     )
@@ -7969,7 +7983,7 @@ def _generate_create_file_body(node: CreateFileNode, indent: int) -> list[str]:
     ]
     if node.output is not None:
         todo2: list[str] = []
-        target = _render_value_or_todo(node.output, prefix, todo2)
+        target = _render_target_or_todo(node.output, prefix, todo2)
         if todo2:
             return todo2
         lines.append(f"{prefix}{target} = _full_path")
@@ -9076,7 +9090,7 @@ def _generate_excel_read_cell_in_scope(
         return [f"{prefix}# TODO: Excel Read Cell with no output Result captured"]
     todo: list[str] = []
     cell = _render_value_or_todo(node.cell, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     return [f"{prefix}{target} = {scope_var}[{node.sheet_name!r}][{cell}].value"]
@@ -9624,7 +9638,7 @@ def _generate_read_cell_body(node: ReadCellNode, indent: int) -> list[str]:
     workbook_path = _render_value_or_todo(node.workbook_path, prefix, todo)
     sheet_name = _render_value_or_todo(node.sheet_name, prefix, todo)
     cell = _render_value_or_todo(node.cell, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     return [
@@ -9699,7 +9713,7 @@ def _generate_read_column_or_row_body(
     workbook_path = _render_value_or_todo(node.workbook_path, prefix, todo)
     sheet_name = _render_value_or_todo(node.sheet_name, prefix, todo)
     starting_cell = _render_value_or_todo(node.starting_cell, prefix, todo)
-    target = _render_value_or_todo(node.result, prefix, todo)
+    target = _render_target_or_todo(node.result, prefix, todo)
     if todo:
         return todo
     inner = INDENT * (indent + 1)
@@ -11005,4 +11019,7 @@ def generate_project_from_json(project_dir: str | Path) -> str:
     if not main:
         raise ValueError(f"project.json has no 'main' entry point: {project_json_path}")
 
-    return generate_project_python(project_dir / main)
+    entry = project_dir / main
+    if not entry.is_file():
+        raise FileNotFoundError(f"project.json 'main' entry file not found: {entry}")
+    return generate_project_python(entry)
