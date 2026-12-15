@@ -130,6 +130,7 @@ comp_op: EQ | NE | LE | GE | LT | GT | IS | ISNOT
      | "{" arglist "}"       -> array_lit
      | _NEW IDENT "(" ")" "{" arglist "}" -> new_array_lit
      | _NEW IDENT "(" expr ("," expr)* ")" -> new_object
+     | _NEW IDENT "(" _OF IDENT ("," IDENT)* ")" -> new_generic
 
 arglist: [expr ("," expr)*]
 
@@ -162,6 +163,7 @@ TRUE.2: /True\b/i
 FALSE.2: /False\b/i
 NOTHING.2: /Nothing\b/i
 _NEW.2: /New\b/i
+_OF.2: /Of\b/i
 
 INTERP_STRING.3: /\$"([^"]|"")*"/
 STRING.1: /"([^"]|"")*"/
@@ -297,6 +299,8 @@ class NewObject:
 
     class_name: str
     args: tuple["ExprNode", ...]
+    # `New Dictionary(Of String, Object)` の型引数(引数無しの総称型構築)。
+    type_args: tuple[str, ...] = ()
 
 
 ExprNode = Union[
@@ -378,6 +382,10 @@ class _ExprTransformer(Transformer):
         """知見148: `New ClassName(arg1, arg2, ...)`。"""
         class_name_tok, *args = children
         return NewObject(class_name=str(class_name_tok), args=tuple(args))
+
+    def new_generic(self, children: list) -> NewObject:
+        class_name_tok, *type_toks = children
+        return NewObject(class_name=str(class_name_tok), args=(), type_args=tuple(map(str, type_toks)))
 
     def func_call(self, children: list) -> FuncCall:
         name_tok, args = children
@@ -508,6 +516,8 @@ def render_expr(node: ExprNode) -> str:
         items = ", ".join(render_expr(i) for i in node.items)
         return "{" + items + "}"
     if isinstance(node, NewObject):
+        if node.type_args:
+            return f"New {node.class_name}(Of {', '.join(node.type_args)})"
         args = ", ".join(render_expr(a) for a in node.args)
         return f"New {node.class_name}({args})"
     if isinstance(node, Paren):

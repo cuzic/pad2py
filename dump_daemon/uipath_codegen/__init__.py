@@ -243,6 +243,7 @@ from ..uipath_dsl.types import (
     TerminateWorkflowNode,
     ThrowNode,
     TryCatchNode,
+    CatchArm,
     TypeIntoNode,
     UiElementExistsNode,
     WaitUiElementAppearNode,
@@ -284,6 +285,12 @@ from .render import (
     VB_BOOL_HELPER_SOURCE,
     VB_CDBL_HELPER_NAME,
     VB_CDBL_HELPER_SOURCE,
+    BUSINESS_RULE_EXCEPTION_NAME,
+    BUSINESS_RULE_EXCEPTION_SOURCE,
+    NET_TO_BOOLEAN_HELPER_NAME,
+    NET_TO_BOOLEAN_HELPER_SOURCE,
+    NET_TO_INT32_HELPER_NAME,
+    NET_TO_INT32_HELPER_SOURCE,
     VB_CMP_HELPER_NAME,
     VB_CMP_HELPER_SOURCE,
     VB_CSTR_HELPER_NAME,
@@ -321,6 +328,7 @@ __all__ = [
 _EXCEPTION_TYPE_MAP = {
     "s:exception": "Exception",
     "system.exception": "Exception",
+    "ui:businessruleexception": "BusinessRuleException",
 }
 
 
@@ -367,6 +375,20 @@ def _walk_scope_sources(obj, visited: set[int], on_node) -> None:
             _walk_scope_sources(value, visited, on_node)
 
 
+def _declared_index_kind(type_text: str) -> str | None:
+    """宣言型(`InArgument(sd:DataRow)`・`scg:Dictionary(x:String, x:Object)`等)から
+    `name(key)` を添字として読めるかを返す: DataRow は "row"、Dictionary/List/配列は
+    "index"、それ以外(関数呼び出しと区別できない)は None。"""
+    t = type_text.strip()
+    m = re.fullmatch(r"(?:In|Out|InOut)Argument\((.*)\)", t)
+    t = (m.group(1) if m else t).strip().lower()
+    if t == "sd:datarow":
+        return "row"
+    if t.startswith(("scg:dictionary(", "scg:idictionary(", "scg:list(")) or t.endswith("[]"):
+        return "index"
+    return None
+
+
 def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     """知見130(識別子の大文字小文字正規化、最優先の設計課題として記録)・
     知見126(`row(...)`添字のDataRow型追跡)・知見117(`AddDataRow`の
@@ -392,11 +414,28 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     data_table_columns: dict[str, list[str] | None] = {}
     has_log_fields = False
     json_object_vars: set[str] = set()
+    indexable_vars: set[str] = set()
+    exception_vars: set[str] = set()
+
+    def register_declared_type(name: str, type_text: str) -> None:
+        if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
+            exception_vars.add(name.lower())
+        kind = _declared_index_kind(type_text)
+        if kind == "row":
+            data_row_vars.add(name.lower())
+        elif kind == "index":
+            indexable_vars.add(name.lower())
+
+    for arg_name, arg_type in workflow.arguments.items():
+        register_declared_type(arg_name, arg_type)
+    for decl in workflow.variables:
+        register_declared_type(decl.name, decl.type_arguments)
 
     def on_node(obj) -> None:
         nonlocal has_log_fields
         if isinstance(obj, VariableDecl):
             register_name(obj.name)
+            register_declared_type(obj.name, obj.type_arguments)
         elif isinstance(obj, ForEachNode):
             if obj.type_arguments.lower() == "sd:datarow":
                 register_name(obj.item_var)
@@ -413,6 +452,9 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
             if isinstance(obj.data_table, VbExpr):
                 register_name(obj.data_table.text)
                 data_table_columns[obj.data_table.text.lower()] = list(obj.columns)
+        elif isinstance(obj, CatchArm):
+            if obj.var_name:
+                exception_vars.add(obj.var_name.lower())
         elif isinstance(obj, (AddLogFieldsNode, RemoveLogFieldsNode)):
             has_log_fields = True
         elif isinstance(obj, DeserializeJsonNode):
@@ -432,6 +474,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
         json_object_vars=frozenset(json_object_vars),
+        indexable_vars=frozenset(indexable_vars),
+        exception_vars=frozenset(exception_vars),
     )
 
 
@@ -696,6 +740,12 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_DIV_HELPER_NAME}(",), (VB_DIV_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_cdbl`(`CDbl`のNothing/桁区切り文字列強制先、知見52)。
         ((f"{VB_CDBL_HELPER_NAME}(",), (VB_CDBL_HELPER_SOURCE.rstrip("\n"),)),
+        (
+            (f"{BUSINESS_RULE_EXCEPTION_NAME}(", f"except {BUSINESS_RULE_EXCEPTION_NAME}"),
+            (BUSINESS_RULE_EXCEPTION_SOURCE.rstrip("\n"),),
+        ),
+        ((f"{NET_TO_INT32_HELPER_NAME}(",), ("import re", NET_TO_INT32_HELPER_SOURCE.rstrip("\n"))),
+        ((f"{NET_TO_BOOLEAN_HELPER_NAME}(",), (NET_TO_BOOLEAN_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_mod`(`Mod`のゼロ除算の型依存処理先、知見54)。
         ((f"{VB_MOD_HELPER_NAME}(",), (VB_MOD_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_and`/`_vb_or`/`_vb_xor`(`And`/`Or`/`Xor`の`Nothing`処理先、

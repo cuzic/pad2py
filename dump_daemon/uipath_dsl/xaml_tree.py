@@ -836,8 +836,10 @@ def _parse_try_catch(elem: etree._Element) -> TryCatchNode:
                 if arg_elem is not None:
                     for d in _direct_children(arg_elem):
                         var_name = _attr(d, "Name")
+                # Handler は ActivityAction の Content Property。実コーパスの Catch(508 件)は
+                # すべて `<ActivityAction.Handler>` を書かず本体を直接の子に置く形だった。
                 handler = _find_property_element(action, "Handler")
-                body = _single_body(handler)
+                body = _single_body(handler if handler is not None else action)
             catches.append(CatchArm(exception_type=exc_type, var_name=var_name, body=body))
     finally_elem = _find_property_element(elem, "Finally")
     return TryCatchNode(
