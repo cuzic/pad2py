@@ -368,13 +368,18 @@ def selector_text_to_playwright(
             if idx is not None and node.attrs.keys() - allowed:
                 # 無視した属性があると数える母集団が UiPath と変わる。
                 return unsupported("Web selector idx with ignored attributes")
+            if idx is not None and ("css-selector" in node.attrs or "*" in node.attrs.values()):
+                # 知見304 で測っていない組み合わせ(CSS パスの母集団、属性の無い要素と `*`)。
+                return unsupported("Web selector idx with css-selector or a bare * is unconfirmed")
             nth = f".nth({int(idx) - 1})" if idx is not None else ""
             if not css and parent_id is None and type_value is None:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
             method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
             needs_visibility = visible and index == len(nodes) - 1
-            if parent_id is not None or type_value is not None:
-                # parentid・type は、2 つの解釈が食い違えば例外にするカスタムエンジンで照合する。
+            if parent_id is not None or type_value is not None or idx is not None:
+                # parentid・type はカスタムエンジンで照合する。idx もここを通し、ネイティブの
+                # 文書順で数える(Playwright の CSS は open shadow root の一致を後ろに回すため、
+                # エンジンは shadow root があれば例外にする)。
                 css_source = _web_value_source(css or "*", bindings, css=True)
                 id_source = _web_value_source(parent_id, bindings) if parent_id is not None else "None"
                 type_arg = f", {type_value!r}" if type_value is not None else ""

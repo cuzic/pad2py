@@ -14976,4 +14976,10 @@ Windows プロジェクトは Robot CLI で `.xaml` を直接実行できない�
 - 非表示の要素も Get Text で文字列を返した。変換後の Get Text は表示を待つため、
   `idx` が非表示の要素を指すとタイムアウトで失敗する(次の要素にはずれない)。
 
-この結果で、ブラウザー関連の TODO 行は 247 → 219 行になった。
+- 変換の `idx` は Playwright の CSS ではなくカスタムエンジンの `querySelectorAll` で
+  数える。Playwright の CSS は open shadow root の中の一致を文書順の後ろに回すため
+  (独立レビューで確認)、エンジンは open shadow root があれば例外にする。UiPath の
+  shadow DOM の扱いは未確認。`css-selector` との組み合わせと、値が `*` だけの属性との
+  組み合わせは測っていないので TODO のまま。
+
+この結果で、ブラウザー関連の TODO 行は 247 → 226 行になった。

@@ -1448,3 +1448,26 @@ def test_idx_selecting_a_hidden_element_fails_instead_of_shifting(tmp_path, monk
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0
     assert "A3" not in run.stdout
+
+
+def test_idx_refuses_pages_with_open_shadow_roots(tmp_path, monkeypatch):
+    """Playwright の CSS は open shadow root の一致を文書順の後ろに回すので、idx を数えると
+    別の要素を黙って選びうる。カスタムエンジンで数え、shadow root があれば例外にする(レビューの指摘)。"""
+    page = tmp_path / "shadow.html"
+    page.write_text(
+        '<title>s</title><button class="a">L1</button><div id="h"></div><button class="a">L2</button>'
+        '<script>document.getElementById("h").attachShadow({mode:"open"}).innerHTML='
+        '\'<button class="a">S1</button>\'</script>',
+        encoding="utf-8",
+    )
+    target = _classic_target("GetText", "<webctrl tag='BUTTON' class='a' idx='2' />", timeout=1000)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "open shadow root" in run.stderr
+    assert "L2" not in run.stdout
+
+
+def test_idx_with_css_selector_remains_todo():
+    result = selector_text_to_playwright("<html title='D'/><webctrl css-selector='body&gt;div' tag='DIV' idx='2'/>")
+    assert not result.expr and "idx with css-selector" in result.warnings[-1]
