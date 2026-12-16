@@ -6196,7 +6196,7 @@ def _generate_web_type_into(
     if simulate_type:
         # 知見307: 既存の値は EmptyField に関係なく置き換わり、特殊キー表記は文字のまま入る。
         mode, mode_lines = "Simulate", [
-            f"{prefix}# WARNING: Type Into SimulateType sends one input event; UiPath sends key and input events per character."
+            f"{prefix}# WARNING: Type Into SimulateType replays UiPath's keydown/input/change events in JavaScript; the focus event is trusted here."
         ]
     if node.modern_target is not None and _literal_str(node.activate_before) == "False":
         return [f"{prefix}# TODO: Type Into Web ActivateBefore=False targets the active window"]

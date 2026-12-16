@@ -408,3 +408,29 @@ attr-outer2-tableCol|OK
 LOG c1:focus trusted=false v=orig | c1:keydown trusted=false v=orig | c1:input trusted=false v=n | c1:keydown trusted=false v=n | c1:input trusted=false v=ne | c1:keydown trusted=false v=ne | c1:input trusted=false v=new | c1:change trusted=false v=new | c2:focus trusted=false v=orig | c2:keydown trusted=false v=orig | c2:input trusted=false v=n | c2:keydown trusted=false v=n | c2:input trusted=false v=ne | c2:keydown trusted=false v=ne | c2:input trusted=false v=new | c2:change trusted=false v=new
 log|OK
 DONE
+
+## run 9
+sim-nopos|OK
+AANAME a1=[ Edit]
+aaname-a1|OK
+AANAME a2=[ tail]
+aaname-a2|OK
+AANAME a3=[Head2]
+aaname-a3|OK
+AANAME a4=[ own]
+aaname-a4|OK
+AANAME a5=[Emph]
+aaname-a5|OK
+held|OK
+after|OK
+ta-empty|OK
+release|OK
+VAL k1=[]
+val-k1|OK
+VAL k2=[]
+val-k2|OK
+TA=[newine1/line2/line3]
+ta-text|OK
+LOG box:click:117,67 trusted=false | k1:kd:Shift+S | k1:kd:%+S | k1:kd:Shift+S | k1:kd:A+S | k1:kd:B+S | k2:kd:C+S | k2:kd:D+S
+log|OK
+DONE

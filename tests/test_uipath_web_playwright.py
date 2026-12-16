@@ -242,7 +242,9 @@ def test_web_typing_spends_one_deadline():
         nonlocal now
         assert deadline == 0.180
         now += 0.015
-        return SimpleNamespace(click=action, press=action, press_sequentially=action)
+        # evaluate は消去前に要素の種類を確かめる(TEXTAREA は知見309 で拒否)。
+        return SimpleNamespace(click=action, press=action, press_sequentially=action,
+                               evaluate=lambda *args, timeout: action(timeout=timeout) or "INPUT")
 
     env["_web_time"] = SimpleNamespace(monotonic=lambda: now)
     with pytest.raises(TimeoutError, match="deadline expired"):
@@ -1629,7 +1631,7 @@ def test_selector_values_with_newline_or_tab_are_refused(value):
     assert not rendered.expr
 
 
-@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]", "%[d(alt)]f[u(alt)]"])
+@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]", "%[d(alt)]f[u(alt)]", "%[d(shift)]ab"])
 def test_classic_type_into_literal_with_unsupported_special_keys_is_todo(tmp_path, text):
     """リテラルなら UiPath でも失敗する入力・未測定の入力は生成時に TODO にする(知見306)。"""
     page = tmp_path / "keys.html"
@@ -1639,22 +1641,36 @@ def test_classic_type_into_literal_with_unsupported_special_keys_is_todo(tmp_pat
     assert "_web_type_into(lambda" not in code
 
 
-def test_classic_type_into_releases_held_keys(tmp_path, monkeypatch):
-    """[d()] を離さない入力でも、後の操作に修飾キーを残さない。"""
+def test_classic_type_into_releases_held_keys_after_an_error(tmp_path, monkeypatch):
+    """式の値が途中で例外になっても、後の操作に修飾キーを残さない。"""
     page = tmp_path / "keys.html"
     page.write_text('<title>keys</title><input id="i1"><input id="i2">', encoding="utf-8")
-    body = "".join(
-        f'<ui:TypeInto Text={quoteattr(text)}>{_classic_target("TypeInto", sel)}</ui:TypeInto>'
-        for text, sel in (("[d(shift)]ab", "<webctrl id='i1' tag='INPUT' />"), ("cd", "<webctrl id='i2' tag='INPUT' />"))
+    body = (
+        f'<TryCatch><TryCatch.Try><ui:TypeInto Text="[&quot;[d(shift)]a[k(space)]&quot;]">'
+        + _classic_target("TypeInto", "<webctrl id='i1' tag='INPUT' />") + '</ui:TypeInto></TryCatch.Try>'
+        '<TryCatch.Catches><Catch x:TypeArguments="s:Exception" xmlns:s="clr-namespace:System;assembly=mscorlib">'
+        '<ActivityAction x:TypeArguments="s:Exception"><Sequence /></ActivityAction></Catch></TryCatch.Catches></TryCatch>'
+        + '<ui:TypeInto Text="cd">' + _classic_target("TypeInto", "<webctrl id='i2' tag='INPUT' />") + '</ui:TypeInto>'
     )
     code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "# TODO" not in code
     run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
 page = _web_current()
-print(page.locator('#i1').input_value(), page.locator('#i2').input_value())
+print(page.locator('#i2').input_value())
 """)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.split() == ["AB", "cd"]
+    assert run.stdout.split() == ["cd"], (run.stdout, run.stderr[-2000:])
 
+
+def test_classic_type_into_empty_field_on_textarea_fails_loudly(tmp_path, monkeypatch):
+    """知見309: UiPath は複数行の TEXTAREA を消しきれなかった。"""
+    page = tmp_path / "ta.html"
+    page.write_text('<title>t</title><textarea id="ta">line1\nline2</textarea>', encoding="utf-8")
+    target = _classic_target("TypeInto", "<webctrl id='ta' tag='TEXTAREA' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto EmptyField="True" Text="new">{target}</ui:TypeInto>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "EmptyField on a TEXTAREA is unsupported" in run.stderr
 
 def test_aaname_of_a_childless_heading_still_uses_its_own_text(tmp_path, monkeypatch):
     """子要素の無い要素は種類を問わず直下のテキスト(知見305 から変えない)。候補に H2 があっても失敗しない。"""
@@ -1796,6 +1812,31 @@ def test_table_position_in_nested_tables_fails_loudly(tmp_path, monkeypatch):
     page.write_text('<title>t</title><table><tr><td><table><tr><td>inner</td></tr></table></td><td>outer2</td></tr></table>',
                     encoding="utf-8")
     target = _classic_target("GetText", "<webctrl tag='TD' tableCol='2' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "table layout is unconfirmed" in run.stderr
+
+
+@pytest.mark.parametrize("html", [
+    '<div id="c1" contenteditable="true">orig</div>', '<select id="c1"><option>orig</option></select>',
+    '<input id="c1" value="orig" disabled>', '<input id="c1" value="orig" readonly>',
+])
+def test_classic_simulate_type_refuses_unmeasured_targets(tmp_path, monkeypatch, html):
+    page = tmp_path / "s.html"
+    page.write_text('<title>s</title>' + html, encoding="utf-8")
+    target = _classic_target("TypeInto", "<webctrl id='c1' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto SimulateType="True" Text="new">{target}</ui:TypeInto>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "not an editable text field" in run.stderr
+
+
+def test_table_with_tfoot_before_tbody_fails_loudly(tmp_path, monkeypatch):
+    page = tmp_path / "t.html"
+    page.write_text('<title>t</title><table><tfoot><tr><td>f1</td></tr></tfoot><tbody><tr><td>b1</td></tr></tbody></table>',
+                    encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='TD' tableRow='1' />", timeout=500)
     code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0

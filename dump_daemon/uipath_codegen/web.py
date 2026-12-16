@@ -84,7 +84,7 @@ _web_parent_engine = """
         } else {
             // Own text nodes only (findings 305, 306): measured with children on DIV, LABEL, SPAN,
             // LI and P (<br>). Elements without children use their text.
-            const childrenMeasured = ['DIV', 'LABEL', 'SPAN', 'LI'].includes(tag) ||
+            const childrenMeasured = ['DIV', 'LABEL', 'SPAN', 'LI', 'H2'].includes(tag) ||
                 Array.from(element.children).every(child => child.tagName === 'BR');
             if (!childrenMeasured) throw unconfirmed(element);
             value = Array.from(element.childNodes).filter(node => node.nodeType === 3)
@@ -103,7 +103,9 @@ _web_parent_engine = """
         const table = cell.closest('table');
         const row = cell.parentElement;
         if (!table || row?.tagName !== 'TR' || row.closest('table') !== table ||
-            table.parentElement?.closest('table') || table.querySelector('table') || table.tBodies.length > 1) {
+            table.parentElement?.closest('table') || table.querySelector('table') || table.tBodies.length > 1 ||
+            Array.from(table.rows).some((other, index) => other !== table.querySelectorAll('tr')[index])) {
+            // A tfoot written before the tbody makes table.rows differ from document order (unmeasured).
             throw new Error('Web selector ' + key + ': table layout is unconfirmed');
         }
         return String(key === 'tableRow' ? row.rowIndex + 1 : cell.cellIndex + 1);
@@ -438,6 +440,9 @@ def _web_special_key_parts(text):
             held.discard(value)
         elif kind == "t" and held and not all(char.isascii() and char.isalpha() for char in value):
             raise ValueError("Typing a non-letter while a special key is held is unconfirmed")
+    if held:
+        # UiPath keeps the key down for later activities (finding 309); that is not reproduced.
+        raise ValueError("A key left held after Type Into is unsupported")
     return parts
 
 
@@ -447,7 +452,7 @@ def _web_type_keys(locator, parts, delay, deadline):
     try:
         _web_press_parts(keyboard, parts, delay, held)
     finally:
-        # Never leave a modifier down for later steps (also when UiPath text never releases it).
+        # Never leave a modifier down when typing fails part way.
         for key in reversed(held):
             keyboard.up(key)
 
@@ -472,15 +477,23 @@ def _web_press_parts(keyboard, parts, delay, held):
 
 
 _web_simulate_type_js = """(element, text) => {
+    // Measured on plain INPUTs only; refuse other targets and fields the user could not edit.
+    const textInput = element.tagName === 'INPUT' &&
+        ['', 'text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(element.getAttribute('type') ?? '');
+    if (!(textInput || element.tagName === 'TEXTAREA') || element.disabled || element.readOnly) {
+        throw new Error('SimulateType target is not an editable text field');
+    }
+    // The prototype setter keeps frameworks that track the value (React) in step.
+    const setValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set;
     element.focus();
     let value = '';
     for (const char of text) {
         element.dispatchEvent(new KeyboardEvent('keydown', { key: char, bubbles: true, cancelable: true }));
         value += char;
-        element.value = value;
+        setValue.call(element, value);
         element.dispatchEvent(new InputEvent('input', { data: char, inputType: 'insertText', bubbles: true }));
     }
-    if (!text) element.value = '';
+    if (!text) setValue.call(element, '');
     element.dispatchEvent(new Event('change', { bubbles: true }));
 }"""
 
@@ -502,6 +515,9 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
     if click_before:
         locator.click(timeout=_web_remaining(deadline))
     if clear:
+        if locator.evaluate("element => element.tagName", timeout=_web_remaining(deadline)) == "TEXTAREA":
+            # UiPath left most of a multi-line TEXTAREA in place (finding 309).
+            raise RuntimeError("Type Into EmptyField on a TEXTAREA is unsupported")
         for key in ("End", "Shift+Home", "Delete"):
             locator.press(key, timeout=_web_remaining(deadline))
     if parts is not None:

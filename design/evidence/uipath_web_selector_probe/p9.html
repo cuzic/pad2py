@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><title>p9</title><style>#box{width:200px;height:100px;border:10px solid #888;padding:7px}</style></head><body>
+<div id="box">box</div>
+<span id="a1"><i class="fa"></i> Edit</span>
+<ul><li id="a2"><a href="#">Link</a> tail</li></ul>
+<h2 id="a3">Head2</h2>
+<h2 id="a4"><a href="#">InA</a> own</h2>
+<em id="a5">Emph</em>
+<input id="k1"><input id="k2">
+<textarea id="ta">line1
+line2
+line3</textarea>
+<div id="log"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+box.addEventListener('click', e => { const r = box.getBoundingClientRect(); L('box:click:'+Math.round(e.clientX-r.left)+','+Math.round(e.clientY-r.top)+' trusted='+e.isTrusted); });
+for (const el of [k1, k2]) el.addEventListener('keydown', e => L(el.id+':kd:'+e.key+(e.shiftKey?'+S':'')));
+</script></body></html>

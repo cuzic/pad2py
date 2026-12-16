@@ -15080,7 +15080,10 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
   - `tableRow`・`tableCol` はカスタムエンジンで照合する。測っていない形(セルより前の
     colspan、rowspan、thead・tfoot、複数の tbody、入れ子の表)は実行時に例外にする。
   - SimulateClick は位置を `dispatch_event` の座標に入れる。
-  - SimulateType は同じ順序のイベントを JavaScript で送る。
+  - SimulateType は同じ順序のイベントを JavaScript で送る(focus だけは trusted になり、
+    すでにフォーカスがあれば送られない)。測った INPUT・TEXTAREA 以外と、無効・読み取り専用の
+    入力欄は例外にする。値は React などが追える prototype の setter で書く。
+  - tfoot が tbody より前に書かれた表は、`table.rows` と文書の順序が違うので例外にする(未測定)。
   - Classic の EmptyField=True(Web)は End・Shift+Home・Delete で消す(知見306 の run 4)。
 
 ## 308. 表の区画・結合セル・入れ子と、SimulateType のクリックを UiPath 実機で確認した
@@ -15096,3 +15099,17 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
   持つ表は実行時に例外にする。
 - Classic の SimulateType に ClickBeforeTyping=True を付けても、mousedown・click は
   起きなかった(EmptyField=True を付けても同じ)。イベントの順序は知見307 と同じ。
+
+## 309. 押したままのキー・TEXTAREA の消去・aaname の子要素を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen9.py`・`p9.html`、結果は `results.txt` の run 9)。
+
+- `%[d(shift)]ab`(離さない)の後、別の入力欄への Type Into `cd` も Shift 付き
+  (`C+S`・`D+S`)になった。UiPath は押したキーを次の活動まで押したままにする。
+  変換は活動をまたいだキーの状態を再現しないので、離さずに終わる入力はリテラルなら TODO、
+  式の値なら実行時の例外にする。
+- EmptyField=True で 3 行の TEXTAREA に `new` を入力すると `newine1/line2/line3` になり、
+  消しきれなかった。変換は TEXTAREA の消去を実行時の例外にする。
+- SimulateClick で CursorPosition を省くと中心(117,67)をクリックした(知見307 の推定を確認)。
+- `aaname`: SPAN(`<i>` の子)・LI(`<a>` の子)・H2(`<a>` の子)も直下のテキストだけ
+  (` Edit`・` tail`・` own`)。子要素の無い H2・EM はそのテキスト。
