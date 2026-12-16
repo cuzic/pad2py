@@ -320,6 +320,13 @@ def _web_get_text(find, *, timeout=None):
     return locator.inner_text(timeout=_web_remaining(deadline))
 
 
+def _web_browser_page(page):
+    # UiBrowser 変数(Browser 型)は 1 つのタブ = Playwright の Page を指す。
+    if page is None or page.is_closed():
+        raise RuntimeError("UiBrowser variable does not refer to an open page")
+    return page
+
+
 def _web_close_tab():
     _web_close_page(_web_current())
 

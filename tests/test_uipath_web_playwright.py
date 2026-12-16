@@ -1305,3 +1305,65 @@ def test_w4c_parentid_existence_does_not_silently_skip_open_shadow_dom(tmp_path,
     else:
         assert run.returncode == 0, run.stderr
         assert run.stdout.strip() == "True"
+
+
+def test_classic_send_hotkey_to_partial_web_selector(tmp_path, monkeypatch):
+    """Classic の SendHotkey も Web セレクタなら Playwright で送る(以前は Modern だけ)。"""
+    page = tmp_path / "hotkey.html"
+    page.write_text(
+        '<title>Keys</title><input id="q" onkeydown="if (event.key === \'Enter\') '
+        'document.title = \'entered:\' + this.value">',
+        encoding="utf-8",
+    )
+    field = _classic_target("TypeInto", "<webctrl id='q' tag='INPUT' />")
+    hotkey = _classic_target("SendHotkey", "<webctrl id='q' tag='INPUT' />")
+    code = _workflow(tmp_path, _open(page.as_uri(),
+        f'<ui:TypeInto Text="abc">{field}</ui:TypeInto>'
+        f'<ui:SendHotkey Key="enter" KeyModifiers="None" Activate="True" ClickBeforeTyping="False" '
+        f'EmptyField="False" SendWindowMessages="False" DelayBefore="100">{hotkey}</ui:SendHotkey>'))
+    assert "key='Enter'" in code
+    assert "no mappable attributes" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "entered:abc"
+
+
+def test_ui_browser_variable_binds_open_attach_and_close(tmp_path, monkeypatch):
+    """UiBrowser 変数(Browser 型)は 1 つのタブ = Page。Open Browser の出力で受け取り、
+    Attach Browser の入力・Navigate To・Close Tab の Browser で同じタブを指す。"""
+    first = tmp_path / "first.html"
+    first.write_text('<title>First</title><input id="q">', encoding="utf-8")
+    second = tmp_path / "second.html"
+    second.write_text("<title>Second</title>", encoding="utf-8")
+    field = _classic_target("TypeInto", "<webctrl id='q' tag='INPUT' />")
+    path = tmp_path / "Web.xaml"
+    path.write_text(
+        '<Activity x:Class="Web" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities">'
+        '<Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="ui:Browser" Name="b" /><Variable x:TypeArguments="ui:Browser" Name="b2" />'
+        '</Sequence.Variables>'
+        f'<ui:OpenBrowser Url={quoteattr(first.as_uri())} UiBrowser="[b]"><ui:OpenBrowser.Body><ActivityAction>'
+        '<Sequence /></ActivityAction></ui:OpenBrowser.Body></ui:OpenBrowser>'
+        '<ui:BrowserScope Browser="[b]" UiBrowser="[b2]"><ui:BrowserScope.Body><ActivityAction><Sequence>'
+        f'<ui:TypeInto Text="kept">{field}</ui:TypeInto>'
+        '</Sequence></ActivityAction></ui:BrowserScope.Body></ui:BrowserScope>'
+        '<WriteLine Text="[b2.Equals(b).ToString]" />'
+        f'<ui:NavigateTo Browser="[b]" Url={quoteattr(second.as_uri())} />'
+        '<ui:CloseTab Browser="[b]" />'
+        '<TryCatch><TryCatch.Try>'
+        f'<ui:NavigateTo Browser="[b]" Url={quoteattr(second.as_uri())} />'
+        '</TryCatch.Try><TryCatch.Catches><Catch x:TypeArguments="s:Exception" '
+        'xmlns:s="clr-namespace:System;assembly=mscorlib"><ActivityAction x:TypeArguments="s:Exception">'
+        '<ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="ex" />'
+        '</ActivityAction.Argument><WriteLine Text="[ex.Message]" /></ActivityAction></Catch>'
+        '</TryCatch.Catches></TryCatch>'
+        '</Sequence></Activity>', encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(path))
+    compile(code, str(path), "exec")
+    assert "UiBrowser" not in "\n".join(l for l in code.splitlines() if l.strip().startswith("# TODO"))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip().splitlines() == ["True", "UiBrowser variable does not refer to an open page"]

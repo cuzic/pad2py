@@ -5974,11 +5974,12 @@ def _generate_close_tab(node: CloseTabNode, indent: int) -> list[str]:
 def _generate_close_tab_body(node: CloseTabNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.browser is not None:
-        return [
-            f"{prefix}# TODO: CloseTab with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
+        todo: list[str] = []
+        browser = _render_value_or_todo(node.browser, prefix, todo)
+        if todo:
+            return todo
+        page = f"_web_browser_page({browser})"
+        return [f"{prefix}_web_close_page({page})"]
     return [f"{prefix}_web_close_tab()"]
 
 
@@ -5991,11 +5992,12 @@ def _generate_refresh_browser(node: RefreshBrowserNode, indent: int) -> list[str
 def _generate_refresh_browser_body(node: RefreshBrowserNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.browser is not None:
-        return [
-            f"{prefix}# TODO: RefreshBrowser with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
+        todo: list[str] = []
+        browser = _render_value_or_todo(node.browser, prefix, todo)
+        if todo:
+            return todo
+        page = f"_web_browser_page({browser})"
+        return [f"{prefix}{page}.reload()"]
     return [f"{prefix}_web_current().reload()"]
 
 
@@ -6009,11 +6011,12 @@ def _generate_go_back_body(node: GoBackNode, indent: int) -> list[str]:
     """知見298: 履歴操作はスコープで結合したページに送る。"""
     prefix = INDENT * indent
     if node.browser is not None:
-        return [
-            f"{prefix}# TODO: GoBack with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
+        todo: list[str] = []
+        browser = _render_value_or_todo(node.browser, prefix, todo)
+        if todo:
+            return todo
+        page = f"_web_browser_page({browser})"
+        return [f"{prefix}{page}.go_back()"]
     return [f"{prefix}_web_current().go_back()"]
 
 
@@ -6025,14 +6028,16 @@ def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
     if modern and modern.unsupported_options:
         options = ", ".join(modern.unsupported_options)
         lines.append(f"{prefix}# TODO: Go to URL with unsupported Modern options ({options})")
-    elif node.browser is not None:
-        lines.append(f"{prefix}# TODO: NavigateTo with Browser set — UiBrowser variable reference not modeled")
     elif node.url is None:
         lines.append(f"{prefix}# TODO: NavigateTo with no Url captured")
     else:
         todo: list[str] = []
         url = _render_value_or_todo(node.url, prefix, todo)
-        lines.extend(todo or [f"{prefix}_web_current().goto({VB_CSTR_HELPER_NAME}({url}))"])
+        page = "_web_current()"
+        if node.browser is not None:
+            browser = _render_value_or_todo(node.browser, prefix, todo)
+            page = f"_web_browser_page({browser})"
+        lines.extend(todo or [f"{prefix}{page}.goto({VB_CSTR_HELPER_NAME}({url}))"])
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -6385,6 +6390,10 @@ def _generate_send_hotkey(node: SendHotkeyNode, indent: int) -> list[str]:
 _WEB_SHORTCUT_KEYS = {
     "tab": "Tab", "enter": "Enter", "down": "ArrowDown", "end": "End",
     "del": "Delete", "f3": "F3", "f4": "F4",
+    # Classic の SendHotkey と同じ名前付きキー(`_SEND_HOTKEY_NAMED_KEYS`)の Playwright 名。
+    "esc": "Escape", "pgup": "PageUp", "pgdn": "PageDown", "home": "Home",
+    "up": "ArrowUp", "left": "ArrowLeft", "right": "ArrowRight",
+    **{f"f{n}": f"F{n}" for n in range(1, 13)},
 }
 _WEB_SHORTCUT_MODIFIERS = {"Ctrl": "Control", "Alt": "Alt", "Shift": "Shift"}
 
@@ -6400,6 +6409,8 @@ def _generate_web_keyboard_shortcut(node: SendHotkeyNode, indent: int) -> list[s
     if mode == "Simulate":
         return [f"{prefix}# TODO: Keyboard Shortcuts Web Simulate hotkey semantics are unconfirmed"]
     key = _literal_str(node.key) or ""
+    if key.lower() in _WEB_SHORTCUT_KEYS:
+        key = key.lower()
     modifiers = _literal_str(node.key_modifiers)
     keys = [] if modifiers == "None" else [part.strip() for part in (modifiers or "").split(",")]
     if modifiers is None or any(modifier not in _WEB_SHORTCUT_MODIFIERS for modifier in keys):
@@ -6485,6 +6496,18 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
             f"{prefix}# TODO: SendHotkey with non-literal Activate "
             f"({node.activate!r}) — refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        # Classic の Web 要素へのキー送信。上の Classic 固有の属性のチェックは済んでいる。
+        if click_before == "True":
+            return [f"{prefix}# TODO: SendHotkey Web with ClickBeforeTyping=True — click side effects not confirmed"]
+        todo: list[str] = []
+        delay_before = (
+            _render_value_or_todo(node.delay_before, prefix, todo) if node.delay_before is not None else None
+        )
+        if todo:
+            return todo
+        sleep = [f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay_before}) / 1000.0)"] if delay_before else []
+        return [*sleep, *_generate_web_keyboard_shortcut(node, indent)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -8811,7 +8834,6 @@ def _generate_browser_scope(
     lines = []
     page = None
     options = (
-        ("Browser set", node.browser), ("UiBrowser output binding set", node.ui_browser),
         ("ContinueOnError set", node.continue_on_error), ("SearchScope set", node.search_scope),
         # AttachWindow/WindowScope の html セレクタもここを通る。従来の
         # `_generate_attach_window_body` が TODO にしていた 2 つを落とさない
@@ -8822,7 +8844,16 @@ def _generate_browser_scope(
     for name, value in options:
         if value is not None:
             lines.append(f"{prefix}# TODO: BrowserScope with {name} ({_describe_expr_for_comment(value)})")
-    if not lines:
+    if not lines and node.browser is not None:
+        # 既存の UiBrowser 変数へのアタッチ。Selector と併用された場合の優先順位は未確認。
+        if node.selector:
+            lines.append(f"{prefix}# TODO: BrowserScope with both Browser and Selector set")
+        else:
+            todo = []
+            browser = _render_value_or_todo(node.browser, prefix, todo)
+            lines.extend(todo)
+            page = None if todo else f"_web_browser_page({browser})"
+    elif not lines:
         if node.selector:
             rendered = selector_text_to_playwright(
                 node.selector, page_only=True, browser_type=node.browser_type,
@@ -8839,6 +8870,16 @@ def _generate_browser_scope(
             timeout = _render_value_or_todo(node.timeout_ms, prefix, todo)
             lines.extend(todo)
             page = None if todo else f"{page[:-1]}, timeout={VB_NUM_HELPER_NAME}({timeout}))"
+    if page and node.ui_browser is not None:
+        # 出力 UiBrowser: アタッチしたタブを変数に入れ、本体はその変数のページで動かす。
+        todo = []
+        target = _render_target_or_todo(node.ui_browser, prefix, todo)
+        if todo:
+            lines.extend(todo)
+            page = None
+        else:
+            lines.append(f"{prefix}{target} = {page}")
+            page = target
     return _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
 
 
@@ -9305,12 +9346,6 @@ def _generate_open_browser_page(node: OpenBrowserNode, indent: int) -> tuple[lis
             f"({node.private!r}) — private/incognito mode reproduction not "
             "confirmed, refusing to guess"
         ], None
-    if node.ui_browser is not None:
-        return [
-            f"{prefix}# TODO: OpenBrowser with UiBrowser output binding set "
-            f"({_describe_expr_for_comment(node.ui_browser)}) — UiBrowser "
-            "output variable not modeled, refusing to guess"
-        ], None
     if node.communication_method is not None:
         return [
             f"{prefix}# TODO: OpenBrowser with CommunicationMethod set "
@@ -9319,9 +9354,14 @@ def _generate_open_browser_page(node: OpenBrowserNode, indent: int) -> tuple[lis
         ], None
     todo: list[str] = []
     url = _render_value_or_todo(node.url, prefix, todo)
+    target = _render_target_or_todo(node.ui_browser, prefix, todo) if node.ui_browser is not None else None
     if todo:
         return todo, None
-    return [], f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
+    page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
+    if target is not None:
+        # 出力 UiBrowser: 開いたタブ(Page)を変数に入れる。
+        return [f"{prefix}{target} = {page}"], target
+    return [], page
 
 
 def _generate_excel_application_scope(

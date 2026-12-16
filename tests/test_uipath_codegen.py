@@ -7590,7 +7590,8 @@ def test_close_tab_with_browser_variable_reference_is_todo_not_guessed():
     未モデル化のためでっち上げず`# TODO`へ倒す。"""
     wf = _wrap([CloseTabNode(browser=VbExpr(text="firefox"))])
     code = generate_python(wf)
-    assert "# TODO: CloseTab with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_close_page(_web_browser_page(firefox))" in code
     assert "send_keys" not in code
     _compiles(code)
 
@@ -7620,7 +7621,8 @@ def test_refresh_browser_with_browser_variable_reference_is_todo_not_guessed():
     が未モデル化のためでっち上げず`# TODO`へ倒す。"""
     wf = _wrap([RefreshBrowserNode(browser=VbExpr(text="browser"))])
     code = generate_python(wf)
-    assert "# TODO: RefreshBrowser with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_browser_page(browser).reload()" in code
     assert "send_keys" not in code
     _compiles(code)
 
@@ -7641,7 +7643,8 @@ def test_go_back_with_browser_variable_reference_is_todo_not_guessed():
     `RefreshBrowser`と同じ理由で`# TODO`へ倒す。"""
     wf = _wrap([GoBackNode(browser=VbExpr(text="browser"))])
     code = generate_python(wf)
-    assert "# TODO: GoBack with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_browser_page(browser).go_back()" in code
     assert "send_keys" not in code
     _compiles(code)
 
@@ -7661,7 +7664,8 @@ def test_navigate_to_with_browser_variable_reference_is_todo_not_guessed():
         [NavigateToNode(browser=VbExpr(text="browser"), url=Literal(value="x"))]
     )
     code = generate_python(wf)
-    assert "# TODO: NavigateTo with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_browser_page(browser).goto(_vb_cstr('x'))" in code
     assert "send_keys" not in code
     _compiles(code)
 
@@ -10370,7 +10374,8 @@ def test_browser_scope_with_browser_is_todo_not_guessed():
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: BrowserScope with Browser set" in code
+    # Browser と Selector の両方がある場合の優先順位は未確認なので TODO のまま。
+    assert "# TODO: BrowserScope with both Browser and Selector set" in code
     assert "# Attach window:" not in code
     _compiles(code)
 
@@ -10386,7 +10391,10 @@ def test_browser_scope_with_ui_browser_is_todo_not_guessed():
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: BrowserScope with UiBrowser output binding set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "    win = _web_select(" in code
+    assert "with _web_scope(win):" in code
+    assert "# TODO" not in code
     _compiles(code)
 
 
@@ -10736,7 +10744,8 @@ def test_open_browser_with_ui_browser_output_binding_is_todo_not_guessed():
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: OpenBrowser with UiBrowser output binding set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "firefox = _web_open(_vb_cstr('https://example.com'), None)" in code
     _compiles(code)
 
 
