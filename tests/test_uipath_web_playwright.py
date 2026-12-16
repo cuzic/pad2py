@@ -2059,16 +2059,17 @@ def test_modern_lowercase_special_key_check_in_simulate(tmp_path):
     assert "Simulate cannot type special keys" in code
 
 
-def test_modern_stray_bracket_is_typed_as_text(tmp_path, monkeypatch):
-    """Modern で測ったのは特殊キーを含むリテラルだけ。`[` だけの文字列は以前どおり文字として入力する。"""
+def test_modern_brackets_follow_the_classic_special_key_rules(tmp_path, monkeypatch):
+    """知見313(実機 run 13): Modern でも `a[[b` は `a[b`、単独の `[` は UiPath でもエラー。"""
     page = tmp_path / "m.html"
     page.write_text(MODERN_EVENT_PAGE, encoding="utf-8")
     sel = "<webctrl id=" + chr(39) + "i1" + chr(39) + " />"
-    code = _workflow(tmp_path, _modern_card(page, "", f'<uix:NTypeInto Text="x[1] item">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
-    assert "special_keys=True" not in code
+    stray = _workflow(tmp_path, _modern_card(page, "", f'<uix:NTypeInto Text="x[1] item">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
+    assert "# TODO: Type Into Web special keys" in stray
+    code = _workflow(tmp_path, _modern_card(page, "", f'<uix:NTypeInto Text="a[[b">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
     run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().locator('#i1').input_value())")
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == "x[1] item"
+    assert run.stdout.strip() == "a[b"
 
 
 def test_card_default_input_mode_is_not_extended_to_keyboard_shortcuts(tmp_path):

@@ -15185,3 +15185,18 @@ InteractionMode を付けずに(SameAsCard)使った(`gen11.py`・`p11.html`、�
 - 知見311 の補足: Modern で測った特殊キーは `a[k(enter)]b` だけなので、Modern では特殊キーを含む
   リテラルだけを変換し、`[` だけの文字列や式の値は以前どおり文字として入力する。入力方式の無い
   Use Browser の既定は、測った Click・Type Into だけに使い、Keyboard Shortcuts は TODO のまま。
+
+## 313. Modern の Type Into の既定値の Version 差・Modern の `[`・Get Text の空白除去を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen13.py`・`p13.html`、結果は `results.txt` の run 13)。
+
+- ClickBeforeMode・EmptyFieldMode を省いた NTypeInto は、Version="V5"・"V3"・Version なしのどれでも
+  クリックしてから End・Shift+Home・Delete で消して入力した(知見312 の既定は Version によらない)。
+  ただし省略時の値はプロジェクトの UI Automation 設定で変わりうる(この環境は既定の設定)。
+- Modern の NTypeInto(InteractionMode なしのカード)でも `a[[b` は `a[b`、`a]b` はそのまま、
+  `x[1] item` は Classic と同じ「special key character '['」のエラーになった。Modern の Simulate 以外の
+  特殊キー表記は Classic と同じ規則として変換する。
+- Modern の NGetText は、カードの InteractionMode がなし・Simulate・DebuggerApi のどれでも、前後の
+  NBSP・空白・改行を除いた(`&nbsp; nb &nbsp;` → `nb`)。Python の `strip()` は NBSP も除く。
+- 測定中に VM のディスクの空きが無くなり(Robot の実行が「There is not enough space on the disk」で
+  失敗)、プローブのパッケージを消して再実行した。

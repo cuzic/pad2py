@@ -404,7 +404,7 @@ def _web_click(find, method, *, timeout=None, cursor=None, events=("mousemove", 
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     if method == "dispatch_event":
-        # SimulateClick sends untrusted mousedown and click with the offset as coordinates (finding 307).
+        # SimulateClick sends untrusted mouse events with the offset as coordinates (findings 307, 311, 312).
         rect = locator.evaluate("element => { const r = element.getBoundingClientRect(); "
                                 "return [r.left, r.top, r.width, r.height]; }", timeout=_web_remaining(deadline))
         point = {"clientX": rect[0] + rect[2] * fx + dx, "clientY": rect[1] + rect[3] * fy + dy}

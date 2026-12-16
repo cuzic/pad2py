@@ -6240,11 +6240,8 @@ def _generate_web_type_into(
         args.append("click_before=True")
     if clear and mode != "Simulate":
         args.append("clear=True")
-    has_keys = isinstance(node.text, Literal) and any(
-        token in node.text.value.lower() for token in ("[k(", "[d(", "[u(")
-    )
-    # Modern で測ったのは特殊キーを含むリテラル(知見311)。それ以外は以前のまま文字として入力する。
-    if mode != "Simulate" and (classic or has_keys):
+    # 知見306・313: Simulate 以外は Classic・Modern とも同じ特殊キー表記(`[[`・単独の `[` を含む)。
+    if mode != "Simulate":
         if isinstance(node.text, Literal):
             try:
                 _web_special_key_parts(node.text.value)

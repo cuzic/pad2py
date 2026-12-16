@@ -775,3 +775,34 @@ c-isleaf1|OK
 LOG classic box:mousemove trusted=false | box:mousedown trusted=false | box:mouseup trusted=false | box:click trusted=false
 c-log|OK
 DONE
+
+## run 13
+default-type-v5|OK
+default-type-v3|OK
+default-type-vn|OK
+default-type-b1|OK
+default-type-b2|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+default-type-b3|OK
+MTEXT default n1=[nb]
+default-gettext-n1|OK
+MTEXT default n2=[lead and trail]
+default-gettext-n2|OK
+LOG default v5:mousedown v=orig | v5:keydown=End v=orig | v5:keydown=Shift v=orig | v5:keydown=Home v=orig | v5:keydown=Delete v=orig | v5:input v= | v5:keydown=n v= | v5:input v=n | v5:keydown=e v=n | v5:input v=ne | v5:keydown=w v=ne | v5:input v=new | v3:mousedown v=orig | v3:keydown=End v=orig | v3:keydown=Shift v=orig | v3:keydown=Home v=orig | v3:keydown=Delete v=orig | v3:input v= | v3:keydown=n v= | v3:input v=n | v3:keydown=e v=n | v3:input v=ne | v3:keydown=w v=ne | v3:input v=new | vn:mousedown v=orig | vn:keydown=End v=orig | vn:keydown=Shift v=orig | vn:keydown=Home v=orig | vn:keydown=Delete v=orig | vn:input v= | vn:keydown=n v= | vn:input v=n | vn:keydown=e v=n | vn:input v=ne | vn:keydown=w v=ne | vn:input v=new | b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=] v=a | b3:input v=a] | b3:keydown=b v=a] | b3:input v=a]b
+default-log|OK
+default|OK
+MTEXT simulate n1=[nb]
+simulate-gettext-n1|OK
+MTEXT simulate n2=[lead and trail]
+simulate-gettext-n2|OK
+LOG simulate 
+simulate-log|OK
+simulate|OK
+MTEXT chromium n1=[nb]
+chromium-gettext-n1|OK
+MTEXT chromium n2=[lead and trail]
+chromium-gettext-n2|OK
+LOG chromium 
+chromium-log|OK
+chromium|OK
+DONE
+free=2248704
