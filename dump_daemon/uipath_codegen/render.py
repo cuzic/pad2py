@@ -84,6 +84,8 @@ class ScopeInfo:
     indexable_vars: frozenset[str] = frozenset()
     # 例外型と分かっている変数(Catch の例外変数・Exception 型の引数/変数、小文字)。
     exception_vars: frozenset[str] = frozenset()
+    # Extract Structured Data の出力先(既定値 New DataTable を空の辞書行リストにしてよい変数)。
+    extract_data_tables: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 

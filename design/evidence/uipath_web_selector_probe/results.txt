@@ -1052,3 +1052,20 @@ log-classic-type|OK
 DONE
 
 
+
+## run 22
+DT inplace ms=34011 rows=6 text=[Name\r\ni1\r\ni2\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+inplace|OK
+LABEL after-inplace p2
+label-after-inplace|OK
+DT y-idx1 ms=1146 rows=2 text=[P\r\na2\r\nb1\r\n]
+y-idx1|OK
+DT y-idx2 ms=1152 rows=1 text=[P\r\na3\r\n]
+y-idx2|OK
+DT x-idx1 ms=1132 rows=2 text=[P\r\na1\r\nb2\r\n]
+x-idx1|OK
+DT href ms=1155 rows=2 text=[H,T\r\n,nohref\r\nhttp://127.0.0.1:8765/h,withhref\r\n]
+href|OK
+DONE
+
+

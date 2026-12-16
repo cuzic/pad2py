@@ -454,6 +454,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     json_object_vars: set[str] = set()
     indexable_vars: set[str] = set()
     exception_vars: set[str] = set()
+    extract_data_tables: set[str] = set()
 
     def register_declared_type(name: str, type_text: str) -> None:
         if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
@@ -489,6 +490,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         elif isinstance(obj, ExtractDataNode):
             if isinstance(obj.data_table, VbExpr):
                 register_name(obj.data_table.text)
+                extract_data_tables.add(obj.data_table.text.strip().lower())
         elif isinstance(obj, ModernExtractTableNode):
             if isinstance(obj.output, VbExpr) and obj.columns and not obj.modern_target.unsupported_options:
                 register_name(obj.output.text)
@@ -521,6 +523,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         json_object_vars=frozenset(json_object_vars),
         indexable_vars=frozenset(indexable_vars),
         exception_vars=frozenset(exception_vars),
+        extract_data_tables=frozenset(extract_data_tables),
     )
 
 
@@ -1924,6 +1927,13 @@ def _default_value_literal(type_arguments: str) -> str:
     return "None"
 
 
+def _extract_data_table_var(name: str) -> bool:
+    # 空の [] は辞書行を書き込む Extract Structured Data の出力先だけに使う。AddDataColumn・
+    # AddDataRow は空のリストでは列を保てないので、ほかの変数は従来どおり失敗させる。
+    scope = get_active_scope()
+    return scope is not None and name.lower() in scope.extract_data_tables
+
+
 def _render_variable_init(decl: VariableDecl) -> str:
     if decl.default is None:
         value = _default_value_literal(decl.type_arguments)
@@ -1933,7 +1943,7 @@ def _render_variable_init(decl: VariableDecl) -> str:
             value = decl.default
         elif type_tag in _BOOLEAN_TYPES:
             value = "True" if decl.default.strip().lower() == "true" else "False"
-        elif type_tag.endswith(":datatable") and re.fullmatch(
+        elif type_tag.endswith(":datatable") and _extract_data_table_var(decl.name) and re.fullmatch(
             r"\[\s*new\s+(system\.data\.)?datatable\s*(\(\s*\))?\s*\]", decl.default.strip(), re.IGNORECASE
         ):
             value = "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
@@ -3737,7 +3747,7 @@ def _extract_list_steps(element) -> list[list] | str:
     steps = []
     for step in element:
         attrs = dict(step.attrib)
-        if step.tag != "webctrl" or "tag" not in attrs or set(attrs) - {"tag", "class", "idx"}:
+        if step.tag != "webctrl" or "tag" not in attrs or set(attrs) - {"tag", "class", "idx"} or "*" in attrs["tag"]:
             return f"unmeasured step {lxml.etree.tostring(step, encoding='unicode')}"
         idx = attrs.get("idx")
         if idx is not None and not (idx.isdigit() and int(idx) >= 1):
@@ -3779,6 +3789,8 @@ def _extract_list_spec(metadata) -> dict | str:
     if len({name.lower() for name in names}) != len(names):
         return "repeated column names"
     first_column_rows = row is None
+    if row is not None and all(idx is not None for _, _, idx in row):
+        return "a <row> without a repeated step"
     if row is None:
         first = columns[0][0]
         repeats = [i for i, (_, _, idx) in enumerate(first) if idx is None]

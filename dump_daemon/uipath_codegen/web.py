@@ -633,9 +633,9 @@ _web_extract_data_js = """(table, [useNames, keepEmpty, check, mark]) => {
     if (table.tagName !== 'TABLE') return {unsupported: 'a target that is not a TABLE'};
     if (table.querySelector('table')) return {unsupported: 'a nested table'};
     const rows = Array.from(table.rows), grid = rows.map(() => []);
-    // finding 318: after Next the robot took any re-created rows as the next page.
-    if (check !== null && [table, ...rows].every(element => element.pad2pyExtract === check)) return {same: true};
-    for (const element of [table, ...rows]) element.pad2pyExtract = mark;
+    // findings 318-319: after Next the robot took re-created rows (or changed text) as the next page.
+    const same = check !== null && [table, ...rows].every(element => element.pad2pyExtract === check);
+    if (!same) for (const element of [table, ...rows]) element.pad2pyExtract = mark;
     for (const [r, row] of rows.entries()) {
         let c = 0;
         for (const cell of row.cells) {
@@ -674,7 +674,7 @@ _web_extract_data_js = """(table, [useNames, keepEmpty, check, mark]) => {
         if (!data.length) return {unsupported: 'get_empty_columns=0 without data rows'};
         keep = columns.map((_, c) => data.some(values => values[c] !== ''));
     }
-    return {columns: columns.filter((_, c) => keep[c]), rows: data.map(values => values.filter((_, c) => keep[c]))};
+    return {same, columns: columns.filter((_, c) => keep[c]), rows: data.map(values => values.filter((_, c) => keep[c]))};
 }"""
 
 
@@ -689,23 +689,25 @@ _web_extract_list_js = """(root, [spec, check, mark]) => {
     const value = (element, attr) => element === undefined ? '' :
         attr === 'href' ? (typeof element.href === 'string' ? element.href : '') : element.innerText;
     const rows = [], found_rows = spec.row.reduce(step, [root]);
-    // finding 318: after Next the robot took any re-created rows as the next page.
-    if (check !== null && [root, ...found_rows].every(element => element.pad2pyExtract === check)) return {same: true};
-    for (const element of [root, ...found_rows]) element.pad2pyExtract = mark;
+    // findings 318-319: after Next the robot took re-created rows (or changed text) as the next page.
+    const same = check !== null && [root, ...found_rows].every(element => element.pad2pyExtract === check);
+    if (!same) for (const element of [root, ...found_rows]) element.pad2pyExtract = mark;
     for (const row of found_rows) {
         const found = spec.columns.map(column => column.path.reduce(step, [row])[0]);
         if (spec.first_column_rows && found[0] === undefined) continue;
         rows.push(spec.columns.flatMap((column, c) => column.fields.map(([, attr]) => value(found[c], attr))));
     }
-    return {columns: spec.columns.flatMap(column => column.fields.map(([name]) => name)), rows};
+    // finding 317: a list extraction without rows gave a table without columns.
+    return {same, columns: rows.length ? spec.columns.flatMap(column => column.fields.map(([name]) => name)) : [], rows};
 }"""
 
 
 _web_extract_marks = iter(range(1, 1 << 62))
 
 
-def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None, check=None):
-    """Read one page. With check, return None while the page still has the rows marked check."""
+def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None, previous=None):
+    """Read one page. After Next, return None while previous's rows are neither re-created nor changed."""
+    check = None if previous is None else previous["mark"]
     locator = find(deadline)
     mark = next(_web_extract_marks)
     if list_spec is not None:
@@ -713,8 +715,10 @@ def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None,
     else:
         page = locator.evaluate(_web_extract_data_js, [names, empty_columns, check, mark],
                                 timeout=_web_remaining(deadline))
-    if page.get("same"):
-        return None
+    if "unsupported" not in page and page.pop("same"):
+        if (page["columns"], page["rows"]) == (previous["columns"], previous["rows"]):
+            return None
+        mark = check  # same elements with new text (finding 319): they keep their mark
     page["mark"] = mark
     if "unsupported" in page:
         raise NotImplementedError("Extract Data on " + page["unsupported"] + " is unmeasured")
@@ -756,7 +760,7 @@ def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_colum
             deadline = _web_deadline(timeout)
             while True:
                 try:
-                    current = _web_extract_data_page(find, names, empty_columns, deadline, list_spec, page["mark"])
+                    current = _web_extract_data_page(find, names, empty_columns, deadline, list_spec, page)
                 except NotImplementedError:
                     raise
                 except Exception:

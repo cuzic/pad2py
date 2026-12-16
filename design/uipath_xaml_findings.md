@@ -15266,13 +15266,14 @@ Target の TimeoutMS は 3000。
 
 - 各段は、ひとつ前の要素の**直接の子要素**から、tag(大文字小文字を区別しない)と class 属性の文字列の
   完全一致で選ぶ(`class='a'` は `class="a b"` に一致せず、末尾の空白も区別し、`*` も一致しない)。
-  `idx='n'` はその条件に合う子要素の n 番目、idx の無い段は合う子要素すべて(繰り返し)。
+  `idx='n'` はその条件(tag と class)に合う子要素の n 番目(知見319 で class の違う兄弟で確認)、
+  idx の無い段は合う子要素すべて(繰り返し)。
   繰り返しの段が 2 つあれば全部の組み合わせを文書順に展開する(`ul` × `li` → x1, x2, y1)。
 - 行: `<row>` が無いと、最初の列の繰り返しの段までが行で、最初の列の要素が無い行は出ない
   (`a` の無い card が消え、列の順を入れ替えると `span` の無い card が消えた)。`<row>` があれば
   その要素ごとに 1 行で、要素の無い列は空。繰り返しの段で終わる列はその要素自身を読む。
 - 値: `attr='text'` と `attr='fulltext'` はどちらも innerText(前後の空白も除かない。非表示の要素は
-  textContent)。`attr='href'` は絶対 URL、href の無い要素は空。`name2`/`attr2` は同じ要素から 2 列目を作る。
+  textContent)。`attr='href'` は絶対 URL、href の無い `<a>` は空(知見319)、要素が無い列も空。`name2`/`attr2` は同じ要素から 2 列目を作る。
 - MaxNumberOfResults は先頭 N 行。既存の表への出力は表の抽出と同じく列名で合わせて足し、合計で打ち切る
   (`list-merge-a`・`list-merge-b`)。ページ送り(ContinueOnError="True")も表と同じく全ページを読んだ。
 - `<row>` と同じ要素で終わる列、`<row>` と先頭の段が違う列は 0 行になった。変換はこの形と、
@@ -15294,4 +15295,17 @@ Target の TimeoutMS は 3000。
   ContinueOnError="True" が握りつぶすのは要素が見つからない・時間切れのエラーだけ。既に行がある表へ
   のページ送りは未測定として NotImplementedError。DelayBetweenPagesMS は次のページを読んだ後に待つ
   (位置は未測定)。ページのタイマーで行が何度も作り直されるページでは、押す速さで読む回数が変わる。
-- 変数の既定値 `[New System.Data.DataTable]` は空の表(`[]`)に変換する。
+- 変数の既定値 `[New System.Data.DataTable]` は、Extract Structured Data の出力先の変数だけ空の表(`[]`)に
+  変換する(AddDataColumn・AddDataRow は空のリストで列を保てないため、ほかは従来どおり)。
+
+## 319. 中身だけ書き換わるページ送り、class と idx、href の無い A を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen22.py`・`p22.html`、結果は run 22)。
+
+- Next で既存の TD の textContent だけを書き換えるページ(要素は作り直さない)でも、ロボットは
+  i1〜i6 の 6 行を読んだ(ContinueOnError="True"、約 34 秒)。変換は「行の要素が作り直された、または
+  中身が変わった」を次のページとする。
+- `<p class='x'>a1</p><p class='y'>a2</p><p class='y'>a3</p>` で `p class='y' idx='1'` は a2、idx='2' は a3、
+  `p class='x' idx='1'` は a1。idx は tag と class が合う子要素の中で数える。
+- href の無い `<a>` の `attr='href'` は空、`attr='text'` はその文字。
+- 行が 0 のリスト抽出は列も無い表になる(run 19・20 の 0 行の結果)。既存の表へは列を足さない。

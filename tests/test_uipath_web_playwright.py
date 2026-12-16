@@ -2321,10 +2321,49 @@ def test_extract_data_desktop_stays_todo(tmp_path):
     assert "# TODO: Extract Structured Data outside a Web page is unmeasured" in code
 
 
-def test_new_data_table_default_is_an_empty_list(tmp_path):
+def test_new_data_table_default_is_an_empty_list_only_for_extract_data(tmp_path):
     body = ('<Sequence><Sequence.Variables>'
-            '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New System.Data.DataTable]" Name="a" />'
-            '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New DataTable()]" Name="b" />'
-            '</Sequence.Variables></Sequence>')
+            '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New DataTable()]" Name="dt" />'
+            '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New System.Data.DataTable]" Name="b" />'
+            '</Sequence.Variables>' + _open("https://example.test", _extract("<webctrl id='t' tag='TABLE' />")) + '</Sequence>')
     code = _workflow(tmp_path, body)
-    assert "a = []" in code and "b = []" in code
+    assert "dt = []" in code and "b = '[New System.Data.DataTable]'" in code
+
+
+def test_extract_data_run22_inplace_paging_idx_with_class_and_missing_href(tmp_path, monkeypatch):
+    """知見319(実機 run 22)。"""
+    from dump_daemon.uipath_codegen import _extract_list_spec
+    import lxml.etree
+    page = (EXTRACT_PROBE / "p22.html").as_uri()
+    specs = {
+        "y-idx1": _col("P", _w("div", "it") + _w("p", "y", 1)),
+        "y-idx2": _col("P", _w("div", "it") + _w("p", "y", 2)),
+        "x-idx1": _col("P", _w("div", "it") + _w("p", "x", 1)),
+        "href": _col("H", _w("div", "it") + _w("a", idx=1), "href") + _col("T", _w("div", "it") + _w("a", idx=1)),
+        "max1": _col("P", _w("div", "it") + _w("p", "y", 1)),
+        "none": _col("P", _w("div", "it") + _w("p", "z", 1)),
+    }
+    code = _workflow(tmp_path, _open(page, ""))
+    entry = ["Web()", "import json", "out = {}", "root = lambda d: _web_current().locator('#r8')"]
+    for label, columns in specs.items():
+        spec = _extract_list_spec(lxml.etree.fromstring("<extract>" + columns + "</extract>"))
+        extra = ", max_results=1" if label == "max1" else ""
+        entry.append(f"out[{label!r}] = _web_extract_data(root, None, list_spec={spec!r}{extra})")
+        if label == "none":
+            entry.append(f"out['none-merge'] = _web_extract_data(root, [{{'Q': 'q'}}], list_spec={spec!r})")
+    entry += [
+        "out['inplace'] = _web_extract_data(lambda d: _web_current().locator('#t'), None, "
+        "next_link=lambda d: _web_current().locator('#next'), continue_on_error=True, timeout=1000)",
+        "out['label'] = _web_current().locator('#label').inner_text()",
+        "print(json.dumps(out))",
+    ]
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="\n".join(entry))
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout.strip().splitlines()[-1])
+    assert out["y-idx1"] == [{"P": "a2"}, {"P": "b1"}]
+    assert out["y-idx2"] == [{"P": "a3"}]
+    assert out["x-idx1"] == [{"P": "a1"}, {"P": "b2"}]
+    assert out["href"][0] == {"H": "", "T": "nohref"} and out["href"][1]["H"].endswith("/h")
+    assert out["max1"] == [{"P": "a2"}]
+    assert out["none"] == [] and out["none-merge"] == [{"Q": "q"}]
+    assert out["inplace"] == [{"Name": f"i{n}"} for n in range(1, 7)] and out["label"] == "p2"

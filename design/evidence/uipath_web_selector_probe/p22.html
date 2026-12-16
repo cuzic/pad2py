@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><title>p22</title></head><body><div id="label">p0</div>
+<table id="t"><thead><tr><th>Name</th></tr></thead><tbody><tr><td id="c1">i1</td></tr><tr><td id="c2">i2</td></tr></tbody></table>
+<a id="next" href="#">Next</a>
+<div id="r8">
+  <div class="it"><p class="x">a1</p><p class="y">a2</p><p class="y">a3</p><a>nohref</a></div>
+  <div class="it"><p class="y">b1</p><p class="x">b2</p><a href="/h">withhref</a></div>
+</div>
+<script>
+const pages=[["i1","i2"],["i3","i4"],["i5","i6"]]; let cur=0;
+document.getElementById('next').addEventListener('click', e => { e.preventDefault(); if (cur < pages.length-1) { cur++; c1.textContent=pages[cur][0]; c2.textContent=pages[cur][1]; label.textContent='p'+cur; } });
+</script></body></html>
