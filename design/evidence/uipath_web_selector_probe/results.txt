@@ -806,3 +806,159 @@ chromium-log|OK
 chromium|OK
 DONE
 free=2248704
+
+## run 15
+default-type-b1|OK
+default-type-b2|OK
+default-type-b3|OK
+default-type-b4|OK
+default-type-b5|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG default b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b2:keydown=a v= | b2:input v=a | b2:keydown=[ v=a | b2:input v=a[ | b2:keydown=b v=a[ | b2:input v=a[b | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=[ v=a | b3:input v=a[ | b3:keydown=[ v=a[ | b3:input v=a[[ | b3:keydown=b v=a[[ | b3:input v=a[[b | b4:mousedown v= | b4:keydown=End v= | b4:keydown=Shift v= | b4:keydown=Home v= | b4:keydown=Delete v= | b4:keydown=x v= | b4:input v=x | b4:keydown=[ v=x | b4:input v=x[ | b4:keydown=1 v=x[ | b4:input v=x[1 | b4:keydown=] v=x[1 | b4:input v=x[1] | b4:keydown=  v=x[1] | b4:input v=x[1]  | b4:keydown=y v=x[1]  | b4:input v=x[1] y | b5:mousedown v= | b5:keydown=End v= | b5:keydown=Shift v= | b5:keydown=Home v= | b5:keydown=Delete v=
+default-log|OK
+default|OK
+hardware-type-b1|OK
+hardware-type-b2|OK
+hardware-type-b3|OK
+hardware-type-b4|OK
+hardware-type-b5|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG hardware b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b2:keydown=a v= | b2:input v=a | b2:keydown=[ v=a | b2:input v=a[ | b2:keydown=b v=a[ | b2:input v=a[b | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=[ v=a | b3:input v=a[ | b3:keydown=[ v=a[ | b3:input v=a[[ | b3:keydown=b v=a[[ | b3:input v=a[[b | b4:mousedown v= | b4:keydown=End v= | b4:keydown=Shift v= | b4:keydown=Home v= | b4:keydown=Delete v= | b4:keydown=x v= | b4:input v=x | b4:keydown=[ v=x | b4:input v=x[ | b4:keydown=1 v=x[ | b4:input v=x[1 | b4:keydown=] v=x[1 | b4:input v=x[1] | b4:keydown=  v=x[1] | b4:input v=x[1]  | b4:keydown=y v=x[1]  | b4:input v=x[1] y | b5:mousedown v= | b5:keydown=End v= | b5:keydown=Shift v= | b5:keydown=Home v= | b5:keydown=Delete v=
+hardware-log|OK
+hardware|OK
+chromium-type-b1|OK
+chromium-type-b2|OK
+chromium-type-b3|OK
+chromium-type-b4|OK
+chromium-type-b5|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG chromium b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b2:keydown=a v= | b2:input v=a | b2:keydown=[ v=a | b2:input v=a[ | b2:keydown=b v=a[ | b2:input v=a[b | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=[ v=a | b3:input v=a[ | b3:keydown=[ v=a[ | b3:input v=a[[ | b3:keydown=b v=a[[ | b3:input v=a[[b | b4:mousedown v= | b4:keydown=End v= | b4:keydown=Shift v= | b4:keydown=Home v= | b4:keydown=Delete v= | b4:keydown=x v= | b4:input v=x | b4:keydown=[ v=x | b4:input v=x[ | b4:keydown=1 v=x[ | b4:input v=x[1 | b4:keydown=] v=x[1 | b4:input v=x[1] | b4:keydown=  v=x[1] | b4:input v=x[1]  | b4:keydown=y v=x[1]  | b4:input v=x[1] y | b5:mousedown v= | b5:keydown=End v= | b5:keydown=Shift v= | b5:keydown=Home v= | b5:keydown=Delete v=
+chromium-log|OK
+chromium|OK
+DONE
+
+## run 14
+DT t1 cols=4 rows=4 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1|OK
+DT t1-max2 cols=4 rows=2 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\n]
+t1-max2|OK
+DT t1-max0 cols=4 rows=6 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-max0|OK
+DT t1-noempty cols=4 rows=10 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-noempty|OK
+DT t1-nonames cols=7 rows=14 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\n,,x,,Alice Smith,30,A\r\n,,y,,Bob,,B\r\n,,z,,Carol-span,Carol-span,w\r\n,,,,Dan\nLee,40,\r\n]
+t1-nonames|OK
+DT t2 cols=7 rows=16 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\n,,x,,Alice Smith,30,A\r\n,,y,,Bob,,B\r\n,,z,,Carol-span,Carol-span,w\r\n,,,,Dan\nLee,40,\r\n,,,,h1,h2,\r\n,,,,v1,v2,\r\n]
+t2|OK
+DT t3 cols=10 rows=17 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,\r\n,,y,,Bob,,B,,,\r\n,,z,,Carol-span,Carol-span,w,,,\r\n,,,,Dan\nLee,40,,,,\r\n,,,,h1,h2,,,,\r\n,,,,v1,v2,,,,\r\n,,,,,,,1,2,3\r\n]
+t3|OK
+DT t1-cols cols=10 rows=21 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,\r\n,,y,,Bob,,B,,,\r\n,,z,,Carol-span,Carol-span,w,,,\r\n,,,,Dan\nLee,40,,,,\r\n,,,,h1,h2,,,,\r\n,,,,v1,v2,,,,\r\n,,,,,,,1,2,3\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\n]
+t1-cols|OK
+DT list cols=13 rows=25 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other,Title,Url,Price\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,,,,\r\n,,y,,Bob,,B,,,,,,\r\n,,z,,Carol-span,Carol-span,w,,,,,,\r\n,,,,Dan\nLee,40,,,,,,,\r\n,,,,h1,h2,,,,,,,\r\n,,,,v1,v2,,,,,,,\r\n,,,,,,,1,2,3,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,,,,,,,,,One ,http://127.0.0.1:8765/p/1,$1\r\n,,,,,,,,,,Two,http://127.0.0.1:8765/p/2,\r\n,,,,,,,,,,Three\n3b,https://example.com/3,$3\r\n,,,,,,,,,,Four,,$4\r\n]
+list|OK
+DT list-row cols=13 rows=29 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other,Title,Url,Price\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,,,,\r\n,,y,,Bob,,B,,,,,,\r\n,,z,,Carol-span,Carol-span,w,,,,,,\r\n,,,,Dan\nLee,40,,,,,,,\r\n,,,,h1,h2,,,,,,,\r\n,,,,v1,v2,,,,,,,\r\n,,,,,,,1,2,3,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,,,,,,,,,One ,http://127.0.0.1:8765/p/1,$1\r\n,,,,,,,,,,Two,http://127.0.0.1:8765/p/2,\r\n,,,,,,,,,,Three\n3b,https://example.com/3,$3\r\n,,,,,,,,,,Four,,$4\r\n,,,,,,,,,,One ,http://127.0.0.1:8765/p/1,$1\r\n,,,,,,,,,,Two,http://127.0.0.1:8765/p/2,\r\n,,,,,,,,,,Three\n3b,https://example.com/3,$3\r\n,,,,,,,,,,Four,,$4\r\n]
+list-row|OK
+DT list-max2 cols=13 rows=2 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other,Title,Url,Price\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\n]
+list-max2|OK
+list-page|ERR|ElementOperationException: Unexpected HRESULT has been returned from a call to a COM component.
+DONE
+
+## run 16
+DT t1 cols=4 rows=4 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1|OK
+DT t4 cols=4 rows=2 text=[A,Empty,Column-2,B\r\n1,,,2\r\n3,,,4\r\n]
+t4|OK
+DT t5 cols=3 rows=3 text=[K,V,W\r\nk1,v1,w1\r\nk1,v2,w2\r\nk3,v3,w3\r\n]
+t5|OK
+DT t6 cols=2 rows=3 text=[H,X\r\nr1,a\r\nr2,b\r\nF,f\r\n]
+t6|OK
+DT t7 cols=4 rows=2 text=[Out,In,Column-2,Column-3\r\no1,n1\tn2,n1,n2\r\no2,p,,\r\n]
+t7|OK
+DT t8 cols=2 rows=1 text=[P,Q\r\np1,q1\r\n]
+t8|OK
+DT t9 cols=2 rows=2 text=[Column-0,Column-1\r\nh1,h2\r\nv1,v2\r\n]
+t9|OK
+DT t10 cols=2 rows=1 text=[Group G1,Group Long header\r\na,b\r\n]
+t10|OK
+DT t11 cols=1 rows=3 text=[S\r\nshown\r\nhidden\r\ntxt\r\n]
+t11|OK
+DT t3 cols=3 rows=1 text=[Dup,Dup1,Other\r\n1,2,3\r\n]
+t3|OK
+DT t1-max2 cols=4 rows=2 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\n]
+t1-max2|OK
+DT t4-noempty cols=2 rows=2 text=[A,B\r\n1,2\r\n3,4\r\n]
+t4-noempty|OK
+DT t1-nonames cols=4 rows=4 text=[Column-0,Column-1,Column-2,Column-3\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-nonames|OK
+DT t10-nosource cols=2 rows=1 text=[Group G1,Group Long header\r\na,b\r\n]
+t10-nosource|OK
+DT t1-cols cols=4 rows=4 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-cols|OK
+merge-a|OK
+DT merge-b cols=6 rows=3 text=[Column-0,Column-1,Name,Age,Column-2,Link\r\nh1,h2,,,,\r\nv1,v2,,,,\r\n,,Alice Smith,30,x,A\r\n]
+merge-b|OK
+DT list cols=3 rows=5 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\nThree\n3b,https://example.com/3,$3\r\nFour,,$4\r\nHidden,http://127.0.0.1:8765/h,$6\r\n]
+list|OK
+DT list-full cols=3 rows=5 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\nThree\n3b,https://example.com/3,$3\r\nFour,,$4\r\nHidden,http://127.0.0.1:8765/h,$6\r\n]
+list-full|OK
+DT list-row cols=3 rows=6 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\nThree\n3b,https://example.com/3,$3\r\nFour,,$4\r\n,,$5\r\nHidden,http://127.0.0.1:8765/h,$6\r\n]
+list-row|OK
+DT list-max2 cols=3 rows=2 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\n]
+list-max2|OK
+DT list-price cols=1 rows=5 text=[Price\r\n$1\r\n$3\r\n$4\r\n$5\r\n$6\r\n]
+list-price|OK
+secure-s1|OK
+secure-s2|OK
+LOG s1 v=a | s1 v=a[ | s1 v=a[[ | s1 v=a[[b | s2 v=x | s2 v=x[ | s2 v=x[1 | s2 v=x[1] | s2 v=x[1]  | s2 v=x[1] y
+log|OK
+DONE
+
+## run 17
+DT coe-missing-fresh ms=3983 rows=0 text=[\r\n]
+coe-missing-fresh|OK
+coe-prefill|OK
+DT coe-missing-prefilled ms=3165 rows=2 text=[Name,Val\r\na1,1\r\na2,2\r\n]
+coe-missing-prefilled|OK
+coe-false-missing|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='nope' tag='TABLE' />   The closest matches found are:  [50%] <webctrl id='t' tag='TABLE'/>
+nl-nav|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='next' tag='A' /> 
+LABEL after-nl-nav page-c
+label-after-nl-nav|OK
+nav-p17a.html|OK
+DT nl-nav-max3 ms=3232 rows=3 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\n]
+nl-nav-max3|OK
+LABEL after-nl-nav-max3 page-b
+label-after-nl-nav-max3|OK
+nav-p17j.html|OK
+nl-js|ERR|ActivityTimeoutException: Activity timeout exceeded
+LABEL after-nl-js js-2
+label-after-nl-js|OK
+CLICKS 3
+clicks|OK
+DONE
+
+
+
+## run 18
+DT coe-nav ms=12854 rows=5 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n]
+coe-nav|OK
+MS coe-nav 12920
+LABEL after-coe-nav page-c
+label-after-coe-nav|OK
+nav-p17j.html|OK
+DT js-max4 ms=2975 rows=4 text=[Name,Val\r\nj1,1\r\nj2,2\r\nj3,3\r\nj4,4\r\n]
+js-max4|OK
+MS js-max4 3003
+nav-p17j.html|OK
+DT coe-js ms=8368 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nj3,3\r\nj4,4\r\nj5,5\r\n]
+coe-js|OK
+MS coe-js 8392
+nav-p17j.html|OK
+js-err|ERR|ActivityTimeoutException: Activity timeout exceeded
+MS js-err 8842
+nav-p17j.html|OK
+js-err-t10|ERR|ActivityTimeoutException: Activity timeout exceeded
+MS js-err-t10 16099
+nav-p17a.html|OK
+DT nav-max0 ms=10382 rows=5 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n]
+nav-max0|OK
+MS nav-max0 10416
+DONE
+
+

@@ -528,8 +528,7 @@ _web_simulate_type_js = """(element, [text, clearFirst]) => {
 
 def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
                    special_keys=False, literal_keys=False, events=False):
-    parts = _web_special_key_parts(text) if special_keys and not simulate else None
-    if parts is None and not literal_keys and any(token in text.lower() for token in ("[k(", "[d(", "[u(")):
+    if (simulate or not special_keys) and not literal_keys and any(token in text.lower() for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
@@ -548,8 +547,9 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
             raise RuntimeError("Type Into EmptyField on a TEXTAREA is unsupported")
         for key in ("End", "Shift+Home", "Delete"):
             locator.press(key, timeout=_web_remaining(deadline))
-    if parts is not None:
-        return _web_type_keys(locator, parts, delay, deadline)
+    if special_keys:
+        # 知見314: UiPath はクリックと消去を済ませてから表記の誤りで失敗する。
+        return _web_type_keys(locator, _web_special_key_parts(text), delay, deadline)
     locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
@@ -626,6 +626,109 @@ def _web_extract_table(find, columns, *, timeout=None):
         }""",
         columns, timeout=_web_remaining(deadline),
     )
+
+
+_web_extract_data_js = """(table, [useNames, keepEmpty]) => {
+    // findings 315-316: a grid of innerText values, spans copied, rows in table.rows order.
+    if (table.tagName !== 'TABLE') throw new Error('Extract Data target is not a TABLE');
+    if (table.querySelector('table')) return {unsupported: 'a nested table'};
+    const rows = Array.from(table.rows), grid = rows.map(() => []);
+    for (const [r, row] of rows.entries()) {
+        let c = 0;
+        for (const cell of row.cells) {
+            if (cell.rowSpan === 0) return {unsupported: 'rowspan=0'};
+            while (grid[r][c] !== undefined) c++;
+            const item = {value: cell.innerText.trim(), th: cell.tagName === 'TH', cell};
+            for (let i = 0; i < cell.rowSpan && r + i < rows.length; i++)
+                for (let j = 0; j < cell.colSpan; j++) grid[r + i][c + j] = item;
+            c += cell.colSpan;
+        }
+    }
+    const isHeader = cells => cells.length > 0 && cells.every(item => item === undefined || item.th);
+    let headerCount = 0;
+    while (headerCount < grid.length && isHeader(grid[headerCount])) headerCount++;
+    if (grid.slice(headerCount).some(isHeader)) return {unsupported: 'a header row after data rows'};
+    const width = Math.max(0, ...grid.map(cells => cells.length));
+    const header = grid.slice(0, headerCount);
+    if (header.length > 1 && header.some(cells => cells.some(item => item && (item.cell.rowSpan > 1 || !item.value))))
+        return {unsupported: 'a multi-row header with rowspan or empty cells'};
+    const columns = [], seen = new Set();
+    for (let c = 0; c < width; c++) {
+        let name = useNames ? header.map(cells => cells[c] ? cells[c].value : '').join(' ') : '';
+        if (!name) name = 'Column-' + c;
+        if (seen.has(name)) {
+            name = name + '1';
+            if (seen.has(name)) return {unsupported: 'a column name repeated more than twice'};
+        }
+        seen.add(name);
+        columns.push(name);
+    }
+    let data = grid.slice(headerCount).map(cells => columns.map((_, c) => cells[c] ? cells[c].value : ''));
+    let keep = columns.map(() => true);
+    if (!keepEmpty) {
+        if (!data.length) return {unsupported: 'get_empty_columns=0 without data rows'};
+        keep = columns.map((_, c) => data.some(values => values[c] !== ''));
+    }
+    return {columns: columns.filter((_, c) => keep[c]), rows: data.map(values => values.filter((_, c) => keep[c]))};
+}"""
+
+
+def _web_extract_data_page(find, names, empty_columns, deadline):
+    locator = find(deadline)
+    page = locator.evaluate(_web_extract_data_js, [names, empty_columns], timeout=_web_remaining(deadline))
+    if "unsupported" in page:
+        raise NotImplementedError("Extract Data on " + page["unsupported"] + " is unmeasured")
+    return page
+
+
+def _web_extract_data(find, previous, *, names=True, empty_columns=True, max_results=0, next_link=None,
+                      delay_between_pages=None, continue_on_error=False, timeout=None):
+    """Classic Extract Structured Data for an HTML table (findings 315-316).
+
+    UiPath merges the rows into an existing DataTable by column name and keeps the first
+    max_results rows in total. With a next link it clicks it (SimulateClick) and waits until
+    the table changes; a missing link or an unchanged table is an error, which
+    ContinueOnError swallows while keeping the rows read so far.
+    """
+    max_results = int(max_results)
+    if previous is not None and not (isinstance(previous, list) and all(isinstance(row, dict) for row in previous)):
+        raise NotImplementedError("Extract Data into a DataTable that is not a list of dict rows")
+    pages = []
+    try:
+        deadline = _web_first_action_deadline(_web_deadline(timeout))
+        page = _web_extract_data_page(find, names, empty_columns, deadline)
+        pages.append(page)
+        while next_link is not None and not (max_results and sum(len(p["rows"]) for p in pages) >= max_results):
+            _web_click(next_link, "dispatch_event", cursor=("Center", 0, 0), timeout=timeout)
+            deadline = _web_deadline(timeout)
+            while True:
+                try:
+                    current = _web_extract_data_page(find, names, empty_columns, deadline)
+                except NotImplementedError:
+                    raise
+                except Exception:
+                    current = None  # the page may be navigating
+                if current is not None and current != page:
+                    break
+                if deadline - _web_time.monotonic() <= 0:
+                    raise TimeoutError("Extract Data: the table did not change after clicking the next link")
+                _web_time.sleep(0.1)
+            if delay_between_pages:
+                _web_time.sleep(delay_between_pages / 1000.0)
+            page = current
+            pages.append(page)
+    except NotImplementedError:
+        raise
+    except Exception:
+        if not continue_on_error:
+            raise
+    columns = [name for row in (previous or [])[:1] for name in row]
+    for page in pages:
+        columns += [name for name in page["columns"] if name not in columns]
+    rows = [{name: row.get(name, "") for name in columns} for row in previous or []]
+    for page in pages:
+        rows += [{name: dict(zip(page["columns"], values)).get(name, "") for name in columns} for values in page["rows"]]
+    return rows[:max_results] if max_results else rows
 
 
 def _web_wait(find, state, *, timeout=None):

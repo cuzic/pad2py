@@ -15183,7 +15183,7 @@ InteractionMode を付けずに(SameAsCard)使った(`gen11.py`・`p11.html`、�
 - `placeholder='Ask anything'` は placeholder を持つ INPUT に一致し、`isleaf='0'`・`isleaf='1'` は
   子要素の有無で別の DIV に一致した(知見310 の未測定を確認)。
 - 知見311 の補足: Modern で測った特殊キーは `a[k(enter)]b` だけなので、Modern では特殊キーを含む
-  リテラルだけを変換し、`[` だけの文字列や式の値は以前どおり文字として入力する。入力方式の無い
+  リテラルだけを変換した(知見313・314 で Classic と同じ規則と確認し、この制限は外した)。入力方式の無い
   Use Browser の既定は、測った Click・Type Into だけに使い、Keyboard Shortcuts は TODO のまま。
 
 ## 313. Modern の Type Into の既定値の Version 差・Modern の `[`・Get Text の空白除去を UiPath 実機で確認した
@@ -15194,9 +15194,68 @@ InteractionMode を付けずに(SameAsCard)使った(`gen11.py`・`p11.html`、�
   クリックしてから End・Shift+Home・Delete で消して入力した(知見312 の既定は Version によらない)。
   ただし省略時の値はプロジェクトの UI Automation 設定で変わりうる(この環境は既定の設定)。
 - Modern の NTypeInto(InteractionMode なしのカード)でも `a[[b` は `a[b`、`a]b` はそのまま、
-  `x[1] item` は Classic と同じ「special key character '['」のエラーになった。Modern の Simulate 以外の
-  特殊キー表記は Classic と同じ規則として変換する。
+  `x[1] item` は Classic と同じ「special key character '['」のエラーになった。この run で測ったのは
+  入力方式なしのカードのリテラルだけで、式・HardwareEvents・DebuggerApi・SecureText は知見314 で測った。
 - Modern の NGetText は、カードの InteractionMode がなし・Simulate・DebuggerApi のどれでも、前後の
   NBSP・空白・改行を除いた(`&nbsp; nb &nbsp;` → `nb`)。Python の `strip()` は NBSP も除く。
 - 測定中に VM のディスクの空きが無くなり(Robot の実行が「There is not enough space on the disk」で
   失敗)、プローブのパッケージを消して再実行した。
+
+## 314. Modern の Type Into の式・入力方式・SecureText と特殊キー表記を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen15.py`・`p15.html`、結果は `results.txt` の run 15)。入力方式なし・
+HardwareEvents・DebuggerApi の 3 つのカードで、Version="V5" の NTypeInto に次を入力した。
+
+- `Text="a[[b"` と式 `Text="["a[[b" + String.Empty]"` は、どのカードでも `a[b` になった。
+  式の値も特殊キー表記として解釈される。
+- 式 `"x[1] y" + String.Empty` は、どのカードでも「special key character '['」のエラーになった。
+  ロボットは先にクリックし、End・Shift+Home・Delete で消してから失敗した(入力欄は空になる)。
+- `SecureText`(`NetworkCredential` で作った SecureString)の `a[[b` は `a[[b`、`x[1] y` は `x[1] y` の
+  まま入力された。SecureText は特殊キー表記を解釈しない。Classic の TypeSecureText は未測定。
+- 変換: Modern の SecureText は文字どおり入力する。特殊キー表記の解析はクリックと消去の後で行い、
+  ロボットと同じく消してから失敗する(例外の型は ValueError で、ロボットの UiAutomationException とは違う)。
+
+## 315. Classic の Extract Structured Data(HTML 表)と TypeSecureText を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen14.py`・`p14.html` が run 14、`gen16.py`・`p16.html` が run 16)。
+`ExtractMetadata="<extract-table get_columns_name='1' get_empty_columns='1' columns_name_source='Longest' />"`
+の `ui:ExtractData` で `<webctrl id='…' tag='TABLE' />` を抽出し、Output Data Table で書き出した。
+
+- 列名: `table.rows` の先頭から続く「TH だけの行」(thead でも tbody でもよい)が見出し。値は innerText の
+  前後の空白を除いたもの(`" Name "` → `Name`)。空の TH は `Column-<列番号>`、同じ名前の 2 つ目は `Dup1`。
+  見出しが 2 行なら列ごとに空白でつなぐ(colspan の `Group` と `G1` → `Group G1`)。TH の行が無ければ
+  全列 `Column-<番号>` で、全行がデータ。columns_name_source を省いても同じ結果だった。
+- データ: 行は `table.rows` の順(tfoot は最後)。TH と TD が混ざる行はデータ。値は innerText の前後の
+  空白(NBSP を含む)を除いたもの。非表示の SPAN は入らず、`display:none` の行は入り、`<br>` は改行、
+  INPUT の value は入らない。colspan・rowspan は同じ値で埋める。
+- 入れ子の表: 外側の行に内側の TD が余分な列(`Column-2` など)として足され、外側のセルは内側の表の
+  innerText(タブ区切り)になる。変換は再現せず NotImplementedError にする。
+- `get_empty_columns='0'` は全データ行が空の列を落とす。`get_columns_name='0'` は列名を `Column-<番号>`
+  にし、見出し行はデータに入れない。`<column>` 子要素は表の抽出に影響しなかった。
+- MaxNumberOfResults は先頭 N 行、0 は無制限。
+- 出力先の DataTable に既に表が入っていると、置き換えずに列名で合わせて行を足し(無い列は追加し、
+  前の行のその列は空)、合計を MaxNumberOfResults 行で打ち切った(run 14 の同じ変数への連続抽出と、
+  run 16 の `merge-a`・`merge-b`)。
+- Classic の TypeSecureText(`NetworkCredential` で作った SecureString)も `a[[b` は `a[[b`、`x[1] y` は
+  `x[1] y` のまま入力した(知見314 の Modern と同じ)。SecureText は Classic も文字どおり入力する。
+- 変換: `<extract-table>` の Web の表は `_web_extract_data` に変換する。DataTable は辞書行のリスト。
+  リスト抽出(`<extract>`)と Web 以外(PDF・SAP)は未測定の TODO。3 行以上の見出しの重複名・
+  rowspan を含む複数行見出し・データ行の後の見出し行も未測定として NotImplementedError にする。
+
+## 316. Extract Structured Data のページ送りと ContinueOnError を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen17.py`・`gen18.py`、`p17a`〜`p17c.html` はリンクで遷移するページ、
+`p17j.html` は JS で表を書き換え、最後のページでも Next が残るページ。結果は run 17・18)。
+Target の TimeoutMS は 3000。
+
+- ContinueOnError="True" で要素が見つからないと、タイムアウト(約 3.2〜4 秒)の後、変数が Nothing なら
+  列も行も無い空の表になり、表が入っていればそのまま残った。ContinueOnError="False" は
+  SelectorNotFoundException。
+- NextLinkSelector(SimulateClick="True")は、ページを読み、Next を押して次のページを読む。
+  MaxNumberOfResults に達すると(3 なら a1・a2・b1)エラーなしで止まり、ブラウザーはそのページに残る。
+- リンクで遷移する型で最後のページに Next が無いと SelectorNotFoundException(約 12.8 秒)。
+  JS の型で押しても表が変わらないと ActivityTimeoutException(TimeoutMS 3000 で約 8.4 秒、10000 で約 16 秒)。
+- ContinueOnError="True" なら、どちらのエラーも握りつぶし、それまでに読んだ全行が変数に入った。
+- 変換: Next を SimulateClick(知見312 と同じ untrusted な 4 イベント)で押し、表の内容が変わるまで
+  Target の TimeoutMS だけ待つ。ロボットより約 5 秒早くエラーになる点と、DelayBetweenPagesMS を
+  表の変化の後に待つ点(未測定)は WARNING に残す。SimulateClick が True 以外のページ送りは TODO。

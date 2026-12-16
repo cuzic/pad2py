@@ -159,6 +159,7 @@ from ..uipath_dsl.types import (
     GenerateDataTableNode,
     GetAttributeNode,
     ModernExtractTableNode,
+    ExtractDataNode,
     GetOcrTextNode,
     ReadPDFWithOCRNode,
     GetOutlookMailMessagesNode,
@@ -284,6 +285,7 @@ from ..uipath_dsl.types import (
 )
 from ..uipath_dsl.object_repository import ObjectRepository
 from ..uipath_dsl.xaml_tree import parse_workflow_file
+import lxml.etree
 from lxml.etree import XMLSyntaxError
 
 from ..uipath_selector import (
@@ -484,6 +486,9 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
                 # (`currentItem("picture")`)対象として追跡する。
                 register_name(obj.item_var)
                 json_object_vars.add(obj.item_var.lower())
+        elif isinstance(obj, ExtractDataNode):
+            if isinstance(obj.data_table, VbExpr):
+                register_name(obj.data_table.text)
         elif isinstance(obj, ModernExtractTableNode):
             if isinstance(obj.output, VbExpr) and obj.columns and not obj.modern_target.unsupported_options:
                 register_name(obj.output.text)
@@ -1185,6 +1190,8 @@ def _generate_node(
         return _generate_get_text(node, indent)
     if isinstance(node, GenerateDataTableNode):
         return _generate_generate_data_table(node, indent)
+    if isinstance(node, ExtractDataNode):
+        return _generate_extract_data(node, indent)
     if isinstance(node, ModernExtractTableNode):
         return _generate_modern_extract_table(node, indent)
     if isinstance(node, GetAttributeNode):
@@ -3721,6 +3728,73 @@ def _generate_modern_extract_table(node: ModernExtractTableNode, indent: int) ->
     return _with_scope_child_display_name(node, lines, prefix)
 
 
+_EXTRACT_TABLE_OPTIONS = {
+    "get_columns_name": ("0", "1"), "get_empty_columns": ("0", "1"), "columns_name_source": ("Longest",),
+}
+
+
+def _generate_extract_data(node: ExtractDataNode, indent: int) -> list[str]:
+    prefix = INDENT * indent
+    lines = _generate_extract_data_body(node, indent)
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _generate_extract_data_body(node: ExtractDataNode, indent: int) -> list[str]:
+    """知見315・316: Classic の Extract Structured Data のうち HTML 表の抽出。"""
+    prefix = INDENT * indent
+    if not node.selector or not is_web_selector(node.selector):
+        return [f"{prefix}# TODO: Extract Structured Data outside a Web page is unmeasured"]
+    if node.data_table is None:
+        return [f"{prefix}# TODO: Extract Structured Data with no DataTable captured"]
+    try:
+        metadata = lxml.etree.fromstring(node.metadata or "")
+    except XMLSyntaxError:
+        return [f"{prefix}# TODO: Extract Structured Data with unreadable ExtractMetadata"]
+    if metadata.tag != "extract-table":
+        return [f"{prefix}# TODO: Extract Structured Data list extraction (<{metadata.tag}>) is unmeasured"]
+    options = dict(metadata.attrib)
+    if any(value not in _EXTRACT_TABLE_OPTIONS.get(key, ()) for key, value in options.items()) or any(
+        child.tag != "column" for child in metadata
+    ):
+        return [f"{prefix}# TODO: Extract Structured Data table options are unmeasured: {node.metadata}"]
+    continue_on_error = _literal_str(node.continue_on_error)
+    if continue_on_error not in (None, "True", "False"):
+        return [f"{prefix}# TODO: Extract Structured Data with a non-literal ContinueOnError"]
+    todo: list[str] = []
+    data_table = _render_value_or_todo(node.data_table, prefix, todo)
+    args = []
+    if options.get("get_columns_name", "1") == "0":
+        args.append("names=False")
+    if options.get("get_empty_columns", "1") == "0":
+        args.append("empty_columns=False")
+    if node.max_results is not None:
+        args.append(f"max_results={VB_NUM_HELPER_NAME}({_render_value_or_todo(node.max_results, prefix, todo)})")
+    lines = []
+    if node.next_link_selector is not None:
+        if _literal_str(node.simulate_click) != "True":
+            return [f"{prefix}# TODO: Extract Structured Data next link without SimulateClick=True is unmeasured"]
+        next_link = _render_web_target(ExtractDataNode(selector=node.next_link_selector), deadline="_deadline")
+        if not next_link.expr:
+            return _web_selector_todo("Extract Structured Data next link", next_link.warnings, prefix)
+        lines += [f"{prefix}# WARNING: {warning}" for warning in next_link.warnings]
+        args.append(f"next_link=lambda _deadline: {next_link.expr}")
+        if node.delay_between_pages is not None:
+            delay = _render_value_or_todo(node.delay_between_pages, prefix, todo)
+            args.append(f"delay_between_pages={VB_NUM_HELPER_NAME}({delay})")
+        lines.append(
+            f"{prefix}# WARNING: Extract Structured Data stops paging after the table stays unchanged for the "
+            "timeout (UiPath measured about 5 s longer); DelayBetweenPagesMS placement is unmeasured."
+        )
+    if continue_on_error == "True":
+        args.append("continue_on_error=True")
+    if todo:
+        return todo
+    return [*lines, *_generate_web_w2(
+        node, indent, "Extract Structured Data", "_web_extract_data",
+        arguments=(data_table, *args), target=f"{data_table} = ",
+    )]
+
+
 def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_get_attribute_body(node, indent)
@@ -6240,8 +6314,10 @@ def _generate_web_type_into(
         args.append("click_before=True")
     if clear and mode != "Simulate":
         args.append("clear=True")
-    # 知見306・313: Simulate 以外は Classic・Modern とも同じ特殊キー表記(`[[`・単独の `[` を含む)。
-    if mode != "Simulate":
+    if node.secure and mode != "Simulate":
+        args.append("literal_keys=True")  # 知見314・315: SecureText は特殊キー表記を解釈しない
+    # 知見306・313・314: Simulate 以外は Classic・Modern とも同じ特殊キー表記(`[[`・単独の `[` を含む)。
+    elif mode != "Simulate":
         if isinstance(node.text, Literal):
             try:
                 _web_special_key_parts(node.text.value)

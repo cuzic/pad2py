@@ -1,6 +1,7 @@
 """知見297: Web W1 の生成とローカル Chromium での実行。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -2072,9 +2073,139 @@ def test_modern_brackets_follow_the_classic_special_key_rules(tmp_path, monkeypa
     assert run.stdout.strip() == "a[b"
 
 
+def test_modern_secure_text_is_typed_literally_and_bad_expressions_fail_after_clearing(tmp_path, monkeypatch):
+    """知見314(実機 run 15): SecureText は `[[` もそのまま入力する。式の単独 `[` は消去の後で失敗する。"""
+    page = tmp_path / "m.html"
+    page.write_text(MODERN_EVENT_PAGE, encoding="utf-8")
+    q = "&quot;"
+    sel = lambda n: "<webctrl id=" + chr(39) + n + chr(39) + " />"
+    body = (f'<uix:NTypeInto SecureText="[{q}a[[b{q}]" IsPassword="True">{_modern_target("NTypeInto", sel("i1"))}</uix:NTypeInto>'
+            f'<uix:NTypeInto Text="[{q}x[1] y{q} &amp; {q}{q}]">{_modern_target("NTypeInto", sel("i2"))}</uix:NTypeInto>')
+    code = _workflow(tmp_path, _modern_card(page, "", body))
+    entry = ("try:\n    Web()\nexcept ValueError as error:\n    print('error', error)\n"
+             "print(_web_current().locator('#i1').input_value(), repr(_web_current().locator('#i2').input_value()))")
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    lines = run.stdout.strip().splitlines()
+    assert lines[0].startswith("error")
+    assert lines[-1] == "a[[b ''"
+
+
 def test_card_default_input_mode_is_not_extended_to_keyboard_shortcuts(tmp_path):
     page = tmp_path / "m.html"
     sel = "<webctrl id=" + chr(39) + "i1" + chr(39) + " />"
     code = _workflow(tmp_path, _modern_card(page, "",
         f'<uix:NKeyboardShortcuts Shortcuts="[d(hk)][k(enter)][u(hk)]">{_modern_target("NKeyboardShortcuts", sel)}</uix:NKeyboardShortcuts>'))
     assert "Use Browser without InteractionMode is unmeasured" in code
+
+
+EXTRACT_PROBE = Path(__file__).resolve().parent.parent / "design/evidence/uipath_web_selector_probe"
+EXTRACT_TABLE = "<extract-table get_columns_name='1' get_empty_columns='1' columns_name_source='Longest' />"
+
+
+def _measured_table(text):
+    """results.txt の Output Data Table の出力(行は CRLF、セル内の改行は LF)を辞書行へ。"""
+    header, *rows = text.split("\r\n")[:-1]
+    names = header.split(",")
+    return [dict(zip(names, row.split(","))) for row in rows]
+
+
+def _extract(selector, *, max_results=100, options="", attrs=""):
+    meta = quoteattr(options or EXTRACT_TABLE)
+    return (f'<ui:ExtractData DataTable="[dt]" ExtractMetadata={meta} MaxNumberOfResults="{max_results}" '
+            f'DelayBetweenPagesMS="{{x:Null}}" NextLinkSelector="{{x:Null}}" {attrs}>'
+            f'{_classic_target("ExtractData", selector, 500)}</ui:ExtractData>')
+
+
+def test_extract_data_table_matches_the_robot(tmp_path, monkeypatch):
+    """知見315(実機 run 16): Classic の Extract Structured Data の HTML 表。"""
+    page = EXTRACT_PROBE / "p16.html"
+    body = ('<Sequence><Sequence.Variables><Variable x:TypeArguments="x:Object" Name="dt" /></Sequence.Variables>'
+            + _extract("<webctrl id='t1' tag='TABLE' />", attrs='ContinueOnError="True"') + "</Sequence>")
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "dt = _web_extract_data(" in code and "continue_on_error=True" in code
+    cases = {
+        "t1": ("#t1", {}, "Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n"),
+        "t4": ("#t4", {}, "A,Empty,Column-2,B\r\n1,,,2\r\n3,,,4\r\n"),
+        "t5": ("#t5", {}, "K,V,W\r\nk1,v1,w1\r\nk1,v2,w2\r\nk3,v3,w3\r\n"),
+        "t6": ("#t6", {}, "H,X\r\nr1,a\r\nr2,b\r\nF,f\r\n"),
+        "t8": ("#t8", {}, "P,Q\r\np1,q1\r\n"),
+        "t9": ("#t9", {}, "Column-0,Column-1\r\nh1,h2\r\nv1,v2\r\n"),
+        "t10": ("#t10", {}, "Group G1,Group Long header\r\na,b\r\n"),
+        "t11": ("#t11", {}, "S\r\nshown\r\nhidden\r\ntxt\r\n"),
+        "t3": ("#t3", {}, "Dup,Dup1,Other\r\n1,2,3\r\n"),
+        "t1-max2": ("#t1", {"max_results": 2}, "Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\n"),
+        "t4-noempty": ("#t4", {"empty_columns": False}, "A,B\r\n1,2\r\n3,4\r\n"),
+        "t1-nonames": ("#t1", {"names": False}, "Column-0,Column-1,Column-2,Column-3\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n"),
+    }
+    entry = ["Web()", "import json", "results = {}"]
+    for label, (css, options, _) in cases.items():
+        entry.append(f"results[{label!r}] = _web_extract_data(lambda d: _web_current().locator({css!r}), None, **{options!r})")
+    entry += [
+        "merged = _web_extract_data(lambda d: _web_current().locator('#t9'), None)",
+        "results['merge'] = _web_extract_data(lambda d: _web_current().locator('#t1'), merged, max_results=3)",
+        "try:\n    _web_extract_data(lambda d: _web_current().locator('#t7'), None)\nexcept NotImplementedError as error:\n    results['t7'] = str(error)",
+        "print(json.dumps(results))",
+    ]
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="\n".join(entry))
+    assert run.returncode == 0, run.stderr
+    results = json.loads(run.stdout.strip().splitlines()[-1])
+    for label, (_, _, measured) in cases.items():
+        assert results[label] == _measured_table(measured), label
+    assert results["merge"] == _measured_table(
+        "Column-0,Column-1,Name,Age,Column-2,Link\r\nh1,h2,,,,\r\nv1,v2,,,,\r\n,,Alice Smith,30,x,A\r\n")
+    assert "nested table" in results["t7"]
+
+
+def test_extract_data_next_link_and_continue_on_error_match_the_robot(tmp_path, monkeypatch):
+    """知見316(実機 run 17・18): ページ送りと ContinueOnError。"""
+    first = (EXTRACT_PROBE / "p17a.html").as_uri()
+    js = (EXTRACT_PROBE / "p17j.html").as_uri()
+    nl = quoteattr("<webctrl id='next' tag='A' />")
+    body = ('<Sequence><Sequence.Variables><Variable x:TypeArguments="x:Object" Name="dt" /></Sequence.Variables>'
+            + _extract("<webctrl id='t' tag='TABLE' />", attrs='SimulateClick="True" ContinueOnError="True"').replace(
+                'NextLinkSelector="{x:Null}"', f"NextLinkSelector={nl}") + "</Sequence>")
+    code = _workflow(tmp_path, _open(first, body))
+    assert "next_link=lambda _deadline:" in code
+    table = "lambda d: _web_current().locator('#t')"
+    entry = "\n".join([
+        "Web()", "import json", "page = _web_current()", "out = {'web-label': page.locator('#label').inner_text()}",
+        f"page.goto({first!r})",
+        f"out['coe-nav'] = dt_after = _web_extract_data({table}, None, next_link=lambda d: page.locator('#next'), continue_on_error=True, timeout=500)",
+        "out['label'] = page.locator('#label').inner_text()",
+        f"page.goto({first!r})",
+        f"out['max3'] = _web_extract_data({table}, None, max_results=3, next_link=lambda d: page.locator('#next'), timeout=500)",
+        "out['label-max3'] = page.locator('#label').inner_text()",
+        f"page.goto({js!r})",
+        f"out['js-max4'] = _web_extract_data({table}, None, max_results=4, next_link=lambda d: page.locator('#jsnext'), timeout=500)",
+        f"page.goto({js!r})",
+        f"out['coe-js'] = _web_extract_data({table}, None, next_link=lambda d: page.locator('#jsnext'), continue_on_error=True, timeout=500)",
+        f"page.goto({js!r})",
+        f"try:\n    _web_extract_data({table}, None, next_link=lambda d: page.locator('#jsnext'), timeout=500)\nexcept TimeoutError:\n    out['js-err'] = True",
+        "missing = lambda d: page.locator('#nope')",
+        "out['coe-missing-fresh'] = _web_extract_data(missing, None, continue_on_error=True, timeout=500)",
+        "out['coe-missing-prefilled'] = _web_extract_data(missing, [{'Name': 'a1', 'Val': '1'}], continue_on_error=True, timeout=500)",
+        "try:\n    _web_extract_data(missing, None, timeout=500)\nexcept Exception:\n    out['coe-false-missing'] = True",
+        "print(json.dumps(out))",
+    ])
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout.strip().splitlines()[-1])
+    assert out["coe-nav"] == _measured_table("Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n")
+    assert out["label"] == out["web-label"] == "page-c"
+    assert out["max3"] == _measured_table("Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\n")
+    assert out["label-max3"] == "page-b"
+    assert out["js-max4"] == _measured_table("Name,Val\r\nj1,1\r\nj2,2\r\nj3,3\r\nj4,4\r\n")
+    assert out["coe-js"] == _measured_table("Name,Val\r\nj1,1\r\nj2,2\r\nj3,3\r\nj4,4\r\nj5,5\r\n")
+    assert out["js-err"] and out["coe-false-missing"]
+    assert out["coe-missing-fresh"] == []
+    assert out["coe-missing-prefilled"] == [{"Name": "a1", "Val": "1"}]
+
+
+def test_extract_data_list_and_desktop_stay_todo(tmp_path):
+    page = EXTRACT_PROBE / "p16.html"
+    listing = "<extract><column exact='1' name='T' attr='text'><webctrl tag='div' class='item'/></column></extract>"
+    code = _workflow(tmp_path, _open(page.as_uri(), _extract("<webctrl id='list' tag='DIV' />", options=listing)))
+    assert "# TODO: Extract Structured Data list extraction (<extract>) is unmeasured" in code
+    code = _workflow(tmp_path, _extract("<wnd cls='AVL_AVView' /><ctrl role='table' />"))
+    assert "# TODO: Extract Structured Data outside a Web page is unmeasured" in code

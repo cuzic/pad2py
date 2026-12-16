@@ -1094,6 +1094,27 @@ class ModernExtractTableNode:
 
 
 @dataclass
+class ExtractDataNode:
+    """Classic の `<ui:ExtractData>`(Extract Structured Data、知見315・316)。
+
+    `metadata` は `ExtractMetadata` の生の XML、`next_link_selector` は `NextLinkSelector` の
+    生のセレクタ(`{x:Null}` は None)。"""
+
+    selector: str | None = None
+    display_name: str | None = None
+    data_table: Expr = None
+    metadata: str | None = None
+    max_results: Expr = None
+    next_link_selector: str | None = None
+    delay_between_pages: Expr = None
+    simulate_click: Expr = None
+    continue_on_error: Expr = None
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
+
+
+@dataclass
 class GetPasswordNode:
     """`<ui:GetPassword>`(知見176、GitHub code searchで540件ヒット
     ——うち大半が1つの学習用リポジトリの類似演習の重複だが、それを
@@ -2965,6 +2986,8 @@ class TypeIntoNode:
     modern_target: ModernTargetInfo | None = None
     timeout_ms: Expr = None
     delay_after: Expr = None
+    # SecureText で渡された文字列か(知見314: Modern では特殊キー表記を解釈しない)。
+    secure: bool = False
 
 
 @dataclass
@@ -6212,6 +6235,7 @@ Node = (
     | GenerateDataTableNode
     | GetAttributeNode
     | ModernExtractTableNode
+    | ExtractDataNode
     | GetPasswordNode
     | LoadImageNode
     | LookupDataTableNode

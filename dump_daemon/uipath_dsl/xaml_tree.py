@@ -125,6 +125,7 @@ from .types import (
     GenerateDataTableNode,
     GetAttributeNode,
     ModernExtractTableNode,
+    ExtractDataNode,
     GetOcrTextNode,
     ReadPDFWithOCRNode,
     GetOutlookMailMessagesNode,
@@ -1358,6 +1359,7 @@ def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         text=_attr_expr(elem, "Text") or _attr_expr(elem, "SecureText"),
+        secure=_attr_expr(elem, "Text") is None and _attr_expr(elem, "SecureText") is not None,
         empty_field=empty_field,
         click_before_typing=click_before_typing,
         activate_before=_attr_expr(elem, "ActivateBefore"),
@@ -2872,6 +2874,7 @@ def _parse_type_secure_text(elem: etree._Element) -> TypeIntoNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         text=_attr_expr(elem, "SecureText"),
+        secure=True,
         empty_field=_attr_expr(elem, "EmptyField"),
         click_before_typing=_attr_expr(elem, "ClickBeforeTyping"),
         simulate_type=_attr_expr(elem, "SimulateType"),
@@ -2913,6 +2916,25 @@ def _parse_get_text(elem: etree._Element) -> GetTextNode:
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
         timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
         delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
+    )
+
+
+def _parse_extract_data(elem: etree._Element) -> ExtractDataNode:
+    """知見315・316: Classic の Extract Structured Data。"""
+    next_link = _attr(elem, "NextLinkSelector")
+    return ExtractDataNode(
+        selector=_target_selector(elem),
+        display_name=_attr(elem, "DisplayName"),
+        data_table=_attr_expr(elem, "DataTable") or _in_argument_property_expr(elem, "DataTable"),
+        metadata=_attr(elem, "ExtractMetadata"),
+        max_results=_attr_expr(elem, "MaxNumberOfResults"),
+        next_link_selector=None if next_link in (None, "{x:Null}") else next_link,
+        delay_between_pages=_attr_expr(elem, "DelayBetweenPagesMS"),
+        simulate_click=_attr_expr(elem, "SimulateClick"),
+        continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem),
+        delay_before=_attr_expr(elem, "DelayBefore"),
+        delay_after=_attr_expr(elem, "DelayAfter"),
     )
 
 
@@ -4733,6 +4755,7 @@ _DISPATCH = {
     (UI_NS, "UpdateRowItem"): _parse_update_row_item,
     (UI_NS, "ClearDataTable"): _parse_clear_data_table,
     (UI_NS, "OutputDataTable"): _parse_output_data_table,
+    (UI_NS, "ExtractData"): _parse_extract_data,
     (UI_NS, "AddDataColumn"): _parse_add_data_column,
     (UI_NS, "RemoveDataColumn"): _parse_remove_data_column,
     (UI_NS, "ReadCsvFile"): _parse_read_csv_file,

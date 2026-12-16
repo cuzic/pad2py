@@ -127,6 +127,7 @@ from .types import (
     GenerateDataTableNode,
     GetAttributeNode,
     ModernExtractTableNode,
+    ExtractDataNode,
     GetOcrTextNode,
     GetOutlookMailMessagesNode,
     MarkMailAsReadXNode,

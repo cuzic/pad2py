@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><title>p15</title></head><body>
+<input id="b4" value=""><input id="b5" value="">
+<input id="b1" value=""><input id="b2" value=""><input id="b3" value="">
+<div id="n1">&nbsp; nb &nbsp;</div>
+<div id="n2">
+  lead and trail
+</div>
+<div id="log"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+for (const el of document.querySelectorAll('input')) for (const t of ['mousedown','keydown','input']) el.addEventListener(t, e => L(el.id+':'+t+(e.key?'='+e.key:'')+' v='+el.value));
+</script></body></html>
