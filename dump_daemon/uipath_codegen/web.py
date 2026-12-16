@@ -111,20 +111,26 @@ _web_parent_engine = """
         return String(key === 'tableRow' ? row.rowIndex + 1 : cell.cellIndex + 1);
     }
     // isleaf, parentclass, innertext and visibleinnertext as measured in finding 310.
-    function parentClass(element) {
-        let parent = element.parentElement;
-        while (parent && !parent.hasAttribute('class')) parent = parent.parentElement;
-        if (parent && parent.getAttribute('class') === '') {
+    // parentclass: the class of the nearest ancestor with a class attribute. Whether an empty
+    // class="" ancestor counts was not measured, so both readings must agree on the match.
+    function parentClassMatches(element, pattern) {
+        const nearest = skipEmpty => {
+            let parent = element.parentElement;
+            while (parent && !(parent.hasAttribute('class') && (!skipEmpty || parent.getAttribute('class'))))
+                parent = parent.parentElement;
+            return parent ? parent.getAttribute('class') : '';
+        };
+        const matches = [glob(pattern, nearest(false)), glob(pattern, nearest(true))];
+        if (matches[0] !== matches[1]) {
             throw new Error('Web selector parentclass: an ancestor with an empty class is unconfirmed');
         }
-        return parent ? parent.getAttribute('class') : '';
+        return matches[0];
     }
     function conditionValue(element, kind, key) {
         if (kind === 'aaname') return aaname(element);
         if (kind === 'table') return tablePosition(element, key);
         if (kind === 'isleaf') return element.childElementCount ? '0' : '1';
-        if (kind === 'parentclass') return parentClass(element);
-        if (kind === 'text') return element.textContent;
+        if (kind === 'text') return element.textContent.split(String.fromCharCode(10)).join(' ');  // LF is a space (finding 310)
         if (kind === 'visibletext') return element.innerText;
         return element.getAttribute(key) ?? '';
     }
@@ -150,8 +156,8 @@ _web_parent_engine = """
             }
             // A missing attribute matches type='' (finding 304).
             if (type !== null && (element.getAttribute('type') ?? '') !== type) continue;
-            if (!(conditions ?? []).every(([kind, key, pattern]) => glob(pattern,
-                conditionValue(element, kind, key)))) continue;
+            if (!(conditions ?? []).every(([kind, key, pattern]) => kind === 'parentclass'
+                ? parentClassMatches(element, pattern) : glob(pattern, conditionValue(element, kind, key)))) continue;
             matches.push(element);
         }
         return matches;
@@ -386,7 +392,7 @@ def _web_action(find, method, *, timeout=None, **options):
     return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
 
 
-def _web_click(find, method, *, timeout=None, cursor=None, **options):
+def _web_click(find, method, *, timeout=None, cursor=None, events=("mousedown", "click"), **options):
     if cursor is None:
         return _web_action(find, method, timeout=timeout, **options)
     # Classic CursorPosition: an offset from a corner or the center of the element's
@@ -402,7 +408,7 @@ def _web_click(find, method, *, timeout=None, cursor=None, **options):
         rect = locator.evaluate("element => { const r = element.getBoundingClientRect(); "
                                 "return [r.left, r.top, r.width, r.height]; }", timeout=_web_remaining(deadline))
         point = {"clientX": rect[0] + rect[2] * fx + dx, "clientY": rect[1] + rect[3] * fy + dy}
-        for event in ("mousedown", "click"):
+        for event in events:
             locator.dispatch_event(event, {**point, "bubbles": True, "cancelable": True, "detail": 1},
                                    timeout=_web_remaining(deadline))
         return None
@@ -493,7 +499,7 @@ def _web_press_parts(keyboard, parts, delay, held):
             keyboard.type(value, delay=delay or 0)
 
 
-_web_simulate_type_js = """(element, text) => {
+_web_simulate_type_js = """(element, [text, clearFirst]) => {
     // Measured on plain INPUTs only; refuse other targets and fields the user could not edit.
     const textInput = element.tagName === 'INPUT' &&
         ['', 'text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(element.getAttribute('type') ?? '');
@@ -503,6 +509,11 @@ _web_simulate_type_js = """(element, text) => {
     // The prototype setter keeps frameworks that track the value (React) in step.
     const setValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set;
     element.focus();
+    if (clearFirst) {
+        // Modern Simulate with EmptyFieldMode SingleLine first commits the empty value (finding 311).
+        setValue.call(element, '');
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     let value = '';
     for (const char of text) {
         element.dispatchEvent(new KeyboardEvent('keydown', { key: char, bubbles: true, cancelable: true }));
@@ -516,17 +527,17 @@ _web_simulate_type_js = """(element, text) => {
 
 
 def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
-                   special_keys=False, literal_keys=False):
+                   special_keys=False, literal_keys=False, events=False):
     parts = _web_special_key_parts(text) if special_keys and not simulate else None
     if parts is None and not literal_keys and any(token in text for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
-    if simulate and literal_keys:
+    if simulate and (literal_keys or events):
         # Classic SimulateType (finding 307): replace the value with untrusted keydown and input
         # events per character, then change. No click, also with ClickBeforeTyping (finding 308).
-        return locator.evaluate(_web_simulate_type_js, text, timeout=_web_remaining(deadline))
+        return locator.evaluate(_web_simulate_type_js, [text, bool(clear and events)], timeout=_web_remaining(deadline))
     if simulate:
         return locator.fill(text, timeout=_web_remaining(deadline))
     if click_before:

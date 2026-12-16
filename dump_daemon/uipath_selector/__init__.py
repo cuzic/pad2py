@@ -382,9 +382,16 @@ def selector_text_to_playwright(
                 if key == "aaname":
                     conditions.append(("aaname", key, value))
                 elif key in _WEB_ENGINE_ATTRIBUTES:
+                    kind, name = _WEB_ENGINE_ATTRIBUTES[key]
                     if key == "isleaf" and value not in {"0", "1"}:
                         return unsupported("unconfirmed Web isleaf value")
-                    conditions.append(_WEB_ENGINE_ATTRIBUTES[key] + (value,))
+                    if not value and key != "isleaf":
+                        return unsupported(f"empty Web {key} value is unconfirmed")
+                    if kind == "attr":
+                        # 属性の完全一致は CSS で書ける(エンジンを通すと shadow root で失敗する)。
+                        css += _css_web_attribute(name, value)
+                    else:
+                        conditions.append((kind, name, value))
                 elif key in {"tableRow", "tableCol"}:
                     # 知見307: 囲むセルの行・列の位置。数字だけを測った。
                     if not re.fullmatch(r"[1-9][0-9]*", value):

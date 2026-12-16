@@ -925,9 +925,9 @@ def test_w4b_web_input_changes_dom(tmp_path, monkeypatch, mode, card_mode):
     )
     code = _workflow(tmp_path, _w4_card(_w4_target_app(page.as_uri(), "Inputs"), body, options=options))
     assert ("'dispatch_event', type=\"click\"" in code) is simulate
-    assert ("simulate=True)" in code) is simulate
+    assert ("simulate=True, events=True" in code) is simulate
     assert ("without physical mouse or keyboard input" in code) is (mode == "HardwareEvents")
-    assert ("fill(), which replaces existing text" in code) is simulate
+    assert ("replays UiPath's keydown/input/change events" in code) is simulate
     assert ("per-character Playwright events" in code) is debugger_api
     assert "'press', key='Control+Shift+Tab'" in code
     run = _run_chromium(tmp_path, monkeypatch, code, entry=(
@@ -935,7 +935,8 @@ def test_w4b_web_input_changes_dom(tmp_path, monkeypatch, mode, card_mode):
         'print(_web_current().locator("#text").input_value())'
     ))
     assert run.returncode == 0, run.stderr
-    status = "clicked:abc" if simulate else "clicked:apre:abpre:abcpre"
+    # 知見311: Simulate は 1 文字ずつ input を送り、既存の値を置き換える。
+    status = "clicked:a:ab:abc" if simulate else "clicked:apre:abpre:abcpre"
     assert run.stdout.splitlines() == [f"{status}:ctrl-shift-tab", "abc" if simulate else "abcpre"]
 
 
@@ -951,7 +952,8 @@ def test_w4b_unresolved_inheritance_and_simulate_hotkeys_are_todo(tmp_path):
     assert "Simulate hotkey semantics are unconfirmed" in code
 
 
-def test_w4b_card_without_mode_and_simulate_preserve_text_are_todo(tmp_path):
+def test_w4b_card_without_mode_and_simulate_preserve_text_convert(tmp_path):
+    """知見311: 入力方式の無い Use Browser は trusted の入力、Simulate は EmptyFieldMode=None でも置き換える。"""
     target = _w4_target_app("https://example.test/", "Demo")
     typing = _w2_target("uix", "NTypeInto", "<webctrl tag='INPUT'/>")
     body = f'<uix:NTypeInto Text="abc">{typing}</uix:NTypeInto>'
@@ -959,9 +961,9 @@ def test_w4b_card_without_mode_and_simulate_preserve_text_are_todo(tmp_path):
     code = _workflow(tmp_path, _w4_card(target, body) + _w4_card(
         target, preserve, options='InteractionMode="Simulate"',
     ))
-    assert "Type Into Web SameAsCard requires a literal card InteractionMode" in code
-    assert 'Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text' in code
-    assert "_web_type_into(lambda" not in code
+    assert "uses the Use Browser default input" in code
+    assert code.count("_web_type_into(lambda") == 2
+    assert "# TODO" not in code
 
 
 def test_w4a_body_exception_keeps_bound_tab_open(tmp_path, monkeypatch):
@@ -1908,3 +1910,115 @@ def test_get_full_text_returns_text_content(tmp_path, monkeypatch, ignore_hidden
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "shownHIDDENtail"
+
+
+def test_innertext_compares_line_feeds_as_spaces(tmp_path, monkeypatch):
+    """知見310: innertext は textContent の改行を空白にした値(g1 の Get Attribute)。"""
+    page = tmp_path / "a.html"
+    page.write_text('<title>a</title><button onclick="document.title=\'ok\'">\n  Save\n</button>', encoding="utf-8")
+    target = _classic_target("Click", "<webctrl tag='BUTTON' innertext='   Save ' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f"<ui:Click>{target}</ui:Click>"))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "ok"
+
+
+def test_plain_attribute_selector_still_works_with_a_shadow_root(tmp_path, monkeypatch):
+    page = tmp_path / "a.html"
+    page.write_text('<title>a</title><x-a></x-a><div data-testid="t">T</div>'
+                    '<script>document.querySelector("x-a").attachShadow({mode: "open"}).innerHTML = "<b>s</b>";</script>',
+                    encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='DIV' data-testid='t' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "T"
+
+
+def test_parentclass_ignores_an_empty_class_that_does_not_change_the_match(tmp_path, monkeypatch):
+    page = tmp_path / "a.html"
+    page.write_text('<title>a</title><section class=""><div>X</div></section><div class="p"><div>Y</div></div>', encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='DIV' parentclass='p' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "Y"
+
+
+def test_get_full_text_keeps_the_target_timeout(tmp_path):
+    target = _classic_target("GetFullText", "<webctrl id='g5' tag='DIV' />", timeout=500)
+    code = _workflow(tmp_path, _open("about:blank",
+        f'<ui:GetFullText>{target}<ui:GetFullText.Text><OutArgument x:TypeArguments="x:String">[value]</OutArgument>'
+        '</ui:GetFullText.Text></ui:GetFullText>'))
+    assert "timeout=_vb_num('500')" in code
+
+
+MODERN_EVENT_PAGE = (
+    '<title>m</title><div id="box" style="width:200px;height:100px">box</div>'
+    + "".join(f'<input id="i{n}" value="orig">' for n in range(1, 5))
+    + '<div id="log"></div><script>const log = []; const L = s => { log.push(s); document.getElementById("log").textContent = log.join(" "); };'
+    'for (const t of ["mousemove", "mousedown", "mouseup", "click"]) box.addEventListener(t, e => { if (t !== "mousemove" || !log.some(x => x.startsWith("box:mousemove"))) L("box:" + t + ":" + e.isTrusted); });'
+    'for (const el of document.querySelectorAll("input")) for (const t of ["mousedown", "keydown", "change"])'
+    ' el.addEventListener(t, e => L(el.id + ":" + t + ":" + el.value));</script>'
+)
+
+
+def _modern_card(page, mode, body):
+    selector = quoteattr("<html title='m'/>")
+    return (
+        f'<uix:NApplicationCard OpenMode="Always" CloseMode="Never"{mode}>'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector} Url={quoteattr(page.as_uri())}/></uix:NApplicationCard.TargetApp>'
+        f'<uix:NApplicationCard.Body><ActivityAction><Sequence>{body}</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    )
+
+
+def _modern_target(activity, selector):
+    return (f'<uix:{activity}.Target><uix:TargetAnchorable FullSelectorArgument={quoteattr(selector)} '
+            f'ScopeSelectorArgument={quoteattr("<html title=" + chr(39) + "m" + chr(39) + " />")} /></uix:{activity}.Target>')
+
+
+def test_modern_simulate_click_and_type_match_uipath(tmp_path, monkeypatch):
+    """知見311(実機 run 11): Simulate の Click は untrusted の mousemove・mousedown・mouseup・click、
+    Type Into は EmptyFieldMode・ClickBeforeMode に関係なく値を置き換え、クリックしない。"""
+    page = tmp_path / "m.html"
+    page.write_text(MODERN_EVENT_PAGE, encoding="utf-8")
+    body = f'<uix:NClick>{_modern_target("NClick", "<webctrl id=" + chr(39) + "box" + chr(39) + " />")}</uix:NClick>'
+    for field, attrs in (("i1", 'ClickBeforeMode="None" EmptyFieldMode="SingleLine"'),
+                         ("i2", 'ClickBeforeMode="Single" EmptyFieldMode="SingleLine"'),
+                         ("i3", 'ClickBeforeMode="None" EmptyFieldMode="None"')):
+        sel = "<webctrl id=" + chr(39) + field + chr(39) + " />"
+        body += f'<uix:NTypeInto ActivateBefore="True" {attrs} Text="ab">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'
+    code = _workflow(tmp_path, _modern_card(page, ' InteractionMode="Simulate"', body))
+    assert "# TODO" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().locator('#log').text_content())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == [
+        "box:mousemove:false", "box:mousedown:false", "box:mouseup:false", "box:click:false",
+        "i1:change:", "i1:keydown:", "i1:keydown:a", "i1:change:ab",
+        "i2:change:", "i2:keydown:", "i2:keydown:a", "i2:change:ab",
+        "i3:keydown:orig", "i3:keydown:a", "i3:change:ab",
+    ]
+
+
+def test_modern_default_card_input_and_special_keys(tmp_path, monkeypatch):
+    """知見311: InteractionMode の無い Use Browser は trusted の入力。特殊キーは Classic と同じ。"""
+    page = tmp_path / "m.html"
+    page.write_text(MODERN_EVENT_PAGE, encoding="utf-8")
+    sel = "<webctrl id=" + chr(39) + "i4" + chr(39) + " />"
+    body = (f'<uix:NClick>{_modern_target("NClick", "<webctrl id=" + chr(39) + "box" + chr(39) + " />")}</uix:NClick>'
+            f'<uix:NTypeInto ActivateBefore="True" EmptyFieldMode="SingleLine" Text="a[k(enter)]b">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>')
+    code = _workflow(tmp_path, _modern_card(page, "", body))
+    assert "# TODO" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().locator('#log').text_content(), _web_current().locator('#i4').input_value())")
+    assert run.returncode == 0, run.stderr
+    events = run.stdout.split()
+    assert events[:4] == ["box:mousemove:true", "box:mousedown:true", "box:mouseup:true", "box:click:true"]
+    assert events[-1] == "ab" and "i4:change:a" in events
+
+
+def test_modern_simulate_special_keys_are_todo(tmp_path):
+    page = tmp_path / "m.html"
+    sel = "<webctrl id=" + chr(39) + "i4" + chr(39) + " />"
+    code = _workflow(tmp_path, _modern_card(page, ' InteractionMode="Simulate"',
+        f'<uix:NTypeInto ActivateBefore="True" Text="a[k(enter)]b">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
+    assert "Simulate cannot type special keys" in code

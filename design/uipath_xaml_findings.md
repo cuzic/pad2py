@@ -15116,7 +15116,7 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
 
 ## 310. webctrl の属性(aria-role・isleaf・parentclass など)と Get Full Text を UiPath 実機で確認した
 
-知見304 と同じ環境で、17 個の要素に Get Attribute を、16 通りのセレクタに Get Text を、
+知見304 と同じ環境で、17 個の要素に Get Attribute を、16 通りのセレクタに Get Text(`ui:GetValue`)を、
 5 個の要素に Get Full Text を使った(`gen10.py`・`p10.html`、結果は `results.txt` の run 10)。
 
 - `aria-role` は HTML の `role` 属性の値。`<button>`・`<h2>`・`<a>` の暗黙の役割は使わず空になり、
@@ -15126,13 +15126,43 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
 - `parentclass` は class 属性を持つ最も近い祖先の class(`<div class="p1"><span><button>` の
   button は `p1`)。照合は値全体の完全一致(`p1` は `p1 x` の子に一致しない)。
 - `tabindex`・`placeholder`・`data-testid` は属性の値そのもの(無ければ空)。完全一致で照合する。
-- `innertext` は textContent(非表示の子も含む)。`visibleinnertext` は innerText と同じ
+- `innertext` は textContent の改行(LF)を空白にした値(非表示の子も含む。g1 の
+  `  a   b\n   c  ` は `  a   b    c  `)。`visibleinnertext` は innerText と同じ
   (非表示の子を除き、ブロック要素と `<br>` の区切りが改行、visibility:hidden の子の前後の空白は残る)。
   照合は値全体。`innertext='showntail'` は非表示の子を含む要素に一致しない。
 - `htmlwindowname` は Edge の html ノードでは「Attribute not supported」。セレクタの html ノードに
   使うと既定の `iexplore.exe` を探して失敗した。Internet Explorer 用の属性として拒否する。
 - Get Full Text は IgnoreHidden が True でも False でも textContent をそのまま返した
   (非表示の子も含む、空白・改行を詰めない、`<br>` は何も入れない)。
-- 変換: これらの属性はカスタムエンジンで計算して完全一致で照合する(ワイルドカードは未測定なので拒否)。
-  parentclass で空の class を持つ祖先に当たった場合は未測定なので例外にする。
+- 未測定: `placeholder` の照合(一致した INPUT の値が空で、属性を無視しても同じ結果になる)、
+  `isleaf='0'` の照合、空の値(`tabindex=''` など)、parentclass の空の class を持つ祖先、
+  visibleinnertext の照合は g5 だけ。
+- 変換: `aria-role`(role)・`tabindex`・`placeholder`・`data-testid` は CSS の属性の完全一致、
+  それ以外はカスタムエンジンで計算して完全一致で照合する(ワイルドカードと空の値は未測定なので拒否)。
+  parentclass は空の class の祖先を数える読み方と飛ばす読み方で結果が違うときだけ例外にする。
   Web の Get Full Text は Classic の Get Text と同じく textContent を返す。
+
+## 311. Modern の Use Browser の入力方式と、Modern の Click・Type Into を UiPath 実機で確認した
+
+知見304 と同じ環境で、`uix:NApplicationCard`(Edge、OpenMode=Always)の InteractionMode を
+なし・Simulate・HardwareEvents・DebuggerApi にして、カードの中で NClick と NTypeInto を
+InteractionMode を付けずに(SameAsCard)使った(`gen11.py`・`p11.html`、結果は `results.txt` の run 11)。
+
+- InteractionMode の無いカードは、HardwareEvents・DebuggerApi と同じく trusted の入力だった
+  (mousemove・mousedown・mouseup・click が中心で trusted、キーも trusted)。3 つの違いはイベントでは
+  見分けられない。変換は HardwareEvents と同じにし、プロジェクトの設定で変わりうると WARNING を出す。
+- Simulate 以外の NTypeInto:
+  - EmptyFieldMode=SingleLine は End・Shift+Home・Delete を押してから入力する。
+  - EmptyFieldMode=None は既存の値の先頭に入力する(`orig` → `neworig`)。
+  - ClickBeforeMode=Single は mousedown・click の後に入力、None はクリックしない。
+  - `a[k(enter)]b` は Enter を押した(Classic と同じ特殊キー)。
+- Simulate:
+  - NClick は中心の座標で untrusted の mousemove・mousedown・mouseup・click を送る。
+  - NTypeInto は EmptyFieldMode=SingleLine なら focus・change(空)・focus の後、None でもそのまま、
+    1 文字ずつ keydown・input を送り最後に change。どちらも既存の値を置き換える。
+  - ClickBeforeMode=Single でもクリックしない。
+  - 特殊キーは `NotSupportedException: Cannot type special keys using Simulate Input mode`。
+- 変換: Modern の Simulate の Type Into は Classic の SimulateType と同じ JavaScript のイベント列にし、
+  SingleLine なら先に空の値で change を送る。特殊キーはリテラルなら TODO、式の値なら実行時の例外。
+  Simulate の Click は中心の座標で 4 つのイベントを送る。Simulate 以外の Modern の Type Into は
+  Classic と同じく特殊キーを変換する。Simulate のキー間の遅延は未測定なので TODO のまま。

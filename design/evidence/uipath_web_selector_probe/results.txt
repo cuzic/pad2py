@@ -714,3 +714,38 @@ F g9 ih=False|OK
 DONE
 
 
+
+## run 11
+default-click|OK
+default-type-i1|OK
+default-type-i2|OK
+default-type-i3|OK
+default-type-i4|OK
+LOG default box:mousemove trusted=true | box:mousedown:117,67 trusted=true | box:mouseup:117,67 trusted=true | box:click:117,67 trusted=true | i1:focus trusted=true v=orig | i1:keydown=End trusted=true v=orig | i1:keydown=Shift trusted=true v=orig | i1:keydown=Home trusted=true v=orig | i1:keydown=Delete trusted=true v=orig | i1:input trusted=true v= | i1:keydown=n trusted=true v= | i1:input trusted=true v=n | i1:keydown=e trusted=true v=n | i1:input trusted=true v=ne | i1:keydown=w trusted=true v=ne | i1:input trusted=true v=new | i1:change trusted=true v=new | i2:focus trusted=true v=orig | i2:mousedown trusted=true v=orig | i2:click trusted=true v=orig | i2:keydown=End trusted=true v=orig | i2:keydown=Shift trusted=true v=orig | i2:keydown=Home trusted=true v=orig | i2:keydown=Delete trusted=true v=orig | i2:input trusted=true v= | i2:keydown=n trusted=true v= | i2:input trusted=true v=n | i2:keydown=e trusted=true v=n | i2:input trusted=true v=ne | i2:keydown=w trusted=true v=ne | i2:input trusted=true v=new | i2:change trusted=true v=new | i3:focus trusted=true v=orig | i3:keydown=n trusted=true v=orig | i3:input trusted=true v=norig | i3:keydown=e trusted=true v=norig | i3:input trusted=true v=neorig | i3:keydown=w trusted=true v=neorig | i3:input trusted=true v=neworig | i3:change trusted=true v=neworig | i4:focus trusted=true v=orig | i4:keydown=End trusted=true v=orig | i4:keydown=Shift trusted=true v=orig | i4:keydown=Home trusted=true v=orig | i4:keydown=Delete trusted=true v=orig | i4:input trusted=true v= | i4:keydown=a trusted=true v= | i4:input trusted=true v=a | i4:keydown=Enter trusted=true v=a | i4:change trusted=true v=a | i4:keydown=b trusted=true v=a | i4:input trusted=true v=ab
+default-log|OK
+default|OK
+simulate-click|OK
+simulate-type-i1|OK
+simulate-type-i2|OK
+simulate-type-i3|OK
+simulate-type-i4|ERR|NotSupportedException: Cannot type special keys using Simulate Input mode.
+LOG simulate box:mousemove trusted=false | box:mousedown:117,67 trusted=false | box:mouseup:117,67 trusted=false | box:click:117,67 trusted=false | i1:focus trusted=false v=orig | i1:change trusted=false v= | i1:focus trusted=false v= | i1:keydown=n trusted=false v= | i1:input trusted=false v=n | i1:keydown=e trusted=false v=n | i1:input trusted=false v=ne | i1:keydown=w trusted=false v=ne | i1:input trusted=false v=new | i1:change trusted=false v=new | i2:focus trusted=false v=orig | i2:change trusted=false v= | i2:focus trusted=false v= | i2:keydown=n trusted=false v= | i2:input trusted=false v=n | i2:keydown=e trusted=false v=n | i2:input trusted=false v=ne | i2:keydown=w trusted=false v=ne | i2:input trusted=false v=new | i2:change trusted=false v=new | i3:focus trusted=false v=orig | i3:keydown=n trusted=false v=orig | i3:input trusted=false v=n | i3:keydown=e trusted=false v=n | i3:input trusted=false v=ne | i3:keydown=w trusted=false v=ne | i3:input trusted=false v=new | i3:change trusted=false v=new
+simulate-log|OK
+simulate|OK
+hardware-click|OK
+hardware-type-i1|OK
+hardware-type-i2|OK
+hardware-type-i3|OK
+hardware-type-i4|OK
+LOG hardware box:mousemove trusted=true | box:mousedown:117,67 trusted=true | box:mouseup:117,67 trusted=true | box:click:117,67 trusted=true | i1:focus trusted=true v=orig | i1:keydown=End trusted=true v=orig | i1:keydown=Shift trusted=true v=orig | i1:keydown=Home trusted=true v=orig | i1:keydown=Delete trusted=true v=orig | i1:input trusted=true v= | i1:keydown=n trusted=true v= | i1:input trusted=true v=n | i1:keydown=e trusted=true v=n | i1:input trusted=true v=ne | i1:keydown=w trusted=true v=ne | i1:input trusted=true v=new | i1:change trusted=true v=new | i2:focus trusted=true v=orig | i2:mousedown trusted=true v=orig | i2:click trusted=true v=orig | i2:keydown=End trusted=true v=orig | i2:keydown=Shift trusted=true v=orig | i2:keydown=Home trusted=true v=orig | i2:keydown=Delete trusted=true v=orig | i2:input trusted=true v= | i2:keydown=n trusted=true v= | i2:input trusted=true v=n | i2:keydown=e trusted=true v=n | i2:input trusted=true v=ne | i2:keydown=w trusted=true v=ne | i2:input trusted=true v=new | i2:change trusted=true v=new | i3:focus trusted=true v=orig | i3:keydown=n trusted=true v=orig | i3:input trusted=true v=norig | i3:keydown=e trusted=true v=norig | i3:input trusted=true v=neorig | i3:keydown=w trusted=true v=neorig | i3:input trusted=true v=neworig | i3:change trusted=true v=neworig | i4:focus trusted=true v=orig | i4:keydown=End trusted=true v=orig | i4:keydown=Shift trusted=true v=orig | i4:keydown=Home trusted=true v=orig | i4:keydown=Delete trusted=true v=orig | i4:input trusted=true v= | i4:keydown=a trusted=true v= | i4:input trusted=true v=a | i4:keydown=Enter trusted=true v=a | i4:change trusted=true v=a | i4:keydown=b trusted=true v=a | i4:input trusted=true v=ab
+hardware-log|OK
+hardware|OK
+chromium-click|OK
+chromium-type-i1|OK
+chromium-type-i2|OK
+chromium-type-i3|OK
+chromium-type-i4|OK
+LOG chromium box:mousemove trusted=true | box:mousedown:117,67 trusted=true | box:mouseup:117,67 trusted=true | box:click:117,67 trusted=true | i1:focus trusted=true v=orig | i1:keydown=End trusted=true v=orig | i1:keydown=Shift trusted=true v=orig | i1:keydown=Home trusted=true v=orig | i1:keydown=Delete trusted=true v=orig | i1:input trusted=true v= | i1:keydown=n trusted=true v= | i1:input trusted=true v=n | i1:keydown=e trusted=true v=n | i1:input trusted=true v=ne | i1:keydown=w trusted=true v=ne | i1:input trusted=true v=new | i1:change trusted=true v=new | i2:focus trusted=true v=orig | i2:mousedown trusted=true v=orig | i2:click trusted=true v=orig | i2:keydown=End trusted=true v=orig | i2:keydown=Shift trusted=true v=orig | i2:keydown=Home trusted=true v=orig | i2:keydown=Delete trusted=true v=orig | i2:input trusted=true v= | i2:keydown=n trusted=true v= | i2:input trusted=true v=n | i2:keydown=e trusted=true v=n | i2:input trusted=true v=ne | i2:keydown=w trusted=true v=ne | i2:input trusted=true v=new | i2:change trusted=true v=new | i3:focus trusted=true v=orig | i3:keydown=n trusted=true v=orig | i3:input trusted=true v=norig | i3:keydown=e trusted=true v=norig | i3:input trusted=true v=neorig | i3:keydown=w trusted=true v=neorig | i3:input trusted=true v=neworig | i3:change trusted=true v=neworig | i4:focus trusted=true v=orig | i4:keydown=End trusted=true v=orig | i4:keydown=Shift trusted=true v=orig | i4:keydown=Home trusted=true v=orig | i4:keydown=Delete trusted=true v=orig | i4:input trusted=true v= | i4:keydown=a trusted=true v= | i4:input trusted=true v=a | i4:keydown=Enter trusted=true v=a | i4:change trusted=true v=a | i4:keydown=b trusted=true v=a | i4:input trusted=true v=ab
+chromium-log|OK
+chromium|OK
+DONE

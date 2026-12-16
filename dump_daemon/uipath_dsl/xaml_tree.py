@@ -2927,6 +2927,8 @@ def _parse_get_full_text(elem: etree._Element) -> GetTextNode:
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
         full_text=True,
         ignore_hidden=_attr_expr(elem, "IgnoreHidden"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 

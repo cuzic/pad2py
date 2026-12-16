@@ -3107,6 +3107,9 @@ def _web_input_mode(
         mode = _web_card_interaction_mode.get()
         if mode is None:
             return None, [f"{prefix}# TODO: {label} Web SameAsCard requires a literal card InteractionMode"]
+    if mode == "(card default)":
+        mode = "HardwareEvents"
+        return mode, [f"{prefix}# WARNING: {label} uses the Use Browser default input (measured as trusted events, like HardwareEvents); a project setting may change it."]
     if mode == "HardwareEvents":
         return mode, [f"{prefix}# WARNING: {label} HardwareEvents uses Playwright browser input without physical mouse or keyboard input."]
     if mode == "DebuggerApi":
@@ -3162,6 +3165,10 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
     if mode == "Simulate":
         args[1] = repr("dispatch_event")
         args.append('type="click"')
+        if node.modern_target is not None:
+            # 知見311: Modern の Simulate は中心の座標で mousemove・mousedown・mouseup・click を送る。
+            cursor = cursor or ("Center", 0, 0)
+            args.append('events=("mousemove", "mousedown", "mouseup", "click")')
     elif button:
         args.append(f"button={button!r}")
     if cursor is not None:
@@ -6185,11 +6192,6 @@ def _generate_web_type_into(
     if not rendered.expr:
         return _web_selector_todo("Type Into", rendered.warnings, prefix)
     classic = node.modern_target is None
-    if not classic and isinstance(node.text, Literal) and any(
-        token in node.text.value for token in ("[k(", "[d(", "[u(")
-    ):
-        # 特殊キー表記は Classic で実機確認した(知見306)。Modern は未確認。
-        return [f"{prefix}# TODO: Type Into Web special-key notation"]
     mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Type Into")
     if mode is None and mode_lines:
         return mode_lines
@@ -6200,13 +6202,15 @@ def _generate_web_type_into(
         ]
     if node.modern_target is not None and _literal_str(node.activate_before) == "False":
         return [f"{prefix}# TODO: Type Into Web ActivateBefore=False targets the active window"]
-    if mode == "Simulate" and _literal_str(node.empty_field) == "None":
-        return [f'{prefix}# TODO: Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text']
-    if mode == "Simulate" and (
-        (click_before == "True" and not simulate_type) or (clear and not simulate_type)
-        or node.delay_between_keys is not None
+    # 知見311: Modern の Simulate は EmptyFieldMode・ClickBeforeMode に関係なく値を置き換え、
+    # クリックしない。特殊キーは NotSupportedException になる。
+    modern_simulate = not classic and mode == "Simulate"
+    if modern_simulate and isinstance(node.text, Literal) and any(
+        token in node.text.value for token in ("[k(", "[d(", "[u(")
     ):
-        return [f"{prefix}# TODO: Type Into Web Simulate does not support click before typing, key delay or explicit clearing"]
+        return [f"{prefix}# TODO: Type Into Web Simulate cannot type special keys (UiPath raises NotSupportedException)"]
+    if mode == "Simulate" and node.delay_between_keys is not None:
+        return [f"{prefix}# TODO: Type Into Web Simulate with a key delay is unconfirmed"]
     todo: list[str] = []
     delays, timeout = _web_action_options(node, prefix, todo)
     text = _render_value_or_todo(node.text, prefix, todo)
@@ -6222,16 +6226,19 @@ def _generate_web_type_into(
         args.append("literal_keys=True")
     elif mode == "Simulate":
         args.append("simulate=True")
-        mode_lines.append(f"{prefix}# WARNING: Type Into Simulate uses fill(), which replaces existing text.")
+        args.append("events=True")
+        if clear:
+            args.append("clear=True")  # 知見311: 先に空の値で change を送る
+        mode_lines = [f"{prefix}# WARNING: Type Into Simulate replays UiPath's keydown/input/change events in JavaScript; the focus event is trusted here."]
     elif mode == "DebuggerApi":
         mode_lines.append(
             f"{prefix}# WARNING: Type Into DebuggerApi sends per-character Playwright events instead of UiPath Chromium API bulk input."
         )
-    if click_before == "True" and not simulate_type:  # 知見308: SimulateType ではクリックしない
+    if click_before == "True" and mode != "Simulate":  # 知見308・311: Simulate ではクリックしない
         args.append("click_before=True")
-    if clear and not simulate_type:
+    if clear and mode != "Simulate":
         args.append("clear=True")
-    if classic and mode != "Simulate":
+    if mode != "Simulate":
         if isinstance(node.text, Literal):
             try:
                 _web_special_key_parts(node.text.value)
@@ -9174,7 +9181,8 @@ def _generate_modern_browser_card(
             scope_options = ", close_if_opened=True"
     if scope_options:
         lines.append(f"{prefix}# NOTE: CloseMode closes only the bound tab after successful completion.")
-    token = _web_card_interaction_mode.set(node.web_interaction_mode)
+    # 知見311: InteractionMode の無い Use Browser は HardwareEvents と同じ(trusted)入力だった。
+    token = _web_card_interaction_mode.set(node.web_interaction_mode or "(card default)")
     # Classic の部分セレクタが Modern のカードのページに結び付くかは未確認。
     scope_token = _in_classic_web_scope.set(False)
     try:

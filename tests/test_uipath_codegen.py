@@ -17270,8 +17270,9 @@ def test_modern_github_browser_excerpt_requires_card_input_mode_for_click():
     code = generate_python(wf)
     assert "# NOTE: Modern target" in code
     assert "BrowserURL" in code
-    assert "Click Web SameAsCard requires a literal card InteractionMode" in code
-    assert "_web_click(lambda _deadline: " not in code
+    # 知見311: 入力方式の無い Use Browser は HardwareEvents と同じ入力として変換する。
+    assert "Click uses the Use Browser default input" in code
+    assert "_web_click(lambda _deadline: " in code
     assert "with _web_scope(_web_select('Care Center AMS', None, 'Chrome', open_url=lambda:" in code
     assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
     _compiles(code)

@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><title>p11</title><style>#box{width:200px;height:100px;border:10px solid #888;padding:7px}</style></head><body>
+<div id="box">box</div>
+<input id="i1" value="orig"><input id="i2" value="orig"><input id="i3" value="orig"><input id="i4" value="orig">
+<div id="log"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+let moves=0; box.addEventListener('mousemove', e => { if (!moves++) L('box:mousemove trusted='+e.isTrusted); });
+for (const t of ['mousedown','mouseup','click']) box.addEventListener(t, e => { const r = box.getBoundingClientRect(); L('box:'+t+':'+Math.round(e.clientX-r.left)+','+Math.round(e.clientY-r.top)+' trusted='+e.isTrusted); });
+for (const el of document.querySelectorAll('input')) for (const t of ['mousedown','click','focus','keydown','input','change']) el.addEventListener(t, e => L(el.id+':'+t+(e.key?'='+e.key:'')+' trusted='+e.isTrusted+' v='+el.value));
+</script></body></html>
