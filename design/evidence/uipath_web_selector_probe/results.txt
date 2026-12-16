@@ -1166,3 +1166,28 @@ cdata-None|OK
 LOG cdata-None L 1797463327588 1797463329215 1797463330882
 log-cdata-None|OK
 DONE
+
+
+## run 26
+nav-p24.html|OK
+FIND null-hid ms=942
+null-hid|OK
+FIND absent-hid ms=202
+absent-hid|OK
+FIND null-now ms=145
+null-now|OK
+nav-p25.html?m=imm|OK
+T0 imm-0 1797464882304
+t0-imm-0|OK
+DT imm-0 ms=8061 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-0|OK
+LOG imm-0 L 1797464883896 1797464885249 1797464886766
+log-imm-0|OK
+nav-p25.html?m=imm|OK
+T0 imm-None 1797464890771
+t0-imm-None|OK
+DT imm-None ms=8705 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-None|OK
+LOG imm-None L 1797464892285 1797464893957 1797464895581
+log-imm-None|OK
+DONE

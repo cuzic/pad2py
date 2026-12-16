@@ -2389,7 +2389,7 @@ def test_extract_data_paging_takes_a_text_node_replaced_by_the_same_text(tmp_pat
 
 
 def test_find_element_waits_for_the_dom_and_matches_the_robot(tmp_path, monkeypatch):
-    """知見321(実機 run 24・25): 非表示でも見つかり、無ければ時間切れでエラー、ContinueOnError で続行。"""
+    """知見321(実機 run 24〜26): WaitVisible が False・未設定なら非表示でも見つかり、無ければ時間切れでエラー、ContinueOnError で続行。"""
     page = tmp_path / "find.html"
     page.write_text("<div id='hid' style='display:none'>h</div><script>setTimeout(() => {"
                     " const d = document.createElement('div'); d.id = 'late'; document.body.appendChild(d); }, 400);"
@@ -2398,7 +2398,9 @@ def test_find_element_waits_for_the_dom_and_matches_the_robot(tmp_path, monkeypa
     def find(el, extra="", timeout=2000):
         return (f'<ui:WaitUiElementAppear WaitVisible="False" WaitActive="True"{extra}>'
                 f"{_classic_target('WaitUiElementAppear', f'<webctrl id={el!r} />', timeout)}</ui:WaitUiElementAppear>")
-    body = (find("late") + '<WriteLine Text="late"/>' + find("hid") + '<WriteLine Text="hid"/>'
+    unset = (f'<ui:WaitUiElementAppear WaitVisible="{{x:Null}}">'
+             f"{_classic_target('WaitUiElementAppear', '<webctrl id=\'hid\' />')}</ui:WaitUiElementAppear>")
+    body = (find("late") + '<WriteLine Text="late"/>' + find("hid") + unset + '<WriteLine Text="hid"/>'
             + find("nosuch", ' ContinueOnError="True"', 300) + '<WriteLine Text="swallowed"/>'
             + find("nosuch", "", 300) + '<WriteLine Text="unexpected"/>')
     code = _workflow(tmp_path, _open(page.as_uri(), body))

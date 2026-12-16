@@ -15340,13 +15340,16 @@ run 25 はページ側のクリック時刻とロボット側の開始時刻を�
   - WaitVisible="True" は、上の非表示・空・画面外に加え、一部だけ画面外の要素、スクロールが要る要素も
     時間切れ。後から表示される要素は表示された時点で見つけた。可視の境界が分からないので変換は TODO。
   - WaitActive="True" は、div・input・非表示の要素でもすぐ通った(Web では効かない)。
+  - WaitVisible が `{x:Null}` でも、属性が無くても、非表示の要素をすぐ見つけた("False" と同じ、run 26)。
   - 変換: DOM に 1 つ以上あるまで待つ(Element Exists と同じ探し方)。時間切れで TimeoutError、
     ContinueOnError="True" なら続ける。FoundElement は従来どおり TODO。
 - Extract Structured Data のページ送り(TimeoutMS=3000、ContinueOnError="True"):
-  - すぐ書き換わるページで、クリックの間隔は DelayBetweenPagesMS 未設定で 1.7〜2.2 秒、3000 で 4.3〜4.5 秒。
+  - すぐ書き換わるページで、クリックの間隔は DelayBetweenPagesMS 未設定で 1.6〜2.2 秒(cdata を含む)、3000 で 4.3〜4.5 秒。
     最後の変わらないクリックから終わるまでは、未設定で 3.8 秒、3000 で 6.4 秒。DelayBetweenPagesMS は
     クリックの後に待ち、そこから TimeoutMS まで変化を待つ。未設定のときの待ちは 0.3〜0.4 秒と見積もった
     (run 23 の st で、500 ms しか出ない Loading を読んでいるので 0.5 秒未満)。
+  - DelayBetweenPagesMS="0" ではクリックの間隔が 1.35・1.52 秒で、未設定(同じ run で 1.67・1.62 秒)より短い。
+    0 は本当に待たない(run 26)。
   - 変化を見つけてから次のクリックまでは約 1.3 秒(run 23 の st2 で 1.30・1.36 秒)。
   - 属性だけを変えるクリックは次のページにならず、時間切れで終わった。テキストノードの中身だけを
     書き換える(`firstChild.data`)クリックは次のページとして読んだ。
