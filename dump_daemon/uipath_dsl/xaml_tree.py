@@ -3047,6 +3047,8 @@ def _parse_wait_ui_element_appear(elem: etree._Element) -> WaitUiElementAppearNo
         found_element=_attr_expr(elem, "FoundElement"),
         wait_active=_attr_expr(elem, "WaitActive"),
         wait_visible=_attr_expr(elem, "WaitVisible"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        continue_on_error=_attr_expr(elem, "ContinueOnError"),
     )
 
 

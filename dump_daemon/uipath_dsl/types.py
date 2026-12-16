@@ -3327,6 +3327,12 @@ class WaitUiElementAppearNode:
     found_element: Expr = None
     wait_active: Expr = None
     wait_visible: Expr = None
+    # Web セレクタのときだけ読む(知見321)。
+    timeout_ms: Expr = None
+    continue_on_error: Expr = None
+    # Find Element に DelayBefore/DelayAfter は無い(コーパス 56 件)。Web 操作の共通処理のために置く。
+    delay_before: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass

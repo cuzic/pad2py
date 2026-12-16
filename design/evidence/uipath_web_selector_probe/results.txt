@@ -1093,3 +1093,76 @@ st2-3000|OK
 LOG st2-3000 L 1809 3473 5293 8113 9832
 log-st2-3000|OK
 DONE
+
+
+## run 24
+nav-p24.html|OK
+FIND f-now ms=2343
+f-now|OK
+FIND f-hid ms=164
+f-hid|OK
+FIND f-vis ms=131
+f-vis|OK
+FIND f-empty ms=139
+f-empty|OK
+FIND f-off ms=235
+f-off|OK
+f-missing|ERR|ActivityTimeoutException: Activity timeout exceeded
+nav-p24.html|OK
+FIND f-late ms=1698
+f-late|OK
+FIND v-now ms=252
+v-now|OK
+v-hid|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-vis|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-empty|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-off|ERR|ActivityTimeoutException: Activity timeout exceeded
+nav-p24.html|OK
+FIND v-showlater ms=1646
+v-showlater|OK
+FIND a-now ms=179
+a-now|OK
+FIND a-inp ms=161
+a-inp|OK
+FIND a-hid ms=212
+a-hid|OK
+FIND c-missing ms=3082
+c-missing|OK
+DONE
+
+
+## run 25
+nav-p25.html|OK
+v-part|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-below|ERR|ActivityTimeoutException: Activity timeout exceeded
+FIND f-below ms=138
+f-below|OK
+nav-p25.html?m=imm|OK
+T0 imm-None 1797463293267
+t0-imm-None|OK
+DT imm-None ms=9472 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-None|OK
+LOG imm-None L 1797463295003 1797463297234 1797463298963
+log-imm-None|OK
+nav-p25.html?m=imm|OK
+T0 imm-3000 1797463303176
+t0-imm-3000|OK
+DT imm-3000 ms=16787 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-3000|OK
+LOG imm-3000 L 1797463304740 1797463309087 1797463313565
+log-imm-3000|OK
+nav-p25.html?m=attr|OK
+T0 attr-None 1797463320353
+t0-attr-None|OK
+DT attr-None ms=5266 rows=1 text=[Name\r\ni1\r\n]
+attr-None|OK
+LOG attr-None L 1797463321915
+log-attr-None|OK
+nav-p25.html?m=cdata|OK
+T0 cdata-None 1797463326040
+t0-cdata-None|OK
+DT cdata-None ms=8585 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+cdata-None|OK
+LOG cdata-None L 1797463327588 1797463329215 1797463330882
+log-cdata-None|OK
+DONE

@@ -2294,9 +2294,8 @@ def test_extract_data_paging_reads_recreated_rows_and_simulate_click(tmp_path, m
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout.strip().splitlines()[-1])
     measured = _measured_table("Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n")
-    # The page re-renders from two timers; with slower clicks the last page can be read twice.
-    for rows in (out["true"], out["false"]):
-        assert rows[:4] == measured[:4] and rows[-1] == measured[-1]
+    # 知見321: クリック前後の待ちを実機に合わせたので、2 つのタイマーで描き直すページでも実機と同じ行になる。
+    assert out["true"] == measured and out["false"] == measured
     assert set(out["log-true"].split()) == {"d:false", "u:false", "click:false"}
     assert set(out["log-false"].split()) == {"d:true", "u:true", "click:true"}
 
@@ -2387,3 +2386,69 @@ def test_extract_data_paging_takes_a_text_node_replaced_by_the_same_text(tmp_pat
     run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout.strip().splitlines()[-1]) == [{"Name": "i1"}, {"Name": "i1"}]
+
+
+def test_find_element_waits_for_the_dom_and_matches_the_robot(tmp_path, monkeypatch):
+    """知見321(実機 run 24・25): 非表示でも見つかり、無ければ時間切れでエラー、ContinueOnError で続行。"""
+    page = tmp_path / "find.html"
+    page.write_text("<div id='hid' style='display:none'>h</div><script>setTimeout(() => {"
+                    " const d = document.createElement('div'); d.id = 'late'; document.body.appendChild(d); }, 400);"
+                    "</script>", encoding="utf-8")
+
+    def find(el, extra="", timeout=2000):
+        return (f'<ui:WaitUiElementAppear WaitVisible="False" WaitActive="True"{extra}>'
+                f"{_classic_target('WaitUiElementAppear', f'<webctrl id={el!r} />', timeout)}</ui:WaitUiElementAppear>")
+    body = (find("late") + '<WriteLine Text="late"/>' + find("hid") + '<WriteLine Text="hid"/>'
+            + find("nosuch", ' ContinueOnError="True"', 300) + '<WriteLine Text="swallowed"/>'
+            + find("nosuch", "", 300) + '<WriteLine Text="unexpected"/>')
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "_web_find_element(" in code and "continue_on_error=True" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.stdout.splitlines() == ["late", "hid", "swallowed"]
+    assert run.returncode != 0 and "Find Element: the element did not appear" in run.stderr
+
+
+def test_find_element_wait_visible_stays_todo(tmp_path):
+    body = (f'<ui:WaitUiElementAppear WaitVisible="True">'
+            f"{_classic_target('WaitUiElementAppear', '<webctrl id=\"x\" />')}</ui:WaitUiElementAppear>")
+    code = _workflow(tmp_path, _open("http://127.0.0.1/", body))
+    assert "# TODO: Find Element with unsupported options (WaitVisible" in code
+
+
+def test_extract_data_paging_waits_the_delay_then_the_timeout_after_the_click(tmp_path, monkeypatch):
+    """知見321(実機 run 25): DelayBetweenPagesMS はクリックの後に待ち、そこから TimeoutMS まで変化を待つ。"""
+    page = tmp_path / "slow.html"
+    page.write_text(
+        "<table id='t'><tr><th>Name</th></tr><tr><td id='c'>i1</td></tr></table><a id='next' href='#'>Next</a>"
+        "<script>let n = 0; next.onclick = e => { e.preventDefault();"
+        " if (n++ === 0) setTimeout(() => { c.textContent = 'i2'; }, 1500); };</script>"
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), ""))
+    entry = "\n".join([
+        "Web()",
+        "import json",
+        "print(json.dumps(_web_extract_data(lambda d: _web_current().locator('#t'), None, "
+        "next_link=lambda d: _web_current().locator('#next'), continue_on_error=True, timeout=800, "
+        "delay_between_pages=1000)))",
+    ])
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout.strip().splitlines()[-1]) == [{"Name": "i1"}, {"Name": "i2"}]
+
+
+@pytest.mark.parametrize(("mode", "names"), [
+    ("st", ["i1", "i2", "Loading", "Loading", "Loading", "Loading", "i5", "i6"]),
+    ("st2", ["i1", "i2", "Loading", "Loading", "Loading", "Loading", "i3", "i4", "i5", "i6"]),
+])
+def test_extract_data_paging_matches_run23_loading_pages(tmp_path, monkeypatch, mode, names):
+    """知見320・321(実機 run 23): Loading を挟むページでも、クリックの間合いを含めて実機と同じ行を読む。"""
+    page = (EXTRACT_PROBE / "p23.html").as_uri() + "?m=" + mode
+    code = _workflow(tmp_path, _open(page, ""))
+    entry = "\n".join([
+        "Web()", "import json",
+        "print(json.dumps(_web_extract_data(lambda d: _web_current().locator('#t'), None, "
+        "next_link=lambda d: _web_current().locator('#next'), continue_on_error=True, timeout=3000)))",
+    ])
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout.strip().splitlines()[-1]) == [{"Name": name} for name in names]

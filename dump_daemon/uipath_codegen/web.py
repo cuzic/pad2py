@@ -761,10 +761,14 @@ def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_colum
         page = _web_extract_data_page(find, names, empty_columns, deadline, list_spec)
         pages.append(page)
         while next_link is not None and not (max_results and sum(len(p["rows"]) for p in pages) >= max_results):
+            _web_time.sleep(1.3)  # finding 321: the robot clicked Next about 1.3 s after reading a page
             if simulate_click:  # finding 316: True or omitted sends untrusted events, False a real click
                 _web_click(next_link, "dispatch_event", cursor=("Center", 0, 0), timeout=timeout)
             else:
                 _web_click(next_link, "click", timeout=timeout)
+            # finding 321: the robot waits DelayBetweenPagesMS (about 300 ms when unset) after the click,
+            # then up to TimeoutMS for the target to change.
+            _web_time.sleep((300 if delay_between_pages is None else delay_between_pages) / 1000.0)
             deadline = _web_deadline(timeout)
             while True:
                 try:
@@ -778,8 +782,6 @@ def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_colum
                 if deadline - _web_time.monotonic() <= 0:
                     raise TimeoutError("Extract Data: the table did not change after clicking the next link")
                 _web_time.sleep(0.1)
-            if delay_between_pages:
-                _web_time.sleep(delay_between_pages / 1000.0)
             page = current
             pages.append(page)
     except Exception as error:
@@ -815,6 +817,12 @@ def _web_wait(find, state, *, timeout=None):
         if remaining <= 0:
             return False
         _web_time.sleep(min(0.05, remaining))
+
+
+def _web_find_element(find, *, continue_on_error=False, timeout=None):
+    # finding 321: hidden elements count; a missing one is an error after the timeout.
+    if not _web_wait(find, "attached", timeout=timeout) and not continue_on_error:
+        raise TimeoutError("Find Element: the element did not appear before the timeout")
 
 
 @_web_contextmanager

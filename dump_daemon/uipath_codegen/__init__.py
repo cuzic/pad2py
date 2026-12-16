@@ -3098,7 +3098,7 @@ def _generate_web_w2(node, indent: int, label: str, method: str, *,
                      arguments: tuple[str, ...] = (), target: str = "") -> list[str]:
     """知見298: W1 と同じ期限を使い、選択結果や属性値を必要に応じて代入する。"""
     prefix = INDENT * indent
-    rendered = _render_web_target(node, deadline="_deadline", probe=method == "_web_wait")
+    rendered = _render_web_target(node, deadline="_deadline", probe=method in ("_web_wait", "_web_find_element"))
     if not rendered.expr:
         return _web_selector_todo(label, rendered.warnings, prefix)
     todo: list[str] = []
@@ -3872,9 +3872,9 @@ def _generate_extract_data_body(node: ExtractDataNode, indent: int) -> list[str]
             delay = _render_value_or_todo(node.delay_between_pages, prefix, todo)
             args.append(f"delay_between_pages={VB_NUM_HELPER_NAME}({delay})")
         lines.append(
-            f"{prefix}# WARNING: Extract Structured Data reads the first change after each Next click, as UiPath did "
-            "(also a Loading row); it stops after the timeout without a change (UiPath took about 5 s longer); "
-            "DelayBetweenPagesMS placement is unmeasured."
+            f"{prefix}# WARNING: Extract Structured Data reads the first change under the target after each Next "
+            "click, as UiPath did (also a Loading row); its pauses are approximated from measurements, so pages "
+            "that keep changing on timers can be read differently."
         )
     if continue_on_error == "True":
         args.append("continue_on_error=True")
@@ -7349,6 +7349,8 @@ def _generate_wait_ui_element_appear_body(
             f"({_describe_expr_for_comment(node.found_element)}) — typed "
             "UiElement output not modeled, refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_find_element(node, indent)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -7363,6 +7365,20 @@ def _generate_wait_ui_element_appear_body(
     lines = [f"{prefix}# WARNING: {w}" for w in rendered.warnings]
     lines.append(f"{prefix}{rendered.expr}.wait({condition!r}, timeout=30)")
     return lines
+
+
+def _generate_web_find_element(node: WaitUiElementAppearNode, indent: int) -> list[str]:
+    """知見321: Web の Find Element は DOM に現れるまで待ち、時間切れでエラー。WaitActive は効かない。"""
+    prefix = INDENT * indent
+    allowed = (("ContinueOnError", node.continue_on_error, ("True", "False")),
+               ("WaitVisible", node.wait_visible, ("False",)),
+               ("WaitActive", node.wait_active, ("True", "False")))
+    unsupported = [f"{name} ({_describe_expr_for_comment(value)})" for name, value, values in allowed
+                   if value is not None and _literal_str(value) not in values]
+    if unsupported:
+        return [f"{prefix}# TODO: Find Element with unsupported options ({', '.join(unsupported)})"]
+    swallow = ("continue_on_error=True",) if _literal_str(node.continue_on_error) == "True" else ()
+    return _generate_web_w2(node, indent, "Find Element", "_web_find_element", arguments=swallow)
 
 
 def _parse_ado_connection_string(connection_string: str) -> dict[str, str]:
