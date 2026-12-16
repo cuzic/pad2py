@@ -361,3 +361,50 @@ val-s4|OK
 LOG box:mousedown trusted=false | box:click:10,5 trusted=false detail=1 | box:mousedown trusted=false | box:click:117,67 trusted=false detail=1 | box:mousedown trusted=false | box:click:229,129 trusted=false detail=1 | box:mousedown trusted=true | box:click:10,5 trusted=true detail=1 | s1:focus trusted=false v=orig | s1:keydown=n trusted=false v=orig | s1:input trusted=false v=n | s1:keydown=e trusted=false v=n | s1:input trusted=false v=ne | s1:keydown=w trusted=false v=ne | s1:input trusted=false v=new | s1:change trusted=false v=new | s2:focus trusted=false v=orig | s2:keydown=n trusted=false v=orig | s2:input trusted=false v=n | s2:keydown=e trusted=false v=n | s2:input trusted=false v=ne | s2:keydown=w trusted=false v=ne | s2:input trusted=false v=new | s2:change trusted=false v=new | s3:focus trusted=false v=orig | s3:keydown=n trusted=false v=orig | s3:input trusted=false v=n | s3:keydown=e trusted=false v=n | s3:input trusted=false v=ne | s3:keydown=w trusted=false v=ne | s3:input trusted=false v=new | s3:change trusted=false v=new | s4:focus trusted=false v=orig | s4:keydown=a trusted=false v=orig | s4:input trusted=false v=a | s4:keydown=[ trusted=false v=a | s4:input trusted=false v=a[ | s4:keydown=k trusted=false v=a[ | s4:input trusted=false v=a[k | s4:keydown=( trusted=false v=a[k | s4:input trusted=false v=a[k( | s4:keydown=e trusted=false v=a[k( | s4:input trusted=false v=a[k(e | s4:keydown=n trusted=false v=a[k(e | s4:input trusted=false v=a[k(en | s4:keydown=t trusted=false v=a[k(en | s4:input trusted=false v=a[k(ent | s4:keydown=e trusted=false v=a[k(ent | s4:input trusted=false v=a[k(ente | s4:keydown=r trusted=false v=a[k(ente | s4:input trusted=false v=a[k(enter | s4:keydown=) trusted=false v=a[k(enter | s4:input trusted=false v=a[k(enter) | s4:keydown=] trusted=false v=a[k(enter) | s4:input trusted=false v=a[k(enter)] | s4:keydown=b trusted=false v=a[k(enter)] | s4:input trusted=false v=a[k(enter)]b | s4:change trusted=false v=a[k(enter)]b
 log|OK
 DONE
+
+## run 8
+type-c1|OK
+type-c2|OK
+ATTR a11 tableRow=[2]
+attr-a11-tableRow|OK
+ATTR a11 tableCol=[1]
+attr-a11-tableCol|OK
+ATTR f1 tableRow=[3]
+attr-f1-tableRow|OK
+ATTR f1 tableCol=[1]
+attr-f1-tableCol|OK
+ATTR f2 tableRow=[3]
+attr-f2-tableRow|OK
+ATTR f2 tableCol=[2]
+attr-f2-tableCol|OK
+ATTR h2 tableRow=[1]
+attr-h2-tableRow|OK
+ATTR h2 tableCol=[2]
+attr-h2-tableCol|OK
+ATTR b-rs tableRow=[1]
+attr-b-rs-tableRow|OK
+ATTR b-rs tableCol=[1]
+attr-b-rs-tableCol|OK
+ATTR b12 tableRow=[1]
+attr-b12-tableRow|OK
+ATTR b12 tableCol=[2]
+attr-b12-tableCol|OK
+ATTR b22 tableRow=[2]
+attr-b22-tableRow|OK
+ATTR b22 tableCol=[1]
+attr-b22-tableCol|OK
+ATTR c13 tableRow=[1]
+attr-c13-tableRow|OK
+ATTR c13 tableCol=[2]
+attr-c13-tableCol|OK
+ATTR inner tableRow=[1]
+attr-inner-tableRow|OK
+ATTR inner tableCol=[1]
+attr-inner-tableCol|OK
+ATTR outer2 tableRow=[1]
+attr-outer2-tableRow|OK
+ATTR outer2 tableCol=[3]
+attr-outer2-tableCol|OK
+LOG c1:focus trusted=false v=orig | c1:keydown trusted=false v=orig | c1:input trusted=false v=n | c1:keydown trusted=false v=n | c1:input trusted=false v=ne | c1:keydown trusted=false v=ne | c1:input trusted=false v=new | c1:change trusted=false v=new | c2:focus trusted=false v=orig | c2:keydown trusted=false v=orig | c2:input trusted=false v=n | c2:keydown trusted=false v=n | c2:input trusted=false v=ne | c2:keydown trusted=false v=ne | c2:input trusted=false v=new | c2:change trusted=false v=new
+log|OK
+DONE

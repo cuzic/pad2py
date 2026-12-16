@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><title>p8</title></head><body>
+<input id="c1" value="orig"><input id="c2" value="orig">
+<table id="ta"><thead><tr><th>h1</th><th>h2</th></tr></thead><tbody><tr><td>a11</td><td>a12</td></tr></tbody><tfoot><tr><td>f1</td><td>f2</td></tr></tfoot></table>
+<table id="tb"><tr><td rowspan="2">b-rs</td><td>b12</td></tr><tr><td>b22</td></tr></table>
+<table id="tc"><tr><td colspan="2">c-cs</td><td>c13</td></tr></table>
+<table id="td"><tr><td><table><tr><td>inner</td></tr></table></td><td>outer2</td></tr></table>
+<div id="log"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+for (const el of document.querySelectorAll('input')) for (const t of ['mousedown','click','focus','keydown','input','change']) el.addEventListener(t, e => L(el.id+':'+t+' trusted='+e.isTrusted+' v='+el.value));
+</script></body></html>

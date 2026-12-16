@@ -15029,7 +15029,10 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
     f1 f4 f8 f12 ctrl shift alt。`space`・`num0`・`lwin`・`a` などはエラーになる。
   - `[[` は文字の `[`、`]` はそのまま。それ以外の `[` はエラー。
   - 既存の値には先頭から入力する(`orig` に `zz` → `zzorig`)。
-  - 未測定の F2・F3・F5〜F7・F9〜F11 は変換しない。
+  - 未測定の F2・F3・F5〜F7・F9〜F11 は変換しない。`[d()]`・`[u()]` は測った Ctrl・Shift だけ変換する。
+  - 押したまま終わる入力(`[d(shift)]ab` で離さない)の後に UiPath がキーを離すかは測っていない。
+    変換では入力の最後に必ず離す。
+  - EmptyField=True の消去は INPUT で測った。TEXTAREA では確かめていない。
 - `%[k(end)]q` は `%`・End・`q` を入力した(`%` の後に `]` で終わらないので `%` は残る)。
 - XAML の `%[...]`: 式に見えるリテラルは先頭に `%` を付けて保存される。
   `%[abc]` は文字列 `[abc]`。`%%x`・`50%`・`a%[b`・`%x` はそのまま。
@@ -15046,7 +15049,8 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
     無ければ `title`。reset は `value`、image は `alt`。
   - BUTTON と A は textContent 全体(非表示の span、SVG の `<title>` も含む。IMG の alt は含まない)。
   - LABEL・SPAN・LI は子要素(`<b>` で測った)があっても直下のテキストノードだけ
-    (`Lab <b>el</b>` → `Lab `)。子要素の無い要素は、種類を問わず直下のテキストのまま。
+    (`Lab <b>el</b>` → `Lab `)。変換はこの 4 種類(と DIV)の子要素を種類で制限しない。
+    子要素の無い要素は種類を問わず直下のテキストにする(測ったのは P・TD・H1 など)。
 - 変換: Classic の Type Into は特殊キーを Playwright のキー操作に変換し、押し続けた
   修飾キーの間は英字だけを許す。リテラルで変換できない入力は生成時に TODO、式の値なら
   何も押す前に実行時の例外にする。押し続けたキーは、例外でも入力の最後でも必ず離す。Modern は未確認なので TODO のまま。
@@ -15065,7 +15069,8 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
   - Get Attribute でも同じ値が返る。複数の表があれば、どの表の行・列でも一致し、
     `idx` は文書順に数える。
 - Classic の SimulateClick は、CursorPosition の位置を合成クリックの座標に入れる
-  (TopLeft(10,5) → (10,5)、位置指定なし → 中心)。`isTrusted` は false、mousedown も送る。
+  (TopLeft(10,5) → (10,5)、Position="Center" → 中心)。`isTrusted` は false、mousedown も送る。
+  CursorPosition を省いた形は測っていないが、変換では既定の Center として扱う。
   SendWindowMessages は trusted なクリックだった。
 - Classic の SimulateType:
   - EmptyField の有無にかかわらず既存の値を置き換える(`orig` → `new`)。
@@ -15075,5 +15080,19 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
   - `tableRow`・`tableCol` はカスタムエンジンで照合する。測っていない形(セルより前の
     colspan、rowspan、thead・tfoot、複数の tbody、入れ子の表)は実行時に例外にする。
   - SimulateClick は位置を `dispatch_event` の座標に入れる。
-  - SimulateType は `fill()` にし、ClickBeforeTyping=True は未測定なので TODO のまま。
+  - SimulateType は同じ順序のイベントを JavaScript で送る。
   - Classic の EmptyField=True(Web)は End・Shift+Home・Delete で消す(知見306 の run 4)。
+
+## 308. 表の区画・結合セル・入れ子と、SimulateType のクリックを UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen8.py`・`p8.html`、結果は `results.txt` の run 8)。
+
+- `tableRow` は thead・tbody・tfoot を通した表の行番号(`table.rows` の順)。
+  thead の見出しが 1、tbody の行が 2、tfoot の行が 3。
+- `tableCol` は結合を展開しない行の中のセル番号(`cellIndex`)。rowspan のセルの下の行の
+  最初のセルは 1、colspan="2" のセルの次のセルは 2。
+- 入れ子の表: 内側のセルは内側の表で数える(1,1)。外側の行で入れ子の表の後のセルは
+  `tableCol=3` になり、`cellIndex`(2)と合わない。変換では入れ子の表と、複数の tbody を
+  持つ表は実行時に例外にする。
+- Classic の SimulateType に ClickBeforeTyping=True を付けても、mousedown・click は
+  起きなかった(EmptyField=True を付けても同じ)。イベントの順序は知見307 と同じ。

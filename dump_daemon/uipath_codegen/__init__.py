@@ -3142,7 +3142,7 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
     if node.web_unsupported_options:
         return [f"{prefix}# TODO: Click Web input options {node.web_unsupported_options!r}"]
     if node.web_simulate_click:
-        # 知見307: 位置指定が無くても、合成クリックには要素の中心の座標が入る。
+        # 知見307 は Position="Center" で測った。位置指定なしも既定の Center として扱う。
         cursor = cursor or ("Center", 0, 0)
         mode, mode_lines = "Simulate", [
             f"{prefix}# WARNING: Click SimulateClick uses Playwright DOM input. UiPath accessibility event details are unconfirmed."
@@ -6203,7 +6203,8 @@ def _generate_web_type_into(
     if mode == "Simulate" and _literal_str(node.empty_field) == "None":
         return [f'{prefix}# TODO: Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text']
     if mode == "Simulate" and (
-        click_before == "True" or (clear and not simulate_type) or node.delay_between_keys is not None
+        (click_before == "True" and not simulate_type) or (clear and not simulate_type)
+        or node.delay_between_keys is not None
     ):
         return [f"{prefix}# TODO: Type Into Web Simulate does not support click before typing, key delay or explicit clearing"]
     todo: list[str] = []
@@ -6226,7 +6227,7 @@ def _generate_web_type_into(
         mode_lines.append(
             f"{prefix}# WARNING: Type Into DebuggerApi sends per-character Playwright events instead of UiPath Chromium API bulk input."
         )
-    if click_before == "True":
+    if click_before == "True" and not simulate_type:  # 知見308: SimulateType ではクリックしない
         args.append("click_before=True")
     if clear and not simulate_type:
         args.append("clear=True")

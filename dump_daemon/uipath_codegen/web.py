@@ -82,10 +82,10 @@ _web_parent_engine = """
                 }
             }
         } else {
-            // Own text nodes only (findings 305, 306). Measured children: any on DIV, <b> on
-            // LABEL, SPAN and LI, <br> anywhere.
-            const childrenMeasured = tag === 'DIV' || Array.from(element.children).every(child =>
-                child.tagName === 'BR' || (['LABEL', 'SPAN', 'LI'].includes(tag) && child.tagName === 'B'));
+            // Own text nodes only (findings 305, 306): measured with children on DIV, LABEL, SPAN,
+            // LI and P (<br>). Elements without children use their text.
+            const childrenMeasured = ['DIV', 'LABEL', 'SPAN', 'LI'].includes(tag) ||
+                Array.from(element.children).every(child => child.tagName === 'BR');
             if (!childrenMeasured) throw unconfirmed(element);
             value = Array.from(element.childNodes).filter(node => node.nodeType === 3)
                 .map(node => node.data).join('');
@@ -94,24 +94,19 @@ _web_parent_engine = """
         if ([13, 9, 160].some(char => value.includes(code(char)))) throw unconfirmed(element);
         return value.split(code(10)).join(' ');
     }
-    // tableRow/tableCol (finding 307): 1-based row of the enclosing cell in its table
-    // (header rows count) and position of the cell in its row; '' outside a cell. Layouts
-    // that were not measured (row/col spans before the cell, thead/tfoot, nested tables) throw.
+    // tableRow/tableCol (findings 307, 308): 1-based table.rows index of the enclosing cell's
+    // row (thead and tfoot rows count) and cellIndex of the cell (spans are not expanded);
+    // '' outside a cell. Nested tables count differently and several tbody were not measured.
     function tablePosition(element, key) {
         const cell = element.closest('td, th');
         if (!cell) return '';
         const table = cell.closest('table');
         const row = cell.parentElement;
         if (!table || row?.tagName !== 'TR' || row.closest('table') !== table ||
-            table.parentElement?.closest('table') || table.tHead || table.tFoot || table.tBodies.length > 1 ||
-            table.querySelector('[rowspan]')) {
+            table.parentElement?.closest('table') || table.querySelector('table') || table.tBodies.length > 1) {
             throw new Error('Web selector ' + key + ': table layout is unconfirmed');
         }
-        if (key === 'tableRow') return String(row.rowIndex + 1);
-        if (Array.from(row.cells).slice(0, cell.cellIndex).some(other => other.colSpan > 1)) {
-            throw new Error('Web selector tableCol: a column span before the cell is unconfirmed');
-        }
-        return String(cell.cellIndex + 1);
+        return String(key === 'tableRow' ? row.rowIndex + 1 : cell.cellIndex + 1);
     }
     function queryAll(root, encoded) {
         const [css, id, type, conditions] = JSON.parse(encoded.replace(/../g, pair =>
@@ -384,12 +379,14 @@ def _web_click(find, method, *, timeout=None, cursor=None, **options):
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     if method == "dispatch_event":
-        # SimulateClick puts the offset into the synthetic click's coordinates (finding 307).
+        # SimulateClick sends untrusted mousedown and click with the offset as coordinates (finding 307).
         rect = locator.evaluate("element => { const r = element.getBoundingClientRect(); "
                                 "return [r.left, r.top, r.width, r.height]; }", timeout=_web_remaining(deadline))
         point = {"clientX": rect[0] + rect[2] * fx + dx, "clientY": rect[1] + rect[3] * fy + dy}
-        return locator.dispatch_event("click", {**point, "bubbles": True, "cancelable": True, "detail": 1},
-                                      timeout=_web_remaining(deadline))
+        for event in ("mousedown", "click"):
+            locator.dispatch_event(event, {**point, "bubbles": True, "cancelable": True, "detail": 1},
+                                   timeout=_web_remaining(deadline))
+        return None
     locator.scroll_into_view_if_needed(timeout=_web_remaining(deadline))
     box = locator.bounding_box(timeout=_web_remaining(deadline))
     if box is None:
@@ -424,6 +421,8 @@ def _web_special_key_parts(text):
             if chars:
                 parts.append(("t", "".join(chars)))
                 chars = []
+            if match[1].lower() != "k" and key not in ("Control", "Shift"):
+                raise ValueError(f"Holding {key} is unconfirmed")  # only Ctrl and Shift were held
             parts.append((match[1].lower(), key))
             i += len(match[0])
         else:
@@ -472,6 +471,20 @@ def _web_press_parts(keyboard, parts, delay, held):
             keyboard.type(value, delay=delay or 0)
 
 
+_web_simulate_type_js = """(element, text) => {
+    element.focus();
+    let value = '';
+    for (const char of text) {
+        element.dispatchEvent(new KeyboardEvent('keydown', { key: char, bubbles: true, cancelable: true }));
+        value += char;
+        element.value = value;
+        element.dispatchEvent(new InputEvent('input', { data: char, inputType: 'insertText', bubbles: true }));
+    }
+    if (!text) element.value = '';
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+}"""
+
+
 def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
                    special_keys=False, literal_keys=False):
     parts = _web_special_key_parts(text) if special_keys and not simulate else None
@@ -480,6 +493,10 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
+    if simulate and literal_keys:
+        # Classic SimulateType (finding 307): replace the value with untrusted keydown and input
+        # events per character, then change. No click, also with ClickBeforeTyping (finding 308).
+        return locator.evaluate(_web_simulate_type_js, text, timeout=_web_remaining(deadline))
     if simulate:
         return locator.fill(text, timeout=_web_remaining(deadline))
     if click_before:

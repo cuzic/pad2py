@@ -1629,7 +1629,7 @@ def test_selector_values_with_newline_or_tab_are_refused(value):
     assert not rendered.expr
 
 
-@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]"])
+@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]", "%[d(alt)]f[u(alt)]"])
 def test_classic_type_into_literal_with_unsupported_special_keys_is_todo(tmp_path, text):
     """リテラルなら UiPath でも失敗する入力・未測定の入力は生成時に TODO にする(知見306)。"""
     page = tmp_path / "keys.html"
@@ -1709,14 +1709,6 @@ def test_table_position_not_found_like_uipath(tmp_path, monkeypatch, selector):
     assert "unconfirmed" not in run.stderr
 
 
-def test_table_position_after_a_column_span_fails_loudly(tmp_path, monkeypatch):
-    page = tmp_path / "table.html"
-    page.write_text('<title>t</title><table><tr><td colspan="2">a</td><td>b</td></tr></table>', encoding="utf-8")
-    target = _classic_target("GetText", "<webctrl tag='TD' tableCol='2' />", timeout=500)
-    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
-    run = _run_chromium(tmp_path, monkeypatch, code)
-    assert run.returncode != 0
-    assert "column span before the cell is unconfirmed" in run.stderr
 
 
 @pytest.mark.parametrize("position, offset, expected", [
@@ -1762,7 +1754,49 @@ print(*(page.locator('#s' + str(n)).input_value() for n in range(1, 5)))
     assert run.stdout.split() == ["new", "new", "a[k(enter)]b", "new"]
 
 
-def test_classic_simulate_type_with_click_before_stays_todo(tmp_path):
-    target = _classic_target("TypeInto", "<webctrl id='s1' tag='INPUT' />")
-    code = _workflow(tmp_path, _open("about:blank", f'<ui:TypeInto SimulateType="True" ClickBeforeTyping="True" Text="x">{target}</ui:TypeInto>'))
-    assert "# TODO: Type Into Web Simulate does not support click before typing" in code
+def test_classic_simulate_type_sends_events_like_uipath(tmp_path, monkeypatch):
+    """知見307・308: 1 文字ごとに keydown・input、最後に change。ClickBeforeTyping でもクリックしない。"""
+    page = tmp_path / "ev.html"
+    page.write_text(
+        '<title>e</title><input id="c1" value="orig"><script>const log = [];'
+        'for (const t of ["mousedown", "click", "keydown", "input", "change"]) c1.addEventListener(t, e => {'
+        'log.push(t + ":" + c1.value); document.title = log.join(" "); });</script>',
+        encoding="utf-8",
+    )
+    target = _classic_target("TypeInto", "<webctrl id='c1' tag='INPUT' />")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto SimulateType="True" ClickBeforeTyping="True" Text="ne">{target}</ui:TypeInto>'))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == ["keydown:orig", "input:n", "keydown:n", "input:ne", "change:ne"]
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("<webctrl tag='TD' tableRow='3' tableCol='1' />", "f1"),
+    ("<webctrl tag='TD' tableRow='2' tableCol='1' idx='2' />", "b22"),
+    ("<webctrl tag='TD' tableRow='1' tableCol='2' idx='2' />", "c13"),
+])
+def test_table_position_with_sections_and_spans_matches_uipath(tmp_path, monkeypatch, selector, expected):
+    """知見308(実機 run 8): thead・tfoot の行も表の行番号に数え、rowspan・colspan は展開しない。"""
+    page = tmp_path / "t.html"
+    page.write_text(
+        '<title>t</title><table><thead><tr><th>h1</th><th>h2</th></tr></thead><tbody><tr><td>a11</td><td>a12</td></tr>'
+        '</tbody><tfoot><tr><td>f1</td><td>f2</td></tr></tfoot></table>'
+        '<table><tr><td rowspan="2">b-rs</td><td>b12</td></tr><tr><td>b22</td></tr></table>'
+        '<table><tr><td colspan="2">c-cs</td><td>c13</td></tr></table>', encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+def test_table_position_in_nested_tables_fails_loudly(tmp_path, monkeypatch):
+    """知見308: 入れ子の表では外側の列番号が cellIndex と合わない(outer2 は 3)。"""
+    page = tmp_path / "t.html"
+    page.write_text('<title>t</title><table><tr><td><table><tr><td>inner</td></tr></table></td><td>outer2</td></tr></table>',
+                    encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='TD' tableCol='2' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "table layout is unconfirmed" in run.stderr
