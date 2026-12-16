@@ -51,16 +51,21 @@ _web_parent_engine = """
     function aaname(element) {
         const tag = element.tagName;
         let value;
-        if (tag === 'BUTTON') {
+        if (tag === 'BUTTON' || tag === 'A') {
+            // All descendant text, including hidden spans and SVG titles (finding 305).
             value = element.textContent;
         } else if (tag === 'IMG') {
             value = element.getAttribute('alt') ?? '';
         } else if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
             const type = tag === 'INPUT' ? (element.getAttribute('type') ?? '').toLowerCase() : '';
-            if (type === 'submit' || type === 'button') {
+            if (type === 'submit' || type === 'button' || type === 'reset') {
                 if (!element.hasAttribute('value')) throw unconfirmed(element);
                 value = element.getAttribute('value');
-            } else if (type === 'image' || type === 'reset' || type === 'hidden') {
+            } else if (type === 'image') {
+                value = element.getAttribute('alt') ?? '';
+            } else if (tag === 'INPUT' && !['', 'text', 'number', 'checkbox', 'email', 'password', 'tel',
+                                             'radio', 'search', 'url', 'date'].includes(type)) {
+                // Only these INPUT types were measured (finding 305).
                 throw unconfirmed(element);
             } else {
                 const labels = element.id ? Array.from(element.ownerDocument.querySelectorAll('label'))
@@ -77,11 +82,12 @@ _web_parent_engine = """
                 }
             }
         } else {
-            // Own text nodes only (measured on DIV, P, A, LABEL, TD, LI, H1). Child elements
-            // other than the measured ones are refused.
-            const childrenMeasured = tag === 'DIV' || Array.from(element.children)
-                .every(child => child.tagName === 'BR' || (tag === 'A' && child.tagName === 'IMG'));
-            if (!childrenMeasured) throw unconfirmed(element);
+            // Own text nodes only. Measured with child elements on DIV, LABEL, SPAN, LI and
+            // P (<br>), and without children on TD and H1 (finding 305).
+            const withChildren = ['DIV', 'LABEL', 'SPAN', 'LI'].includes(tag) ||
+                (tag === 'P' && Array.from(element.children).every(child => child.tagName === 'BR'));
+            const withoutChildren = ['P', 'TD', 'H1'].includes(tag) && !element.children.length;
+            if (!withChildren && !withoutChildren) throw unconfirmed(element);
             value = Array.from(element.childNodes).filter(node => node.nodeType === 3)
                 .map(node => node.data).join('');
         }
@@ -347,12 +353,87 @@ def _web_action(find, method, *, timeout=None, **options):
     return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
 
 
-def _web_click(find, method, *, timeout=None, **options):
-    _web_action(find, method, timeout=timeout, **options)
+def _web_click(find, method, *, timeout=None, cursor=None, **options):
+    if cursor is None:
+        return _web_action(find, method, timeout=timeout, **options)
+    # Classic CursorPosition: an offset from a corner or the center of the element's
+    # border box (finding 306). Playwright's `position` is relative to the padding box.
+    anchor, dx, dy = cursor
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    locator.scroll_into_view_if_needed(timeout=_web_remaining(deadline))
+    box = locator.bounding_box(timeout=_web_remaining(deadline))
+    if box is None:
+        raise RuntimeError("Web Click target has no layout box")
+    fx = {"TopLeft": 0, "BottomLeft": 0, "TopRight": 1, "BottomRight": 1, "Center": 0.5}[anchor]
+    fy = {"TopLeft": 0, "TopRight": 0, "BottomLeft": 1, "BottomRight": 1, "Center": 0.5}[anchor]
+    locator.page.mouse.click(
+        box["x"] + box["width"] * fx + dx, box["y"] + box["height"] * fy + dy,
+        button=options.get("button", "left"), click_count=2 if method == "dblclick" else 1,
+    )
 
 
-def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False):
-    if any(token in text for token in ("[k(", "[d(", "[u(")):
+_web_special_keys = {
+    "enter": "Enter", "back": "Backspace", "tab": "Tab", "del": "Delete", "ins": "Insert", "esc": "Escape",
+    "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "home": "Home",
+    "end": "End", "pgup": "PageUp", "pgdn": "PageDown", "ctrl": "Control", "shift": "Shift", "alt": "Alt",
+    **{f"f{n}": f"F{n}" for n in range(1, 13)},
+}
+
+
+def _web_special_key_parts(text):
+    # Classic Type Into (finding 306): [k(x)] press, [d(x)] down, [u(x)] up, key names are
+    # case-insensitive, "[[" is a literal "[", any other "[" or unknown key name is an error.
+    parts, chars, i = [], [], 0
+    while i < len(text):
+        if text.startswith("[[", i):
+            chars.append("[")
+            i += 2
+        elif text[i] == "[":
+            match = _web_re.match(r"\\[([kdu])\\(([^()\\[\\]]*)\\)\\]", text[i:], _web_re.IGNORECASE)
+            key = _web_special_keys.get(match[2].lower()) if match else None
+            if key is None:
+                raise ValueError(f"UiPath special keys syntax error at text position {i}")
+            if chars:
+                parts.append(("t", "".join(chars)))
+                chars = []
+            parts.append((match[1].lower(), key))
+            i += len(match[0])
+        else:
+            chars.append(text[i])
+            i += 1
+    if chars:
+        parts.append(("t", "".join(chars)))
+    return parts
+
+
+def _web_type_keys(locator, parts, delay, deadline):
+    locator.focus(timeout=_web_remaining(deadline))
+    keyboard, held = locator.page.keyboard, set()
+    for kind, value in parts:
+        if kind == "k":
+            keyboard.press(value)
+        elif kind == "d":
+            keyboard.down(value)
+            held.add(value)
+        elif kind == "u":
+            keyboard.up(value)
+            held.discard(value)
+        elif held:
+            # A held Shift turns "y" into "Y" in UiPath; Playwright needs the key code for that.
+            for char in value:
+                if not (char.isascii() and char.isalpha()):
+                    raise ValueError("Typing a non-letter while a special key is held is unconfirmed")
+                keyboard.press("Key" + char.upper(), delay=delay or 0)
+        else:
+            keyboard.type(value, delay=delay or 0)
+
+
+def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
+                   special_keys=False):
+    parts = _web_special_key_parts(text) if special_keys and not simulate else None
+    if parts is None and any(token in text for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
@@ -364,13 +445,19 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
     if clear:
         for key in ("End", "Shift+Home", "Delete"):
             locator.press(key, timeout=_web_remaining(deadline))
+    if parts is not None:
+        return _web_type_keys(locator, parts, delay, deadline)
     locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
-def _web_get_text(find, *, timeout=None):
+def _web_get_text(find, *, timeout=None, content=False):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
+    if content:
+        # Classic Get Text returns textContent as is, also for hidden elements (finding 306).
+        locator.wait_for(state="attached", timeout=_web_remaining(deadline))
+        return locator.text_content(timeout=_web_remaining(deadline))
     locator.wait_for(state="visible", timeout=_web_remaining(deadline))
     return locator.inner_text(timeout=_web_remaining(deadline))
 

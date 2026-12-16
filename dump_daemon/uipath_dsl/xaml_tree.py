@@ -381,6 +381,10 @@ def _parse_expr(raw: str | None) -> Expr:
     if stripped.startswith("{}"):
         stripped = stripped[2:]
         raw = stripped
+    if raw.startswith("%[") and raw.endswith("]"):
+        # 知見306(UiPath 実機): 式に見えるリテラルは先頭に `%` を付けて保存される。
+        # `%[abc]` は文字列 `[abc]`。`%%x`・`50%`・`%[k(end)]q` などはそのまま。
+        return Literal(value=raw[1:])
     if stripped.startswith("[") and stripped.endswith("]"):
         return VbExpr(text=stripped[1:-1])
     return Literal(value=raw)

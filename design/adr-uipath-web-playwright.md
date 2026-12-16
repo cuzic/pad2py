@@ -64,8 +64,8 @@ UiPath の Web 操作（Classic と Modern の両方）を、Playwright の同�
 | UiPath の活動 | Playwright |
 | --- | --- |
 | Click / NClick | `locator.click()`。ボタン、ダブルクリック、修飾キーは確認済みの値だけ写す |
-| Type Into / NTypeInto | 入力欄を空にする指定と入力方式に応じて `fill()` または `press_sequentially()` |
-| Get Text / NGetText | `inner_text()` か `input_value()`。要素の種類での使い分けは UiPath の仕様を確認して決める |
+| Type Into / NTypeInto | 入力欄を空にする指定と入力方式に応じて `fill()` または `press_sequentially()`。Classic の特殊キー(`[k()]`・`[d()]`・`[u()]`)はキー操作に変換する(知見306) |
+| Get Text / NGetText | Classic は `text_content()`(知見306)、Modern は `inner_text()` |
 | Hover / NHover | `locator.hover()` |
 | Select Item / NSelectItem | `select_option(label=...)` |
 | Check / NCheck | `check()`、`uncheck()`、Toggle は状態を読んでから反転 |

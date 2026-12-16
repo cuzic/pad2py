@@ -268,6 +268,12 @@ def selector_text_to_playwright(
     def unsupported(reason: str) -> RenderedSelector:
         return RenderedSelector("", [*warnings, reason])
 
+    # XML の解析は属性値の改行・タブを空白に変えるが、UiPath は変えずに照合する(知見305)。
+    if any(
+        re.search(r"[\t\n\r]|&#(?:x0*[9adAD]|0*(?:9|10|13));", match[2])
+        for match in re.finditer(r"""=\s*(['"])(.*?)\1""", selector_text, re.S)
+    ):
+        return unsupported("Web selector value with a newline or tab")
     try:
         nodes = parse_selector(selector_text)
     except etree.XMLSyntaxError:

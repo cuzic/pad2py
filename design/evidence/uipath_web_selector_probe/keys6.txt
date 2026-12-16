@@ -1,0 +1,16 @@
+up
+left
+right
+home
+end
+esc
+pgup
+f1
+f4
+f12
+ins
+pgdn
+enter
+back
+del
+down

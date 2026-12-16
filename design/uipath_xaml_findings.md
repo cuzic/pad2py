@@ -15014,3 +15014,34 @@ Windows プロジェクトは Robot CLI で `.xaml` を直接実行できない�
 
 この結果で、ブラウザー関連の TODO 行は 226 → 204 行になり、`aaname` を無視して
 警告にしていた 49 か所は照合するようになった。
+
+## 306. Type Into の特殊キー・Click の位置・Get Text・aaname の続きを UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Type Into・Click・Get Text・Get Attribute を測った
+(`gen4.py`〜`gen6.py`・`p4.html`〜`p6.html`、結果は `results.txt` の run 4〜6)。
+Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /dest:console` が要る
+(画面がロックされていると「Windows session is locked」で失敗する)。
+
+- Type Into の特殊キー:
+  - `[k(x)]` は押下、`[d(x)]`・`[u(x)]` は押し続け・離す。キー名は大文字小文字を区別しない。
+  - Shift を押し続けた間の `y` は `Y` になる。Ctrl を押し続けて `a` で全選択できる。
+  - 測ったキー名: enter back tab del ins esc up down left right home end pgup pgdn
+    f1 f4 f8 f12 ctrl shift alt。`space`・`num0`・`lwin`・`a` などはエラーになる。
+  - `[[` は文字の `[`、`]` はそのまま。それ以外の `[` はエラー。
+  - 既存の値には先頭から入力する(`orig` に `zz` → `zzorig`)。
+- XAML の `%[...]`: 式に見えるリテラルは先頭に `%` を付けて保存される。
+  `%[abc]` は文字列 `[abc]`。`%%x`・`50%`・`a%[b`・`%x` はそのまま。
+- Click の CursorPosition: 要素の border box(枠線を含む)の角・中心からのオフセット。
+  枠線 10px・padding 7px の要素で TopLeft(10,5) → (10,5)、Center → 中心、
+  BottomRight(-5,-5) → 右下から (-5,-5)。どれも trusted なクリック。
+- Classic の Get Text は textContent をそのまま返す。空白・改行を詰めず、`<br>` は
+  何も入れず、`script`・`style` の中身や非表示の子要素も含む。非表示の要素自体も読める。
+- `aaname` の続き:
+  - INPUT の email・password・tel・radio・search・url・date・type なしは `<label for>`、
+    無ければ `title`。reset は `value`、image は `alt`。
+  - BUTTON と A は textContent 全体(非表示の span、SVG の `<title>` も含む。IMG の alt は含まない)。
+  - LABEL・SPAN・LI は子要素があっても直下のテキストノードだけ(`Lab <b>el</b>` → `Lab `)。
+- 変換: Classic の Type Into は特殊キーを Playwright のキー操作に変換し、押し続けた
+  修飾キーの間は英字だけを許す(それ以外は実行時に例外)。Modern は未確認なので TODO のまま。
+  Classic の Get Text は `text_content()` にした。Web の Click は CursorPosition を
+  bounding box(border box)から計算してクリックする。

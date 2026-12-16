@@ -3104,15 +3104,30 @@ def _web_input_mode(
     return None, [f"{prefix}# TODO: {label} Web InteractionMode={mode!r}"]
 
 
+_WEB_CURSOR_ANCHORS = (None, "Center", "TopLeft", "TopRight", "BottomLeft", "BottomRight")
+
+
 def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
     prefix = INDENT * indent
     rendered = _render_web_target(node, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Click", rendered.warnings, prefix)
+    cursor = None
     if node.cursor_position not in _CURSOR_POSITION_CONFIRMED_DEFAULTS or (
         node.cursor_offset_x is not None or node.cursor_offset_y is not None
     ):
-        return [f"{prefix}# TODO: Click Web offset references a different coordinate box"]
+        # 知見306: Classic の CursorPosition は要素の border box の角・中心からのオフセット。
+        try:
+            offset = tuple(int(value) if value is not None else 0
+                           for value in (node.cursor_offset_x, node.cursor_offset_y))
+        except ValueError:
+            offset = None
+        if (
+            node.modern_target is not None or node.web_simulate_click or offset is None
+            or node.cursor_position not in _WEB_CURSOR_ANCHORS
+        ):
+            return [f"{prefix}# TODO: Click Web offset references a different coordinate box"]
+        cursor = (node.cursor_position or "Center", *offset)
     if node.modern_target and node.modern_target.unsupported_options:
         return [f"{prefix}# TODO: Click with unsupported Modern options {node.modern_target.unsupported_options!r}"]
     if node.web_unsupported_options:
@@ -3138,6 +3153,8 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
         args.append('type="click"')
     elif button:
         args.append(f"button={button!r}")
+    if cursor is not None:
+        args.append(f"cursor={cursor!r}")
     if timeout:
         args.append(timeout)
     return todo or [
@@ -3164,7 +3181,9 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
             "capture, refusing to guess"
         ]
     coords_kwargs: dict[str, object] = {}
-    if node.cursor_position == "TopLeft":
+    if is_web_selector(node.selector):
+        pass  # Web のカーソル位置は _generate_web_click が扱う(知見306)。
+    elif node.cursor_position == "TopLeft":
         try:
             x = int(node.cursor_offset_x) if node.cursor_offset_x is not None else 0
             y = int(node.cursor_offset_y) if node.cursor_offset_y is not None else 0
@@ -6154,7 +6173,11 @@ def _generate_web_type_into(
     rendered = _render_web_target(node, deadline="_deadline")
     if not rendered.expr:
         return _web_selector_todo("Type Into", rendered.warnings, prefix)
-    if isinstance(node.text, Literal) and any(token in node.text.value for token in ("[k(", "[d(", "[u(")):
+    classic = node.modern_target is None
+    if not classic and isinstance(node.text, Literal) and any(
+        token in node.text.value for token in ("[k(", "[d(", "[u(")
+    ):
+        # 特殊キー表記は Classic で実機確認した(知見306)。Modern は未確認。
         return [f"{prefix}# TODO: Type Into Web special-key notation"]
     mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Type Into")
     if mode is None and mode_lines:
@@ -6188,6 +6211,8 @@ def _generate_web_type_into(
         args.append("click_before=True")
     if clear:
         args.append("clear=True")
+    if classic and mode != "Simulate":
+        args.append("special_keys=True")
     if delay is not None:
         args.append(f"delay={VB_NUM_HELPER_NAME}({delay})")
     if timeout:
@@ -6577,7 +6602,7 @@ def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
 
 
 def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
-    """Get Text は可視テキスト。フォーム値の抽出は別活動のため保留する。"""
+    """Modern の Get Text は可視テキスト、Classic は textContent(知見306)。"""
     prefix = INDENT * indent
     rendered = _render_web_target(node, deadline="_deadline", require_text_tag=True)
     if not rendered.expr:
@@ -6591,6 +6616,9 @@ def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     args = f"lambda _deadline: {rendered.expr}"
     if timeout:
         args += f", {timeout}"
+    if node.modern_target is None:
+        # 知見306: Classic の Get Text は textContent をそのまま返す(非表示の要素も)。
+        args += ", content=True"
     return todo or [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
         *delays,

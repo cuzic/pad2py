@@ -1437,9 +1437,9 @@ def test_idx_counts_document_order_including_hidden_and_nested(tmp_path, monkeyp
     assert run.stdout.strip().splitlines() == ["A3nested", "A4", "M2inner", "M3"]
 
 
-def test_idx_selecting_a_hidden_element_fails_instead_of_shifting(tmp_path, monkeypatch):
-    """UiPath は非表示の要素も数える。Playwright の操作は表示を待つので、idx が非表示の要素を
-    指すと(次の要素にずれず)タイムアウトで失敗する。"""
+def test_classic_get_text_reads_the_hidden_element_selected_by_idx(tmp_path, monkeypatch):
+    """知見304・306: UiPath は非表示の要素も idx で数え、Classic の Get Text はその
+    textContent を返す(次の表示要素にずれない)。"""
     page = tmp_path / "hidden.html"
     page.write_text('<title>h</title><button class="a">A1</button>'
                     '<button class="a" style="display:none">A2hidden</button><button class="a">A3</button>',
@@ -1447,8 +1447,8 @@ def test_idx_selecting_a_hidden_element_fails_instead_of_shifting(tmp_path, monk
     target = _classic_target("GetText", "<webctrl tag='BUTTON' class='a' idx='2' />", timeout=500)
     code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
     run = _run_chromium(tmp_path, monkeypatch, code)
-    assert run.returncode != 0
-    assert "A3" not in run.stdout
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "A2hidden"
 
 
 def test_idx_refuses_pages_with_open_shadow_roots(tmp_path, monkeypatch):
@@ -1513,7 +1513,8 @@ print(page.locator('#age').input_value(), page.locator('#t').input_value(), page
 """)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip().splitlines() == [
-        "R2a", "R2deep", "Save All now", "x y z", "a b c", "B", "A", "C", "D", "!v-age !v-title next",
+        # Classic の Get Text は textContent(知見306)。
+        "R2aR2deep", "Save All now", "x y z", "  a   b", "   c  ", "B", "A", "C", "D", "!v-age !v-title next",
     ]
 
 
@@ -1534,11 +1535,95 @@ def test_aaname_does_not_use_aria_label_trim_or_ignore_case(tmp_path, monkeypatc
 
 
 def test_aaname_of_unmeasured_element_kind_fails_loudly(tmp_path, monkeypatch):
-    """測っていない要素(子要素を持つ A など)の aaname は推測せず例外にする。"""
+    """測っていない要素(子要素を持つ TD など)の aaname は推測せず例外にする。"""
     page = tmp_path / "an.html"
-    page.write_text('<title>an</title><a href="#"><span>Log</span> Out</a>', encoding="utf-8")
-    target = _classic_target("Click", "<webctrl tag='A' aaname=' Out' />", timeout=500)
+    page.write_text('<title>an</title><table><tr><td><b>Log</b> Out</td></tr></table>', encoding="utf-8")
+    target = _classic_target("Click", "<webctrl tag='TD' aaname=' Out' />", timeout=500)
     code = _workflow(tmp_path, _open(page.as_uri(), f"<ui:Click>{target}</ui:Click>"))
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0
-    assert "aaname: value for <a> is unconfirmed" in run.stderr
+    assert "aaname: value for <td> is unconfirmed" in run.stderr
+
+
+def test_classic_type_into_special_keys_match_uipath(tmp_path, monkeypatch):
+    """知見306(UiPath 実機): [k()] は押下、[d()]/[u()] は押し続け・離す(Shift 中の y は Y)、
+    キー名は大文字小文字を区別せず、[[ は文字の [、] はそのまま。入力は先頭から。"""
+    page = tmp_path / "keys.html"
+    page.write_text(
+        '<title>keys</title><form onsubmit="document.title=\'submitted\';return false"><input id="i1"></form>'
+        '<input id="i2"><input id="i3" value="sel"><input id="i4"><input id="i5"><input id="i6" value="orig">'
+        '<input id="i7">',
+        encoding="utf-8",
+    )
+    body = ""
+    for field, text in (("i1", "ab[k(enter)]cd"), ("i2", "x[d(shift)]y[u(shift)]z"),
+                        ("i3", "[d(ctrl)]a[u(ctrl)]X"), ("i4", "a[k(tab)]b"), ("i6", "zz"), ("i7", "a]b[[c[K(END)]")):
+        target = _classic_target("TypeInto", f"<webctrl id='{field}' tag='INPUT' />")
+        body += f'<ui:TypeInto Text={quoteattr("[" + chr(34) + text + chr(34) + "]")}>{target}</ui:TypeInto>'
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "special_keys=True" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+page = _web_current()
+print(page.title(), *(page.locator('#i' + str(n)).input_value() for n in range(1, 8)))
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == ["submitted", "abcd", "xYz", "X", "a", "b", "zzorig", "a]b[c"]
+
+
+@pytest.mark.parametrize("text", ["a[b]c", "[k(space)]", "[k(a)]"])
+def test_classic_type_into_rejects_what_uipath_rejects(tmp_path, monkeypatch, text):
+    """知見306: エスケープしない [ と、知らないキー名は UiPath でもエラーになる。"""
+    page = tmp_path / "keys.html"
+    page.write_text('<title>keys</title><input id="i1">', encoding="utf-8")
+    target = _classic_target("TypeInto", "<webctrl id='i1' tag='INPUT' />")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto Text={quoteattr("[" + chr(34) + text + chr(34) + "]")}>{target}</ui:TypeInto>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "special keys syntax error" in run.stderr
+
+
+BOX_SELECTOR = "<webctrl id='box' />"
+
+
+@pytest.mark.parametrize("position, offset, expected", [
+    ("TopLeft", (10, 5), "10,5"), ("Center", None, "117,67"), ("Center", (10, 0), "127,67"),
+    ("BottomRight", (-5, -5), "229,129"), ("TopLeft", (0, 0), "0,0"),
+])
+def test_classic_click_cursor_position_uses_the_border_box(tmp_path, monkeypatch, position, offset, expected):
+    """知見306(UiPath 実機): CursorPosition は border box(枠線を含む)の角・中心からのオフセット。"""
+    page = tmp_path / "box.html"
+    page.write_text(
+        '<title>box</title><style>#box{position:absolute;left:300px;top:300px;width:200px;height:100px;'
+        'border:10px solid #888;padding:7px}</style><div id="box">box</div>'
+        '<script>box.addEventListener("click", e => { const r = box.getBoundingClientRect();'
+        'document.title = Math.round(e.clientX - r.left) + "," + Math.round(e.clientY - r.top); });</script>',
+        encoding="utf-8",
+    )
+    offsets = "" if offset is None else f' OffsetX="{offset[0]}" OffsetY="{offset[1]}"'
+    click = (f'<ui:Click><ui:Click.CursorPosition><ui:CursorPosition Position="{position}"{offsets} />'
+             f'</ui:Click.CursorPosition>{_classic_target("Click", BOX_SELECTOR)}</ui:Click>')
+    code = _workflow(tmp_path, _open(page.as_uri(), click))
+    assert "# TODO" not in "".join(line for line in code.splitlines() if "Click" in line)
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("%[abc]", "[abc]"), ("%%x", "%%x"), ("50%", "50%"), ("a%[b", "a%[b"), ("%[k(end)]q", "%[k(end)]q"),
+])
+def test_percent_prefixed_literal_matches_uipath(raw, expected):
+    """知見306(実機の AppendLine): 式に見えるリテラルは `%[...]` で保存され、`%` を除いた文字列になる。"""
+    from dump_daemon.uipath_dsl.types import Literal
+    from dump_daemon.uipath_dsl.xaml_tree import _parse_expr
+
+    assert _parse_expr(raw) == Literal(value=expected)
+
+
+@pytest.mark.parametrize("value", ["a&#xA;b", "a&#9;b", "a\tb", "a&#13;b"])
+def test_selector_values_with_newline_or_tab_are_refused(value):
+    """XML の属性値正規化で改行・タブが空白に変わるため、照合値を確定できない(知見305 レビュー)。"""
+    from dump_daemon.uipath_selector import selector_text_to_playwright
+
+    rendered = selector_text_to_playwright(f"<html /><webctrl tag='DIV' aaname='{value}' />")
+    assert not rendered.expr
