@@ -1627,3 +1627,42 @@ def test_selector_values_with_newline_or_tab_are_refused(value):
 
     rendered = selector_text_to_playwright(f"<html /><webctrl tag='DIV' aaname='{value}' />")
     assert not rendered.expr
+
+
+@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]"])
+def test_classic_type_into_literal_with_unsupported_special_keys_is_todo(tmp_path, text):
+    """リテラルなら UiPath でも失敗する入力・未測定の入力は生成時に TODO にする(知見306)。"""
+    page = tmp_path / "keys.html"
+    target = _classic_target("TypeInto", "<webctrl id='i1' tag='INPUT' />")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto Text={quoteattr(text)}>{target}</ui:TypeInto>'))
+    assert "# TODO: Type Into Web special keys" in code
+    assert "_web_type_into(lambda" not in code
+
+
+def test_classic_type_into_releases_held_keys(tmp_path, monkeypatch):
+    """[d()] を離さない入力でも、後の操作に修飾キーを残さない。"""
+    page = tmp_path / "keys.html"
+    page.write_text('<title>keys</title><input id="i1"><input id="i2">', encoding="utf-8")
+    body = "".join(
+        f'<ui:TypeInto Text={quoteattr(text)}>{_classic_target("TypeInto", sel)}</ui:TypeInto>'
+        for text, sel in (("[d(shift)]ab", "<webctrl id='i1' tag='INPUT' />"), ("cd", "<webctrl id='i2' tag='INPUT' />"))
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+page = _web_current()
+print(page.locator('#i1').input_value(), page.locator('#i2').input_value())
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == ["AB", "cd"]
+
+
+def test_aaname_of_a_childless_heading_still_uses_its_own_text(tmp_path, monkeypatch):
+    """子要素の無い要素は種類を問わず直下のテキスト(知見305 から変えない)。候補に H2 があっても失敗しない。"""
+    page = tmp_path / "an.html"
+    page.write_text('<title>an</title><h2 class="t">Other</h2><div class="t" onclick="document.title=\'ok\'">X</div>',
+                    encoding="utf-8")
+    target = _classic_target("Click", "<webctrl class='t' aaname='X' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f"<ui:Click>{target}</ui:Click>"))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "ok"

@@ -82,12 +82,11 @@ _web_parent_engine = """
                 }
             }
         } else {
-            // Own text nodes only. Measured with child elements on DIV, LABEL, SPAN, LI and
-            // P (<br>), and without children on TD and H1 (finding 305).
-            const withChildren = ['DIV', 'LABEL', 'SPAN', 'LI'].includes(tag) ||
-                (tag === 'P' && Array.from(element.children).every(child => child.tagName === 'BR'));
-            const withoutChildren = ['P', 'TD', 'H1'].includes(tag) && !element.children.length;
-            if (!withChildren && !withoutChildren) throw unconfirmed(element);
+            // Own text nodes only (findings 305, 306). Measured children: any on DIV, <b> on
+            // LABEL, SPAN and LI, <br> anywhere.
+            const childrenMeasured = tag === 'DIV' || Array.from(element.children).every(child =>
+                child.tagName === 'BR' || (['LABEL', 'SPAN', 'LI'].includes(tag) && child.tagName === 'B'));
+            if (!childrenMeasured) throw unconfirmed(element);
             value = Array.from(element.childNodes).filter(node => node.nodeType === 3)
                 .map(node => node.data).join('');
         }
@@ -378,7 +377,7 @@ _web_special_keys = {
     "enter": "Enter", "back": "Backspace", "tab": "Tab", "del": "Delete", "ins": "Insert", "esc": "Escape",
     "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "home": "Home",
     "end": "End", "pgup": "PageUp", "pgdn": "PageDown", "ctrl": "Control", "shift": "Shift", "alt": "Alt",
-    **{f"f{n}": f"F{n}" for n in range(1, 13)},
+    "f1": "F1", "f4": "F4", "f8": "F8", "f12": "F12",  # only the measured function keys
 }
 
 
@@ -405,26 +404,42 @@ def _web_special_key_parts(text):
             i += 1
     if chars:
         parts.append(("t", "".join(chars)))
+    held = set()
+    for kind, value in parts:
+        if kind == "d":
+            held.add(value)
+        elif kind == "u":
+            held.discard(value)
+        elif kind == "t" and held and not all(char.isascii() and char.isalpha() for char in value):
+            raise ValueError("Typing a non-letter while a special key is held is unconfirmed")
     return parts
 
 
 def _web_type_keys(locator, parts, delay, deadline):
     locator.focus(timeout=_web_remaining(deadline))
-    keyboard, held = locator.page.keyboard, set()
+    keyboard, held = locator.page.keyboard, []
+    try:
+        _web_press_parts(keyboard, parts, delay, held)
+    finally:
+        # Never leave a modifier down for later steps (also when UiPath text never releases it).
+        for key in reversed(held):
+            keyboard.up(key)
+
+
+def _web_press_parts(keyboard, parts, delay, held):
     for kind, value in parts:
         if kind == "k":
             keyboard.press(value)
         elif kind == "d":
             keyboard.down(value)
-            held.add(value)
+            held.append(value)
         elif kind == "u":
             keyboard.up(value)
-            held.discard(value)
+            if value in held:
+                held.remove(value)
         elif held:
             # A held Shift turns "y" into "Y" in UiPath; Playwright needs the key code for that.
             for char in value:
-                if not (char.isascii() and char.isalpha()):
-                    raise ValueError("Typing a non-letter while a special key is held is unconfirmed")
                 keyboard.press("Key" + char.upper(), delay=delay or 0)
         else:
             keyboard.type(value, delay=delay or 0)

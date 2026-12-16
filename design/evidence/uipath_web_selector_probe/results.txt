@@ -159,7 +159,151 @@ an-empty-input-idx1|OK|
 an-q|OK|Log Out
 
 ## run 4
+type-i1|OK
+type-i2|OK
+type-i3|OK
+type-i4|OK
+type-i6|OK
+type-i7|ERR|ElementOperationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+type-i8|ERR|ElementOperationException: Special keys syntax error. Encountered invalid special key at text position: 4
+type-i9|OK
+type-i10|OK
+type-i12|OK
+type-i11-empty|OK
+c-tl-10-5|OK
+c-center|OK
+c-center-10-0|OK
+c-br-m5-m5|OK
+c-tl-0-0|OK
+c-tr-0-0|OK
+c-bl-0-0|OK
+LOG i1:focus | i1:kd:a | i1:kd:b | i1:kd:Enter | i1:change=ab | f1:submit | i1:kd:c | i1:kd:d | i1:change=abcd | i2:focus | i2:kd:x | i2:kd:Shift+S | i2:kd:Y+S | i2:kd:z | i2:change=xYz | i3:focus | i3:kd:Backspace | i3:kd:Backspace | i4:focus | i4:kd:a | i4:kd:Tab | i4:change=a | i5:focus | i5:kd:b | i5:change=b | i6:focus | i6:kd:Control+C | i6:kd:a+C | i6:kd:Shift+S | i6:kd:X+S | i6:change=X | i7:focus | i8:focus | i9:focus | i9:kd:Enter | i9:kd:q | i9:change=q | i10:focus | i10:kd:z | i10:kd:z | i10:change=zzorig | i12:focus | i12:kd:ArrowDown | i12:kd:Delete | i12:kd:F8 | i12:kd:PageDown | i12:kd:e | i12:change=e | i11:focus | i11:kd:End | i11:kd:Shift+S | i11:kd:Home+S | i11:kd:Delete | i11:kd:n | i11:kd:e | i11:kd:w | box:mousedown:10,5 btn0 trusted=true | i11:change=new | box:click:10,5 btn0 trusted=true | box:mousedown:117,67 btn0 trusted=true | box:click:117,67 btn0 trusted=true | box:mousedown:127,67 btn0 trusted=true | box:click:127,67 btn0 trusted=true | box:mousedown:229,129 btn0 trusted=true | box:click:229,129 btn0 trusted=true | box:mousedown:0,0 btn0 trusted=true | box:click:0,0 btn0 trusted=true
+log|OK
+VAL i1=[]
+val-i1|OK
+VAL i2=[]
+val-i2|OK
+VAL i3=[hello]
+val-i3|OK
+VAL i4=[]
+val-i4|OK
+VAL i5=[]
+val-i5|OK
+VAL i6=[sel]
+val-i6|OK
+VAL i7=[]
+val-i7|OK
+VAL i8=[]
+val-i8|OK
+VAL i9=[]
+val-i9|OK
+VAL i10=[orig]
+val-i10|OK
+VAL i11=[orig]
+val-i11|OK
+VAL i12=[]
+val-i12|OK
+DONE
 
 ## run 5
+type-k1|OK
+type-k2|ERR|ElementOperationException: Special keys syntax error. Encountered invalid special key at text position: 26
+type-k3|OK
+type-k4|OK
+type-k5|ERR|ElementOperationException: Special keys syntax error. Encountered invalid special key at text position: 13
+blur|OK
+TEXT g1=[  a   b\n   c  ]
+text-g1|OK
+TEXT g2=[line1line2]
+text-g2|OK
+TEXT g3=[R2aR2deep]
+text-g3|OK
+TEXT g4=[visvar hiddenScript=1;.z{}ible]
+text-g4|OK
+TEXT g5=[shownHIDDENtail]
+text-g5|OK
+TEXT g6=[  padded  ]
+text-g6|OK
+TEXT g7=[ab]
+text-g7|OK
+TEXT g8=[c1c2c3c4]
+text-g8|OK
+AANAME e1=[Mail]
+aaname-e1|OK
+AANAME e2=[Pass]
+aaname-e2|OK
+AANAME e3=[Tel]
+aaname-e3|OK
+AANAME e4=[Radio]
+aaname-e4|OK
+AANAME e5=[Srch]
+aaname-e5|OK
+AANAME e6=[Url]
+aaname-e6|OK
+AANAME e7=[Date]
+aaname-e7|OK
+AANAME e8=[NoType]
+aaname-e8|OK
+AANAME e9=[NoTypeTitle]
+aaname-e9|OK
+AANAME b1=[Span text]
+aaname-b1|OK
+AANAME b2=[Icon]
+aaname-b2|OK
+AANAME b3=[Img]
+aaname-b3|OK
+AANAME b4=[TSvg]
+aaname-b4|OK
+AANAME b5=[vishid]
+aaname-b5|OK
+AANAME l1=[Log Out]
+aaname-l1|OK
+AANAME l2=[Lab ]
+aaname-l2|OK
+AANAME l3=[Sp ]
+aaname-l3|OK
+AANAME l4=[it ]
+aaname-l4|OK
+AANAME e10=[ResetV]
+aaname-e10|OK
+AANAME e11=[ImgIn]
+aaname-e11|OK
+LOG k1:kd:Alt+A | k1:value= | k5:value=
+log|OK
+DONE
+
+
 
 ## run 6
+key-up|OK
+key-left|OK
+key-right|OK
+key-home|OK
+key-end|OK
+key-esc|OK
+key-pgup|OK
+key-f1|OK
+key-f4|OK
+key-f12|OK
+key-ins|OK
+key-pgdn|OK
+key-enter|OK
+key-back|OK
+key-del|OK
+key-down|OK
+z1|OK
+z2-percent|OK
+[abc]
+pct-bracket|OK
+%%x
+pct-pct|OK
+50%
+pct-tail|OK
+a%[b
+pct-mid|OK
+%x
+pct-only|OK
+blur|OK
+LOG q13:Backspace | q13=mid@0 | q14:Delete | q14=id@0 | q15:ArrowDown | q15=mid@3 | z1:a | z1:] | z1:b | z1:[ | z1:c | z1=a]b[c@5 | z2:Shift | z2:% | z2:End | z2:q | z2=%q@2
+log|OK
+DONE

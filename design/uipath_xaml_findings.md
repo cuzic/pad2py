@@ -15029,19 +15029,26 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
     f1 f4 f8 f12 ctrl shift alt。`space`・`num0`・`lwin`・`a` などはエラーになる。
   - `[[` は文字の `[`、`]` はそのまま。それ以外の `[` はエラー。
   - 既存の値には先頭から入力する(`orig` に `zz` → `zzorig`)。
+  - 未測定の F2・F3・F5〜F7・F9〜F11 は変換しない。
+- `%[k(end)]q` は `%`・End・`q` を入力した(`%` の後に `]` で終わらないので `%` は残る)。
 - XAML の `%[...]`: 式に見えるリテラルは先頭に `%` を付けて保存される。
   `%[abc]` は文字列 `[abc]`。`%%x`・`50%`・`a%[b`・`%x` はそのまま。
 - Click の CursorPosition: 要素の border box(枠線を含む)の角・中心からのオフセット。
   枠線 10px・padding 7px の要素で TopLeft(10,5) → (10,5)、Center → 中心、
   BottomRight(-5,-5) → 右下から (-5,-5)。どれも trusted なクリック。
+  TopRight(0,0)・BottomLeft(0,0) はエラーにならず、要素の外(右端・下端のちょうど外)を
+  クリックして要素には届かなかった。Playwright で座標を計算しても同じ結果になる。
+  表示倍率は 100% で測った。倍率が違う環境では確かめていない。
 - Classic の Get Text は textContent をそのまま返す。空白・改行を詰めず、`<br>` は
   何も入れず、`script`・`style` の中身や非表示の子要素も含む。非表示の要素自体も読める。
 - `aaname` の続き:
   - INPUT の email・password・tel・radio・search・url・date・type なしは `<label for>`、
     無ければ `title`。reset は `value`、image は `alt`。
   - BUTTON と A は textContent 全体(非表示の span、SVG の `<title>` も含む。IMG の alt は含まない)。
-  - LABEL・SPAN・LI は子要素があっても直下のテキストノードだけ(`Lab <b>el</b>` → `Lab `)。
+  - LABEL・SPAN・LI は子要素(`<b>` で測った)があっても直下のテキストノードだけ
+    (`Lab <b>el</b>` → `Lab `)。子要素の無い要素は、種類を問わず直下のテキストのまま。
 - 変換: Classic の Type Into は特殊キーを Playwright のキー操作に変換し、押し続けた
-  修飾キーの間は英字だけを許す(それ以外は実行時に例外)。Modern は未確認なので TODO のまま。
+  修飾キーの間は英字だけを許す。リテラルで変換できない入力は生成時に TODO、式の値なら
+  何も押す前に実行時の例外にする。押し続けたキーは、例外でも入力の最後でも必ず離す。Modern は未確認なので TODO のまま。
   Classic の Get Text は `text_content()` にした。Web の Click は CursorPosition を
   bounding box(border box)から計算してクリックする。

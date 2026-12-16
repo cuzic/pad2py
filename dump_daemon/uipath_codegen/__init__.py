@@ -335,6 +335,18 @@ from .render import (
 )
 from .web import WEB_HELPER_SOURCE
 
+
+def _load_web_special_key_parts():
+    # 生成コードに埋め込む解析関数そのものを使い、生成時と実行時の判定をそろえる。
+    start = WEB_HELPER_SOURCE.index("_web_special_keys = {")
+    end = WEB_HELPER_SOURCE.index("def _web_type_keys")
+    namespace: dict[str, object] = {"_web_re": re}
+    exec(WEB_HELPER_SOURCE[start:end], namespace)
+    return namespace["_web_special_key_parts"]
+
+
+_web_special_key_parts = _load_web_special_key_parts()
+
 INDENT = "    "
 
 __all__ = [
@@ -6212,6 +6224,12 @@ def _generate_web_type_into(
     if clear:
         args.append("clear=True")
     if classic and mode != "Simulate":
+        if isinstance(node.text, Literal):
+            try:
+                _web_special_key_parts(node.text.value)
+            except ValueError as error:
+                # UiPath でも失敗する、または未測定の入力(知見306)は生成時に止める。
+                return [f"{prefix}# TODO: Type Into Web special keys: {error}"]
         args.append("special_keys=True")
     if delay is not None:
         args.append(f"delay={VB_NUM_HELPER_NAME}({delay})")
