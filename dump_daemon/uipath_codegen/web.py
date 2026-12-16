@@ -26,10 +26,12 @@ _web_scopes = []
 
 # Compare both interpretations during every Playwright selector resolution.
 # The direct-parent matches are always a subset of the nearest-ID matches.
+# `type` is compared both as the HTML attribute and as the DOM property, because
+# UiPath does not document which one it records (finding 302).
 _web_parent_engine = """
 (() => {
     function queryAll(root, encoded) {
-        const [css, id] = JSON.parse(encoded.replace(/../g, pair =>
+        const [css, id, type] = JSON.parse(encoded.replace(/../g, pair =>
             String.fromCharCode(parseInt(pair, 16))
         ));
         // The native query does not pierce open shadow roots like Playwright CSS.
@@ -39,13 +41,24 @@ _web_parent_engine = """
         }
         const matches = [];
         for (const element of root.querySelectorAll(css)) {
-            const parent = element.parentElement;
-            const direct = parent?.getAttribute('id') === id;
-            const nearest = parent?.closest('[id]')?.getAttribute('id') === id;
-            if (direct !== nearest) {
-                throw new Error('Web selector parentid: direct parent and nearest ID ancestor disagree');
+            if (id !== null) {
+                const parent = element.parentElement;
+                const direct = parent?.getAttribute('id') === id;
+                const nearest = parent?.closest('[id]')?.getAttribute('id') === id;
+                if (direct !== nearest) {
+                    throw new Error('Web selector parentid: direct parent and nearest ID ancestor disagree');
+                }
+                if (!direct) continue;
             }
-            if (direct) matches.push(element);
+            if (type !== null) {
+                const byAttribute = (element.getAttribute('type') ?? '') === type;
+                const byProperty = (typeof element.type === 'string' ? element.type : '') === type;
+                if (byAttribute !== byProperty) {
+                    throw new Error('Web selector type: HTML attribute and DOM property disagree');
+                }
+                if (!byAttribute) continue;
+            }
+            matches.push(element);
         }
         return matches;
     }
@@ -87,8 +100,8 @@ def _web_css_string(value):
     return "".join(chr(92) + f"{ord(char):x} " for char in value)
 
 
-def _web_parent_selector(css, parent_id):
-    payload = _web_json.dumps([css, parent_id], ensure_ascii=True).encode("ascii").hex()
+def _web_parent_selector(css, parent_id, type_value=None):
+    payload = _web_json.dumps([css, parent_id, type_value], ensure_ascii=True).encode("ascii").hex()
     return "pad2py_parentid=" + payload
 
 

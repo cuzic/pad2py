@@ -5,7 +5,7 @@ import re
 from lxml.etree import XMLSyntaxError
 
 from ..uipath_expr import BinOp, FuncCall, Ident, Paren, StringLiteral, parse_vb_expr
-from . import is_web_selector, parse_selector
+from . import is_full_web_selector, is_web_selector, parse_selector
 
 _MARKER = "__pad2py_selector_value_"
 _SLOT = re.compile(r"\{([0-9]+)\}")
@@ -54,7 +54,7 @@ def web_selector_template(scope: str, expression: str) -> tuple[str, dict[str, s
         else:
             full = "".join(part.value if isinstance(part, StringLiteral) else marker(part)
                            for part in _concatenation(expr))
-        if scope and is_web_selector(full):
+        if scope and is_full_web_selector(full):
             return None
         selector = scope + full
         if not bindings or not is_web_selector(selector):

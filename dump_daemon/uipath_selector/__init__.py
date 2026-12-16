@@ -167,7 +167,16 @@ _WEB_APPS = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firef
 
 
 def is_web_selector(text: str | None) -> bool:
-    """ADR W1: 解決後のセレクタの先頭タグで Web を識別する。"""
+    """ADR W1: 解決後のセレクタの先頭タグで Web を識別する。
+
+    `<webctrl` で始まる部分セレクタも Web とする。Classic の Attach Browser・
+    Open Browser などのコンテナの中では、トップレベル(`<html>`)をコンテナが持ち、
+    活動は部分セレクタだけを持つ(UiPath「Full versus Partial selectors」)。"""
+    return bool(text and re.match(r"\s*<(?:html|webctrl)(?=[\s/>])", text))
+
+
+def is_full_web_selector(text: str | None) -> bool:
+    """トップレベル(`<html>`)から始まる完全な Web セレクタか。部分セレクタは含まない。"""
     return bool(text and re.match(r"\s*<html(?=[\s/>])", text))
 
 
@@ -263,6 +272,10 @@ def selector_text_to_playwright(
         nodes = parse_selector(selector_text)
     except etree.XMLSyntaxError:
         return unsupported("invalid Web selector XML")
+    if nodes and nodes[0].tag == "webctrl":
+        # 部分セレクタ: 空の `<html>` を補い、囲むブラウザーのスコープのページを対象にする
+        # (title も url も無いので下で use_scope=True になる)。祖先のセレクタは連結しない(知見294)。
+        nodes = [SelectorNode(tag="html", attrs={}), *nodes]
     if not nodes or nodes[0].tag != "html":
         return unsupported("Web selector must begin with html")
     if page_only != (len(nodes) == 1):
@@ -321,10 +334,10 @@ def selector_text_to_playwright(
                 return unsupported("invalid Web element tag")
             if require_text_tag and index == len(nodes) - 1 and tag in {"", "input", "textarea", "select"}:
                 return unsupported("Get Text needs an explicit non-form HTML tag")
-            unconfirmed = sorted(node.attrs.keys() & {"type", "href"})
+            unconfirmed = sorted(node.attrs.keys() & {"href"})
             if unconfirmed:
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
-            allowed = {"tag", "id", "name", "css-selector", "aria-label", "parentid"}
+            allowed = {"tag", "id", "name", "css-selector", "aria-label", "parentid", "type"}
             css = tag
             if "css-selector" in node.attrs:
                 if index != 1:
@@ -337,20 +350,25 @@ def selector_text_to_playwright(
                     return unsupported("iframe Web selector")
                 css = path + (f":is({tag})" if tag else "")
             for key, value in node.attrs.items():
-                if key in allowed - {"tag", "css-selector", "parentid"}:
+                if key in allowed - {"tag", "css-selector", "parentid", "type"}:
                     condition = _css_web_attribute(key, value)
                     if condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")
                     css += condition
             parent_id = node.attrs.get("parentid")
-            if not css and parent_id is None:
+            type_value = node.attrs.get("type")
+            if type_value is not None and any(char in type_value for char in "*?"):
+                return unsupported("unsupported Web wildcard or matching modifier")
+            if not css and parent_id is None and type_value is None:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
             method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
             needs_visibility = visible and index == len(nodes) - 1
-            if parent_id is not None:
+            if parent_id is not None or type_value is not None:
+                # parentid・type は、2 つの解釈が食い違えば例外にするカスタムエンジンで照合する。
                 css_source = _web_value_source(css or "*", bindings, css=True)
-                id_source = _web_value_source(parent_id, bindings)
-                expr += f".{method}(_web_parent_selector({css_source}, {id_source}))"
+                id_source = _web_value_source(parent_id, bindings) if parent_id is not None else "None"
+                type_arg = f", {type_value!r}" if type_value is not None else ""
+                expr += f".{method}(_web_parent_selector({css_source}, {id_source}{type_arg}))"
                 if needs_visibility:
                     expr += ".filter(visible=True)"
             else:

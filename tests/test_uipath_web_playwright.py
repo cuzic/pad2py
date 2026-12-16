@@ -212,7 +212,6 @@ def test_get_text_unspecified_tag_or_form_controls_are_todo(tmp_path, tag):
 
 @pytest.mark.parametrize("suffix, reason", [
     ("<webctrl tag='MAIN'/><webctrl css-selector='body&gt;main&gt;button'/>", "after the first"),
-    ("<webctrl tag='INPUT' type='text'/>", "type"),
     ("<webctrl tag='A' href='http://example.test/a'/>", "href"),
 ])
 def test_unconfirmed_selector_constraints_never_broaden_search(suffix, reason):
@@ -1017,18 +1016,64 @@ print(_web_current().title())
         assert run.stdout.splitlines() == expected[activity]
 
 
-def test_w4c_type_without_dom_attribute_remains_todo(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("markup", "selector_type", "expected"), [
+    ('<input id="field" type="text" value="original">', "text", "changed"),
+    ('<input id="field" value="original">', "text", "disagree"),
+    ('<input id="field" value="original">', "", "disagree"),
+    ('<input id="field" type="Text" value="original">', "text", "disagree"),
+    ('<span id="field">s</span><input type="checkbox">', "", "span"),
+])
+def test_type_attribute_and_property_must_agree(tmp_path, monkeypatch, markup, selector_type, expected):
+    """知見302 で属性とプロパティのどちらか決められなかった `type` を、parentid と同じく
+    両方の解釈で照合し、食い違えば例外にする(どちらの解釈でも別の要素を黙って操作しない)。"""
     page = tmp_path / "type.html"
-    page.write_text('<input id="field" value="original">', encoding="utf-8")
-    target = _classic_target("TypeInto", "<html/><webctrl tag='INPUT' type='text' id='field'/>")
-    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto Text="changed">{target}</ui:TypeInto>'))
-    assert "unconfirmed Web attribute semantics: type" in code
-    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+    page.write_text(f"<title>Demo</title>{markup}", encoding="utf-8")
+    tag = "SPAN" if expected == "span" else "INPUT"
+    selector = f"<webctrl tag='{tag}' type='{selector_type}' id='field'/>"
+    if expected == "span":
+        body = f'<ui:GetText Text="[value]">{_classic_target("GetText", "<html/>" + selector)}</ui:GetText>' \
+            '<WriteLine Text="[value]"/>'
+    else:
+        body = f'<ui:TypeInto Text="changed">{_classic_target("TypeInto", "<html/>" + selector)}</ui:TypeInto>'
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "unconfirmed Web attribute semantics" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""try:
+    Web()
+except Exception as error:
+    print(error)
 field = _web_current().locator('#field')
-print(field.get_attribute('type'), field.evaluate('(element) => element.type'), field.input_value())
+print(field.input_value() if field.evaluate('(e) => e.tagName') == 'INPUT' else 'span-checked')
 """)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == "None text original"
+    lines = run.stdout.strip().splitlines()
+    if expected == "disagree":
+        assert "HTML attribute and DOM property disagree" in lines[0]
+        assert lines[-1] == "original"
+    elif expected == "span":
+        assert lines == ["s", "span-checked"]
+    else:
+        # Classic の Type Into は既定(EmptyField=False)で既存の値を消さない。
+        assert len(lines) == 1 and "changed" in lines[0]
+
+
+def test_partial_webctrl_selector_targets_enclosing_browser_page(tmp_path, monkeypatch):
+    """Classic のコンテナ内の部分セレクタ(`<html>` 無し)は、囲むブラウザーのページを対象にする。
+    以前はデスクトップ扱いで「対応する属性が無い」TODO になっていた。"""
+    page = tmp_path / "partial.html"
+    page.write_text(
+        '<title>Partial</title><input id="q"><button id="go" '
+        'onclick="document.title = document.querySelector(\'#q\').value">Go</button>',
+        encoding="utf-8",
+    )
+    field = _classic_target("TypeInto", "<webctrl id='q' tag='INPUT' />")
+    button = _classic_target("Click", "<webctrl id='go' tag='BUTTON' />")
+    code = _workflow(tmp_path, _open(page.as_uri(),
+        f'<ui:TypeInto Text="typed">{field}</ui:TypeInto><ui:Click>{button}</ui:Click>'))
+    assert "use_scope=True" in code
+    assert "no mappable attributes" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "typed"
 
 
 def _w4_full_target(activity, full, scope=None):
