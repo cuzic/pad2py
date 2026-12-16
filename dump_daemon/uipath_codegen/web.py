@@ -26,8 +26,8 @@ _web_scopes = []
 
 # Compare both interpretations during every Playwright selector resolution.
 # The direct-parent matches are always a subset of the nearest-ID matches.
-# `type` is compared both as the HTML attribute and as the DOM property, because
-# UiPath does not document which one it records (finding 302).
+# `type` is the HTML attribute compared case-sensitively (finding 304, UiPath on a real
+# machine); CSS `[type=...]` is ASCII case-insensitive in HTML, so it is checked here.
 _web_parent_engine = """
 (() => {
     function queryAll(root, encoded) {
@@ -50,14 +50,8 @@ _web_parent_engine = """
                 }
                 if (!direct) continue;
             }
-            if (type !== null) {
-                const byAttribute = (element.getAttribute('type') ?? '') === type;
-                const byProperty = (typeof element.type === 'string' ? element.type : '') === type;
-                if (byAttribute !== byProperty) {
-                    throw new Error('Web selector type: HTML attribute and DOM property disagree');
-                }
-                if (!byAttribute) continue;
-            }
+            // A missing attribute matches type='' (finding 304).
+            if (type !== null && (element.getAttribute('type') ?? '') !== type) continue;
             matches.push(element);
         }
         return matches;

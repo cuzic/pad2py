@@ -56,7 +56,9 @@ def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
 
 
 @pytest.mark.parametrize("suffix, reason", [
-    ("<webctrl tag='BUTTON' idx='1'/>", "idx"),
+    ("<webctrl tag='BUTTON' idx='0'/>", "idx value"),
+    ("<webctrl id='a'/><webctrl tag='BUTTON' idx='2'/>", "idx below another webctrl"),
+    ("<webctrl tag='BUTTON' aaname='Save' idx='2'/>", "idx with ignored attributes"),
     ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
     ("<webctrl tag='BUTTON' id='sa*ve'/>", "wildcard"),
     ("<webctrl aaname='Save'/>", "no mappable"),
@@ -583,7 +585,7 @@ print(sum(len(context.pages) for context in _web_contexts))""")
 
 def test_w2_unknown_attribute_and_unsupported_state_selector_remain_todo(tmp_path):
     target = _classic_target("GetAttribute", "<html/><webctrl tag='INPUT'/>")
-    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' idx='1'/>")
+    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' aaname='x' idx='1'/>")
     code = _workflow(tmp_path, (
         f'<ui:GetAttribute Attribute="checked">{target}'
         '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
@@ -592,7 +594,7 @@ def test_w2_unknown_attribute_and_unsupported_state_selector_remain_todo(tmp_pat
         '<uix:NCheckState.IfNotExists><WriteLine Text="no"/></uix:NCheckState.IfNotExists></uix:NCheckState>'
     ))
     assert "Web attribute 'checked' mapping unconfirmed" in code
-    assert "Web selector: Web selector idx ordering is unconfirmed" in code
+    assert "Web selector: Web selector idx with ignored attributes" in code
     assert code.count("if False:") == 2
     assert "print(_vb_cstr('yes'))" in code and "print(_vb_cstr('no'))" in code
 
@@ -1018,39 +1020,30 @@ print(_web_current().title())
 
 @pytest.mark.parametrize(("markup", "selector_type", "expected"), [
     ('<input id="field" type="text" value="original">', "text", "changed"),
-    ('<input id="field" value="original">', "text", "disagree"),
-    ('<input id="field" value="original">', "", "disagree"),
-    ('<input id="field" type="Text" value="original">', "text", "disagree"),
-    ('<span id="field">s</span><input type="checkbox">', "", "span"),
+    ('<input id="field" value="original">', "text", "missing"),
+    ('<input id="field" type="Text" value="original">', "text", "missing"),
+    ('<input id="field" value="original">', "", "changed"),
+    ('<input id="field" type="" value="original">', "", "changed"),
+    ('<input id="field" type="text" value="original">', "", "missing"),
 ])
-def test_type_attribute_and_property_must_agree(tmp_path, monkeypatch, markup, selector_type, expected):
-    """知見302 で属性とプロパティのどちらか決められなかった `type` を、parentid と同じく
-    両方の解釈で照合し、食い違えば例外にする(どちらの解釈でも別の要素を黙って操作しない)。"""
+def test_type_matches_the_html_attribute_case_sensitively(tmp_path, monkeypatch, markup, selector_type, expected):
+    """知見304(UiPath 実機): `type` は HTML 属性の値を大文字小文字を区別して比べる。
+    属性の無い要素は `type=''` に一致し、`type='text'` には一致しない(DOM プロパティは見ない)。"""
     page = tmp_path / "type.html"
     page.write_text(f"<title>Demo</title>{markup}", encoding="utf-8")
-    tag = "SPAN" if expected == "span" else "INPUT"
-    selector = f"<webctrl tag='{tag}' type='{selector_type}' id='field'/>"
-    if expected == "span":
-        body = f'<ui:GetText Text="[value]">{_classic_target("GetText", "<html/>" + selector)}</ui:GetText>' \
-            '<WriteLine Text="[value]"/>'
-    else:
-        body = f'<ui:TypeInto Text="changed">{_classic_target("TypeInto", "<html/>" + selector)}</ui:TypeInto>'
-    code = _workflow(tmp_path, _open(page.as_uri(), body))
-    assert "unconfirmed Web attribute semantics" not in code
+    selector = f"<webctrl tag='INPUT' type='{selector_type}' id='field'/>"
+    target = _classic_target("TypeInto", "<html/>" + selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto Text="changed">{target}</ui:TypeInto>'))
     run = _run_chromium(tmp_path, monkeypatch, code, entry="""try:
     Web()
 except Exception as error:
-    print(error)
-field = _web_current().locator('#field')
-print(field.input_value() if field.evaluate('(e) => e.tagName') == 'INPUT' else 'span-checked')
+    print(type(error).__name__)
+print(_web_current().locator('#field').input_value())
 """)
     assert run.returncode == 0, run.stderr
     lines = run.stdout.strip().splitlines()
-    if expected == "disagree":
-        assert "HTML attribute and DOM property disagree" in lines[0]
-        assert lines[-1] == "original"
-    elif expected == "span":
-        assert lines == ["s", "span-checked"]
+    if expected == "missing":
+        assert lines[-1] == "original" and len(lines) == 2
     else:
         # Classic の Type Into は既定(EmptyField=False)で既存の値を消さない。
         assert len(lines) == 1 and "changed" in lines[0]
@@ -1418,3 +1411,40 @@ def test_classic_simulate_click_expression_remains_todo(tmp_path):
     click = _classic_target("Click", "<webctrl id='b' tag='BUTTON' />")
     code = _workflow(tmp_path, _open("https://example.com", f'<ui:Click SimulateClick="[flag]">{click}</ui:Click>'))
     assert "# TODO: Click Web input options ['SimulateClick']" in code
+
+
+def test_idx_counts_document_order_including_hidden_and_nested(tmp_path, monkeypatch):
+    """知見304(UiPath 実機): idx は同じ属性に一致した要素を文書順に 1 から数える。
+    非表示の要素も、別の要素の中に入れ子になった要素も数える。"""
+    page = tmp_path / "idx.html"
+    page.write_text(
+        '<title>idx</title><section>'
+        '<button class="a">A1</button><button class="a" style="display:none">A2hidden</button>'
+        '<span><button class="a">A3nested</button></span><button class="a">A4</button></section>'
+        '<div class="m">M1outer<div class="m">M2inner</div></div><div class="m">M3</div>',
+        encoding="utf-8",
+    )
+    body = ""
+    for selector in ("<webctrl tag='BUTTON' class='a' idx='3' />", "<webctrl tag='BUTTON' class='a' idx='4' />",
+                     "<webctrl tag='DIV' class='m' idx='2' />", "<webctrl tag='DIV' class='m' idx='3' />"):
+        target = _classic_target("GetText", selector)
+        body += f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert ".nth(2)" in code and "idx" not in "".join(l for l in code.splitlines() if "# TODO" in l)
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip().splitlines() == ["A3nested", "A4", "M2inner", "M3"]
+
+
+def test_idx_selecting_a_hidden_element_fails_instead_of_shifting(tmp_path, monkeypatch):
+    """UiPath は非表示の要素も数える。Playwright の操作は表示を待つので、idx が非表示の要素を
+    指すと(次の要素にずれず)タイムアウトで失敗する。"""
+    page = tmp_path / "hidden.html"
+    page.write_text('<title>h</title><button class="a">A1</button>'
+                    '<button class="a" style="display:none">A2hidden</button><button class="a">A3</button>',
+                    encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='BUTTON' class='a' idx='2' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "A3" not in run.stdout

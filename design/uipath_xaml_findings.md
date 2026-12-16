@@ -14940,3 +14940,40 @@ W4d では固定標本19・25の Mouse Scroll 2件が生成可能になった。
 
 デスクトップのプロパティ要素とショートカットの回帰ケースは
 `8df9d31`（`4903de2~1`）の生成出力と一致した。
+
+## 304. Web セレクタの idx・type・class・aaname を UiPath 実機で確認した
+
+`pad2py-pad-host` VM の UiPath Robot 27.0.207-cloud、UiPath.UIAutomation.Activities
+26.10.11、Edge と UiPath 拡張で確認した。Classic の Open Browser の中で Classic の
+Get Text(`ui:GetValue`)を部分セレクタで実行し、結果か例外をファイルに書いた。
+ページ・ワークフローの生成スクリプト・結果は
+[evidence/uipath_web_selector_probe/](evidence/uipath_web_selector_probe/) にある。
+Windows プロジェクトは Robot CLI で `.xaml` を直接実行できないため、
+`UiPath.Studio.CommandLine.exe publish -g Custom` でパッケージにして
+`UiRobot.exe execute --file <nupkg>` で実行した(Assistant のサインインが必要)。
+
+- `idx` は 1 から数える(`idx='0'` は見つからない)。同じノードの全属性に一致した
+  要素を文書順(先行順)に数え、非表示の要素(`display:none`)も、一致した要素の
+  中に入れ子になった要素も数える。親ノードがあれば、その子孫の中で数える。
+  Playwright の `locator(css).nth(idx - 1)` と同じ母集団・順序になる。
+- `idx` が無く複数に一致すると、UiPath は最初の要素を使う(エラーにならない)。
+  変換は Playwright の strict mode のまま(複数一致は例外)にしている。
+  無視した属性(`aaname` など)で一致が広がった場合に、別の要素を黙って
+  操作しないためで、UiPath とは「失敗する」側に違う。
+- `type` は HTML 属性の値と大文字小文字を区別して比べる。DOM プロパティは見ない
+  (属性の無い INPUT は `type='text'` に一致せず、`type='TEXT'` も一致しない)。
+  属性が無い要素、空の属性の要素は `type=''` に一致する(SPAN・DIV・BUTTON・INPUT)。
+  CSS の `[type=...]` は HTML では大文字小文字を区別しないため、カスタムエンジンで
+  `(getAttribute('type') ?? '') === 値` と比べる。知見302 の「属性とプロパティが
+  食い違えば例外」は、この結果で置き換えた。
+- `class` は class 属性の文字列全体との完全一致で、大文字小文字を区別する。
+  トークン単位ではない(`class='q'` は `class="q r"` に一致せず、`'r q'` も一致しない)。
+  ワイルドカード(`q*`)も大文字小文字を区別する。CSS の `[class="..."]` で写せる。
+- ワイルドカードは `class`・`id`・`aaname` で効く(`*` は 0 文字以上、`?` は 1 文字)。
+- `aaname` は完全一致で大文字小文字を区別し、`*` が効く。BUTTON は表示テキスト、
+  入れ子の DIV は自分の直下のテキストだけ(`M1outer`。子の DIV の文字は含まない)。
+  他の要素での値の決まり方は未確認のため、変換は引き続き写さない。
+- 非表示の要素も Get Text で文字列を返した。変換後の Get Text は表示を待つため、
+  `idx` が非表示の要素を指すとタイムアウトで失敗する(次の要素にはずれない)。
+
+この結果で、ブラウザー関連の TODO 行は 247 → 219 行になった。

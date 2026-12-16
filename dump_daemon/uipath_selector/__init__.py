@@ -259,8 +259,8 @@ def selector_text_to_playwright(
 ) -> RenderedSelector:
     """知見297: 確認済みの完全一致だけを CSS とページ条件へ写す。
 
-    expr が空なら対象の絞り込みを安全に生成できない。idx の母集団と
-    順序は公式資料から一意に決められないため操作を生成しない。
+    expr が空なら対象の絞り込みを安全に生成できない。`idx` は知見304(実機)の
+    とおり、同じノードの全属性に一致した要素を文書順に 1 から数える(非表示・入れ子も含む)。
     """
     warnings: list[str] = []
     bindings = bindings or {}
@@ -317,11 +317,16 @@ def selector_text_to_playwright(
             if "{{" in value:
                 return unsupported("wildcard or dynamic Web selector")
             if "*" in value or "?" in value:
-                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label"}
+                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "class"}
                 if key not in supported or "\\" in value or any(":" in attr for attr in node.attrs):
                     return unsupported("unsupported Web wildcard or matching modifier")
-        if "idx" in node.attrs:
-            return unsupported("Web selector idx ordering is unconfirmed")
+        idx = node.attrs.get("idx")
+        if idx is not None:
+            if index == 0 or not re.fullmatch(r"[1-9][0-9]*", idx):
+                return unsupported("unsupported Web selector idx value")
+            if index > 1:
+                # 親ノードが複数に一致すると、Playwright の連鎖は子孫の和集合を数える。
+                return unsupported("Web selector idx below another webctrl node is unsupported")
         if index == 0:
             allowed = {"title", "url", "app"}
         else:
@@ -337,7 +342,8 @@ def selector_text_to_playwright(
             unconfirmed = sorted(node.attrs.keys() & {"href"})
             if unconfirmed:
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
-            allowed = {"tag", "id", "name", "css-selector", "aria-label", "parentid", "type"}
+            # class は属性値全体の完全一致(大文字小文字を区別、トークン単位ではない。知見304)。
+            allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx"}
             css = tag
             if "css-selector" in node.attrs:
                 if index != 1:
@@ -350,7 +356,7 @@ def selector_text_to_playwright(
                     return unsupported("iframe Web selector")
                 css = path + (f":is({tag})" if tag else "")
             for key, value in node.attrs.items():
-                if key in allowed - {"tag", "css-selector", "parentid", "type"}:
+                if key in allowed - {"tag", "css-selector", "parentid", "type", "idx"}:
                     condition = _css_web_attribute(key, value)
                     if condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")
@@ -359,6 +365,10 @@ def selector_text_to_playwright(
             type_value = node.attrs.get("type")
             if type_value is not None and any(char in type_value for char in "*?"):
                 return unsupported("unsupported Web wildcard or matching modifier")
+            if idx is not None and node.attrs.keys() - allowed:
+                # 無視した属性があると数える母集団が UiPath と変わる。
+                return unsupported("Web selector idx with ignored attributes")
+            nth = f".nth({int(idx) - 1})" if idx is not None else ""
             if not css and parent_id is None and type_value is None:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
             method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
@@ -368,13 +378,16 @@ def selector_text_to_playwright(
                 css_source = _web_value_source(css or "*", bindings, css=True)
                 id_source = _web_value_source(parent_id, bindings) if parent_id is not None else "None"
                 type_arg = f", {type_value!r}" if type_value is not None else ""
-                expr += f".{method}(_web_parent_selector({css_source}, {id_source}{type_arg}))"
+                expr += f".{method}(_web_parent_selector({css_source}, {id_source}{type_arg})){nth}"
                 if needs_visibility:
                     expr += ".filter(visible=True)"
             else:
-                if needs_visibility:
+                if needs_visibility and not nth:
                     css += ":visible"
-                expr += f".{method}({_web_value_source('css=' + css, bindings, css=True)})"
+                expr += f".{method}({_web_value_source('css=' + css, bindings, css=True)}){nth}"
+                if needs_visibility and nth:
+                    # 数えるのは非表示も含む全一致。選んだ要素が非表示なら操作の待機で失敗させる。
+                    expr += ".filter(visible=True)"
         ignored = sorted(node.attrs.keys() - allowed)
         if ignored:
             if probe:

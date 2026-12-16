@@ -1,0 +1,38 @@
+# UiPath Robot 27.0.207-cloud / UiPath.UIAutomation.Activities 26.10.11 / Edge + UiPath extension
+# Classic GetValue (Get Text) inside Classic OpenBrowser, http://127.0.0.1:8765/<page>, 2026-12-16
+# run 1: gen.py -> idx.html
+multi-noidx|OK|A1
+idx1|OK|A1
+idx2|OK|A2hidden
+idx3|OK|A3nested
+idx4|OK|A4
+idx0|ERR|SelectorNotFoundException
+nested-idx2|OK|M2inner
+nested-idx3|OK|M3
+nested-noidx|OK|M1outerM2inner
+rel-idx2|OK|Q2
+rel-idx1-from-s2|OK|M2inner
+aaname-exact|OK|A4
+aaname-case|ERR|SelectorNotFoundException (closest: [99%] <webctrl aaname='A4' tag='BUTTON'/>)
+aaname-wild|OK|A1
+aaname-div|OK|M3
+aaname-div-outer|ERR|SelectorNotFoundException (closest: aaname='M1outer', aaname='M2inner')
+type-text|OK|v-attr
+type-text-idx2|ERR|SelectorNotFoundException
+type-submit|OK|b-attr
+type-submit-idx2|ERR|SelectorNotFoundException
+class-wild|OK|Q2
+id-wild|OK|v-attr
+# run 2: gen2.py -> p2.html
+empty-span|OK|span-noattr
+empty-input-noattr|OK|in-noattr
+empty-input-emptyattr|OK|in-emptyattr
+empty-button-noattr|OK|btn-noattr
+empty-input-text|ERR|SelectorNotFoundException
+empty-div|OK|div-noattr
+submit-button-noattr|ERR|SelectorNotFoundException
+class-token|ERR|SelectorNotFoundException (closest: class='q r')
+class-full|OK|qr
+class-reorder|ERR|SelectorNotFoundException
+wild-case|ERR|SelectorNotFoundException
+exact-case-class|ERR|SelectorNotFoundException

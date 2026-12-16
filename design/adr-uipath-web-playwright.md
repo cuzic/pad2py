@@ -47,14 +47,14 @@ UiPath の Web 操作（Classic と Modern の両方）を、Playwright の同�
 - `<html>`：ページの選択に使う（上記）。`app` は `BrowserType` の確認にだけ使う。
 - `<webctrl>`：1 ノードを 1 つの CSS セレクタに変換する。
   - `tag` は要素名にする。
-  - `id`、`name`、`type`、`class`、`href`、`src` などの HTML 属性は、属性セレクタ（`[id="..."]` など）の完全一致にする。`class` は UiPath が class 属性の文字列全体と照合するかどうかを確認してから決める。
+  - `id`、`name`、`type`、`class`、`href`、`src` などの HTML 属性は、属性セレクタ（`[id="..."]` など）の完全一致にする。`class` は class 属性の文字列全体との完全一致(大文字小文字を区別)と実機で確認した(知見304)。`type` は HTML 属性の値と比べ、属性の無い要素は `type=''` に一致する(知見304)。
   - `css-selector` は、意味（UiPath が記録時に生成する CSS パス）を確認できたら、そのまま CSS として使う。
   - `aaname`、`innertext` などテキストに基づく属性は、UiPath の照合方法（完全一致か、空白の正規化をするか）を確認できるまでは写さず WARNING にする。
 - **複数の `<webctrl>`**：ロケーターの連鎖（`page.locator(a).locator(b)`）にする。親の配下を探す意味になる。
-- **`idx`**：一致した要素の中の順番として `.nth()` に写す。UiPath の `idx` が 1 始まりかどうかと、何を数えているか（同じ条件に一致した要素の文書順か）を確認してから実装する。
+- **`idx`**：一致した要素の中の順番として `.nth()` に写す。実機で、同じノードの全属性に一致した要素を文書順に 1 から数え、非表示・入れ子の要素も数えると確認した(知見304)。属性を無視したノードや、2 つ目以降の webctrl の `idx` は TODO にする。
 - **ワイルドカード（`*`、`?`）を含む値**：CSS では表せないため、最初の段階では TODO にする。後の段階で正規表現のフィルター（`filter(has_text=...)` や属性の正規表現）による対応を検討する。
 - **iframe（`<webctrl tag='IFRAME'>` の配下）**：`frame_locator` で対応できる見込みだが、XAML 上の表現を実例で確認するまで TODO にする。
-- **一意性**：Playwright のロケーターは strict mode なので、複数に一致すれば操作時にエラーになる。UiPath の挙動と同じなので、追加の処理はしない。
+- **一意性**：Playwright のロケーターは strict mode なので、複数に一致すれば操作時にエラーになる。UiPath は最初の要素を使う(知見304)が、無視した属性で一致が広がったときに別の要素を操作しないよう、strict mode のままにする。
 - **Fuzzy セレクタ、画像による一致判定（`SearchSteps` の `FuzzySelector`、`Image`）**：Modern ADR の段階 A と同じく再現せず、NOTE を出す。
 
 ### 4. 活動の対応
