@@ -936,8 +936,9 @@ def test_w4b_web_input_changes_dom(tmp_path, monkeypatch, mode, card_mode):
     ))
     assert run.returncode == 0, run.stderr
     # 知見311: Simulate は 1 文字ずつ input を送り、既存の値を置き換える。
-    status = "clicked:a:ab:abc" if simulate else "clicked:apre:abpre:abcpre"
-    assert run.stdout.splitlines() == [f"{status}:ctrl-shift-tab", "abc" if simulate else "abcpre"]
+    # 知見312: ClickBeforeMode を省くとクリックしてから入力するので、カーソルは値の末尾になる。
+    status = "clicked:a:ab:abc" if simulate else "clicked:prea:preab:preabc"
+    assert run.stdout.splitlines() == [f"{status}:ctrl-shift-tab", "abc" if simulate else "preabc"]
 
 
 def test_w4b_unresolved_inheritance_and_simulate_hotkeys_are_todo(tmp_path):
@@ -2022,3 +2023,57 @@ def test_modern_simulate_special_keys_are_todo(tmp_path):
     code = _workflow(tmp_path, _modern_card(page, ' InteractionMode="Simulate"',
         f'<uix:NTypeInto ActivateBefore="True" Text="a[k(enter)]b">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
     assert "Simulate cannot type special keys" in code
+
+
+def test_modern_type_into_defaults_click_and_clear(tmp_path, monkeypatch):
+    """知見312(実機 run 12): 属性を省いた Web の NTypeInto はクリックしてから 1 行を消して入力する。"""
+    page = tmp_path / "m.html"
+    page.write_text(MODERN_EVENT_PAGE, encoding="utf-8")
+    sel = "<webctrl id=" + chr(39) + "i1" + chr(39) + " />"
+    code = _workflow(tmp_path, _modern_card(page, "", f'<uix:NTypeInto Text="new">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
+    assert "click_before=True" in code and "clear=True" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().locator('#i1').input_value())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "new"
+
+
+def test_modern_get_text_is_trimmed_text_content(tmp_path, monkeypatch):
+    """知見312: Modern の Get Text は textContent の前後の空白を除いた値(非表示の要素も読む)。"""
+    page = tmp_path / "m.html"
+    page.write_text('<title>m</title><div id="g1">  a   b\n   c  </div><div id="gh" style="display:none">hiddenself</div>', encoding="utf-8")
+    body = "".join(
+        f'<uix:NGetText TextString="[t{n}]">{_modern_target("NGetText", "<webctrl id=" + chr(39) + n + chr(39) + " tag=" + chr(39) + "DIV" + chr(39) + " />")}</uix:NGetText>'
+        for n in ("g1", "gh")
+    ) + '<WriteLine Text="[t g1 + &quot;|&quot; + tgh]"/>'.replace("t g1", "tg1")
+    code = _workflow(tmp_path, _modern_card(page, "", body))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.rstrip("\n") == "a   b\n   c|hiddenself"
+
+
+def test_modern_lowercase_special_key_check_in_simulate(tmp_path):
+    page = tmp_path / "m.html"
+    sel = "<webctrl id=" + chr(39) + "i4" + chr(39) + " />"
+    code = _workflow(tmp_path, _modern_card(page, ' InteractionMode="Simulate"',
+        f'<uix:NTypeInto Text="a[K(enter)]b">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
+    assert "Simulate cannot type special keys" in code
+
+
+def test_modern_stray_bracket_is_typed_as_text(tmp_path, monkeypatch):
+    """Modern で測ったのは特殊キーを含むリテラルだけ。`[` だけの文字列は以前どおり文字として入力する。"""
+    page = tmp_path / "m.html"
+    page.write_text(MODERN_EVENT_PAGE, encoding="utf-8")
+    sel = "<webctrl id=" + chr(39) + "i1" + chr(39) + " />"
+    code = _workflow(tmp_path, _modern_card(page, "", f'<uix:NTypeInto Text="x[1] item">{_modern_target("NTypeInto", sel)}</uix:NTypeInto>'))
+    assert "special_keys=True" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().locator('#i1').input_value())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "x[1] item"
+
+
+def test_card_default_input_mode_is_not_extended_to_keyboard_shortcuts(tmp_path):
+    page = tmp_path / "m.html"
+    sel = "<webctrl id=" + chr(39) + "i1" + chr(39) + " />"
+    code = _workflow(tmp_path, _modern_card(page, "",
+        f'<uix:NKeyboardShortcuts Shortcuts="[d(hk)][k(enter)][u(hk)]">{_modern_target("NKeyboardShortcuts", sel)}</uix:NKeyboardShortcuts>'))
+    assert "Use Browser without InteractionMode is unmeasured" in code

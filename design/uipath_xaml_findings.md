@@ -15166,3 +15166,22 @@ InteractionMode を付けずに(SameAsCard)使った(`gen11.py`・`p11.html`、�
   SingleLine なら先に空の値で change を送る。特殊キーはリテラルなら TODO、式の値なら実行時の例外。
   Simulate の Click は中心の座標で 4 つのイベントを送る。Simulate 以外の Modern の Type Into は
   Classic と同じく特殊キーを変換する。Simulate のキー間の遅延は未測定なので TODO のまま。
+
+## 312. Modern の Type Into の既定値・Modern の Get Text・未測定だった照合を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen12.py`・`p12.html`、結果は `results.txt` の run 12)。
+
+- Web の NTypeInto(Version V5)で ClickBeforeMode・EmptyFieldMode を省くと、mousedown・click の後に
+  End・Shift+Home・Delete を押して入力した。省略時の既定は ClickBeforeMode=Single・
+  EmptyFieldMode=SingleLine。変換は Web の NTypeInto で省略された値をこの既定にする
+  (他の Version とデスクトップは測っていない)。
+- Modern の NGetText(InteractionMode なしのカード)は textContent の前後の空白を除いた値を返した
+  (`  a   b\n   c  ` → `a   b\n   c`、非表示の子も含む、`<br>` は何も入れない、display:none の
+  要素自体も読める)。変換は `text_content()` を `strip()` する。
+- Classic の SimulateClick も untrusted の mousemove・mousedown・mouseup・click を送る(知見307 では
+  mousedown と click だけを記録していた)。
+- `placeholder='Ask anything'` は placeholder を持つ INPUT に一致し、`isleaf='0'`・`isleaf='1'` は
+  子要素の有無で別の DIV に一致した(知見310 の未測定を確認)。
+- 知見311 の補足: Modern で測った特殊キーは `a[k(enter)]b` だけなので、Modern では特殊キーを含む
+  リテラルだけを変換し、`[` だけの文字列や式の値は以前どおり文字として入力する。入力方式の無い
+  Use Browser の既定は、測った Click・Type Into だけに使い、Keyboard Shortcuts は TODO のまま。

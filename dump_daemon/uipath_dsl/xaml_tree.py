@@ -1322,6 +1322,11 @@ def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
     """
     selector, modern = _parse_modern_target(elem, _MODERN_NTYPEINTO_KNOWN_ATTRS)
     raw_click_before = _attr_or_none(elem, "ClickBeforeMode")
+    raw_empty_field = _attr_or_none(elem, "EmptyFieldMode")
+    if is_web_selector(selector):
+        # 知見312(UiPath 実機、Web の NTypeInto V5): 省略時はクリックしてから 1 行を消して入力した。
+        raw_click_before = "Single" if raw_click_before is None else raw_click_before
+        raw_empty_field = "SingleLine" if raw_empty_field is None else raw_empty_field
     if raw_click_before in (None, "None"):
         click_before_typing: Expr = None
     elif raw_click_before == "Single":
@@ -1332,7 +1337,6 @@ def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
         # を返して「クリックしない」扱いで実コード生成されてしまう(危険側)
         # ため——`Literal` の生値ならガードが確実に `# TODO` に倒す(安全側)。
         click_before_typing = Literal(raw_click_before)
-    raw_empty_field = _attr_or_none(elem, "EmptyFieldMode")
     empty_field: Expr = None if raw_empty_field is None else Literal(raw_empty_field)
     raw_clipboard = _attr_or_none(elem, "ClipboardMode")
     if raw_clipboard is not None and raw_clipboard != "Never":

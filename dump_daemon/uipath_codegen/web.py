@@ -392,7 +392,7 @@ def _web_action(find, method, *, timeout=None, **options):
     return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
 
 
-def _web_click(find, method, *, timeout=None, cursor=None, events=("mousedown", "click"), **options):
+def _web_click(find, method, *, timeout=None, cursor=None, events=("mousemove", "mousedown", "mouseup", "click"), **options):
     if cursor is None:
         return _web_action(find, method, timeout=timeout, **options)
     # Classic CursorPosition: an offset from a corner or the center of the element's
@@ -522,14 +522,14 @@ _web_simulate_type_js = """(element, [text, clearFirst]) => {
         element.dispatchEvent(new InputEvent('input', { data: char, inputType: 'insertText', bubbles: true }));
     }
     if (!text) setValue.call(element, '');
-    element.dispatchEvent(new Event('change', { bubbles: true }));
+    if (text || !clearFirst) element.dispatchEvent(new Event('change', { bubbles: true }));
 }"""
 
 
 def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
                    special_keys=False, literal_keys=False, events=False):
     parts = _web_special_key_parts(text) if special_keys and not simulate else None
-    if parts is None and not literal_keys and any(token in text for token in ("[k(", "[d(", "[u(")):
+    if parts is None and not literal_keys and any(token in text.lower() for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
@@ -553,14 +553,15 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
     locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
-def _web_get_text(find, *, timeout=None, content=False):
+def _web_get_text(find, *, timeout=None, content=False, trim=False):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     if content:
         # Classic Get Text returns textContent as is, also for hidden elements (finding 306).
         locator.wait_for(state="attached", timeout=_web_remaining(deadline))
-        return locator.text_content(timeout=_web_remaining(deadline))
+        text = locator.text_content(timeout=_web_remaining(deadline))
+        return text.strip() if trim else text
     locator.wait_for(state="visible", timeout=_web_remaining(deadline))
     return locator.inner_text(timeout=_web_remaining(deadline))
 

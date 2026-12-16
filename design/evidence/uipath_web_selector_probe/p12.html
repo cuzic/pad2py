@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><title>p12</title><style>#box{width:200px;height:100px;border:10px solid #888;padding:7px}</style></head><body>
+<div id="box">box</div>
+<input id="m1" value="orig">
+<div id="g1">  a   b
+   c  </div>
+<div id="g5">shown<span style="display:none">HIDDEN</span>tail</div>
+<div id="g3">R2a<div>R2deep</div></div>
+<p id="g2">line1<br>line2</p>
+<div id="gh" style="display:none">hiddenself</div>
+<input id="pA" value="A"><input id="pB" value="B" placeholder="Ask anything">
+<div class="lf"><span>x</span></div><div class="lf">leafdiv</div>
+<div id="log"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+for (const t of ['mousemove','mousedown','mouseup','click']) box.addEventListener(t, e => L('box:'+t+' trusted='+e.isTrusted));
+for (const t of ['mousedown','click','keydown','input','change']) m1.addEventListener(t, e => L('m1:'+t+(e.key?'='+e.key:'')+' v='+m1.value));
+</script></body></html>

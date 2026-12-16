@@ -749,3 +749,29 @@ LOG chromium box:mousemove trusted=true | box:mousedown:117,67 trusted=true | bo
 chromium-log|OK
 chromium|OK
 DONE
+
+## run 12
+m-type-default|OK
+MTEXT g1=[a   b\n   c]
+m-gettext-g1|OK
+MTEXT g5=[shownHIDDENtail]
+m-gettext-g5|OK
+MTEXT g3=[R2aR2deep]
+m-gettext-g3|OK
+MTEXT g2=[line1line2]
+m-gettext-g2|OK
+MTEXT gh=[hiddenself]
+m-gettext-gh|OK
+LOG modern m1:mousedown v=orig | m1:click v=orig | m1:keydown=End v=orig | m1:keydown=Shift v=orig | m1:keydown=Home v=orig | m1:keydown=Delete v=orig | m1:input v= | m1:keydown=n v= | m1:input v=n | m1:keydown=e v=n | m1:input v=ne | m1:keydown=w v=ne | m1:input v=new
+modern-log|OK
+modern|OK
+c-simclick|OK
+SEL placeholder=[<input id="pB" value="B" placeholder="Ask anything">]
+c-placeholder|OK
+SEL isleaf0=[<div class="lf"><span>x</span></div>]
+c-isleaf0|OK
+SEL isleaf1=[<div class="lf">leafdiv</div>]
+c-isleaf1|OK
+LOG classic box:mousemove trusted=false | box:mousedown trusted=false | box:mouseup trusted=false | box:click trusted=false
+c-log|OK
+DONE

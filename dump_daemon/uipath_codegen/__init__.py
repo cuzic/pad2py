@@ -3107,6 +3107,8 @@ def _web_input_mode(
         mode = _web_card_interaction_mode.get()
         if mode is None:
             return None, [f"{prefix}# TODO: {label} Web SameAsCard requires a literal card InteractionMode"]
+    if mode == "(card default)" and label not in ("Click", "Type Into"):
+        return None, [f"{prefix}# TODO: {label} Web input mode of a Use Browser without InteractionMode is unmeasured"]
     if mode == "(card default)":
         mode = "HardwareEvents"
         return mode, [f"{prefix}# WARNING: {label} uses the Use Browser default input (measured as trusted events, like HardwareEvents); a project setting may change it."]
@@ -6206,7 +6208,7 @@ def _generate_web_type_into(
     # クリックしない。特殊キーは NotSupportedException になる。
     modern_simulate = not classic and mode == "Simulate"
     if modern_simulate and isinstance(node.text, Literal) and any(
-        token in node.text.value for token in ("[k(", "[d(", "[u(")
+        token in node.text.value.lower() for token in ("[k(", "[d(", "[u(")
     ):
         return [f"{prefix}# TODO: Type Into Web Simulate cannot type special keys (UiPath raises NotSupportedException)"]
     if mode == "Simulate" and node.delay_between_keys is not None:
@@ -6238,7 +6240,11 @@ def _generate_web_type_into(
         args.append("click_before=True")
     if clear and mode != "Simulate":
         args.append("clear=True")
-    if mode != "Simulate":
+    has_keys = isinstance(node.text, Literal) and any(
+        token in node.text.value.lower() for token in ("[k(", "[d(", "[u(")
+    )
+    # Modern で測ったのは特殊キーを含むリテラル(知見311)。それ以外は以前のまま文字として入力する。
+    if mode != "Simulate" and (classic or has_keys):
         if isinstance(node.text, Literal):
             try:
                 _web_special_key_parts(node.text.value)
@@ -6640,7 +6646,7 @@ def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
 
 
 def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
-    """Modern の Get Text は可視テキスト、Classic は textContent(知見306)。"""
+    """Classic は textContent(知見306)、Modern はその前後の空白を除いた値(知見312)。"""
     prefix = INDENT * indent
     rendered = _render_web_target(node, deadline="_deadline", require_text_tag=True)
     if not rendered.expr:
@@ -6656,6 +6662,9 @@ def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
         # 知見306・310: Classic の Get Text と Get Full Text は textContent をそのまま返す
         # (非表示の要素も、Get Full Text は IgnoreHidden に関係なく)。
         args += ", content=True"
+    else:
+        # 知見312: Modern の Get Text は textContent の前後の空白を除いた値(非表示も読む)。
+        args += ", content=True, trim=True"
     return todo or [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
         *delays,
