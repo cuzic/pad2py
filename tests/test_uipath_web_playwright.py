@@ -1367,3 +1367,26 @@ def test_ui_browser_variable_binds_open_attach_and_close(tmp_path, monkeypatch):
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip().splitlines() == ["True", "UiBrowser variable does not refer to an open page"]
+
+
+def test_partial_webctrl_selector_outside_browser_scope_is_refused(tmp_path):
+    """部分セレクタは Attach/Open Browser の中だけで有効。外やデスクトップのスコープの中では
+    開いているページを勝手に使わず TODO にする(独立レビューの指摘)。"""
+    click = _classic_target("Click", "<webctrl id='ok' tag='BUTTON' />")
+    path = tmp_path / "Web.xaml"
+    path.write_text(
+        '<Activity x:Class="Web" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities"><Sequence>'
+        f'<ui:Click>{click}</ui:Click>'
+        "<ui:BrowserScope Selector=\"&lt;html title='A' /&gt;\"><ui:BrowserScope.Body><ActivityAction><Sequence>"
+        "<ui:WindowScope Selector=\"&lt;wnd app='notepad.exe' /&gt;\"><ui:WindowScope.Body><ActivityAction>"
+        f'<Sequence><ui:Click>{click}</ui:Click></Sequence>'
+        '</ActivityAction></ui:WindowScope.Body></ui:WindowScope>'
+        '</Sequence></ActivityAction></ui:BrowserScope.Body></ui:BrowserScope>'
+        '</Sequence></Activity>', encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(path))
+    compile(code, str(path), "exec")
+    assert code.count("partial Web selector outside Attach Browser / Open Browser") == 2
+    assert "_web_click(lambda" not in code

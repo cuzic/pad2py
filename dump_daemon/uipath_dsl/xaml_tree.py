@@ -21,7 +21,7 @@ from pathlib import Path
 from lxml import etree
 
 from ..uipath_expr import StringLiteral, parse_vb_expr
-from ..uipath_selector import is_web_selector, is_window_selector
+from ..uipath_selector import is_full_web_selector, is_web_selector, is_window_selector
 from ..uipath_selector.dynamic import web_selector_template
 from .object_repository import ObjectRepository, UIX_NS
 from .types import (
@@ -1144,7 +1144,7 @@ def _parse_modern_target(
         reference = _attr_or_none(target_anchor, "Reference")
         scope_missing = raw_scope is None or not raw_scope.strip()
         full_expr = _parse_expr(raw_full)
-        if scope_missing and is_web_selector(full):
+        if scope_missing and is_full_web_selector(full):
             selector = full
         elif isinstance(full_expr, VbExpr) and (scope_missing or is_web_selector(scope)):
             dynamic = web_selector_template(scope or "", full_expr.text)

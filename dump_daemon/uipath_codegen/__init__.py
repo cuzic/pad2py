@@ -288,6 +288,7 @@ from lxml.etree import XMLSyntaxError
 
 from ..uipath_selector import (
     RenderedSelector,
+    is_full_web_selector,
     is_web_selector,
     is_window_selector,
     map_selector_nodes,
@@ -3021,7 +3022,17 @@ def _web_action_options(
     return lines, timeout
 
 
+# 一番内側の UI スコープが Classic のブラウザー(Attach Browser / Open Browser)か。
+# `<webctrl` で始まる部分セレクタはそのページの中だけで有効なので、それ以外では拒否する。
+_in_classic_web_scope: ContextVar[bool] = ContextVar("_in_classic_web_scope", default=False)
+
+
 def _render_web_target(node, *, modern_target=None, **options) -> RenderedSelector:
+    if (
+        node.selector and not is_full_web_selector(node.selector)
+        and not _in_classic_web_scope.get()
+    ):
+        return RenderedSelector("", ["partial Web selector outside Attach Browser / Open Browser"])
     modern = modern_target if modern_target is not None else getattr(node, "modern_target", None)
     if modern is None or not modern.web_selector_variables:
         return selector_text_to_playwright(node.selector, **options)
@@ -8822,7 +8833,11 @@ def _web_scope_lines(
     if page is None and not body:
         return lines
     header = f"with _web_scope({page}):" if page else "if False:"
-    children = _generate_body(body, indent + 1, invoke_resolver, out_arg_resolver)
+    token = _in_classic_web_scope.set(True)
+    try:
+        children = _generate_body(body, indent + 1, invoke_resolver, out_arg_resolver)
+    finally:
+        _in_classic_web_scope.reset(token)
     return [*lines, prefix + header, *_ensure_nonempty_suite(children, indent + 1)]
 
 
@@ -8961,7 +8976,11 @@ def _generate_attach_window_body(
     lines: list[str] = []
     if node.selector:
         lines.append(f"{prefix}# Attach window: {node.selector}")
-    lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    token = _in_classic_web_scope.set(False)
+    try:
+        lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    finally:
+        _in_classic_web_scope.reset(token)
     return _ensure_nonempty_suite(lines, indent)
 
 
@@ -9006,9 +9025,11 @@ def _generate_modern_application_card_body(
         selector_comment = node.selector.replace("\r", "\\r").replace("\n", "\\n")
         lines.append(f"{prefix}# Attach window: {selector_comment}")
     token = _web_card_interaction_mode.set(None)
+    scope_token = _in_classic_web_scope.set(False)
     try:
         lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
     finally:
+        _in_classic_web_scope.reset(scope_token)
         _web_card_interaction_mode.reset(token)
     if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
         lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
@@ -9088,9 +9109,12 @@ def _generate_modern_browser_card(
     if scope_options:
         lines.append(f"{prefix}# NOTE: CloseMode closes only the bound tab after successful completion.")
     token = _web_card_interaction_mode.set(node.web_interaction_mode)
+    # Classic の部分セレクタが Modern のカードのページに結び付くかは未確認。
+    scope_token = _in_classic_web_scope.set(False)
     try:
         children = _generate_body(node.body, indent, invoke_resolver, out_arg_resolver)
     finally:
+        _in_classic_web_scope.reset(scope_token)
         _web_card_interaction_mode.reset(token)
     scope = get_active_scope()
     web_functions = scope.web_workflow_functions if scope else None
