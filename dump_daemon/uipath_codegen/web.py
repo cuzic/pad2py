@@ -28,10 +28,69 @@ _web_scopes = []
 # The direct-parent matches are always a subset of the nearest-ID matches.
 # `type` is the HTML attribute compared case-sensitively (finding 304, UiPath on a real
 # machine); CSS `[type=...]` is ASCII case-insensitive in HTML, so it is checked here.
+# `conditions` are UiPath patterns (`*`, `?`, case-sensitive, a missing attribute is '')
+# on attributes or on `aaname`, computed only for the element kinds measured in finding 305.
 _web_parent_engine = """
 (() => {
+    function glob(pattern, value) {
+        // UiPath wildcards: '*' is any run of characters, '?' is one character.
+        const p = Array.from(pattern), v = Array.from(value);
+        let row = [true, ...v.map(() => false)];
+        for (const char of p) {
+            const next = [char === '*' && row[0]];
+            for (let i = 1; i <= v.length; i++) {
+                next[i] = char === '*' ? row[i] || next[i - 1] : row[i - 1] && (char === '?' || char === v[i - 1]);
+            }
+            row = next;
+        }
+        return row[v.length];
+    }
+    function unconfirmed(element) {
+        return new Error('Web selector aaname: value for <' + element.tagName.toLowerCase() + '> is unconfirmed');
+    }
+    function aaname(element) {
+        const tag = element.tagName;
+        let value;
+        if (tag === 'BUTTON') {
+            value = element.textContent;
+        } else if (tag === 'IMG') {
+            value = element.getAttribute('alt') ?? '';
+        } else if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+            const type = tag === 'INPUT' ? (element.getAttribute('type') ?? '').toLowerCase() : '';
+            if (type === 'submit' || type === 'button') {
+                if (!element.hasAttribute('value')) throw unconfirmed(element);
+                value = element.getAttribute('value');
+            } else if (type === 'image' || type === 'reset' || type === 'hidden') {
+                throw unconfirmed(element);
+            } else {
+                const labels = element.id ? Array.from(element.ownerDocument.querySelectorAll('label'))
+                    .filter(label => label.htmlFor === element.id) : [];
+                const title = element.getAttribute('title');
+                if (labels.length > 1 || (labels.length && title !== null)) throw unconfirmed(element);
+                if (labels.length) {
+                    if (labels[0].children.length) throw unconfirmed(element);
+                    value = labels[0].textContent;
+                } else if (element.closest('label') && title !== null) {
+                    throw unconfirmed(element);
+                } else {
+                    value = title ?? '';
+                }
+            }
+        } else {
+            // Own text nodes only (measured on DIV, P, A, LABEL, TD, LI, H1). Child elements
+            // other than the measured ones are refused.
+            const childrenMeasured = tag === 'DIV' || Array.from(element.children)
+                .every(child => child.tagName === 'BR' || (tag === 'A' && child.tagName === 'IMG'));
+            if (!childrenMeasured) throw unconfirmed(element);
+            value = Array.from(element.childNodes).filter(node => node.nodeType === 3)
+                .map(node => node.data).join('');
+        }
+        const code = char => String.fromCharCode(char);
+        if ([13, 9, 160].some(char => value.includes(code(char)))) throw unconfirmed(element);
+        return value.split(code(10)).join(' ');
+    }
     function queryAll(root, encoded) {
-        const [css, id, type] = JSON.parse(encoded.replace(/../g, pair =>
+        const [css, id, type, conditions] = JSON.parse(encoded.replace(/../g, pair =>
             String.fromCharCode(parseInt(pair, 16))
         ));
         // The native query does not pierce open shadow roots like Playwright CSS.
@@ -52,6 +111,8 @@ _web_parent_engine = """
             }
             // A missing attribute matches type='' (finding 304).
             if (type !== null && (element.getAttribute('type') ?? '') !== type) continue;
+            if (!(conditions ?? []).every(([kind, key, pattern]) => glob(pattern,
+                kind === 'aaname' ? aaname(element) : element.getAttribute(key) ?? ''))) continue;
             matches.push(element);
         }
         return matches;
@@ -94,8 +155,8 @@ def _web_css_string(value):
     return "".join(chr(92) + f"{ord(char):x} " for char in value)
 
 
-def _web_parent_selector(css, parent_id, type_value=None):
-    payload = _web_json.dumps([css, parent_id, type_value], ensure_ascii=True).encode("ascii").hex()
+def _web_parent_selector(css, parent_id, type_value=None, conditions=()):
+    payload = _web_json.dumps([css, parent_id, type_value, list(conditions)], ensure_ascii=True).encode("ascii").hex()
     return "pad2py_parentid=" + payload
 
 

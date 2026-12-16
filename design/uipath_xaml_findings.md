@@ -14983,3 +14983,34 @@ Windows プロジェクトは Robot CLI で `.xaml` を直接実行できない�
   組み合わせは測っていないので TODO のまま。
 
 この結果で、ブラウザー関連の TODO 行は 247 → 226 行になった。
+
+## 305. aaname の値・ワイルドカード・css-selector と idx を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Get Attribute(`aaname`・`innertext`・
+`visibleinnertext`)を 34 種類の要素に、Get Text を 18 通りのセレクタに使った
+(`gen3.py`・`p3.html`、結果は `results.txt` の run 3)。
+
+- `aaname` の値:
+  - BUTTON は中のテキスト全体(`Save <b>All</b> now` → `Save All now`)。`aria-label` は使わない。
+  - INPUT・SELECT・TEXTAREA は `<label for>` のテキスト。無ければ `title`。どちらも無ければ空。
+    `aria-label`・`aria-labelledby`・`placeholder`・`value`・囲む `<label>` は使わない。
+    `<label for>` と `aria-label` の両方があれば `<label for>`。
+  - INPUT の submit・button は `value`。IMG は `alt`。
+  - それ以外(DIV・P・A・LABEL・TD・LI・H1)は自分の直下のテキストノードだけを
+    つなげる(`x <span>y</span> z` → `x  z`、`line1<br>line2` → `line1line2`、
+    IMG だけを含む A → 空)。`aria-label` は使わない。
+  - 改行は空白 1 つになる。前後や連続の空白は残す。
+- `aaname` の照合は大文字小文字を区別する完全一致で、空白を詰めない
+  (`aaname='padded'` は `  padded  ` に一致しない)。`?`・`*` が効く。
+- ワイルドカード: `?` は 1 文字、`*` は途中にも置ける(`class='a*2'`)。
+  `class='*'` は属性の無い要素にも一致し、`class=''` は属性の無い要素と空の要素に一致する。
+- `css-selector`(`body>div>div`)と `idx`: CSS パスに一致した要素を文書順に数える
+  (それより深い要素は含まない)。`idx` が無く複数一致すれば最初の要素。
+- 変換: `aaname`・`class` の空・`?`・途中の `*` はカスタムエンジンで照合する。
+  `aaname` は上で測った要素の種類だけ計算し、測っていない形(子要素を持つ A・LABEL・
+  SPAN など、submit で value が無いもの、`<label for>` と `title` の両方があるもの、
+  タブ・CR・NBSP を含む値)は実行時に例外にする。`id`・`name` などの `*` だけの値と
+  `idx` の組み合わせは測っていないので TODO のまま。
+
+この結果で、ブラウザー関連の TODO 行は 226 → 204 行になり、`aaname` を無視して
+警告にしていた 49 か所は照合するようになった。

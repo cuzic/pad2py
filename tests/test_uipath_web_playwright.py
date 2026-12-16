@@ -58,10 +58,11 @@ def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
 @pytest.mark.parametrize("suffix, reason", [
     ("<webctrl tag='BUTTON' idx='0'/>", "idx value"),
     ("<webctrl id='a'/><webctrl tag='BUTTON' idx='2'/>", "idx below another webctrl"),
-    ("<webctrl tag='BUTTON' aaname='Save' idx='2'/>", "idx with ignored attributes"),
+    ("<webctrl tag='BUTTON' innertext='Save' idx='2'/>", "idx with ignored attributes"),
+    ("<webctrl tag='BUTTON' id='*' idx='2'/>", "idx with a bare *"),
     ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
     ("<webctrl tag='BUTTON' id='sa*ve'/>", "wildcard"),
-    ("<webctrl aaname='Save'/>", "no mappable"),
+    ("<webctrl innertext='Save'/>", "no mappable"),
 ])
 def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
     result = selector_text_to_playwright("<html title='Demo'/>" + suffix)
@@ -71,11 +72,11 @@ def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
 
 def test_selector_escapes_css_values_and_keeps_css_engine():
     result = selector_text_to_playwright(
-        """<html title='Demo'/><webctrl tag='DIV' id='a&quot;b'/><webctrl name='field' aaname='Field'/>"""
+        """<html title='Demo'/><webctrl tag='DIV' id='a&quot;b'/><webctrl name='field' innertext='Field'/>"""
     )
     assert result.expr.count(".locator('css=") == 2
     assert r'\\22 ' in result.expr
-    assert "aaname" in result.warnings[0]
+    assert "innertext" in result.warnings[0]
     compile(result.expr, "<selector>", "eval")
 
 
@@ -585,7 +586,7 @@ print(sum(len(context.pages) for context in _web_contexts))""")
 
 def test_w2_unknown_attribute_and_unsupported_state_selector_remain_todo(tmp_path):
     target = _classic_target("GetAttribute", "<html/><webctrl tag='INPUT'/>")
-    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' aaname='x' idx='1'/>")
+    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' innertext='x' idx='1'/>")
     code = _workflow(tmp_path, (
         f'<ui:GetAttribute Attribute="checked">{target}'
         '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
@@ -1468,6 +1469,76 @@ def test_idx_refuses_pages_with_open_shadow_roots(tmp_path, monkeypatch):
     assert "L2" not in run.stdout
 
 
-def test_idx_with_css_selector_remains_todo():
-    result = selector_text_to_playwright("<html title='D'/><webctrl css-selector='body&gt;div' tag='DIV' idx='2'/>")
-    assert not result.expr and "idx with css-selector" in result.warnings[-1]
+def test_measured_aaname_class_wildcards_and_css_path_idx(tmp_path, monkeypatch):
+    """知見305(UiPath 実機)の照合規則を実ブラウザーで再現する。"""
+    page = tmp_path / "p3.html"
+    page.write_text(
+        '<title>p3</title><div><div>R1a</div><div>R1b</div></div><div><div>R2a<div>R2deep</div></div></div>'
+        '<section><button>Save <b>All</b> now</button><button aria-label="Close">X</button>'
+        '<label for="age">Age</label><input id="age" value="v-age"><input aria-label="Search" value="v-aria">'
+        '<input id="t" title="Titled" value="v-title">'
+        '<input type="submit" value="Next" onclick="document.title=&quot;next&quot;; return false">'
+        '<div id="d">x <span>y</span> z</div><div id="ws">  a   b\n   c  </div>'
+        '<p id="w1" class="ab-12">A</p><p id="w2" class="ab-3">B</p><p id="w3">C</p><p id="w4" class="">D</p>'
+        '</section>',
+        encoding="utf-8",
+    )
+    probes = [
+        "<webctrl css-selector='body&gt;div&gt;div' tag='DIV' idx='3' />",
+        "<webctrl tag='BUTTON' aaname='Save All now' />",
+        "<webctrl tag='INPUT' aaname='Age' />",
+        "<webctrl tag='INPUT' aaname='Titled' />",
+        "<webctrl tag='INPUT' aaname='Next' />",
+        "<webctrl tag='DIV' aaname='x  z' />",
+        "<webctrl tag='DIV' aaname='  a   b    c  ' />",
+        "<webctrl tag='P' class='ab-?' />",
+        "<webctrl tag='P' class='a*2' />",
+        "<webctrl tag='P' class='*' idx='3' />",
+        "<webctrl tag='P' class='' idx='2' />",
+    ]
+    body = ""
+    for selector in probes:
+        if "aaname='Next'" in selector:
+            body += f'<ui:Click>{_classic_target("Click", selector, timeout=1000)}</ui:Click>'
+        elif "INPUT" in selector:
+            body += f'<ui:TypeInto Text="!">{_classic_target("TypeInto", selector, timeout=1000)}</ui:TypeInto>'
+        else:
+            target = _classic_target("GetText", selector, timeout=1000)
+            body += f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "# TODO" not in "".join(line for line in code.splitlines() if "Web selector" in line)
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+page = _web_current()
+print(page.locator('#age').input_value(), page.locator('#t').input_value(), page.title())
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip().splitlines() == [
+        "R2a", "R2deep", "Save All now", "x y z", "a b c", "B", "A", "C", "D", "!v-age !v-title next",
+    ]
+
+
+@pytest.mark.parametrize("markup, selector", [
+    ('<input aria-label="Search">', "<webctrl tag='INPUT' aaname='Search' />"),
+    ('<button>  padded  </button>', "<webctrl tag='BUTTON' aaname='padded' />"),
+    ('<button>Go</button>', "<webctrl tag='BUTTON' aaname='go' />"),
+])
+def test_aaname_does_not_use_aria_label_trim_or_ignore_case(tmp_path, monkeypatch, markup, selector):
+    """知見305: aria-label は aaname にならず、照合は前後の空白を詰めず大文字小文字を区別する。"""
+    page = tmp_path / "an.html"
+    page.write_text(f"<title>an</title>{markup}", encoding="utf-8")
+    target = _classic_target("Click", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f"<ui:Click>{target}</ui:Click>"))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "TimeoutError" in run.stderr
+
+
+def test_aaname_of_unmeasured_element_kind_fails_loudly(tmp_path, monkeypatch):
+    """測っていない要素(子要素を持つ A など)の aaname は推測せず例外にする。"""
+    page = tmp_path / "an.html"
+    page.write_text('<title>an</title><a href="#"><span>Log</span> Out</a>', encoding="utf-8")
+    target = _classic_target("Click", "<webctrl tag='A' aaname=' Out' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f"<ui:Click>{target}</ui:Click>"))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "aaname: value for <a> is unconfirmed" in run.stderr

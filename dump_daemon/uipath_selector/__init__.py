@@ -317,7 +317,7 @@ def selector_text_to_playwright(
             if "{{" in value:
                 return unsupported("wildcard or dynamic Web selector")
             if "*" in value or "?" in value:
-                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "class"}
+                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "class", "aaname"}
                 if key not in supported or "\\" in value or any(":" in attr for attr in node.attrs):
                     return unsupported("unsupported Web wildcard or matching modifier")
         idx = node.attrs.get("idx")
@@ -343,7 +343,9 @@ def selector_text_to_playwright(
             if unconfirmed:
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
             # class は属性値全体の完全一致(大文字小文字を区別、トークン単位ではない。知見304)。
-            allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx"}
+            # aaname は知見305 で測った要素の種類だけエンジンで計算し、それ以外は実行時に例外にする。
+            allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx", "aaname"}
+            conditions: list[tuple[str, str, str]] = []
             css = tag
             if "css-selector" in node.attrs:
                 if index != 1:
@@ -356,7 +358,14 @@ def selector_text_to_playwright(
                     return unsupported("iframe Web selector")
                 css = path + (f":is({tag})" if tag else "")
             for key, value in node.attrs.items():
-                if key in allowed - {"tag", "css-selector", "parentid", "type", "idx"}:
+                if key == "aaname":
+                    conditions.append(("aaname", key, value))
+                elif key == "class" and value == "*":
+                    continue  # 属性が無い要素にも一致する(知見305)
+                elif key == "class" and (not value or _css_web_attribute(key, value) is None):
+                    # 空は属性が無い要素にも一致し、`?`・途中の `*` は CSS で表せない(知見305)。
+                    conditions.append(("attr", key, value))
+                elif key in allowed - {"tag", "css-selector", "parentid", "type", "idx"}:
                     condition = _css_web_attribute(key, value)
                     if condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")
@@ -368,21 +377,25 @@ def selector_text_to_playwright(
             if idx is not None and node.attrs.keys() - allowed:
                 # 無視した属性があると数える母集団が UiPath と変わる。
                 return unsupported("Web selector idx with ignored attributes")
-            if idx is not None and ("css-selector" in node.attrs or "*" in node.attrs.values()):
-                # 知見304 で測っていない組み合わせ(CSS パスの母集団、属性の無い要素と `*`)。
-                return unsupported("Web selector idx with css-selector or a bare * is unconfirmed")
+            if idx is not None and any(
+                value == "*" for key, value in node.attrs.items() if key not in {"class", "aaname"}
+            ):
+                # id・name などの `*` が属性の無い要素に一致するかは測っていない(class は知見305)。
+                return unsupported("Web selector idx with a bare * is unconfirmed")
             nth = f".nth({int(idx) - 1})" if idx is not None else ""
-            if not css and parent_id is None and type_value is None:
+            if not css and parent_id is None and type_value is None and not conditions:
                 return unsupported(f"Web selector node {index} has no mappable attributes")
             method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
             needs_visibility = visible and index == len(nodes) - 1
-            if parent_id is not None or type_value is not None or idx is not None:
+            if parent_id is not None or type_value is not None or idx is not None or conditions:
                 # parentid・type はカスタムエンジンで照合する。idx もここを通し、ネイティブの
                 # 文書順で数える(Playwright の CSS は open shadow root の一致を後ろに回すため、
                 # エンジンは shadow root があれば例外にする)。
                 css_source = _web_value_source(css or "*", bindings, css=True)
                 id_source = _web_value_source(parent_id, bindings) if parent_id is not None else "None"
-                type_arg = f", {type_value!r}" if type_value is not None else ""
+                type_arg = f", {type_value!r}" if type_value is not None or conditions else ""
+                if conditions:
+                    type_arg += f", {[list(c) for c in conditions]!r}"
                 expr += f".{method}(_web_parent_selector({css_source}, {id_source}{type_arg})){nth}"
                 if needs_visibility:
                     expr += ".filter(visible=True)"
