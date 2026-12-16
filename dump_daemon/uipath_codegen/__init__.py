@@ -3117,7 +3117,12 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
         return [f"{prefix}# TODO: Click with unsupported Modern options {node.modern_target.unsupported_options!r}"]
     if node.web_unsupported_options:
         return [f"{prefix}# TODO: Click Web input options {node.web_unsupported_options!r}"]
-    mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Click")
+    if node.web_simulate_click:
+        mode, mode_lines = "Simulate", [
+            f"{prefix}# WARNING: Click SimulateClick uses Playwright DOM input. UiPath accessibility event details are unconfirmed."
+        ]
+    else:
+        mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Click")
     if mode is None and mode_lines:
         return mode_lines
     if mode == "Simulate" and (click_type != "CLICK_SINGLE" or mouse != "BTN_LEFT"):

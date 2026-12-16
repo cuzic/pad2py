@@ -783,6 +783,8 @@ class ClickNode:
     timeout_ms: Expr = None
     delay_after: Expr = None
     web_unsupported_options: list[str] = field(default_factory=list)
+    # Classic の `SimulateClick="True"`(Web)。Modern の InteractionMode=Simulate と同じ入力方式。
+    web_simulate_click: bool = False
 
 
 @dataclass

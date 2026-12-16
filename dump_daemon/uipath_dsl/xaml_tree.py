@@ -1857,13 +1857,16 @@ def _parse_click(elem: etree._Element) -> ClickNode:
                 cursor_position = _attr(child, "Position")
                 cursor_offset_x = _cursor_offset(child, "OffsetX")
                 cursor_offset_y = _cursor_offset(child, "OffsetY")
+    simulate = is_web_selector(selector) and _attr_or_none(elem, "SimulateClick") == "True"
     web_options = [
         name for name in ("SimulateClick", "SendWindowMessages", "ContinueOnError", "AlterIfDisabled")
         if is_web_selector(selector) and _attr_or_none(elem, name) not in (None, "False")
+        and not (simulate and name == "SimulateClick")
     ]
     return ClickNode(
         selector=selector,
         web_unsupported_options=web_options,
+        web_simulate_click=simulate,
         display_name=_attr(elem, "DisplayName"),
         click_type=_attr(elem, "ClickType"),
         mouse_button=_attr(elem, "MouseButton"),

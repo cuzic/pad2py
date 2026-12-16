@@ -1390,3 +1390,31 @@ def test_partial_webctrl_selector_outside_browser_scope_is_refused(tmp_path):
     compile(code, str(path), "exec")
     assert code.count("partial Web selector outside Attach Browser / Open Browser") == 2
     assert "_web_click(lambda" not in code
+
+
+@pytest.mark.parametrize("value, simulated", [("True", True), ("False", False)])
+def test_classic_simulate_click_uses_dom_click(tmp_path, monkeypatch, value, simulated):
+    """Classic の SimulateClick=True は Modern の Simulate と同じく DOM の click を送る。
+    覆われたボタンでも押せる(通常のクリックは前面の要素に当たって失敗する)。"""
+    page = tmp_path / "simulate.html"
+    page.write_text(
+        '<title>S</title><button id="b" onclick="document.title=\'clicked\'">B</button>'
+        '<div style="position:fixed;inset:0;background:white"></div>',
+        encoding="utf-8",
+    )
+    click = _classic_target("Click", "<webctrl id='b' tag='BUTTON' />")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:Click SimulateClick="{value}">{click}</ui:Click>'))
+    assert ("'dispatch_event', type=\"click\"" in code) is simulated
+    assert "Click Web input options" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    if simulated:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == "clicked"
+    else:
+        assert run.returncode != 0
+
+
+def test_classic_simulate_click_expression_remains_todo(tmp_path):
+    click = _classic_target("Click", "<webctrl id='b' tag='BUTTON' />")
+    code = _workflow(tmp_path, _open("https://example.com", f'<ui:Click SimulateClick="[flag]">{click}</ui:Click>'))
+    assert "# TODO: Click Web input options ['SimulateClick']" in code
