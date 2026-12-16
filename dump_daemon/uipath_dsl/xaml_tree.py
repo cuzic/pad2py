@@ -3899,7 +3899,7 @@ def _parse_attach_window(elem: etree._Element) -> AttachWindowNode:
     body_elem = _find_property_element(elem, "Body")
     body = _unwrap_body_sequence(body_elem)
     return AttachWindowNode(
-        selector=_attr(elem, "Selector"),
+        selector=_attr_or_none(elem, "Selector"),
         body=body,
         display_name=_attr(elem, "DisplayName"),
     )
@@ -3913,7 +3913,7 @@ def _parse_window_scope(elem: etree._Element) -> AttachWindowNode:
     action = _find_activity_action(body_elem) if body_elem is not None else None
     body = _unwrap_body_sequence(action) if action is not None else []
     return AttachWindowNode(
-        selector=_attr(elem, "Selector"),
+        selector=_attr_or_none(elem, "Selector"),
         body=body,
         display_name=_attr(elem, "DisplayName"),
         application_window=_attr_expr(elem, "ApplicationWindow"),
@@ -3932,7 +3932,7 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
     body = _unwrap_body_sequence(action) if action is not None else []
     return AttachWindowNode(
         is_browser_scope=True,
-        selector=_attr(elem, "Selector"),
+        selector=_attr_or_none(elem, "Selector"),
         body=body,
         display_name=_attr(elem, "DisplayName"),
         search_scope=_attr_expr(elem, "SearchScope"),
@@ -4039,7 +4039,7 @@ def _parse_open_application(elem: etree._Element) -> OpenApplicationNode:
     body = _unwrap_body_sequence(action) if action is not None else []
     return OpenApplicationNode(
         file_name=_attr_expr(elem, "FileName"),
-        selector=_attr(elem, "Selector"),
+        selector=_attr_or_none(elem, "Selector"),
         arguments=_attr_expr(elem, "Arguments"),
         working_directory=_attr_expr(elem, "WorkingDirectory"),
         application_window=_attr_expr(elem, "ApplicationWindow"),

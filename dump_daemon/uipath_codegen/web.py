@@ -633,9 +633,14 @@ _web_extract_data_js = """(table, [useNames, keepEmpty, check, mark]) => {
     if (table.tagName !== 'TABLE') return {unsupported: 'a target that is not a TABLE'};
     if (table.querySelector('table')) return {unsupported: 'a nested table'};
     const rows = Array.from(table.rows), grid = rows.map(() => []);
-    // findings 318-319: after Next the robot took re-created rows (or changed text) as the next page.
-    const same = check !== null && [table, ...rows].every(element => element.pad2pyExtract === check);
-    if (!same) for (const element of [table, ...rows]) element.pad2pyExtract = mark;
+    // finding 320: the robot takes the next page once anything under the target changed since the last read,
+    // even a text node replaced by the same text; an unchanged target is not a new page.
+    if (check !== null && table.pad2pyExtract === check && !table.pad2pyDirty) return {same: true};
+    if (table.pad2pyObserver) table.pad2pyObserver.disconnect();
+    table.pad2pyExtract = mark;
+    table.pad2pyDirty = false;
+    table.pad2pyObserver = new MutationObserver(() => { table.pad2pyDirty = true; });
+    table.pad2pyObserver.observe(table, {childList: true, subtree: true, characterData: true});
     for (const [r, row] of rows.entries()) {
         let c = 0;
         for (const cell of row.cells) {
@@ -674,7 +679,7 @@ _web_extract_data_js = """(table, [useNames, keepEmpty, check, mark]) => {
         if (!data.length) return {unsupported: 'get_empty_columns=0 without data rows'};
         keep = columns.map((_, c) => data.some(values => values[c] !== ''));
     }
-    return {same, columns: columns.filter((_, c) => keep[c]), rows: data.map(values => values.filter((_, c) => keep[c]))};
+    return {columns: columns.filter((_, c) => keep[c]), rows: data.map(values => values.filter((_, c) => keep[c]))};
 }"""
 
 
@@ -689,16 +694,21 @@ _web_extract_list_js = """(root, [spec, check, mark]) => {
     const value = (element, attr) => element === undefined ? '' :
         attr === 'href' ? (typeof element.href === 'string' ? element.href : '') : element.innerText;
     const rows = [], found_rows = spec.row.reduce(step, [root]);
-    // findings 318-319: after Next the robot took re-created rows (or changed text) as the next page.
-    const same = check !== null && [root, ...found_rows].every(element => element.pad2pyExtract === check);
-    if (!same) for (const element of [root, ...found_rows]) element.pad2pyExtract = mark;
+    // finding 320: the robot takes the next page once anything under the target changed since the last read,
+    // even a text node replaced by the same text; an unchanged target is not a new page.
+    if (check !== null && root.pad2pyExtract === check && !root.pad2pyDirty) return {same: true};
+    if (root.pad2pyObserver) root.pad2pyObserver.disconnect();
+    root.pad2pyExtract = mark;
+    root.pad2pyDirty = false;
+    root.pad2pyObserver = new MutationObserver(() => { root.pad2pyDirty = true; });
+    root.pad2pyObserver.observe(root, {childList: true, subtree: true, characterData: true});
     for (const row of found_rows) {
         const found = spec.columns.map(column => column.path.reduce(step, [row])[0]);
         if (spec.first_column_rows && found[0] === undefined) continue;
         rows.push(spec.columns.flatMap((column, c) => column.fields.map(([, attr]) => value(found[c], attr))));
     }
     // finding 317: a list extraction without rows gave a table without columns.
-    return {same, columns: rows.length ? spec.columns.flatMap(column => column.fields.map(([name]) => name)) : [], rows};
+    return {columns: rows.length ? spec.columns.flatMap(column => column.fields.map(([name]) => name)) : [], rows};
 }"""
 
 
@@ -706,7 +716,7 @@ _web_extract_marks = iter(range(1, 1 << 62))
 
 
 def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None, previous=None):
-    """Read one page. After Next, return None while previous's rows are neither re-created nor changed."""
+    """Read one page. After Next, return None while nothing under the target changed since previous was read."""
     check = None if previous is None else previous["mark"]
     locator = find(deadline)
     mark = next(_web_extract_marks)
@@ -715,10 +725,8 @@ def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None,
     else:
         page = locator.evaluate(_web_extract_data_js, [names, empty_columns, check, mark],
                                 timeout=_web_remaining(deadline))
-    if "unsupported" not in page and page.pop("same"):
-        if (page["columns"], page["rows"]) == (previous["columns"], previous["rows"]):
-            return None
-        mark = check  # same elements with new text (finding 319): they keep their mark
+    if page.get("same"):
+        return None
     page["mark"] = mark
     if "unsupported" in page:
         raise NotImplementedError("Extract Data on " + page["unsupported"] + " is unmeasured")
@@ -739,7 +747,7 @@ def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_colum
 
     UiPath merges the rows into an existing DataTable by column name and keeps the first
     max_results rows in total. With a next link it clicks it (SimulateClick) and waits until
-    the rows are re-created; a missing link or unchanged rows are an error, which
+    the target changes; a missing link or unchanged rows are an error, which
     ContinueOnError swallows while keeping the rows read so far.
     """
     max_results = int(max_results)

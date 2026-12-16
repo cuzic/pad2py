@@ -5005,6 +5005,20 @@ def test_browser_scope_reuses_attach_window_node():
     assert node.timeout_ms is None
 
 
+def test_browser_scope_null_selector_with_browser_is_not_a_selector():
+    """実コーパス(PacktPublishing の 5 件)の `Browser="[b]" Selector="{x:Null}"` は Browser だけの指定。"""
+    xml = (
+        f"<ui:BrowserScope {_UI_XMLNS} "
+        'Selector="{x:Null}" Browser="[b]" BrowserType="Chrome" DisplayName="Attach Browser">'
+        "<ui:BrowserScope.Body>"
+        '<ActivityAction x:TypeArguments="x:Object"><Sequence /></ActivityAction>'
+        "</ui:BrowserScope.Body>"
+        "</ui:BrowserScope>"
+    )
+    node = parse_activity(etree.fromstring(xml))
+    assert node.selector is None
+
+
 def test_open_application_unwraps_activity_action_body():
     """知見154: `ui:OpenApplication`。`AttachWindow`(知見153)とは違い
     `ActivityAction`+`DelegateInArgument`のラッパーを持つ(実機

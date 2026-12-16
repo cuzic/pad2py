@@ -1069,3 +1069,27 @@ href|OK
 DONE
 
 
+
+
+## run 23
+nav-p23.html?m=imm|OK
+DT imm-3000 ms=13976 rows=6 text=[Name\r\ni1\r\ni2\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+imm-3000|OK
+LOG imm-3000 L 5415 8515 10334
+log-imm-3000|OK
+nav-p23.html?m=imm|OK
+DT imm-10000 ms=17566 rows=6 text=[Name\r\ni1\r\ni2\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+imm-10000|OK
+LOG imm-10000 L 3275 4968 6850
+log-imm-10000|OK
+nav-p23.html?m=st|OK
+DT st-3000 ms=11179 rows=8 text=[Name\r\ni1\r\ni2\r\nLoading\r\nLoading\r\nLoading\r\nLoading\r\ni5\r\ni6\r\n]
+st-3000|OK
+LOG st-3000 L 2276 4052 5746 7486
+log-st-3000|OK
+nav-p23.html?m=st2|OK
+DT st2-3000 ms=14038 rows=10 text=[Name\r\ni1\r\ni2\r\nLoading\r\nLoading\r\nLoading\r\nLoading\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+st2-3000|OK
+LOG st2-3000 L 1809 3473 5293 8113 9832
+log-st2-3000|OK
+DONE

@@ -15291,7 +15291,7 @@ Target の TimeoutMS は 3000。
 - Classic の Type Into(ClickBeforeTyping・EmptyField が True、式 `"x[1] y" + String.Empty`)も、
   クリックと End・Shift+Home・Delete の後で「special key character '['」の ElementOperationException になった。
 - 変換: 読んだ行と表(リストでは対象と行の要素)に印を付け、Next の後に印の無い要素が現れたら次の
-  ページとして読む。現れないまま Target の TimeoutMS が過ぎたらエラー(ロボットは約 5 秒長かった)。
+  ページとして読む(この判定は知見320 で改めた)。現れないまま Target の TimeoutMS が過ぎたらエラー(ロボットは約 5 秒長かった)。
   ContinueOnError="True" が握りつぶすのは要素が見つからない・時間切れのエラーだけ。既に行がある表へ
   のページ送りは未測定として NotImplementedError。DelayBetweenPagesMS は次のページを読んだ後に待つ
   (位置は未測定)。ページのタイマーで行が何度も作り直されるページでは、押す速さで読む回数が変わる。
@@ -15303,9 +15303,26 @@ Target の TimeoutMS は 3000。
 知見304 と同じ環境で測った(`gen22.py`・`p22.html`、結果は run 22)。
 
 - Next で既存の TD の textContent だけを書き換えるページ(要素は作り直さない)でも、ロボットは
-  i1〜i6 の 6 行を読んだ(ContinueOnError="True"、約 34 秒)。変換は「行の要素が作り直された、または
-  中身が変わった」を次のページとする。
+  i1〜i6 の 6 行を読んだ(ContinueOnError="True"、約 34 秒。同じページで run 23 は約 14 秒で、時間の差の
+  原因は分かっていない)。次のページの判定は知見320 で改めた。
 - `<p class='x'>a1</p><p class='y'>a2</p><p class='y'>a3</p>` で `p class='y' idx='1'` は a2、idx='2' は a3、
   `p class='x' idx='1'` は a1。idx は tag と class が合う子要素の中で数える。
 - href の無い `<a>` の `attr='href'` は空、`attr='text'` はその文字。
 - 行が 0 のリスト抽出は列も無い表になる(run 19・20 の 0 行の結果)。既存の表へは列を足さない。
+
+## 320. ページ送りで次のページとみなす変化を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen23.py`・`p23.html`、結果は run 23)。p23 は Next でセルの textContent を
+書き換える。`m=st` は先に「Loading」を入れて 500 ms 後に、`m=st2` は 5000 ms 後に本当の値を入れる。
+最後のページでは押しても何もしない。ページ側でクリックの時刻を記録した。
+
+- すぐ書き換える場合、クリックの間隔は 1.7〜3 秒で、ロボットは変化をすぐ読んだ。最後の変わらない
+  クリックの待ちはほぼ TimeoutMS(3000 で約 3.5 秒、10000 で約 10 秒)。
+- `m=st2` では、既に「Loading」のセルへ「Loading」を入れ直しただけ(テキストノードが作り直されただけ)
+  の 2 回目のクリックも、次のページとして読んだ(i1, i2, Loading×2, Loading×2, i3, i4, i5, i6)。
+- `m=st` では、ページを読んだ後、次のクリックの前に入った値の書き換えも、そのクリックの直後に
+  次のページとして読んだ(i1, i2, Loading×2, Loading×2, i5, i6)。
+- どの結果も「前回読んだ後に、対象の下で子ノードかテキストが変われば次のページ」で説明できる。
+  変換は、読んだときに対象へ MutationObserver(childList・subtree・characterData)を付け、変化が
+  記録されているか対象が作り直されていれば次のページとして読む。属性だけの変化は未測定で、変化と
+  みなさない。中身が変わり続ける表では、Next が残る限り読み続ける(ロボットも同じ判定のはず)。

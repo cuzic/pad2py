@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><title>p23</title></head><body><div id="label">p0</div><div id="log">L</div>
+<table id="t"><thead><tr><th>Name</th></tr></thead><tbody><tr><td id="c1">i1</td></tr><tr><td id="c2">i2</td></tr></tbody></table>
+<a id="next" href="#">Next</a>
+<script>
+const m = new URLSearchParams(location.search).get('m') || 'imm';
+const wait = m === 'st' ? 500 : m === 'st2' ? 5000 : 0;
+const pages=[["i1","i2"],["i3","i4"],["i5","i6"]]; let cur=0;
+function put(a, b) { c1.textContent=a; c2.textContent=b; }
+document.getElementById('next').addEventListener('click', e => {
+  e.preventDefault();
+  log.textContent += ' ' + Math.round(performance.now());
+  if (cur < pages.length-1) {
+    cur++; const p = pages[cur]; label.textContent='p'+cur;
+    if (wait) { put('Loading', 'Loading'); setTimeout(() => put(p[0], p[1]), wait); } else put(p[0], p[1]);
+  }
+});
+</script></body></html>

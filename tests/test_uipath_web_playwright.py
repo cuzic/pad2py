@@ -2331,7 +2331,7 @@ def test_new_data_table_default_is_an_empty_list_only_for_extract_data(tmp_path)
 
 
 def test_extract_data_run22_inplace_paging_idx_with_class_and_missing_href(tmp_path, monkeypatch):
-    """知見319(実機 run 22)。"""
+    """知見319(実機 run 22)。ページ送りの判定は知見320。"""
     from dump_daemon.uipath_codegen import _extract_list_spec
     import lxml.etree
     page = (EXTRACT_PROBE / "p22.html").as_uri()
@@ -2367,3 +2367,23 @@ def test_extract_data_run22_inplace_paging_idx_with_class_and_missing_href(tmp_p
     assert out["max1"] == [{"P": "a2"}]
     assert out["none"] == [] and out["none-merge"] == [{"Q": "q"}]
     assert out["inplace"] == [{"Name": f"i{n}"} for n in range(1, 7)] and out["label"] == "p2"
+
+
+def test_extract_data_paging_takes_a_text_node_replaced_by_the_same_text(tmp_path, monkeypatch):
+    """知見320(実機 run 23): 前回読んだ後に対象の下で何か変われば、同じ文字でも次のページとして読む。"""
+    page = tmp_path / "same.html"
+    page.write_text(
+        "<table id='t'><tr><th>Name</th></tr><tr><td id='c'>i1</td></tr></table><a id='next' href='#'>Next</a>"
+        "<script>let n = 0; next.onclick = e => { e.preventDefault(); if (n++ === 0) c.textContent = 'i1'; };"
+        "</script>"
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), ""))
+    entry = "\n".join([
+        "Web()",
+        "import json",
+        "print(json.dumps(_web_extract_data(lambda d: _web_current().locator('#t'), None, "
+        "next_link=lambda d: _web_current().locator('#next'), continue_on_error=True, timeout=1000)))",
+    ])
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout.strip().splitlines()[-1]) == [{"Name": "i1"}, {"Name": "i1"}]
