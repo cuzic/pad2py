@@ -3134,10 +3134,7 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
                            for value in (node.cursor_offset_x, node.cursor_offset_y))
         except ValueError:
             offset = None
-        if (
-            node.modern_target is not None or node.web_simulate_click or offset is None
-            or node.cursor_position not in _WEB_CURSOR_ANCHORS
-        ):
+        if node.modern_target is not None or offset is None or node.cursor_position not in _WEB_CURSOR_ANCHORS:
             return [f"{prefix}# TODO: Click Web offset references a different coordinate box"]
         cursor = (node.cursor_position or "Center", *offset)
     if node.modern_target and node.modern_target.unsupported_options:
@@ -3145,6 +3142,8 @@ def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: st
     if node.web_unsupported_options:
         return [f"{prefix}# TODO: Click Web input options {node.web_unsupported_options!r}"]
     if node.web_simulate_click:
+        # 知見307: 位置指定が無くても、合成クリックには要素の中心の座標が入る。
+        cursor = cursor or ("Center", 0, 0)
         mode, mode_lines = "Simulate", [
             f"{prefix}# WARNING: Click SimulateClick uses Playwright DOM input. UiPath accessibility event details are unconfirmed."
         ]
@@ -6178,7 +6177,7 @@ def _generate_type_into(node: TypeIntoNode, indent: int) -> list[str]:
 
 
 def _generate_web_type_into(
-    node: TypeIntoNode, indent: int, click_before: str | None, clear: bool,
+    node: TypeIntoNode, indent: int, click_before: str | None, clear: bool, simulate_type: bool = False,
 ) -> list[str]:
     """単一行の消去は確認済みのキー列を使い、残りは順次入力する。"""
     prefix = INDENT * indent
@@ -6194,12 +6193,17 @@ def _generate_web_type_into(
     mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Type Into")
     if mode is None and mode_lines:
         return mode_lines
+    if simulate_type:
+        # 知見307: 既存の値は EmptyField に関係なく置き換わり、特殊キー表記は文字のまま入る。
+        mode, mode_lines = "Simulate", [
+            f"{prefix}# WARNING: Type Into SimulateType sends one input event; UiPath sends key and input events per character."
+        ]
     if node.modern_target is not None and _literal_str(node.activate_before) == "False":
         return [f"{prefix}# TODO: Type Into Web ActivateBefore=False targets the active window"]
     if mode == "Simulate" and _literal_str(node.empty_field) == "None":
         return [f'{prefix}# TODO: Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text']
     if mode == "Simulate" and (
-        click_before == "True" or clear or node.delay_between_keys is not None
+        click_before == "True" or (clear and not simulate_type) or node.delay_between_keys is not None
     ):
         return [f"{prefix}# TODO: Type Into Web Simulate does not support click before typing, key delay or explicit clearing"]
     todo: list[str] = []
@@ -6212,7 +6216,10 @@ def _generate_web_type_into(
     if todo:
         return todo
     args = [f"lambda _deadline: {rendered.expr}", f"{VB_CSTR_HELPER_NAME}({text})"]
-    if mode == "Simulate":
+    if simulate_type:
+        args.append("simulate=True")
+        args.append("literal_keys=True")
+    elif mode == "Simulate":
         args.append("simulate=True")
         mode_lines.append(f"{prefix}# WARNING: Type Into Simulate uses fill(), which replaces existing text.")
     elif mode == "DebuggerApi":
@@ -6221,7 +6228,7 @@ def _generate_web_type_into(
         )
     if click_before == "True":
         args.append("click_before=True")
-    if clear:
+    if clear and not simulate_type:
         args.append("clear=True")
     if classic and mode != "Simulate":
         if isinstance(node.text, Literal):
@@ -6249,7 +6256,10 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
         return [f"{prefix}# TODO: Type Into with no selector captured"]
     if node.text is None:
         return [f"{prefix}# TODO: Type Into with no Text captured"]
-    if _literal_str(node.simulate_type) not in (None, "False"):
+    # 知見307: Web の Classic SimulateType=True・EmptyField=True は実機で確認した。
+    web_classic = node.modern_target is None and is_web_selector(node.selector)
+    simulate_type = web_classic and _literal_str(node.simulate_type) == "True"
+    if _literal_str(node.simulate_type) not in (None, "False") and not simulate_type:
         return [
             f"{prefix}# TODO: Type Into with non-default SimulateType "
             f"({node.simulate_type!r}) — \"uses the target app's own "
@@ -6278,6 +6288,8 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
     clear_keys: str | None = None
     if node.modern_target is not None and _literal_str(node.empty_field) == "SingleLine":
         clear_keys = "{END}+{HOME}{DELETE}"
+    elif web_classic and _literal_str(node.empty_field) == "True":
+        clear_keys = "{END}+{HOME}{DELETE}"  # 知見306: End・Shift+Home・Delete の順に押した
     elif _literal_str(node.empty_field) not in (None, "False") and not (
         node.modern_target is not None and _literal_str(node.empty_field) == "None"
         and is_web_selector(node.selector)
@@ -6313,7 +6325,7 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             f"ActivateBefore ({node.activate_before!r}) — refusing to guess"
         ]
     if is_web_selector(node.selector):
-        return _generate_web_type_into(node, indent, click_before, clear_keys is not None)
+        return _generate_web_type_into(node, indent, click_before, clear_keys is not None, simulate_type)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [

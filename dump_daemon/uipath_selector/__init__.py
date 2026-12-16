@@ -350,7 +350,8 @@ def selector_text_to_playwright(
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
             # class は属性値全体の完全一致(大文字小文字を区別、トークン単位ではない。知見304)。
             # aaname は知見305 で測った要素の種類だけエンジンで計算し、それ以外は実行時に例外にする。
-            allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx", "aaname"}
+            allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx", "aaname",
+                       "tableRow", "tableCol"}
             conditions: list[tuple[str, str, str]] = []
             css = tag
             if "css-selector" in node.attrs:
@@ -366,12 +367,17 @@ def selector_text_to_playwright(
             for key, value in node.attrs.items():
                 if key == "aaname":
                     conditions.append(("aaname", key, value))
+                elif key in {"tableRow", "tableCol"}:
+                    # 知見307: 囲むセルの行・列の位置。数字だけを測った。
+                    if not re.fullmatch(r"[1-9][0-9]*", value):
+                        return unsupported(f"unconfirmed Web {key} value")
+                    conditions.append(("table", key, value))
                 elif key == "class" and value == "*":
                     continue  # 属性が無い要素にも一致する(知見305)
                 elif key == "class" and (not value or _css_web_attribute(key, value) is None):
                     # 空は属性が無い要素にも一致し、`?`・途中の `*` は CSS で表せない(知見305)。
                     conditions.append(("attr", key, value))
-                elif key in allowed - {"tag", "css-selector", "parentid", "type", "idx"}:
+                elif key in allowed - {"tag", "css-selector", "parentid", "type", "idx", "tableRow", "tableCol"}:
                     condition = _css_web_attribute(key, value)
                     if condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")

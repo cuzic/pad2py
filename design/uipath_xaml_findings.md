@@ -15052,3 +15052,28 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
   何も押す前に実行時の例外にする。押し続けたキーは、例外でも入力の最後でも必ず離す。Modern は未確認なので TODO のまま。
   Classic の Get Text は `text_content()` にした。Web の Click は CursorPosition を
   bounding box(border box)から計算してクリックする。
+
+## 307. tableRow・tableCol、SimulateClick の位置、SimulateType を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen7.py`・`p7.html`、結果は `results.txt` の run 7)。
+
+- `tableRow`・`tableCol` は、要素を囲むセル(`td`・`th`。要素自身を含む)の位置:
+  - `tableRow` は表の中の行番号(1 始まり、`th` だけの見出し行も数える)。
+  - `tableCol` は行の中のセルの番号。`colspan="2"` のセルは 1 つと数えた
+    (`r2c1`・`r2c23` の行で `tableCol='3'` は見つからない)。
+  - セルの中の DIV はセルと同じ値を持つ。表の外の要素は空。
+  - Get Attribute でも同じ値が返る。複数の表があれば、どの表の行・列でも一致し、
+    `idx` は文書順に数える。
+- Classic の SimulateClick は、CursorPosition の位置を合成クリックの座標に入れる
+  (TopLeft(10,5) → (10,5)、位置指定なし → 中心)。`isTrusted` は false、mousedown も送る。
+  SendWindowMessages は trusted なクリックだった。
+- Classic の SimulateType:
+  - EmptyField の有無にかかわらず既存の値を置き換える(`orig` → `new`)。
+  - 1 文字ずつ keydown・input を送り、最後に change を送る(どれも untrusted)。
+  - `a[k(enter)]b` は特殊キーにせず、そのまま入力した。
+- 変換:
+  - `tableRow`・`tableCol` はカスタムエンジンで照合する。測っていない形(セルより前の
+    colspan、rowspan、thead・tfoot、複数の tbody、入れ子の表)は実行時に例外にする。
+  - SimulateClick は位置を `dispatch_event` の座標に入れる。
+  - SimulateType は `fill()` にし、ClickBeforeTyping=True は未測定なので TODO のまま。
+  - Classic の EmptyField=True(Web)は End・Shift+Home・Delete で消す(知見306 の run 4)。

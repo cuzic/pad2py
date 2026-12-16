@@ -307,3 +307,57 @@ blur|OK
 LOG q13:Backspace | q13=mid@0 | q14:Delete | q14=id@0 | q15:ArrowDown | q15=mid@3 | z1:a | z1:] | z1:b | z1:[ | z1:c | z1=a]b[c@5 | z2:Shift | z2:% | z2:End | z2:q | z2=%q@2
 log|OK
 DONE
+
+## run 7
+sim-tl-10-5|OK
+sim-center|OK
+sim-br-m5|OK
+win-tl-10-5|OK
+simtype-empty|OK
+simtype-keep|OK
+simtype-click|OK
+simtype-keys|OK
+TEXT tr2c3=[r1c3]
+text-tr2c3|OK
+TEXT tr1c1=[x11]
+text-tr1c1|OK
+TEXT th1c2=[H2]
+text-th1c2|OK
+text-tr3c3|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='TD' tableRow='3' tableCol='3' />   The closest matches found are:  [67%] <webctrl tableCol='3' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [67%] <webctrl tableCol='2' tableRow='3' tag='TD'/> [67%] <webctrl tableCol='3' tableRow='4' tag='TD'/> [33%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='1' tableRow='4' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='4' tag='TD'/> [33%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/>
+TEXT tr3c2=[r2c23]
+text-tr3c2|OK
+TEXT div-r4c2=[d32]
+text-div-r4c2|OK
+text-div-r3c2|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' tableRow='3' tableCol='2' />   The closest matches found are:  [67%] <webctrl tableCol='2' tableRow='4' tag='DIV'/> [33%] <webctrl tableCol='' tableRow='' tag='DIV'/> [33%] <webctrl tableCol='' tableRow='' tag='DIV'/> [33%] <webctrl tableCol='1' tableRow='4' tag='DIV'/> [33%] <webctrl tableCol='' tableRow='' tag='DIV'/>
+TEXT tr1-only=[x11]
+text-tr1-only|OK
+TEXT tr2-idx2=[r1c2]
+text-tr2-idx2|OK
+TEXT t2-r2c1=[x21]
+text-t2-r2c1|OK
+TEXT t2-x21=[x21]
+text-t2-x21|OK
+ATTR ga-r2c3 tableRow=[3]
+attr-ga-r2c3-tableRow|OK
+ATTR ga-r2c3 tableCol=[2]
+attr-ga-r2c3-tableCol|OK
+ATTR ga-d32 tableRow=[4]
+attr-ga-d32-tableRow|OK
+ATTR ga-d32 tableCol=[2]
+attr-ga-d32-tableCol|OK
+ATTR ga-th tableRow=[1]
+attr-ga-th-tableRow|OK
+ATTR ga-th tableCol=[2]
+attr-ga-th-tableCol|OK
+blur|OK
+VAL s1=[orig]
+val-s1|OK
+VAL s2=[orig]
+val-s2|OK
+VAL s3=[orig]
+val-s3|OK
+VAL s4=[orig]
+val-s4|OK
+LOG box:mousedown trusted=false | box:click:10,5 trusted=false detail=1 | box:mousedown trusted=false | box:click:117,67 trusted=false detail=1 | box:mousedown trusted=false | box:click:229,129 trusted=false detail=1 | box:mousedown trusted=true | box:click:10,5 trusted=true detail=1 | s1:focus trusted=false v=orig | s1:keydown=n trusted=false v=orig | s1:input trusted=false v=n | s1:keydown=e trusted=false v=n | s1:input trusted=false v=ne | s1:keydown=w trusted=false v=ne | s1:input trusted=false v=new | s1:change trusted=false v=new | s2:focus trusted=false v=orig | s2:keydown=n trusted=false v=orig | s2:input trusted=false v=n | s2:keydown=e trusted=false v=n | s2:input trusted=false v=ne | s2:keydown=w trusted=false v=ne | s2:input trusted=false v=new | s2:change trusted=false v=new | s3:focus trusted=false v=orig | s3:keydown=n trusted=false v=orig | s3:input trusted=false v=n | s3:keydown=e trusted=false v=n | s3:input trusted=false v=ne | s3:keydown=w trusted=false v=ne | s3:input trusted=false v=new | s3:change trusted=false v=new | s4:focus trusted=false v=orig | s4:keydown=a trusted=false v=orig | s4:input trusted=false v=a | s4:keydown=[ trusted=false v=a | s4:input trusted=false v=a[ | s4:keydown=k trusted=false v=a[ | s4:input trusted=false v=a[k | s4:keydown=( trusted=false v=a[k | s4:input trusted=false v=a[k( | s4:keydown=e trusted=false v=a[k( | s4:input trusted=false v=a[k(e | s4:keydown=n trusted=false v=a[k(e | s4:input trusted=false v=a[k(en | s4:keydown=t trusted=false v=a[k(en | s4:input trusted=false v=a[k(ent | s4:keydown=e trusted=false v=a[k(ent | s4:input trusted=false v=a[k(ente | s4:keydown=r trusted=false v=a[k(ente | s4:input trusted=false v=a[k(enter | s4:keydown=) trusted=false v=a[k(enter | s4:input trusted=false v=a[k(enter) | s4:keydown=] trusted=false v=a[k(enter) | s4:input trusted=false v=a[k(enter)] | s4:keydown=b trusted=false v=a[k(enter)] | s4:input trusted=false v=a[k(enter)]b | s4:change trusted=false v=a[k(enter)]b
+log|OK
+DONE

@@ -1666,3 +1666,103 @@ def test_aaname_of_a_childless_heading_still_uses_its_own_text(tmp_path, monkeyp
     run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "ok"
+
+
+TABLE_PAGE = (
+    '<title>t</title><table><tr><th>H1</th><th>H2</th><th>H3</th></tr>'
+    '<tr><td>r1c1</td><td>r1c2</td><td>r1c3</td></tr><tr><td>r2c1</td><td colspan="2">r2c23</td></tr>'
+    '<tr><td><div>d31</div></td><td><div>d32</div></td><td>r3c3</td></tr></table>'
+    '<table><tbody><tr><td>x11</td><td>x12</td></tr><tr><td>x21</td><td>x22</td></tr></tbody></table>'
+)
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("<webctrl tag='TD' tableRow='2' tableCol='3' />", "r1c3"),
+    ("<webctrl tag='TD' tableRow='1' tableCol='1' />", "x11"),
+    ("<webctrl tag='TH' tableRow='1' tableCol='2' />", "H2"),
+    ("<webctrl tag='TD' tableRow='3' tableCol='2' />", "r2c23"),
+    ("<webctrl tag='DIV' tableRow='4' tableCol='2' />", "d32"),
+    ("<webctrl tag='TD' tableRow='2' idx='2' />", "r1c2"),
+    ("<webctrl tag='TD' tableRow='2' tableCol='1' idx='2' />", "x21"),
+    ("<webctrl tag='TD' tableRow='2' tableCol='1' aaname='x21' />", "x21"),
+])
+def test_table_row_and_col_match_uipath(tmp_path, monkeypatch, selector, expected):
+    """知見307(UiPath 実機 run 7 の Get Text と同じ結果)。"""
+    page = tmp_path / "table.html"
+    page.write_text(TABLE_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("selector", ["<webctrl tag='TD' tableRow='3' tableCol='3' />", "<webctrl tag='DIV' tableRow='3' tableCol='2' />"])
+def test_table_position_not_found_like_uipath(tmp_path, monkeypatch, selector):
+    """知見307: UiPath でも SelectorNotFound になった位置は見つからない。"""
+    page = tmp_path / "table.html"
+    page.write_text(TABLE_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "unconfirmed" not in run.stderr
+
+
+def test_table_position_after_a_column_span_fails_loudly(tmp_path, monkeypatch):
+    page = tmp_path / "table.html"
+    page.write_text('<title>t</title><table><tr><td colspan="2">a</td><td>b</td></tr></table>', encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='TD' tableCol='2' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "column span before the cell is unconfirmed" in run.stderr
+
+
+@pytest.mark.parametrize("position, offset, expected", [
+    ("TopLeft", (10, 5), "10,5 false"), ("Center", None, "117,67 false"), ("BottomRight", (-5, -5), "229,129 false"),
+])
+def test_classic_simulate_click_puts_the_offset_into_the_event(tmp_path, monkeypatch, position, offset, expected):
+    """知見307(UiPath 実機 run 7): SimulateClick は位置を合成イベントの座標に入れる(isTrusted は false)。"""
+    page = tmp_path / "box.html"
+    page.write_text(
+        '<title>box</title><style>#box{position:absolute;left:300px;top:300px;width:200px;height:100px;'
+        'border:10px solid #888;padding:7px}</style><div id="box">box</div>'
+        '<script>box.addEventListener("click", e => { const r = box.getBoundingClientRect();'
+        'document.title = Math.round(e.clientX - r.left) + "," + Math.round(e.clientY - r.top) + " " + e.isTrusted; });</script>',
+        encoding="utf-8",
+    )
+    offsets = "" if offset is None else f' OffsetX="{offset[0]}" OffsetY="{offset[1]}"'
+    click = (f'<ui:Click SimulateClick="True"><ui:Click.CursorPosition><ui:CursorPosition Position="{position}"{offsets} />'
+             f'</ui:Click.CursorPosition>{_classic_target("Click", BOX_SELECTOR)}</ui:Click>')
+    code = _workflow(tmp_path, _open(page.as_uri(), click))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web()\nprint(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+def test_classic_simulate_type_and_empty_field_match_uipath(tmp_path, monkeypatch):
+    """知見306・307: SimulateType は EmptyField に関係なく置き換え、特殊キー表記は文字のまま。
+    EmptyField=True(SimulateType なし)は End・Shift+Home・Delete で消してから入力する。"""
+    page = tmp_path / "simtype.html"
+    page.write_text('<title>s</title>' + "".join(f'<input id="s{n}" value="orig">' for n in range(1, 5)), encoding="utf-8")
+    cases = (("s1", 'SimulateType="True" EmptyField="True"', "new"), ("s2", 'SimulateType="True"', "new"),
+             ("s3", 'SimulateType="True"', "a[k(enter)]b"), ("s4", 'EmptyField="True"', "new"))
+    body = "".join(
+        f'<ui:TypeInto {attrs} Text={quoteattr(text)}>{_classic_target("TypeInto", f"<webctrl id={chr(39)}{field}{chr(39)} tag={chr(39)}INPUT{chr(39)} />")}</ui:TypeInto>'
+        for field, attrs, text in cases
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "# TODO" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+page = _web_current()
+print(*(page.locator('#s' + str(n)).input_value() for n in range(1, 5)))
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == ["new", "new", "a[k(enter)]b", "new"]
+
+
+def test_classic_simulate_type_with_click_before_stays_todo(tmp_path):
+    target = _classic_target("TypeInto", "<webctrl id='s1' tag='INPUT' />")
+    code = _workflow(tmp_path, _open("about:blank", f'<ui:TypeInto SimulateType="True" ClickBeforeTyping="True" Text="x">{target}</ui:TypeInto>'))
+    assert "# TODO: Type Into Web Simulate does not support click before typing" in code

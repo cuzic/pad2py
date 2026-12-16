@@ -94,6 +94,25 @@ _web_parent_engine = """
         if ([13, 9, 160].some(char => value.includes(code(char)))) throw unconfirmed(element);
         return value.split(code(10)).join(' ');
     }
+    // tableRow/tableCol (finding 307): 1-based row of the enclosing cell in its table
+    // (header rows count) and position of the cell in its row; '' outside a cell. Layouts
+    // that were not measured (row/col spans before the cell, thead/tfoot, nested tables) throw.
+    function tablePosition(element, key) {
+        const cell = element.closest('td, th');
+        if (!cell) return '';
+        const table = cell.closest('table');
+        const row = cell.parentElement;
+        if (!table || row?.tagName !== 'TR' || row.closest('table') !== table ||
+            table.parentElement?.closest('table') || table.tHead || table.tFoot || table.tBodies.length > 1 ||
+            table.querySelector('[rowspan]')) {
+            throw new Error('Web selector ' + key + ': table layout is unconfirmed');
+        }
+        if (key === 'tableRow') return String(row.rowIndex + 1);
+        if (Array.from(row.cells).slice(0, cell.cellIndex).some(other => other.colSpan > 1)) {
+            throw new Error('Web selector tableCol: a column span before the cell is unconfirmed');
+        }
+        return String(cell.cellIndex + 1);
+    }
     function queryAll(root, encoded) {
         const [css, id, type, conditions] = JSON.parse(encoded.replace(/../g, pair =>
             String.fromCharCode(parseInt(pair, 16))
@@ -117,7 +136,8 @@ _web_parent_engine = """
             // A missing attribute matches type='' (finding 304).
             if (type !== null && (element.getAttribute('type') ?? '') !== type) continue;
             if (!(conditions ?? []).every(([kind, key, pattern]) => glob(pattern,
-                kind === 'aaname' ? aaname(element) : element.getAttribute(key) ?? ''))) continue;
+                kind === 'aaname' ? aaname(element) : kind === 'table' ? tablePosition(element, key) :
+                element.getAttribute(key) ?? ''))) continue;
             matches.push(element);
         }
         return matches;
@@ -358,15 +378,22 @@ def _web_click(find, method, *, timeout=None, cursor=None, **options):
     # Classic CursorPosition: an offset from a corner or the center of the element's
     # border box (finding 306). Playwright's `position` is relative to the padding box.
     anchor, dx, dy = cursor
+    fx = {"TopLeft": 0, "BottomLeft": 0, "TopRight": 1, "BottomRight": 1, "Center": 0.5}[anchor]
+    fy = {"TopLeft": 0, "TopRight": 0, "BottomLeft": 1, "BottomRight": 1, "Center": 0.5}[anchor]
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
+    if method == "dispatch_event":
+        # SimulateClick puts the offset into the synthetic click's coordinates (finding 307).
+        rect = locator.evaluate("element => { const r = element.getBoundingClientRect(); "
+                                "return [r.left, r.top, r.width, r.height]; }", timeout=_web_remaining(deadline))
+        point = {"clientX": rect[0] + rect[2] * fx + dx, "clientY": rect[1] + rect[3] * fy + dy}
+        return locator.dispatch_event("click", {**point, "bubbles": True, "cancelable": True, "detail": 1},
+                                      timeout=_web_remaining(deadline))
     locator.scroll_into_view_if_needed(timeout=_web_remaining(deadline))
     box = locator.bounding_box(timeout=_web_remaining(deadline))
     if box is None:
         raise RuntimeError("Web Click target has no layout box")
-    fx = {"TopLeft": 0, "BottomLeft": 0, "TopRight": 1, "BottomRight": 1, "Center": 0.5}[anchor]
-    fy = {"TopLeft": 0, "TopRight": 0, "BottomLeft": 1, "BottomRight": 1, "Center": 0.5}[anchor]
     locator.page.mouse.click(
         box["x"] + box["width"] * fx + dx, box["y"] + box["height"] * fy + dy,
         button=options.get("button", "left"), click_count=2 if method == "dblclick" else 1,
@@ -446,9 +473,9 @@ def _web_press_parts(keyboard, parts, delay, held):
 
 
 def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
-                   special_keys=False):
+                   special_keys=False, literal_keys=False):
     parts = _web_special_key_parts(text) if special_keys and not simulate else None
-    if parts is None and any(token in text for token in ("[k(", "[d(", "[u(")):
+    if parts is None and not literal_keys and any(token in text for token in ("[k(", "[d(", "[u(")):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
