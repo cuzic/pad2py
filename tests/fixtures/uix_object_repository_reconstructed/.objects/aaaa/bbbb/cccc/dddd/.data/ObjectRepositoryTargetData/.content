@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-16"?>
+<ObjectRepositoryTargetData xmlns="http://schemas.uipath.com/workflow/activities/uix">
+  <ObjectRepositoryTargetData.Data>
+    <TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='ExampleWindow' /&gt;"
+                      FullSelectorArgument="&lt;ctrl name='Address' /&gt;"
+                      FuzzySelectorArgument="&lt;ctrl name='Addr*' /&gt;"
+                      SearchSteps="Selector, FuzzySelector" ImageBase64="TEST_ONLY_BASE64"/>
+  </ObjectRepositoryTargetData.Data>
+</ObjectRepositoryTargetData>

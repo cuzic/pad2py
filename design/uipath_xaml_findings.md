@@ -13698,6 +13698,585 @@ discovery-fresh-pass-13が報告した残りの候補(`ui:GetSheets`・
 `exchangelib`待ちの`GetExchangeMailMessages`/`SendExchangeMail`)は
 未実装のまま残る。
 
+## 286. Modern UI Automation 段階Aを実装——Phase 8 の「Modern はスコープ外」を design/adr-uipath-modern-ui.md で撤回し、`uix:NApplicationCard`/`uix:NClick` を Classic と同じ pywinauto 連鎖へ変換する
+
+Phase 8 の「Modern はスコープ外」(ロードマップ項目192の「`uix:`
+名前空間全体を候補から除外」を含む)を design/adr-uipath-modern-ui.md
+で撤回し、実機で XAML 形を確認済みの `uix:NApplicationCard` と
+`uix:NClick` だけを段階Aとして対応範囲へ加えた。Classic のパーサーを
+拡張するのではなく、`xaml_tree.py` に `UIX_NS` 定数を追加して別の
+ディスパッチ系統とし、そのほかの `uix:` 活動はこれまでどおり
+`UnknownActivityNode` のまま残す。
+
+**セレクタの合成規則**: 同じ `uix:TargetAnchorable` の
+`ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結し、
+`ClickNode.selector` にする。連結結果は Classic の1本のセレクタと同じ形
+(`<wnd .../><wnd .../><ctrl .../>`)になり、`selector_text_to_pywinauto`
+にそのまま渡せる。どちらかが欠けている場合、値が `{x:Null}` か空の場合、
+変数参照など文字列リテラルでない場合はセレクタを `None` にし、既存の
+「no selector captured」の `# TODO` に倒れる。`ScopeSelectorArgument`
+が無いときに祖先カードのセレクタで補うことは実機未確認のためしない。
+
+**列挙値の写像表**(実機確認済みの値のみ、知見39): `ClickType` の
+`Single` → `CLICK_SINGLE`、`MouseButton` の `Left` → `BTN_LEFT`、
+`KeyModifiers` の `None` はそのまま。それ以外の値(`Double`/`Right`
+等)は写さず生のまま保持し、既存の `_CLICK_TYPE_KWARGS`/
+`_MOUSE_BUTTON_KWARGS` に無い値として `# TODO` に倒れる。
+
+**段階Aの範囲**: `NApplicationCard` は `AttachWindow`(知見153)と同じ
+透過ラッパーとして生成する(スコープ変数無し、カード情報はコメント、
+アプリの起動は実装せず `# NOTE:` で起動済み前提を明示、起動を必要と
+する値が明示されていれば `# TODO:` を出して子の生成は続ける)。
+`NClick` は既存の `_generate_click_body` を通し、`modern_target`
+があるときは NOTE(Fuzzy/Image フォールバック非再現)・Fuzzy セレクタ
+のコメント・未知属性名の WARNING を付ける。`ImageBase64` 等の値は
+保持せず存在のみ記録する。Object Repository の解決、FuzzySelector の
+近似、アプリの起動は範囲外。段階B以降は活動ごとに実際の XAML を2件
+以上確認してから追加する(ADR 参照)。
+
+実装中の副産物として、GitHub 上の実在 Modern XAML
+(`atenbensel/AMS-Alert-Reponse` の `Main.xaml`、`CommentOut` 無し、
+2026-11-30 取得)から `NApplicationCard` 部分木を抜粋した
+`tests/fixtures/uix_nclick_github_ams.xaml` を追加した——この実例で、
+カード側のアプリセレクタが `NApplicationCard.TargetApp` 配下の
+`TargetApp` 要素の `Selector` 属性として現れること、実在の
+`TargetAnchorable` が知見39に無い属性(`BrowserURL`/`Text`/
+`TextMethod`/`TextSelector`)を持つこと、`SearchSteps` が
+`"FuzzySelector, Image"`(`"Selector"` 抜き)になりうることを確認した。
+いずれも段階Aの設計(許可リスト外は `# WARNING:`、`SearchSteps` は値
+をそのまま NOTE へ)で吸収できる。
+
+回帰テスト追加(`tests/test_uipath_dsl.py` 9件・
+`tests/test_uipath_codegen.py` 7件、知見39再構成フィクスチャ
+`tests/fixtures/uix_nclick_notepad.xaml` を含む)、リポジトリ全体で
+全2536件通過(28件skip、本対応の16件分の純増)。
+
+## 287. Modern UI Automation 段階Bの最初の一歩——`uix:NTypeInto`(実機5ファイル11件)と`uix:NGetText`(実機3ファイル7件)を Classic の `TypeIntoNode`/`GetTextNode` へ正規化し、`EmptyFieldMode="SingleLine"` は公式ドキュメント確認済みのキー連打で再現する
+
+ADR の段階B(活動ごとに実際の XAML を2件以上確認してから追加)の最初
+として、`uix:NTypeInto` と `uix:NGetText` に対応した。どちらも2件以上
+(いずれも `CommentOut` を含まないことを確認済み、2026-11-30 取得)を
+実装前に確保した——`NTypeInto`: `bogdanripa/Log-Me-In` の
+`Sequence.xaml`(2件、`ClickBeforeMode="None"`・`Reference` 付き
+ターゲット)、`DiegoReports/project-REF-Uipath` の `ACME/ACME_Login.xaml`
+(2件、`SecureText`・`VerifyOptions`・CV ターゲット、MIT License)、
+`Ciatel-Arlanta/rpa` の `5.xaml`(3件、`InteractionMode="SameAsCard"`)、
+`KB-0259/Client_Security_Hash-Project` の `ACME-Login.xaml`(2件、
+`ClipboardMode="Never"`・`Timeout`、MIT License)、`mohan-IGTM/second`
+の `Main.xaml`(2件、`Text` リテラル形)。`NGetText`:
+`RamyaP-01/220701217-OAI1903-RPA-LAB` の `Main.xaml`(3件、`TextString`
+属性形)、`UiPath-TAM-Team/UiBankTestSuiteDemo` の `Loan Result.xaml`
+(2件、`<NGetText.Text><OutArgument>` 子要素形)、`VivanThakrar-282/
+UI-PATH` の `BOT.xaml`(2件、`HealingAgentBehavior` 付き)。
+
+**確認した構造と語彙**: `Target` は `NClick` と同じ `TargetAnchorable`
+(Scope+Full 連結がそのまま使える)。`NTypeInto` の属性は `Text`(リテラル
+/VB式/省略の3通りを確認)/`SecureText`(+`IsPassword`、ただし必須では
+ない実例あり)/`ActivateBefore`(11件全て `"True"`)/
+`ClickBeforeMode`(`"Single"` 9件・`"None"` 2件)/
+`EmptyFieldMode`(11件全て `"SingleLine"`)。`NGetText` の出力先は
+`TextString` 属性(実機2ファイル)か `<NGetText.Text>` 子要素形(実機1件、
+`GetFullText`/`GetValue` と同じ抽出方法)のいずれか。列挙値の全語彙は
+UiPath 公式ドキュメント(TypeInto API リファレンスと Modern プロジェクト
+設定ページ)で裏付けを取った——`ClickBeforeMode` は
+`None`/`Single`/`Double`、`EmptyFieldMode` は `None`/`SingleLine`/
+`MultiLine` で、消去の機構まで `[End, Shift+Home, Del]`(単一行)/
+`[Ctrl+A, Del]`(複数行)と明示されている。`InteractionMode` は
+`SameAsCard`(既定)/`HardwareEvents`/`Simulate`/`DebuggerApi`/
+`WindowMessages` で、実機のカード4件全てが `"DebuggerApi"` だった。
+
+**写像の判断**(判断理由はコードの docstring に記録): 段階Aと同じく
+Scope+Full 連結・`ModernTargetInfo`・Base64 非保持。`ClickBeforeMode`
+は `None`→未設定・`Single`→`"True"`(入力前のシングルクリック)のみ写し、
+`Double` 等は生のまま既存ガードで `# TODO`。`EmptyFieldMode` は
+`"SingleLine"` だけ例外的に実コード生成する——消去の機構が公式
+ドキュメントでキー連打と確認済み(でっち上げではない)のに加え、実機
+11件全てがこの値(既定値相当)のため、ここを `# TODO` にすると実在の
+Modern 入力が1件も変換できなくなる。生成は `type_keys("{END}+{HOME}
+{DELETE}")`(キー名と Shift 修飾子 `+` は pywinauto 自身のソースで確認
+済み)をクリックの後・入力の前に置く。`"MultiLine"`(語彙のみ確認)・
+`"None"`(未確認)は実例が無いため既存ガードで `# TODO`(安全側)。
+`InteractionMode` は `"HardwareEvents"`(生成コードそのもの)・未設定
+以外→`# TODO`(`SameAsCard` はカード継承の解決が未確認のため再現
+できない)、`ClipboardMode` は `"Never"`(1文字ずつ入力、生成コードと
+同じ)・未設定以外→`# TODO`。`VerifyOptions`(実行後の検証、実機の
+`Mode` は `"Appears"` のみ)は検証を外しても入力本体は同じため
+`# WARNING:` に留める(Fuzzy フォールバックと同じ「外した堅牢性は警告、
+再現できない本体は TODO」という基準)。`Timeout`/
+`HealingAgentBehavior`/`ScopeIdentifier`/`Version` 等も同様に警告のみ。
+`NGetText` は可視テキスト取得で `full_text=False` のまま。
+
+**ついでの整合性修正**: 証拠集めで `NClick` にも `VerifyOptions` 子要素
+(`VerifyExecutionOptions`、`Mode="Appears"`、実機2件)が付くことを発見
+した——段階Aでは子要素ごと無視されていた。段階Bでターゲット抽出を
+3活動共通の `_parse_modern_target` へ切り出した際に `has_verify_options`
+を共通化し、`NClick` も警告を出すようにした。既存フィクスチャに
+`VerifyOptions` は無いため段階Aのテスト結果は変わらない(2件のテスト
+更新は `NTypeInto` 対応による意図的なもの)。
+
+**フィクスチャとライセンス**: MIT 明記(MIT License Copyright 2019
+UiPath)の `DiegoReports` のみファイル全体をそのまま収録
+(`tests/fixtures/uix_ntypeinto_acme_login.xaml`、先頭に取得元・取得日・
+ライセンスのコメントを追加)。他の参照元にライセンス表示が無いため、
+`NGetText` とデスクトップ形の `NTypeInto` 正系は確認した属性構成から
+再構成した(`tests/fixtures/uix_ngettext_reconstructed.xaml`・
+`tests/fixtures/uix_ntypeinto_desktop_reconstructed.xaml`、再構成である
+旨と参照元 URL を明記)。なお確認した8ファイル全てが Web ターゲット
+(html/webctrl)のため、デスクトップ形の実例は未発見のまま残る。
+
+回帰テスト追加(`tests/test_uipath_dsl.py` 6件・
+`tests/test_uipath_codegen.py` 8件)、リポジトリ全体で全2550件通過
+(28件skip、本対応の14件分の純増)。
+
+## 288. Modern Hover と Keyboard Shortcuts を Classic の生成経路へ追加
+
+2026-11-30 に `gh api search/code` で `"uix:NHover" extension:xaml`（102件）と
+`"uix:NKeyboardShortcuts" extension:xaml`（910件）を検索した。下記の活動は
+取得した XML で `CommentOut` の祖先を持たないことを確認した。
+
+- Hover の実例。[`MenuHoverExercise/Main.xaml`](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml)（`HoverTime="3"`、Scope+Full、`Anchors`）、
+  [`Logout TestCase.xaml`](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/Logout%20TestCase.xaml)（`HoverTime="5"`、Full のみ）、
+  [`GetStaffAndClientIdByGetAttribute.xaml`](https://github.com/RobotGod1/SandataEvvReportDispatcher.RPA.Uipath.Process/blob/797844b4671ed0f463c69182e250a57f1e1f95f2/Project/GetStaffAndClientIdByGetAttribute.xaml)（2件、`HoverTime="2"`、Scope+Full）。
+- Keyboard Shortcuts のターゲット付き実例。[`EX-07/Main.xaml`](https://github.com/ManickVishal/220701158-OAI1903-RPA-LAB/blob/adc64b79d8522aba1d3dcd6971183ac7910f2a8c/EX-07/Main.xaml)（Ctrl+A）、
+  [`DynamicWebScrapingAJAX/Main.xaml`](https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/DynamicWebScrapingAJAX/Main.xaml)（Enter、対象なしの Down と Alt+F4、複数操作）、
+  [`input_methods/Main.xaml`](https://github.com/Avinash34S/OAI1903_RPA_LAB/blob/88b9fd6f600063f5e0b20e4d75aedd1f35ca5d3d/input_methods/Main.xaml)（Ctrl+A、Alt+S）。
+- Keyboard Shortcuts のターゲットなし実例。[`FormDataEntryKeyShortcutsExercise/Main.xaml`](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryKeyShortcutsExercise/Main.xaml)（Tab、`DelayBetweenShortcuts="{x:Null}"`）、
+  [`GameStart.xaml`](https://github.com/josheph45/RPA-WordScrambler/blob/433bf717137fcc8823a12faf31113b2b9417669e/GameStart.xaml)（Ctrl+A、Ctrl+C、`InteractionMode="HardwareEvents"`、`VerifyOptions`）。
+
+どちらも対象指定は `Target` → `TargetAnchorable`。活動の Text/Value 出力
+引数は上記実例に現れなかった。Hover の対象にある `Text` はターゲットの
+メタデータ。Scope と Full の両方がある場合に連結し、片方の省略やターゲット
+なしは既存の TODO に倒す。Fuzzy/SearchSteps と未知属性名を
+`ModernTargetInfo` に記録し、画像 Base64 は属性の存在だけを保持する。
+
+Hover は `click_input(button='move')` を使い、`HoverTime` の滞留は警告する。
+`HoverTime` は秒単位の滞留（既定1秒）で、Classic の操作前の待機とは順序が
+異なる。Keyboard Shortcuts は `[d(hk)]…[u(hk)]` で囲まれた確認済みの
+単一操作（Tab、Enter、Down、Ctrl+A、Ctrl+C、Alt+S、Alt+F4）だけを
+Classic のキーと修飾子に写す。未確認形式、VB式、複数操作、明示的な非既定の
+クリック・待機・入力方式は TODO。実例の `ClickBeforeMode="None"` は
+クリックなし、`ActivateBefore="True"` はターゲットを前面化する。
+`ActivateBefore="False"` は現在のアクティブウィンドウへ送る指定なので
+TODO とする。実行後の `VerifyOptions` は既存の警告を出す。
+[UiPath Hover API](https://docs.uipath.com/activities/other/latest/ui-automation/uipath-uiautomationnext-api-models-uitargetapp-hover)、
+[UiPath Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts)。
+
+フィクスチャは、ライセンス表示のない例と利用条件の異なる例を含むため、
+確認した構造からデスクトップ用の最小 XAML を再構成した。取得元、取得日、
+確認できたライセンスと著作権表示を先頭コメントに記録した。MIT の Sandata 例は
+先頭の Hover も抜粋し、動的な Full セレクタが TODO になることを検証した。
+
+## 289. Modern Select Item、Check App State と単一ショートカットの解析
+
+2026-11-30 に `gh api search/code` で `"uix:NSelectItem" extension:xaml`
+（1,014件）、`"uix:NCheckState" extension:xaml`（1,462件）、
+`"uix:NKeyboardShortcuts" extension:xaml`（910件）を検索した。
+採用した実例は取得した XML で `CommentOut` の祖先を持たないことを確認した。
+
+- Select Item は `Item` 属性と `Items` 内の文字列候補リストを保存する。
+  `Item` のリテラル形は [Apress のフォーム入力](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml) と
+  [ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml)、VB 式は [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml)。
+  実行時に使う `Item` を Classic の `SelectItemNode` に写し、
+  設計時の `Items` 一覧は省く。[UiPath Select Item](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item)。
+- Check App State は `IfExists` と `IfNotExists` の下に `Sequence` を保存する。
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml) と [SHA1_Open](https://github.com/tp064128/hash-slinging-bot/blob/510da0432adc224b6bed92481965643b8ffbd8cb/SHA1/SHA1_Open.xaml) は `Mode` 省略で出現を待つ。
+  [Apress の Check App State](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml) は `Mode="WaitDisappear"` と
+  `Timeout="15"` を指定し、`IfExists` が消失成功側である。
+  [SHA1_Close](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Close.xaml) では `EnableIfNotExists="False"` で失敗側を無効化する。
+  [SHA1_Open_TC](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Open_TC.xaml) では結果の
+  `Exists` と `OutUiElement` が `OutArgument`／`VariableReference` で束縛される。
+- Check App State の専用ノードは、Classic Element Exists の真偽値代入よりも
+  待機と分岐を表現できる。UIA の `wait('exists')`／`wait_not('exists')` を使い、
+  待機のタイムアウトだけを失敗分岐へ送る。既定の待機は 5 秒。
+  未確認モード、非リテラルの待機時間、束縛済みの結果・UIElement 引数、
+  明示的な非既定の可視性は TODO とする。UIA の存在判定を使うため、
+  Fuzzy 等のフォールバックと Interactive 可視性は再現しない。
+  [UiPath Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state)、
+  [pywinauto WindowSpecification](https://pywinauto.readthedocs.io/en/latest/code/pywinauto.application.html)。
+- ショートカットは知見288の例に加え、
+  [Ctrl+End](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/2024/Projects/July%202024/Rushabh/Basics/Task%2025/Main.xaml)、
+  [Ctrl+Shift+S と同一括弧内の修飾キー](https://github.com/phanikvr/UiPathWorkShop/blob/83ff44f734709b8535129019fe264ae309751f56/PDF%20filling/Main.xaml)、
+  [Shift+F3](https://github.com/UiPath-LAB-TEC/OCS_OrderToCashSAP/blob/a42ef98be00cfb6f1d722ffc608581e9e5d73e53/Processes/SO_SAPEntry.xaml)、
+  [Ctrl+V](https://github.com/Kavi1711/220701121-ARPA_LAB/blob/b12354e1408f2b5b16dfeeec1ed15ffa42f46ac0/Send_Hotkey/Send_Hotkey/Main.xaml) を確認した。
+  [Del を含む複数操作](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) は単一操作に分解して生成しない。
+  `[d(hk)]…[u(hk)]` 内の `d/u/k` と一文字の英小文字・数字を解析し、
+  確認済みの名前付きキーと、逆順で解放する Ctrl・Alt・Shift だけを許可する。
+  複数打鍵、未知のキー名、修飾キーの不一致は TODO。
+  [UiPath Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts)、
+  [Type Into のキーイベント構文](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into)、
+  [Studio のキー名](https://docs.uipath.com/studio/standalone/latest/user-guide/keyboard-shortcuts)。
+
+両活動のターゲットは `TargetAnchorable` の Scope+Full を連結し、
+`ModernTargetInfo` に Fuzzy、SearchSteps、未知属性名を保持する。
+MIT の FormFilling から両活動を抜粋し、デスクトップ向けの正系は別途再構成した。
+フィクスチャの先頭に取得元・日付・ライセンスを記録し、抜粋の画像データは除いた。
+
+## 290. Modern Check、Get Attribute、Go to URL の XAML 解析と生成
+
+2026-11-30 に `gh api search/code` で `"uix:NCheck" extension:xaml`
+（1,640件）、`"uix:NGetAttribute" extension:xaml`（275件）、
+`"uix:NGoToUrl" extension:xaml`（589件）を検索した。
+以下の活動には取得した XML で `CommentOut` の祖先がないことを確認した。
+
+- Check は `Action="Check"`、`"Uncheck"`、`"Toggle"` と
+  `Target/TargetAnchorable` を確認した。Check/Uncheck は Classic の
+  UIA 状態設定、Toggle は対象の UIA TogglePattern を1回呼ぶ。
+  非確認の操作・オプションは TODO。
+  [フォーム入力時の Check](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml)、
+  [Check/Uncheck の例](https://github.com/CristiOprescu/MyTestGitRepository/blob/804098cf9558a0f0ff9987c5d818071714420a37/QIPS/QIPSDataEntryCheckBoxes.xaml)、
+  [Toggle の例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml)、
+  [UiPath Check/Uncheck](https://docs.uipath.com/activities/other/latest/ui-automation/n-check)。
+- Get Attribute は `Attribute` 属性と `Result/OutArgument` の VB 変数参照を
+  確認した。ターゲットのほかに `InUiElement` で渡す例もあった。
+  `GetAttributeNode` に正規化し、DOM 属性を UIA に置き換える方法が
+  検証できていないため Classic と同様に具体的な TODO を生成する。
+  [relativeVisibility](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/CodingTest/demoblaze/Sequence.xaml)、
+  [checked](https://github.com/SebSharp/CMPG-323-Project-4---25903098/blob/fd4737a57d49f266905c00cb3b301d0b69a229bb/CreateAndRead.xaml)。
+- Go to URL は `Target` を持たず、カードが指すブラウザーで遷移する。
+  `Url` 属性のリテラル・VB 式と、`Url/InArgument/CSharpValue` の形を
+  確認した。透過なカードから実行時のブラウザーを確定できないため、
+  `NavigateToNode` に正規化したあと TODO にする。C# の形は未対応として
+  明示する。
+  [VB 式](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/Utils/Browser_NavigateToUrl.xaml)、
+  [URL リテラル](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml)、
+  [C# 式](https://github.com/BiancaTest/Cristi-s-Awesome-Repository/blob/179d9ae08019515a0ff95a2659693521eb57b012/CC-OpenHomepage/Main.xaml)、
+  [UiPath Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url)。
+
+対象付きの活動は Scope+Full を連結し、Fuzzy、SearchSteps、未知属性名を
+`ModernTargetInfo` に保持する。画像 Base64 は値を保持しない。MIT 抜粋と
+再構成フィクスチャを追加した。カードの起動に TODO がある場合も子は出力し、
+Check App State の未対応条件でも両分岐を既存の `if False:` の下に残すことを確認した。
+
+## 291. Modern の要素待機、Mouse Scroll、Set Text
+
+2026-11-30 に GitHub code search で活動名を調査した。以下の採用例は
+取得した XML で `CommentOut` の祖先がないことを確認した。
+
+- 要素待機は既存の `NCheckState` を使う。UiPath 公式表は Classic
+  `WaitUiElementAppear` の Modern 相当を Check App State の Output element とする。
+  `NFindElement` 検索の5件はすべて複数要素を探す `NFindElements`。
+  `NWaitElement`、`NWaitForElement`、`NFindUIElement`、`NGetElement`、
+  `NCheckAppState` の完全な活動タグは確認できなかった。
+  `NCheckState` は [OutUiElement 属性](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/WebAppName/WebAppName_Launch.xaml) と
+  [OutArgument/VariableReference](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Open_TC.xaml) を確認した。
+  UiElement を後続活動に束縛できない場合は、その理由を TODO に明記し、
+  両分岐を実行されない形で保持する。
+  [UiPath 活動対応表](https://docs.uipath.com/activities/other/latest/ui-automation/activities-index)。
+- `NMouseScroll`（検索215件）は `Direction`、`MovementUnits`、
+  `InteractionMode` と、任意の `Target`／`SearchedElement` 子要素を確認した。
+  [Down と明示ターゲット](https://github.com/Its-Nishant-10/Diet_Planner/blob/c3782fc66af9073fdd38ca36bffddf94fe8c8ec2/Main.xaml)、
+  [Up と対象省略](https://github.com/syedmuneeb033/UIPathWebAutomation/blob/1cbce39589ec098e60822ceba7549c36d3c97efd/Main.xaml)、
+  [SearchedElement を持つテンプレート](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NMouseScroll.xaml)。
+  固定距離の `HardwareEvents`、完全にマッピングできるインライン対象、
+  Up/Down と正の整数ノッチに限り `wheel_mouse_input` へ写す。
+  横方向、探索付き、カード継承、対象省略、式のノッチ数は TODO。
+  [UiPath Mouse Scroll](https://docs.uipath.com/activities/other/latest/ui-automation/n-mouse-scroll)、
+  [ノッチ単位の API](https://docs.uipath.com/activities/other/latest/ui-automation/uipath-uiautomationnext-api-models-uitargetapp-mousescroll)。
+- `NSetText`（検索81件）は `Text` の属性形（リテラルと VB 式）と、
+  `Text/InArgument/CSharpValue` を確認した。
+  [Notepad の VB 式](https://github.com/keerthiga-max/220701125-RPA/blob/ccc52960f5f87daa812cda04327437ce6222a236/Ex-07/Main.xaml)、
+  [リテラル](https://github.com/amiteshvsth/Automation-Exercise-UIPath/blob/8699d06fbb83679f117edbcdceb064c3055f78f1/ContactUsTest.xaml)、
+  [C# 子要素](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml)。
+  Classic の相当活動は `SetValue`。実装済みのキーボード入力とは異なるので、
+  デスクトップの編集コントロールに `set_edit_text` で値を書き込む。
+  C#、Web ターゲット、束縛済みの UiElement、非対応の明示オプションは TODO。
+  [UiPath Modern Set Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-set-text)、
+  [Classic Set Value](https://docs.uipath.com/activities/other/latest/ui-automation/set-value)。
+
+Scope+Full と ModernTargetInfo を再利用し、画像 Base64 は値を保持しない。
+MIT 抜粋と再構成の両方を収録した。各フィクスチャに出典、取得日、
+ライセンスを記録した。
+
+## 292. Modern Use Application/Browser の起動を限定的に生成
+
+2026-11-30 に `gh api search/code` で `NApplicationCard`、`OpenMode` と
+`FilePath`／`BrowserType`／`WorkingDirectory`／`CloseMode` を組み合わせて
+検索した。以下は取得した XML でカードに `CommentOut` の祖先がないことを
+確認した例。
+
+- デスクトップは [CodeEx](https://github.com/akhil888binoy/CodeEx/blob/1bd6fb392b31f83d46463356b50362aed9dd4238/Main.xaml)（`IfNotOpen` とリテラルの `FilePath`）、
+  [OpenExcel](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/Excel/OpenExcel.xaml)（完全修飾列挙定数の `Always`、`FilePath`、
+  `Arguments` と空の `WorkingDirectory/InArgument`）、
+  [CloseFakturama](https://github.com/SamuelPerroni/automacaoFakturama/blob/81b2b49a53086887121bc1de00c94e77505c3169/CloseFakturama.xaml)（`OpenMode="Never"`、`CloseMode="Always"`）。
+- ブラウザーは [FirstProcess](https://github.com/spritlesoftware/Uipath-RPA-AutomationProjects/blob/3253463da6b9b0574e46770c402c441be0eec26d/FirstProcess/Main.xaml) と [TableDataExtraction](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml)
+  （`Always`、`BrowserType="Chrome"`、リテラルの `Url`）、
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml)（`IfNotOpen`、`CloseMode="IfOpenedByAppBrowser"`）。
+
+実例では `OpenMode`／`CloseMode` はカード、`FilePath`、`Url`、
+`BrowserType`、`Arguments`、`WorkingDirectory`、`Selector` は
+`NApplicationCard.TargetApp/TargetApp` 側に置かれる。空の InArgument は未設定。
+Open の `Always`／`IfNotOpen`／`Never`、Close の `Always`／`Never`／
+`IfOpenedByAppBrowser` を公式説明と照合した。プロジェクト設定に従う省略値
+から起動モードを推定しない。
+[Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)、
+[Modern プロジェクト設定](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-next)。
+
+段階 A の起動を実装しない範囲を段階 B で一部解消した。絶対パスのリテラル
+実行ファイルで起動引数と作業ディレクトリが空なら、Classic と同じ
+`subprocess.Popen` で起動する。デスクトップの `IfNotOpen` は完全一致の
+トップレベル `wnd` に限り、UIA のクラスとタイトルを、psutil で照合した
+実行ファイルのプロセスに絞って確認する。省略、ワイルドカード、未確認の
+起動オプションは TODO。明示的な `Never` は起動済み前提の NOTE を出す。
+
+ブラウザーの `Always` とリテラルの HTTP(S) URL は `webbrowser.open(url, new=1)`
+へ写す。既定ブラウザーを使い、新規ウィンドウはサポートされる場合に限ると警告する。
+ブラウザーの `IfNotOpen` は URL とセレクタで既存のタブを判定できないため TODO。
+起動後の待機、明示的な終了モード、Go to URL のタブ遷移は TODO のまま。
+すべての経路で子活動を透過的に生成する。
+[Python webbrowser](https://docs.python.org/3/library/webbrowser.html)。
+
+MIT のカード抜粋と、ライセンス表示のない例の構造に基づく再構成を収録した。
+
+## 293. 公開 Modern XAML 25件の変換実測——未対応活動・TODO 理由・生成例外の内訳
+
+取得日は 2026-11-30。修正前は `bb7fb24`。GitHub Code Search API で
+`extension:xaml` と次の活動名の組を検索した。各組の上位から別の
+リポジトリ・所有者を最大5件ずつ選び、ルート検証用に第6組から3件を追加した。
+
+1. `NApplicationCard` と `NClick`
+2. `NCheckState` と `NGetText`
+3. `NTypeInto` と `NSelectItem`
+4. `NMouseScroll` と `NKeyboardShortcuts`
+5. `NGetAttribute` と `NGoToUrl`
+6. `ueab:SequenceX` と `uix:NApplicationCard`
+
+28候補から、有効な Modern 活動がない1件と、同じ ACME 更新手順の派生2件を
+除外した。明らかなテンプレート配布や演習の重複を検索段階でも避け、
+Modern 活動タグと属性名の並びが同じものを照合した。残した25件は別々の
+リポジトリの目的抽出標本で、母集団の利用率へは外挿できない。
+原本は作業ツリー外に保存した。
+
+| ファイルまたは活動の計数 | 現状 | If 分岐保持を仮適用（未採用） |
+| --- | ---: | ---: |
+| 採用 XAML | 25 | 25 |
+| 対応外ルート（Activity 直下の SequenceX） | 3 | 3 |
+| 上記を除くパース例外 | 0 | 0 |
+| 生成例外 | 3 | 0 |
+| 生成と `compile()` が成功 | 19 | 22 |
+| XML 上の有効な Modern 活動（N で始まる活動タグ） | 188 | 188 |
+| パーサーが到達した Modern 活動 | 162 | 162 |
+| 生成処理で到達した対応済み Modern 活動 | 108 | 134 |
+
+各原本を `parse_workflow_file`／`generate_python` に渡し、計測時だけ
+パーサー・生成ディスパッチを観測した。Unknown はパーサーが実際に返した
+ノードを集計した。TODO は対応済み Modern ノードが直接返した診断ごとに数え、
+子由来の重複と分岐保存ラベルは除外した。例外前に生成されたノードへの診断も
+含むため、ファイル成功数や活動数と同じ分母ではない。上位コンテナが子を
+パース・生成しない場合は未到達とし、Unknown／TODO に加算しない。
+たとえば標本16は生成成功だが Modern 活動14件に到達しなかった。
+生成成功には TODO を含み、Windows 上での実行成功は測っていない。
+
+| Unknown になった活動 | 件数（前後共通） |
+| --- | ---: |
+| NGetAttributeGeneric | 5 |
+| NExtractData | 3 |
+| NGetUrl | 1 |
+| NNavigateBrowser | 1 |
+
+| 対応済み Modern 活動の TODO 理由 | 現状 | If 分岐保持を仮適用（未採用） |
+| --- | ---: | ---: |
+| マッピング不能なセレクタ | 35 | 43 |
+| カードの起動条件・オプション | 17 | 20 |
+| セレクタ欠落 | 13 | 25 |
+| カードのブラウザー未束縛 | 10 | 11 |
+| 入力方式 | 9 | 9 |
+| カードの終了 | 5 | 5 |
+| 入力・出力引数の欠落 | 5 | 5 |
+| 引数の子要素形式 | 4 | 4 |
+| スクロールの探索指定 | 3 | 3 |
+| ショートカット形式 | 3 | 3 |
+| 起動後のウィンドウ待機 | 1 | 1 |
+| フィールド消去モード | 1 | 1 |
+| その他の Modern オプション | 0 | 1 |
+| 合計 | 106 | 131 |
+
+**生成例外の原因と、見送った対処**。生成例外の3ファイルは、いずれも
+`If.Condition` のレンダリング失敗（標本10 の `Math.Floor`、標本18 の未対応の
+連鎖メンバーアクセス、標本20 の LINQ ラムダ）で、Modern 活動の問題ではない。
+実装担当（codex）は「Modern を含むワークフローに限り、条件式の変換失敗を
+TODO と実行時例外に写し、Then/Else を `if False:` の下に保持する」変更を
+試作し、表の右列はその仮適用時の値である。しかしこれは「条件式を変換
+できなければ生成自体を失敗させる」という既存方針（モジュール docstring）を、
+Modern 活動の有無という無関係な条件で切り替えるもので、ADR
+（design/adr-uipath-modern-ui.md）の範囲を超えるため、レビューで差し戻して
+採用しなかった（2026-11-30）。方針を全体で変えるか、個別の VB 構文
+（`Math.Floor` 等）に対応するかは別途判断する。右列で増えた TODO は、
+例外で止まっていた経路の診断が見えるようになった分である。
+
+次の実装優先度は、頻出のセレクタ失敗とカードのブラウザー束縛。
+HTML／webctrl の DOM と UIA が同じ対象を指す保証がないため、今回の
+変更で対応範囲を広げなかった。Missing Scope を祖先から無条件に補うと
+異なるウィンドウを操作し得る。Unknown 上位の `NGetAttributeGeneric` と
+`NExtractData` も汎用属性・抽出の実行経路が必要なため保留した。
+`SequenceX` は本体の型、変数、StudioX 固有アクティビティを別途検証する。
+
+| 標本 | 取得元（コミット固定） | 結果 |
+| ---: | --- | --- |
+| 1 | [PeymanGB/NewProject](https://github.com/PeymanGB/NewProject/blob/7faa0574f310dba35ac0e776c715ee294721ba17/CheckAgeandthenClick.xaml) | 生成・compile 成功 |
+| 2 | [manju1201/RPA_UiPath](https://github.com/manju1201/RPA_UiPath/blob/24649803e7ad3bf8c48ee7b6aa56d6da299201c2/Login.xaml) | 生成・compile 成功 |
+| 3 | [jeandrad1/Bill_Dispatcher](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) | 生成・compile 成功 |
+| 4 | [Ciatel-Arlanta/rpa](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) | 生成・compile 成功 |
+| 5 | [gokulharidev/UiPath](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml) | 生成・compile 成功 |
+| 6 | [vivmatheusmartins/UiPath_ExtracaoCNPJ_WithoutQueue](https://github.com/vivmatheusmartins/UiPath_ExtracaoCNPJ_WithoutQueue/blob/7b68f7766c2cca9d75ce1aab36e0edb568d7a87a/Framework/InitAllApplications.xaml) | 生成・compile 成功 |
+| 7 | [d-4-deepak/DemoUi](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) | 生成・compile 成功 |
+| 8 | [Orica-4S/Capybara_Fin009_Performer](https://github.com/Orica-4S/Capybara_Fin009_Performer/blob/4de322acbeb7a38b5b5b07ab61910509e7e8197b/GiroProcessing.xaml) | 生成・compile 成功 |
+| 9 | [ojoaovf/avaliacao-uipath-t2c](https://github.com/ojoaovf/avaliacao-uipath-t2c/blob/e4e255b057f73836e2fa52002422972db0b395b3/wf_CapturarAvaliacoes.xaml) | 生成・compile 成功 |
+| 10 | [JCobz0714/Dermalogica_Project](https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml) | 生成例外 → 生成・compile 成功 |
+| 11 | [mlbrilliance/Autonomous-RPA-Architect](https://github.com/mlbrilliance/Autonomous-RPA-Architect/blob/527befb6e676ee422c276cee4f018cbc1411beae/proof/e2e_output/uipath_project/Framework/Process.xaml) | 除外：有効な活動なし |
+| 12 | [oddrationale/ACMESystem1.Activities](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/UpdateWorkItem.xaml) | 生成・compile 成功 |
+| 13 | [Andrew-SOA/ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) | 生成・compile 成功 |
+| 14 | [DariusDangi/GenerateYearlyReports](https://github.com/DariusDangi/GenerateYearlyReports/blob/c3f12c2c89a50aaf21d09df2aaf61230f38cb528/ACME/ACME_UpdateWorkItem.xaml) | 除外：同系の ACME 更新手順 |
+| 15 | [Aledev21/Cash2](https://github.com/Aledev21/Cash2/blob/c2e6017a14fb4907e505b406c77a566e7d081f34/System1/System1_Update_WorkItem.xaml) | 除外：同系の ACME 更新手順 |
+| 16 | [paulsamuel-w-e/UiPath-Projects](https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/pdf%20Automation/Main.xaml) | 生成・compile 成功 |
+| 17 | [ZlataShepelevich/UIPath](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) | 生成・compile 成功 |
+| 18 | [nojusta/UiPath-Automation-Projects](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) | 生成例外 → 生成・compile 成功 |
+| 19 | [Ashraaf7/TestAutomationProjectUIPath](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) | 生成・compile 成功 |
+| 20 | [MadhanVummenthala/uipathPOC](https://github.com/MadhanVummenthala/uipathPOC/blob/637a698c623e1139d243c0e27740b88101698545/TMSProcess.xaml) | 生成例外 → 生成・compile 成功 |
+| 21 | [TheGrowthHackersNovigo/Process_Design_Document](https://github.com/TheGrowthHackersNovigo/Process_Design_Document/blob/b78a6bf04de56c21994b9a6f2de6e9e72475b3f3/Workflow/Create%20Folder.xaml) | 生成・compile 成功 |
+| 22 | [mateuszmacheta/Bot-Games-Season-3](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml) | 生成・compile 成功 |
+| 23 | [DamiaNeoDon/RPA_Uipath](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) | 生成・compile 成功 |
+| 24 | [Mtheusgs/Automation_uiPath_TJRR](https://github.com/Mtheusgs/Automation_uiPath_TJRR/blob/662bf17d42fa5663330fc40acffbba4852d23670/Tjrr/Main.xaml) | 生成・compile 成功 |
+| 25 | [kosm0ssy/Estimate_RE](https://github.com/kosm0ssy/Estimate_RE/blob/eeff2f09c059117ff99abc91b8d978d15986296f/Jobs/02_1_%EC%9E%A5%EB%B0%94%EA%B5%AC%EB%8B%88%20%EB%8B%B4%EA%B8%B0(re).xaml) | 生成・compile 成功 |
+| 26 | [Apress/Robotic-Process-Automation-Using-UiPath-StudioX](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml) | SequenceX |
+| 27 | [atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | SequenceX |
+| 28 | [UiPath-Services/StudioTemplates](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | SequenceX |
+
+## 294. Math.Floor の変換と Modern セレクタ欠落25件の原因
+
+2026-11-30 に知見293の採用25件を同じ固定コミットから再取得し、前回の
+原本とバイト単位で照合した。以下の標本番号は知見293の表に対応する。
+
+### 生成を止めた VB 式
+
+| 標本 | 停止した式の要点 | 対応 |
+| --- | --- | --- |
+| 10 | `Ounces = Math.Floor(Ounces)`。変数は `x:Double` | `Math.Floor` と `System.Math.Floor` の1引数を変換 |
+| 18 | `String.IsNullOrWhiteSpace`、`Trim.Length`、`System.Text.RegularExpressions.Regex.IsMatch` を短絡評価で組み合わせる | `.Text` は静的名前空間の一部。正規表現の文字クラス差と、後続条件のキャプチャグループ連鎖を未検証のため保留 |
+| 20 | `dt_Loads.AsEnumerable.Where(Function(m) ...).Count` | ラムダ構文、DataRow 列アクセス、DBNull と評価時点の意味を揃える必要があるため保留 |
+
+`Math.Floor` は負の無限大方向に丸め、Double を `float`、Decimal を
+`Decimal` のまま返す。Double の NaN・無限大・符号付きゼロも保持する。
+Decimal は有限値のみ。引数の暗黙変換や Decimal リテラル／`CDec` の対応は
+追加していない。フィクスチャは標本10（MIT、Copyright 2019 UiPath）の
+条件式を参照して独立した最小 XAML に再構成した。
+[Microsoft Math.Floor](https://learn.microsoft.com/en-us/dotnet/api/system.math.floor?view=net-8.0)、
+[.NET 正規表現の文字クラス](https://learn.microsoft.com/en-us/dotnet/standard/base-types/character-classes-in-regular-expressions)。
+
+同じ25件を再変換した結果、生成・`compile()` 成功は **19 → 20**、
+生成例外は **3 → 2**、対応外の `SequenceX` は3件のまま。
+未対応の `If` 条件は従来どおり生成時に例外を送出する。
+
+### セレクタ欠落の分類
+
+知見293の仮適用列で観測された25件について、標本ごとの活動型と診断件数を
+再取得した XML と照合した。実装の制御フロー方針を変更して再計測してはいない。
+`Reference` は Object Repository 参照の存在を示す。外部定義の中身までは
+確認していないため、参照の有無とインライン側の状態を区別した。
+
+| 原因 | 件数 | 標本 |
+| --- | ---: | --- |
+| Scope はリテラル、Full が欠落、`Reference` あり | 10 | 7、18、24 |
+| Scope はリテラル、Full が欠落、`Reference` なし | 3 | 9、18 |
+| Full が式。うち `Reference` 付き2件 | 5 | 10、23、25 |
+| Scope だけが欠落し、Full はリテラル | 3 | 19 |
+| Target が省略。入力 `InUiElement` の指定あり | 1 | 24 |
+| Target が省略。入力 `InUiElement` の指定なし | 3 | 1、18 |
+| 合計 | 25 | |
+
+[UiPath の Full／Partial selector の説明](https://docs.uipath.com/activities/other/latest/ui-automation/full-versus-partial-selectors)
+では、部分セレクタはコンテナのトップレベル指定と分かれる。ただし標本19の
+Scope 欠落3件は Full の先頭にすでに `<html>` があり、うち2件はカードと
+異なるページタイトルだった。祖先の Selector を連結すると、ブラウザーの
+ルートを重複させたり、画面遷移前のウィンドウ条件を加えたりし得る。
+この標本からは「Scope が無い」という条件で安全に補完できる根拠が
+得られなかったため、ADR のセレクタ動作は維持した。
+
+## 295. ローカル Object Repository の Reference をプロジェクト変換で解決
+
+2026-11-30 取得。GitHub Code Search の `path:.objects` と Git Trees API で
+実際のファイル階層を確認した。UiPath 公式は Application → Version → Screen →
+UI Element と、ローカルの記述子や NuGet の UI Library 依存を説明する。
+ディスク上の対応は固定コミットの実例で確定した。
+[Object Repository の構造](https://docs.uipath.com/studio/standalone/2026.10/user-guide/about-object-repository)、
+[記述子の実行時解決](https://docs.uipath.com/studio/standalone/2026.10/user-guide/creating-an-object-repository)。
+
+| 実例 | XAML とディスクの照合 |
+| --- | --- |
+| [MinorProject_NewsHeadlineScrapper](https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/Main.xaml) | `rvyCOaprb0O7HYZFoFHM9A/0dQUY9ZyKki_p68QZVE3AQ`。ルート JSON と [要素の .metadata](https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/.objects/HlHB/M3bE/z2V2/0dQU/.metadata) の ID に一致。ラッパー内に Scope と Full があり XAML と一致。 |
+| [UipathSelectorHealing](https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/Main.xaml) | `LfrtGoURm0CIQpr3LPQWHA/Fm8ZOsgLEUmD_A_GP62miw`。ルートと要素の ID に一致し、[内容ファイル](https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/.objects/ilpv/DdVp/9yaE/Fm8Z/.data/ObjectRepositoryTargetData/.content) のラッパーにも同じ Reference と Scope/Full が入る。 |
+| [DermalogicaProject](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/Dermalogica_Websites/GetPriceFromWeb.xaml) | `r3jqcW5wj0SvHD4YMQ6Cww/2Gg43cUV1EeuE7V_WyCwRQ`。ローカル ID に一致するが [内容ファイル](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/.objects/ahib/BtzD/ii7_/2Gg4/.data/ObjectRepositoryTargetData/.content) も Fuzzy のみで Full は無い。 |
+| [ACMESystem1.Activities](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/UpdateWorkItem.xaml) | UI Library プロジェクト。短い要素ディレクトリは `iOBu`、要素 ID は `iOBu5r9T5kOTWhKz3VDQig`。[旧形式の内容](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/.objects/tgWP/A4rs/rbD8/iOBu/.data/TargetAnchorable/.content) は直接 `TargetAnchorable`。 |
+| [linkedin-job-scraper](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) | 同じ2節の Reference（先頭は `ljmz25pgpE2gc3jk2ec7Ig`）があるが、このコミットのプロジェクトには .objects がない。ID だけでは配布元や依存パッケージを確定できない。 |
+
+`.objects/.metadata` は BOM 付き UTF-8 JSON で `Type: Library` と `Id` を持つ。
+その下の階層の `.metadata` には App、AppVersion、Screen、Element の Type
+と各 ID がある。Reference は **ルート Id / Element の Id** で、短いパスや
+`ContentHash` ではない。要素内容は `.data/ObjectRepositoryTargetData/.content`
+の `ObjectRepositoryTargetData.Data/TargetAnchorable`、旧版は
+`.data/TargetAnchorable/.content` のルートに入る。Git Blob API でも、実際は
+UTF-8 バイトだが XML 宣言が `utf-16` の例を確認した。Scope、Full、Fuzzy、
+SearchSteps の属性だけを読み、別ファイルの画像参照や Base64 は取り込まない。
+
+`generate_project_python` と `generate_project_from_json` はプロジェクトの
+ローカル ID を照合し、足りない厳密セレクタ片を補う。両方のインライン片が
+ある場合は優先順位の衝突を確定できていないので、インラインを使って警告する。
+片側だけがあり記述子と衝突する場合、式や変数付きの記述子、厳密セレクタ無効、
+ID 重複、参照切れ、単体変換での不足は TODO。Fuzzy はメタデータとして記録し、
+実行には使わない。状態を ModernTargetInfo に残す。
+
+別プロジェクトの UI Library は公式には NuGet 依存として配布されるが、上記の
+未収録参照と特定の .nupkg を結ぶ情報は得られなかった。パッケージ取得、
+スクリーン参照を使ったカード解決、厳密セレクタの Fuzzy/CV 代替は保留。
+[UI Library 依存の説明](https://docs.uipath.com/studio/standalone/2025.10/user-guide/reusing-objects-ui-libraries)。
+
+## 296. StudioX の SequenceX を読み込み、Excel スコープを TODO として子を保持
+
+2026-11-30 取得。知見293の標本26〜28の原本と、GitHub Code Search の
+`"ueab:SequenceX" extension:xaml` および Use Excel File を加えた検索の例を
+取得した。下表の対象は `CommentOut` の外にある実例。
+
+| 実例 | XAML で確認した形 |
+| --- | --- |
+| [標本26 TableDataExtraction](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml) | Activity 直下、SequenceX.Variables が2宣言、NApplicationCard が直接の子 |
+| [標本27 Create Returns](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | Activity 直下、変数2宣言、NApplicationCard が直接の子 |
+| [標本28 EnterExcelDataIntoWebsite](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | Activity 直下、DisplayName は Single Excel Process Scope、変数2宣言 |
+| [Ciatel-Arlanta/rpa](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/7.xaml) | Classic Sequence の入れ子に SequenceX、ExcelApplicationCard が直接の子 |
+| [Studio の最小保存例](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.Excel.Activities/3.4/SequenceX.xaml) | Activity 直下、空の SequenceX |
+
+確認した名前空間は
+`clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities`。
+子活動は直接並び、変数は `SequenceX.Variables/Variable` に置かれる。
+SequenceX 自体の `Body`、`ActivityAction`、`DelegateInArgument` は
+確認しなかった。DisplayName は任意で、ビュー状態のプロパティは実行活動から除く。
+
+UiPath の公式資料では、通常の Sequence/Group は実行順を定めるコンテナ、
+SequenceX は Excel プロセスを起動または再利用してプロジェクト設定を適用する
+Single Excel Process Scope と説明されている。公式ページは型を
+`System.Activities.Business.SequenceX` と表記するが、登録は実例の CLR 名前空間と
+タグに限定した。
+[Single Excel Process Scope](https://docs.uipath.com/activities/other/latest/workflow/sequence-x)、
+[Sequence/Group](https://docs.uipath.com/activities/other/latest/workflow/sequence)。
+
+既存の Sequence と同じ規則で活動順・変数を読み、区別のため SequenceXNode に
+保持する。Excel プロセスと設定は再現できないため、生成時は TODO とし、
+変数初期化と生成した子活動を `if False:` の下に保持する。その他の Modern
+Excel 活動は知見230の方針どおり Unknown。If 条件で生成を止める方針も維持した。
+フィクスチャはライセンス表示を確認できなかった標本28と Ciatel の構造から再構成した。
+
+| 知見293の原本 | パース | Python 生成・compile() |
+| --- | --- | --- |
+| 標本26 | 成功、変数2件 | 成功 |
+| 標本27 | 成功、変数2件 | 成功 |
+| 標本28 | 成功、変数2件 | 成功 |
+
+**レビューでの修正(2026-11-30)**: 当初の実装は、子孫に Excel 活動が無い
+`SequenceX` まで本体を丸ごと `if False:` の下に入れていた。これだと Excel を
+使わないワークフローも全体が何も実行しないコードになる。`SequenceX` が
+加えるのは Single Excel Process Scope(Excel プロセスと Excel 設定)で、
+効くのは中の Modern Excel 活動だけなので、子孫に `UiPath.Excel.Activities`
+系の名前空間の活動が無ければ普通の Sequence として実行するコードを出し、
+NOTE を付けるよう改めた。1 つでもあれば上記の TODO の形のまま。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造
@@ -13776,3 +14355,588 @@ discovery-fresh-pass-13が報告した残りの候補(`ui:GetSheets`・
   まずそちらを先に設計する必要がある、相対的に大きな調査候補
 - **(解決)** ~~知見189で発見した`ui:ForEachFolderX`~~ → 知見190で
   `ui:ForEachFileX`と共に実装済み
+
+## 297. Playwright で Web 活動を生成する（ADR W1）
+
+2026-11-30 に知見293の固定コミットの XAML と知見168・242・286〜292の
+活動例を照合した。標本3・5・24・25に `body>…` 形式の `css-selector`、
+標本17・18に `tag`、`id`、`name`、`type`、標本25に `href` があった。
+Classic の BrowserScope と Navigate To、Modern の Use Browser と Go to URL は
+スコープが選んだページを共有する。スコープ外の Navigate To と Go to URL は
+直近に開いたか選んだページを使う。
+[標本5](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml)、
+[標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml)、
+[標本28](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml)、
+[UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)、
+[UiPath Open Browser](https://docs.uipath.com/activities/other/latest/ui-automation/open-browser)、
+[UiPath Navigate To](https://docs.uipath.com/activities/other/latest/ui-automation/navigate-to)、
+[UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)、
+[UiPath Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url)。
+
+- 解決済みの `html` を Playwright へ、`wnd` を既存の pywinauto へ渡す。
+  Web の子孫ノードは CSS locator を連鎖させる。要素の多重一致は Playwright の
+  strict mode で失敗し、ページの 0 件・複数一致はページ管理ヘルパーで失敗する。
+  `idx` は UiPath が一致する全子孫を数えることを文書化している。起点と順序を
+  確認できなかったため TODO にした。ワイルドカード、iframe、未確認の CSS 構文も
+  TODO とし、`class` の照合単位や `aaname` などのテキスト属性は警告に残す。
+  [UiPath Navigation tag](https://docs.uipath.com/activities/other/latest/ui-automation/navigation-tag)、
+  [Playwright Locators](https://playwright.dev/python/docs/locators)。
+- Click は確認済みボタンとクリック種別を使う。Type Into は順次入力し、確認済み
+  の単一行消去は End、Shift+Home、Delete を送る。Get Text は可視要素の DOM
+  テキストを返す。フォーム値への自動切り替えは UiPath の仕様を確認できなかった
+  ため保留した。明示されたミリ秒のタイムアウトと遅延を使用する。
+  [UiPath Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click)、
+  [UiPath Type Into](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into)、
+  [UiPath Get Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-text)、
+  [UiPath UI Activities Properties](https://docs.uipath.com/activities/other/latest/ui-automation/ui-activities-properties)。
+
+### 実行環境
+
+`pip install 'pad2py[web]'` と `playwright install chromium` で生成コードの
+実行環境を準備する。Chrome と Edge は対応する Playwright チャネル
+（`chrome`、`msedge`）を使う。Firefox は `playwright install firefox` で
+準備する。ブラウザー種別が未指定か未知なら警告を出して同梱 Chromium を使う。
+1プロセスで1ブラウザーを管理する。Chrome・Edge・Firefox の切り替えには
+別プロセスを使う。
+[Playwright BrowserType](https://playwright.dev/python/docs/api/class-browsertype)。
+
+| 環境変数 | 用途 |
+| --- | --- |
+| `PAD2PY_WEB_PROFILE` | 永続プロファイルのパス。既定は生成スクリプトの隣の `.pad2py-web` |
+| `PAD2PY_WEB_CDP_ENDPOINT` | 起動の代わりに接続する既存 Chromium 系ブラウザーの CDP エンドポイント |
+| `PAD2PY_WEB_HEADLESS` | `1` でテスト用の非表示起動。既定は表示あり |
+
+起動したブラウザーは Python プロセスの終了時に閉じ、Cookie 等は永続プロファイルに
+残る。CDP で接続したブラウザーは接続を解除する。カード終了時の `CloseMode` は
+TODO のままとし、未対応のオプションでカードのページを確定できない場合は
+本体を `if False:` の下へ保存する。
+
+### 知見293の25標本を再計測
+
+知見293と同じ25ファイルを、W1 直前の `031a2e9` と W1 レビュー再確認後の作業ツリーで
+`parse_workflow_file` → `generate_python` → `compile()` に通した。
+セレクタ先頭が `html` のノード自身が出した TODO 行を分類し、子の行の
+重複と Check App State の分岐保持コメントを除いた。
+
+| 件数 | 直前 | W1 レビュー再確認後 |
+| --- | ---: | ---: |
+| Web セレクタ由来の TODO | 38 | 22 |
+| うち W1 活動 | 27 | 11 |
+| うち W2 以降の活動 | 11 | 11 |
+| `html` ノードの TODO 全体（オプション・起動・終了等を含む） | 73 | 58 |
+| 生成・compile 成功 | 23 | 23 |
+| 既存の VB 条件式で生成例外 | 2 | 2 |
+
+W1 に残ったセレクタ TODO は `type` 7件、`href` 1件、ワイルドカードまたは
+動的指定2件、iframe 1件。この標本では入力欄・タグ未指定の Get Text と
+後続ノードの絶対 CSS が、最初に検出された TODO 理由になる例はなかった。
+両条件は再構成した回帰テストで検証した。
+標本18の連鎖メンバー参照と標本20の LINQ ラムダの例外は引き続き伝播する。
+この集計はソース生成の結果を示す。ローカル HTML を使った別のテストでは、
+ヘッドレス Chromium で入力、遅延要素のクリック、DOM テキスト取得、
+スコープ内遷移、要素とページの多重一致エラーを実行した。
+
+### W1 レビュー後の修正
+
+1. Click・Type Into・Get Text は先頭が `html` の場合に Web へ振り分ける。
+   `ctrl`、`uia`、`wnd` の各3活動を `031a2e9` と比較し、生成結果の完全一致を確認した。
+2. 要素検索ではページのタイトルと URL が揃うまで、活動の期限内で再試行する。
+   一致が複数になった時点で失敗する。既定の期限は30,000 ms。
+3. Playwright の `timeout=0` は無制限のため、UiPath の即時失敗に近づける
+   最短の1 msを使う。0以下でも待機が無制限になることはない。
+   [Playwright Locator API](https://playwright.dev/python/docs/api/class-locator)。
+4. `body` から始まる絶対 CSS パスを使えるのは最初の `webctrl`。
+   後続ノードに現れたら、親の子孫検索の条件を維持するため TODO にする。
+   [Playwright Locators](https://playwright.dev/python/docs/locators)。
+5. `IfNotOpen` では Selector で一致するタブを探し、0件の場合に起動用 URL を
+   開く。UiPath の説明には URL による照合も含まれるが、リダイレクト等を含む
+   URL 同値規則は記載されていない。W1 では起動用 URL を検索条件に追加せず、
+   Selector 内の明示的な URL は照合する。ローカルのリダイレクトで既存タブを
+   再利用し、重複タブが生じないことを確認した。
+   [UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)。
+6. Get Text の最終要素が `input`、`textarea`、`select`、またはタグ未指定の場合は
+   TODO にする。UiPath のフォーム値の取得規則が確認できるまで保留する。
+   [UiPath Get Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-text)。
+7. ネストしたページの遷移テストは内側の遷移先と外側のページの残存を両方確認する。
+8. 要素検索は現在のページを更新しない。対象と異なる現在ページへのスコープ外の
+   Navigate To を Chromium で検証した。
+9. Type Into のページ検索、クリック、消去、入力は単一の期限を共有する。
+   Get Text の可視待機と読み取りも同じ期限を使う。
+10. Modern のカード起動が TODO でも、以前の生成と同じく本体は実行可能な
+    位置に残す。非 Web の子を実行する回帰テストを追加した。
+11. `type` は HTML の属性値と DOM の既定値をどちらで照合するか確認できず
+    TODO にした。属性を省略した `input` の DOM 上の型は text になる。
+12. `href` も生属性と解決済み URL のどちらで照合するか確認できず TODO にした。
+    両方とも条件を省いた検索は生成しない。
+    [UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)。
+13. ローカル HTTP サーバーで Chromium が空パスを `/` にするケースを検証した。
+    HTTP(S) のホスト直後の空パスと単独の `/` を同一として比較する。
+    それ以外のパスやフラグメントは完全一致を使う。
+
+### W1 レビュー再確認での修正
+
+以下は上のレビュー記録にあるカードとタイムアウトの挙動を更新する。
+
+- ページを結合できない Modern Use Browser は `_web_scope(None)` で本体を
+  実行する。直接のページ参照も、タイトルや URL が指定された要素検索も、
+  未結合を検出した時点で RuntimeError を返す。Classic の起動・接続 TODO
+  では従来の `if False:` を使う。Modern は従来実行していた非 Web の子を
+  保持するため、Web 操作だけを未結合エラーにする。Chromium で遷移と
+  要素操作を試み、以前に開いた別タブの URL とタイトルが変わらないことを
+  確認した。
+- ページは最低1回照合する。最初の操作までに期限が尽きた場合や残りが
+  20 ms 未満の場合、IPC と描画フレームを含む最初の試行に限り150 msの
+  猶予を確保する。後続の操作は同じ期限を使う。Playwright の無制限待ちを
+  指定する `timeout=0` は渡さない。0 ms と2 ms それぞれで要素の有無を
+  Chromium で検証した。
+  [Playwright Locator API](https://playwright.dev/python/docs/api/class-locator)。
+- UiPath の Use Application/Browser の Options にある If not open の説明は
+  “Open a new browser window, if none matches the selector and the URL.”
+  と記載する。URL の完全一致・前方一致・比較対象部分は明記されていない。
+  プロジェクト設定の説明にも詳細な URL 照合規則はなかった。W1 の明示的な
+  `IfNotOpen` と、URL 付きカードでのその既定動作は TODO にし、起動も
+  既存タブの再利用も生成しない。
+  [UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card#options)、
+  [UiPath UI Automation Project Settings](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-cross-platform)。
+- ページセレクタの HTTP(S) URL では、空パスを `/` に補う。クエリ・
+  フラグメントは保持する。ローカル HTTP 上の空パス、`?q`、`#f` を
+  Chromium がそれぞれ `/`、`/?q`、`/#f` に直列化することを確認した。
+  この処理は明示的な HTML ページセレクタの照合に適用する。
+
+### W1 の IfNotOpen に関するユーザー判断と再計測（2026-12-01）
+
+Modern Use Browser の明示的な `IfNotOpen` と、URL があり OpenMode を省略した
+カードは、TargetApp の HTML セレクタに一致するページを探す。1件ならその
+ページを結合し、0件なら起動用 URL を開き、複数件なら例外にする。
+セレクタ内の `url` はセレクタ条件として扱う。カードの起動用 `Url` は
+一致条件に追加せず、0件の場合にだけ評価する。title・url の両条件が空の
+セレクタは TODO にする。
+
+UiPath の説明 “Open a new browser window, if none matches the selector and the URL.”
+のうち、起動用 URL による追加照合を省く近似である。専用プロファイルは
+このワークフロー自身のタブを運用するためのもので、同名タイトルの別サイト
+と衝突する可能性は低い。CDP 接続では既存の無関係なタブが対象に入るため、
+セレクタで意図したページを一意に識別できることを確認する。両方の前提を
+生成コードの NOTE に出す。
+[UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card#options)。
+
+ACME の起動 URL では、宣言型が確認できる Dictionary 引数の文字列キーを
+添字アクセスに変換する。変換範囲はカードの起動 URL に限定する。
+UiBank の既存抜粋の本体は空のため、そのままではスコープもブラウザー
+ヘルパーも出力しない。Web の子を追加したテストで結合を確認した。
+プロジェクト変換では、呼び出し先が Web を使う場合もスコープを維持する。
+[.NET Dictionary の既定 Item プロパティ](https://learn.microsoft.com/dotnet/api/system.collections.generic.dictionary-2.item)。
+
+最初の操作には残り時間と150 msの長い方を使う。150 ms は IPC と描画
+フレームをまたぐ Chromium の初回操作に猶予を与える下限で、後続処理も
+同じ期限を共有する。HTML セレクタの `?` は一文字のワイルドカードとして
+TODO に戻した。リテラルとして比較する HTTP(S) URL は、空パスの `/`
+補完に加えてスキームとホストを小文字にする。
+[UiPath Selectors With Wildcards](https://docs.uipath.com/activities/other/latest/ui-automation/selectors-with-wildcards)。
+
+同じ25標本を単一ファイルとして再計測した。「未結合で拒否」は生成 Python の
+構文木で `_web_scope(None)` の下にある Web 要素操作と現在ページ操作を数えた。
+内側の結合済みスコープと静的に無効な `if False:` の本体は集計外。
+実行可能な構文上の件数であり、標本の実サイト上での成功件数ではない。
+
+| 版 | Web セレクタ TODO（うち W1） | html ノードの TODO 全体 | 未結合スコープで実行時に拒否 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W1 前 `031a2e9` | 38（27） | 73 | 0 | 23 |
+| 今回の修正前 `698a518` | 22（11） | 58 | 15 | 23 |
+| 今回の修正後 | 23（12） | 44 | 0 | 23 |
+
+既存 VB 式による生成例外は全版とも標本18・20の2件。修正後に増えた
+セレクタ TODO は、`?` を含むページ URL を再びワイルドカード扱いに
+したことによる。
+
+### W1 のカード起動・接続の回帰修正（2026-12-01）
+
+- 起動や接続はカード自身の操作として、本体が空の場合も生成する。ブラウザーを
+  開くカードの次に、そのページを選ぶカードを置く回帰テストを Chromium で
+  実行した。空の実例 UiBank カードにも選択と起動のコードを出す。
+- IfNotOpen の NOTE には、起動用 URL による追加照合を省く方針が未確認の
+  推測であることを明記する。セレクタ条件があり起動用 URL がない場合は、
+  1件なら接続し、0件または複数件なら停止する。
+- ACME のカード専用の辞書式変換を削除した。起動用 URL の式は一般の
+  レンダラーで変換できる範囲に限る。未対応式は TODO とし、一意な既存
+  ページがある場合は接続できる。VB の `Nothing` に対する `ToString` の
+  挙動を変えないよう、一般の変換規則は変更していない。
+- ページを開く・選ぶコードを生成できず、本体にも直接・間接の Web 操作が
+  ない場合は、ページヘルパーとスコープを出さず、本体だけを保持する。
+
+## 298. Playwright の Web 活動と iframe を追加（ADR W2）
+
+2026-12-01 に知見288〜290・293の記録と原本を照合し、GitHub Code Search で
+Modern Navigate Browser と Get Attribute の XAML を追加確認した。
+
+| 活動 | Web の生成と確認資料 |
+| --- | --- |
+| Hover | 標準の中心への移動を `hover()` に写す。カーソル座標系の違いがあるオフセットは TODO、Modern の滞留時間は警告。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-hover) · [MenuHoverExercise](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml) |
+| Select Item | HTML select の表示ラベルを `select_option(label=…)` で選ぶ。無効化された要素の操作を指定する形は TODO。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item) · [ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) |
+| Check / Uncheck / Toggle | `check()`、`uncheck()`、現在値を読んで `set_checked()`。反転の読み取りと書き込みは同じ期限を共有する。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-check) · [Toggle 実例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml) |
+| Element Exists / Check App State | DOM への出現・消滅を attached / detached で待つ。要素待機のタイムアウトだけを False・失敗分岐へ渡す。ページ未確定、複数一致、分岐本体の例外は伝播する。未対応条件でも両分岐を保持する。[Element Exists](https://docs.uipath.com/activities/other/latest/ui-automation/ui-element-exists) · [Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state) · [WaitDisappear 実例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml) |
+| Get Attribute | `innerText` を DOM プロパティとして `inner_text()` で読む。Classic と Modern の実例で属性名を確認した。`checked` は返却型、`relativeVisibility` と `tableRow` は値の定義を確定できず TODO。[Get Attribute](https://docs.uipath.com/activities/other/latest/ui-automation/get-attribute) · [UiPath v23.4 の DOM innerText 記述](https://docs.uipath.com/activities/other/latest/ui-automation/release-notes-uipath-uiautomation-activities-v23-4) · [Classic 実例](https://github.com/iamgauravjoshi/Shopping-Bot-using-RPA/blob/a179a4c95ebd86fa1645ef26b7f61fc0dab92857/AmazonSequence.xaml) · [Modern 実例](https://github.com/HarshShindeTR/APISanity/blob/5ba87e5a503b8f60bb0d8d3399212b097a71f93c/CommonFunctions-SCD/Seq_SearchBinderInLowerPanel.xaml) |
+| Go Back / Refresh / Close Tab | Classic のキー送信を `go_back()`、`reload()`、`close()` へ置き換えた。Modern の `NNavigateBrowser` は Action 省略、Refresh、CloseTab を対応させた。明示ブラウザー変数、未確認の Action や追加入力は TODO。閉じた現在ページの代わりを選ぶのは残る候補が1件のときだけ。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-navigate-browser) · [Go Back](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NNavigateBrowser.xaml) · [Refresh](https://github.com/Sundsvallskommun/RPA-SundsvallsAutomatiskaMigrering/blob/9351bced65803475e2a078173e91665a9342f4b0/Sitevision/General/Refresh%20Site.xaml) · [Close Tab](https://github.com/revaturelabs/uipath-automation-2/blob/76cbec66220a0cc94360432fa6bae4fde5ee90a5/Framework/CloseAllApplications.xaml) |
+
+セレクタでは `parentid` を直接の親の ID、`aria-label` を DOM 属性の完全一致
+として写す。`aaname`、`innertext`、`visibleinnertext`、`class` については、
+セレクタ照合時の空白・トークン・アクセシビリティ名の規則を確定できず、
+W1 と同様に警告として残す。AMS の3回目の Click では `parentid` が絞り込みに
+加わる。実サイトでの一意性は未検証。
+[UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors) ·
+[UiPath 公式 Skills の parentid 定義](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md) ·
+[AMS 実例](https://github.com/atenbensel/AMS-Alert-Reponse/blob/main/Main.xaml) ·
+[aria-label 実例](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/2024/Projects/Feb%202024/Sirisha/Task21/Main.xaml)。
+
+標本13・19・24の `IFRAME` の後に枠内の `webctrl` が続く形を
+`frame_locator()` に写した。対象が iframe 自体の場合は通常の locator を
+使う。legacy FRAME、CSS パス内のフレーム境界、idx は引き続き TODO。
+[標本13](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) ·
+[標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) ·
+[Playwright FrameLocator](https://playwright.dev/python/docs/api/class-framelocator)。
+
+待機付き活動は W1 の期限を共有する。ページが見つからず、起動用 URL の式も
+変換できなかったカードは、例外にその理由を添える。Chromium でフレーム内の
+Hover、ラベルによる選択、チェック状態の変化、DOM テキスト取得、遅延出現・
+消滅、履歴・再読込・タブ終了を検証した。デスクトップの5活動と3セレクタ形の
+15組は `031a2e9` と生成出力が完全に一致した。
+
+### 知見293の25標本の再計測
+
+知見297と同様に構文木で未結合スコープ下の Web 操作を数える。W2 の
+新規ヘルパーも対象に加え、取得済みの同じ25ファイルを使った。
+
+| 版 | selector_todo | html_todo | 実行時に拒否される Web 操作 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W2 前 `dda9682` | 23 | 46 | 0 | 23 |
+| W2 後 | 12 | 35 | 1 | 23 |
+
+新たな1件は標本7の Check App State。上位カードに未対応のプロパティ要素形
+OpenMode があるため、状態確認を別のページで実行せず未結合エラーにする。
+標本18・20の VB 式による既存の生成例外は両版に残る。
+
+### W2 の存在判定と属性対応のレビュー修正
+
+- Element Exists と Check App State は、共通期限内で HTML ページと要素を
+  繰り返し調べる。0件のページ一致は要素なしとして扱う。出現待ちでは
+  期限に False、消滅待ちでは True になる。待機中にページのタイトルが変わって
+  HTML 条件から外れた場合も同じ。ページの複数一致や未結合のスコープの例外は伝播する。
+- 存在確認時の複数要素一致について、公式資料に規則を確認できなかった。
+  要素を操作せず真偽値だけを判断するため、`first.count()` で1件以上を
+  存在とする。消滅は全候補がなくなった時点で成立する。クリックなどの
+  一意性の方針は維持する。
+- Classic Element Exists の公式資料は “even if it is not visible” と記載する。
+  DOM に接続されていれば存在扱いにする。Modern Check App State の
+  Visibility の None は “Does not check for visibility.”、既定の Interactive は
+  “Checks if the element is potentially visible” とあり、None は attached / detached、
+  Interactive と省略は Playwright の visible / hidden に写す。Interactive は
+  Playwright の DOM 可視性で近似する。Fully visible と未確認値は TODO。
+  [Element Exists](https://docs.uipath.com/activities/other/latest/ui-automation/ui-element-exists) ·
+  [Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state)。
+- UiPath 公式 Skills の `parentid` の説明は “Parent element's ID” に留まる。
+  直接の親か、ID を持つ直近の祖先かを公式資料と取得済み XAML から区別できず、
+  条件を無視した検索も避けるため、該当セレクタを TODO に戻した。
+  [UiPath Selector Guide](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md)。
+- Get Attribute の `innertext` は非表示の子を含むか確定できず TODO に戻した。
+  一方、UiPath v22.4 は `visibleInnerText` を “the actual innerText of the
+  underlying HTML element” と定義し、実例にも `visibleinnertext` がある。
+  この名前に限り `inner_text()` に写す。非表示の子のテキストを含まないことを
+  実ブラウザーで確認した。
+  [UiPath v22.4](https://docs.uipath.com/activities/other/latest/ui-automation/release-notes-uipath-uiautomation-activities-v22-4) ·
+  [Get Attribute の実例](https://github.com/Gayatrisyadav/Full_google_form_automation/blob/0ee96b0fe3cd802e5ef784b4216971395b012930/Main.xaml)。
+- 2段の iframe を使い、Classic と Modern の Hover で最内側のボタンを操作した。
+  デスクトップの15組の出力は引き続き `031a2e9` と完全一致した。
+
+| 版 | selector_todo | html_todo | 実行時に拒否される Web 操作 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W2 レビュー前 | 12 | 35 | 1 | 23 |
+| W2 レビュー後 | 17 | 40 | 1 | 23 |
+
+同じ25標本を再計測した。両版とも既存の VB 式の例外は2件。未結合の Web 操作
+1件は引き続き標本7で、ページを結合できない上位カードの下にある。
+
+**未確認のまま残る点（レビューで指摘、2026-12-01）**:
+- Check App State の Visibility の既定値は、公式ドキュメントで「Interactive
+  *(for Fuzzy Selector)*」と書かれている。この既定が Fuzzy セレクタを使う場合に
+  だけ効くのだとすると、通常のセレクタでは実際には None（DOM への接続だけを見る）
+  と同じ挙動の可能性がある。現在は省略時を Interactive（Playwright の visible/hidden）
+  として扱っており、これは近似である。
+- Playwright は大きさが 0 の要素を「表示されていない」とみなす。空の要素は既定の
+  Visibility では「出現した」と判定されない。UiPath の「potentially visible」が
+  大きさ 0 の要素を含むかは未確認（実際の対象は大きさを持つことが多く、影響は小さい）。
+
+## 299. Web ワイルドカード、Generic 属性取得、単純な表抽出（ADR W3）
+
+### 実装前の調査（2026-12-01）
+
+- UiPath は `*` を0文字以上、`?` を1文字と定義し、ケース区別の
+  既定は true と記載する。標本8に `title='*Bank Statement*'` と
+  `id='*application-BankStatement*'` がある。HTML の title/url は
+  全体に正規表現を照合し、webctrl の確認済み DOM 属性は CSS で等価な
+  先頭・末尾・包含の `*` に限る。エスケープと内部の複雑なパターンは保留。
+  [公式 Wildcards](https://docs.uipath.com/activities/other/latest/ui-automation/selectors-with-wildcards) ·
+  [公式 Case-sensitive selectors](https://docs.uipath.com/activities/other/latest/ui-automation/case-sensitive-selectors)。
+- Generic 属性取得は標本21・24・25で `x:TypeArguments` と `Attribute`、
+  `Result="[変数]"` を確認した。文字列型かつ Web セレクタが解決できるものを
+  W2 の同じマッピングに渡す。型付き数値や UIElement 経由は再現しない。
+  [公式 Get Attribute Generic](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-attribute-generic)。
+- 抽出の標本23は `extract-table` 直下の `column(name, attr=text)` と
+  `ExtractDataSettings` の `Table Type=Table`、`ReferenceName`、
+  `ReferenceIdx`、`Name`、`TextColumnFormat` を持つ。標本17・18は
+  `extract` 直下の row と相対 webctrl の列チェーン、`idx`、href/fulltext を
+  持ち、標本17・26に `NextLink/TargetAnchorable` と待機・制限の組み合わせがある。
+  標本23の単一 HTML 表の形に絞り、列が順序どおりのテキスト列で、次ページ・
+  追加取り込み・継続実行がなく、制限が明示的な0件（無制限）の場合を扱う。
+  DOM は単純なヘッダー1行と矩形のデータ行に限定し、出力は既存の辞書行リスト。
+  位置 `idx` やリンク値の意味が未確定の構造化定義、次ページ、有限の制限は TODO。
+  [公式 Table Extraction](https://docs.uipath.com/activities/other/latest/ui-automation/table-extraction) ·
+  [公式 Extract Table Data](https://docs.uipath.com/activities/other/latest/ui-automation/n-extract-data) ·
+  [表の実例・標本23](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) ·
+  [構造化の実例・標本18](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) ·
+  [次ページの実例・標本26](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml)。
+
+### 実装と検証
+
+HTML の title/url は文字列全体に照合する。固定の URL は W1 と同じ正規化を
+通し、ワイルドカード付き URL のパターンは記録された文字列を使う。
+webctrl の id・name・aria-label は CSS の前方・後方・包含・属性ありに
+等価な `*` の形を扱う。途中にある `*`、DOM 属性の `?`、エスケープ付き
+パターン、照合修飾は TODO。後者に Playwright のテキスト用正規表現を
+流用すると DOM 属性の値を検査できないため採用しなかった。
+[標本8の実例](https://github.com/Orica-4S/Capybara_Fin009_Performer/blob/4de322acbeb7a38b5b5b07ab61910509e7e8197b/GiroProcessing.xaml) ·
+[Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+Generic は W2 の `visibleInnerText` マッピングを再利用する。実例には
+属性形式の Result と、OutArgument の中に CSharpReference を持つ Result が
+ある。対応は Web の String と単純な VB 変数への出力に限る。C#、UIElement
+入力、未知の属性名は未対応。HTML セレクタが解決できない形には従来の
+Unknown を維持した。
+[属性形式の実例](https://github.com/dariiing/Flight-Finder-Automation/blob/bcfc74d2dfa4db1e625819ef8e50a280b52b52ed/Find%20flight.xaml) ·
+[OutArgument/CSharpReference の実例](https://github.com/bogdanripa/Order-Food-Now/blob/c9946bbe2edc2114e797fe6bacbabf7a87cc4cb3/Pick%20Options.xaml)。
+
+表抽出は W1 の期限で単一の表を特定し、ヘッダーと列設定が対応することを
+検査して `list[dict]` を作る。列設定の Name が出力キーになる。ヘッダーの
+自動推定、結合セル、入れ子の表などは扱わない。標本の抽出4件は認識するが、
+ページ送りや継続設定などがあるため生成は TODO。正系は標本23の形式を
+再構成し、自作 HTML の2行を Chromium で検証した。
+
+| 25標本 | selector_todo | html_todo | 未結合で実行時に拒否 | Unknown Generic | Unknown Extract | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| W3 前 `d1914eb` | 17 | 40 | 1 | 5 | 4 | 23 |
+| W3 後 | 15 | 43 | 1 | 3 | 0 | 23 |
+
+既存の VB 式による生成例外は両版とも2件。Unknown の減少には、活動を
+認識して理由付き TODO を出すケースも含まれる。
+
+**レビューで残った未確認の点（2026-12-01）**:
+- Web のセレクタで大文字・小文字を区別する（ワイルドカードの照合を含む）のは推測である。
+  公式ドキュメントは `casesensitive:` の既定値が true だとしか書いておらず、それが
+  Web のセレクタに当てはまるとは明記していない。
+- ワイルドカードを含む url は、正規化した page.url（スキームとホストを小文字に、
+  空パスを / に）と照合するが、パターン側は正規化しない。そのため
+  `url='HTTPS://Example.com/*'` は一致しない（一致しない側に倒れるので安全）。
+- `id='*'` は `[id]` になり、id 属性の無い要素には一致しない。属性が無い場合を
+  `*` に一致する空の値とみなすかは未確認（一致しない側に倒れる）。
+- 表の抽出は DOM の innerText（描画後のテキスト）を使い、非表示の行があると例外で
+  止まる。UiPath が非表示の行を黙って飛ばすかは未確認。
+- 抽出結果に対する For Each Row と Get Row Item は、レビューの実ブラウザーの試験で
+  動くことを確かめたが、リポジトリのテストにはまだ無い。
+
+## 300. W4a のブラウザー開閉とモードのプロパティ要素
+
+- 公式の Use Browser は既定の Open を `IfNotOpen`、既定の Close を
+  `IfOpenedByAppBrowser` とする。後者はこの活動が開いたブラウザーだけが対象。
+  標本3は `OpenMode="Never" CloseMode="Always"`、標本9は明示的な
+  `IfNotOpen` と `IfOpenedByAppBrowser`。標本7では両方が
+  `InArgument` 配下の `CSharpValue` で、完全修飾された `Always` と
+  `Never` の定数だった。標本9は既定値と同じ値を明示しているため、
+  属性がない場合に既定値を適用する判断は公式資料に基づく。標本9は
+  省略の実例には当たらない。
+  [Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card) ·
+  [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
+  [標本7](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) ·
+  [標本9](https://github.com/ojoaovf/avaliacao-uipath-t2c/blob/e4e255b057f73836e2fa52002422972db0b395b3/wf_CapturarAvaliacoes.xaml)。
+- 一意に結び付いた Playwright のページを対象にする。Close が `Always` なら
+  既存ページでも閉じる。`IfOpenedByAppBrowser` はそのカードの起動経路で
+  作成したページに限る。公式資料の browser window がタブとウィンドウの
+  どちらに対応するか、また例外終了時にも閉じるかは確定できなかった。
+  ADR の代替規則に従って正常終了時だけタブを閉じ、生成コードに NOTE を出す。
+  `IfNotOpen` は W1 のページセレクタによる照合を使用する。公式のセレクタと
+  URL の照合との差は生成コードの NOTE に残す。
+- 列挙値のプロパティ要素は直接テキスト、`InArgument` のリテラル、標本7の
+  完全修飾定数を静的に解決する。式でモードを選ぶ場合は TODO。起動 URL は
+  属性や `InArgument` のリテラル・変換可能な VB 式を使い、VB 式は起動時に
+  評価する。標本1の空の URL 引数は未設定として扱う。標本19の
+  `TargetApp.Url` の構造は確認できたが、実値は C# のグローバル変数参照で
+  あるため TODO のまま。FormFilling の URL 属性で VB 変数参照の実例を確認し、
+  プロパティ要素の VB 正系は同じ引数構造を使った再構成テストで検証した。
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml) ·
+  [標本1](https://github.com/PeymanGB/NewProject/blob/7faa0574f310dba35ac0e776c715ee294721ba17/CheckAgeandthenClick.xaml) ·
+  [標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml)。
+
+## 301. W4b の Web 入力方式と 24 標本の再計測
+
+- 標本17・22のカードや活動に `DebuggerApi`、`HardwareEvents`、
+  `Simulate` が現れ、標本4には `SameAsCard` がある。公式では Chromium API
+  はデバッガー API、Hardware Events は OS へのハードウェア入力と説明される。
+  どちらも ADR の指定どおり Playwright の通常のブラウザー入力に写し、
+  Hardware Events には物理入力との差を警告する。Type Into の逐次入力は
+  UiPath の Chromium API が文書化する一括入力とはイベント列が異なるため、
+  生成コードで警告する。活動のモード省略と明示的な `SameAsCard` は、
+  最も近い Use Browser カードのリテラルを継承する。標本22ではカードが
+  `DebuggerApi` を指定し、子の Click と Type Into がモードを省略している。
+  カード自身のモードが省略されたときの値は、公式のカード説明と
+  ブラウザー別のプロジェクト設定から確定できなかったため TODO にする。
+  [UI Automation Modern Project Settings](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-next) ·
+  [Input methods](https://docs.uipath.com/activities/other/latest/ui-automation/input-methods) ·
+  [Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts) ·
+  [標本4](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) ·
+  [標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) ·
+  [標本22](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml)。
+- 公式の Simulate はアクセシビリティ API によるバックグラウンド操作で、
+  Click は左単クリック、Type Into は一括入力とされる。Click は
+  `dispatch_event("click")`、Type Into は `fill()` で DOM の効果を
+  再現する。UiPath の正確なイベント列、非表示の入力欄の扱い、Type Into の
+  Complete イベントは確定できず、生成コードで差を警告する。`fill()` が
+  既存値を置き換えることも警告する。明示的な `EmptyFieldMode="None"` は
+  既存値の保持を再現できないため TODO。Simulate の
+  ショートカットは公式の一般説明と個別活動の列挙からキー送信の等価性を
+  確定できないため TODO。その他の未知・動的なモードも TODO。
+  [Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click) ·
+  [Type Into](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into) ·
+  [Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+知見293の固定コミットから用意された24標本を、提供の `measure.py` で
+生成・`compile()` し、成功した出力の `# TODO` 行を数えた。
+元リポジトリが削除された標本24は欠番。各段階で22件が成功し、標本18・20は
+既存の VB 式で生成例外になった。
+
+| TODO の理由 | W4 前 | W4a 後 | W4b 初回 | W4b レビュー後 |
+| --- | ---: | ---: | ---: | ---: |
+| Web カードの CloseMode | 5 | 0 | 0 | 0 |
+| Web カードの OpenMode | 1 | 0 | 0 | 0 |
+| Web カードの URL 式 | 1 | 1 | 1 | 1 |
+| Click・Type Into・Keyboard Shortcuts の入力方式 | 8 | 8 | 3 | 4 |
+| Type Into の入力値が取得できない | 3 | 3 | 7 | 7 |
+| デスクトップカードの OpenMode 省略 | 3 | 3 | 3 | 3 |
+| 全 TODO | 141 | 135 | 134 | 135 |
+
+W4b の解消5行のうち、標本17の Click 1件は操作を生成できた。
+残る4件は標本17・22の Type Into で、入力方式の診断に代わって入力値の
+TODO が出た。入力方式の残存3行は Web ターゲットを確定できなかった
+標本4・7・17の活動で出ている。レビュー後は、カード・活動ともに入力方式を
+省略した標本5の Type Into に TODO が1行増えた。Chromium のローカル HTML
+テストで開閉、VB の起動 URL、空でない入力欄への通常入力と Simulate による
+置換の違い、要素への Ctrl+Shift+Tab 送信を実行した。デスクトップの
+Click・Type Into・Get Text・Hover・Select Item と `ctrl`・`uia`・`wnd`
+の15組は `031a2e9` と生成コードがバイト単位で一致した。
+
+## 302. W4c の Web セレクタ属性と parentid の照合
+
+- UiPath の WEBCTRL 属性表は `class`、`parentclass`、`aaname` の
+  対応する照合修飾を示すが、`type` の定義は掲載していない。
+  属性の出所や、クラスを文字列全体・
+  トークンのどちらで照合するか、アクセシビリティ名の空白正規化、
+  `parentclass` が参照する祖先は確定できなかった。標本17に
+  `INPUT type='text'`、標本23に `TD type=''`、標本25に
+  `TD type=''` と `class=''` を確認した。元の DOM と記録時の値を
+  突き合わせられないため、`type` は TODO を維持する。Chromium の再構成
+  HTML で、属性なしの INPUT は `getAttribute('type')` が null、
+  DOM の `.type` が `text` となり、二つの規則で結果が変わることを確認した。
+  `aaname`・`class`・`parentclass` は操作で WARNING、存在確認で TODO。
+  [About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors) ·
+  [標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) ·
+  [標本23](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) ·
+  [標本25](https://github.com/kosm0ssy/Estimate_RE/blob/eeff2f09c059117ff99abc91b8d978d15986296f/Jobs/02_1_%EC%9E%A5%EB%B0%94%EA%B5%AC%EB%8B%88%20%EB%8B%B4%EA%B8%B0(Re).xaml)。
+- 公式 Skills の `parentid` の説明は「親要素の ID」に留まり、直接の親と
+  最も近い ID 付き祖先のどちらかは確定できなかった。標本3・5・23・25
+  が実例。W4c では Playwright のカスタムセレクタで同一 DOM を一度ずつ
+  照合し、直接の親の ID と最も近い ID 付き祖先から得られる候補の集合を
+  段ごとに比較する。差があれば例外とし、集合が等しいときだけその候補を
+  返す。通常の Playwright CSS は open shadow root を探索するため、
+  ネイティブ DOM の照合範囲内に子要素を持つ open shadow root があれば
+  例外にする。Chromium で、内部の候補を黙って見落とさないことを確認した。
+  直接の子だけの DOM ではクリックでき、
+  一方の解釈だけに一致する要素を追加すると、Click・Element Exists・
+  Check App State のいずれも例外になることを確認した。
+  [UiPath 公式 Skills](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md) ·
+  [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
+  [標本5](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml) ·
+  [Playwright selectors](https://playwright.dev/python/docs/api/class-selectors) ·
+  [Playwright CSS locator](https://playwright.dev/docs/other-locators#css-locator)。
+
+## 303. W4d の完全・動的セレクタ、引数とスクロール
+
+- 標本19では Scope がなく、Full に `html` と `webctrl` が両方ある。
+  Full を単体で使用し、カードの Selector を連結しない。ローカル Chromium
+  で、カードを別のページに結び付けたまま Full のタイトルが指すページの
+  ボタンをクリックした。標本19で認識した Click 3件は、個々の `idx`、
+  入力方式の継承、`DelayBefore` の制約による TODO が残る。
+  [標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) ·
+  [About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)。
+- 公式の動的セレクタは、属性値を変数や引数で変えられる。固定標本10・23・25
+  では `String.Format` と文字列の `+` 連結を確認した。変換対象は単純な
+  変数参照、修飾のない番号付き書式、リテラルと変数による `+` / `&`
+  の連結。XML を静的に解析し、位置が確認できた属性値だけを実行時に組み立てる。
+  実行時の値に `*`・`?`・引用符・`&`・山括弧・改行・タブがあれば、
+  XML の解釈やワイルドカードによる意味の変化を再現できないため、
+  ページ照合の前に例外にする。許可した値は16進 CSS エスケープを使う。
+  `+` は既存の VB 加算規則で式全体を評価し、値の差し込みで再現できる
+  セレクタと一致する場合に限る。`&` には既存の文字列変換を使う。
+  `String.Format` の数値・日付のカルチャ依存書式と配列引数の展開は
+  未対応のため、実行時の値が文字列でなければ警告して例外にする。標本中の
+  `aaname`、`tableRow`、`visibleinnertext` などは未確認のため TODO。
+  [Dynamic Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/dynamic-selectors) ·
+  [.NET String.Format](https://learn.microsoft.com/dotnet/api/system.string.format) ·
+  [Advanced descriptor configuration](https://docs.uipath.com/activities/other/latest/ui-automation/advanced-descriptor-configuration) ·
+  [標本10](https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml)。
+- `Set Text.Text`、`Select Item.Item`、`Go to URL.Url`、
+  `Keyboard Shortcuts.Shortcuts` は、`InArgument` のリテラルや対応 VB 式を
+  Web で属性と同じ IR に渡す。`Literal.Value` にある角括弧は文字列の
+  一部として保持する。ショートカットは既存の単一記録形式、または
+  その形式を結果とする VB 文字列定数まで対応する。標本17・19・22の
+  対象プロパティは `CSharpValue` のため TODO。固定標本には
+  `Shortcuts` の属性例があり、プロパティ要素の正系は既知の引数構造から
+  再構成した。Set Text の Web 向け書き込み動作は従来どおり保留した。
+  [Select Item](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item) ·
+  [Set Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-set-text) ·
+  [Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url) ·
+  [Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts) ·
+  [標本22](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml)。
+- 公式の Mouse Scroll の To element は指定対象を検索してスクロールする。
+  標本19・25の `SearchedElement.Target` と空のタイムアウト引数から、
+  Web の対象を取り出して `scroll_into_view_if_needed()` に写す。
+  異なるスクロール起点や明示的な検索タイムアウト・要素参照を伴う形は TODO。
+  元のホイール反復や遅延読み込みの誘発には相当せず、指定と逆向きにも
+  スクロールしうるため WARNING を出す。活動本体と検索対象の両方の警告を
+  保持する。Chromium で次の活動を実行する直前にスクロール位置を取得した。
+  標本17の検索対象は `idx` を含むため生成は TODO。
+  [Mouse Scroll](https://docs.uipath.com/activities/other/latest/ui-automation/n-mouse-scroll) ·
+  [Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+固定24標本を同じ `measure.py` で計測した。レビュー前後で TODO の理由と
+件数は同じだった。各段階で22件が生成・
+`compile()` に成功し、標本18・20は既存の VB 式で生成例外になった。
+一つの診断が複数の未対応属性を列挙することがあり、下表は理由別の行数。
+
+| TODO の理由 | W4c 前 | W4c 後 | W4d 初回 | レビュー後 |
+| --- | ---: | ---: | ---: | ---: |
+| `parentid` の意味が未確認 | 6 | 0 | 0 | 0 |
+| `type` の意味が未確認 | 7 | 7 | 7 | 7 |
+| `aaname`・`class`・`parentclass` を無視できない存在確認 | 4 | 5 | 5 | 5 |
+| セレクタが取得できない | 13 | 13 | 5 | 5 |
+| 動的な属性の照合が未対応 | 0 | 0 | 4 | 4 |
+| Mouse Scroll の `SearchedElement` が未対応 | 3 | 3 | 0 | 0 |
+| Mouse Scroll の `idx` が未対応 | 0 | 0 | 1 | 1 |
+| W4d 対象の引数プロパティ要素が未対応 | 4 | 4 | 4 | 4 |
+| Object Repository の記述子なし | 4 | 4 | 4 | 4 |
+| 全 TODO | 135 | 132 | 130 | 130 |
+
+`parentid` の解決後、標本3の存在確認では別の未確認属性が診断に現れた。
+W4d では固定標本19・25の Mouse Scroll 2件が生成可能になった。
+動的セレクタの認識により、セレクタ欠落から属性・活動固有の診断に変わった
+ケースを含む。デスクトップの Click・Type Into・Get Text・Hover・Select Item
+と `ctrl`・`uia`・`wnd` の15組は `031a2e9` と生成出力が完全一致した。
+
+デスクトップのプロパティ要素とショートカットの回帰ケースは
+`8df9d31`（`4903de2~1`）の生成出力と一致した。

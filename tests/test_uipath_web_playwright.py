@@ -1,0 +1,1262 @@
+"""知見297: Web W1 の生成とローカル Chromium での実行。"""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+import subprocess
+import sys
+from pathlib import Path
+from xml.sax.saxutils import quoteattr
+
+import pytest
+
+from dump_daemon.uipath_codegen import generate_python
+from dump_daemon.uipath_dsl import parse_workflow_file
+from dump_daemon.uipath_selector import selector_text_to_playwright
+
+
+def _workflow(tmp_path, body):
+    path = tmp_path / "Web.xaml"
+    path.write_text(
+        '<Activity x:Class="Web" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        'xmlns:uix="http://schemas.uipath.com/workflow/activities/uix">'
+        f'<Sequence>{body}</Sequence></Activity>', encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(path))
+    compile(code, str(path), "exec")
+    return code
+
+
+def _classic_target(activity, selector, timeout=2000):
+    return (
+        f'<ui:{activity}.Target><ui:Target Selector={quoteattr(selector)} TimeoutMS="{timeout}"/>'
+        f'</ui:{activity}.Target>'
+    )
+
+
+def _open(url, body=""):
+    return (
+        f'<ui:OpenBrowser Url={quoteattr(url)}><ui:OpenBrowser.Body><ActivityAction>'
+        f'<Sequence>{body}</Sequence></ActivityAction></ui:OpenBrowser.Body></ui:OpenBrowser>'
+    )
+
+
+def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as driver:
+        if not Path(driver.chromium.executable_path).is_file():
+            pytest.skip("playwright install chromium is required")
+    monkeypatch.setenv("PAD2PY_WEB_HEADLESS", "1")
+    monkeypatch.setenv("PAD2PY_WEB_PROFILE", str(tmp_path / "profile"))
+    monkeypatch.delenv("PAD2PY_WEB_CDP_ENDPOINT", raising=False)
+    script = tmp_path / "web.py"
+    script.write_text(code + f"\n{entry}\n", encoding="utf-8")
+    # Chromium の起動・プロファイル終了を含む。活動自身の期限は生成コードで検証する。
+    return subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=75)
+
+
+@pytest.mark.parametrize("suffix, reason", [
+    ("<webctrl tag='BUTTON' idx='1'/>", "idx"),
+    ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
+    ("<webctrl tag='BUTTON' id='sa*ve'/>", "wildcard"),
+    ("<webctrl aaname='Save'/>", "no mappable"),
+])
+def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
+    result = selector_text_to_playwright("<html title='Demo'/>" + suffix)
+    assert not result.expr
+    assert reason in result.warnings[-1]
+
+
+def test_selector_escapes_css_values_and_keeps_css_engine():
+    result = selector_text_to_playwright(
+        """<html title='Demo'/><webctrl tag='DIV' id='a&quot;b'/><webctrl name='field' aaname='Field'/>"""
+    )
+    assert result.expr.count(".locator('css=") == 2
+    assert r'\\22 ' in result.expr
+    assert "aaname" in result.warnings[0]
+    compile(result.expr, "<selector>", "eval")
+
+
+def test_unsupported_scope_retains_body(tmp_path):
+    code = _workflow(tmp_path, '<ui:OpenBrowser Hidden="True" Url="https://example.test">'
+        '<ui:OpenBrowser.Body><ActivityAction><WriteLine Text="kept"/></ActivityAction>'
+        '</ui:OpenBrowser.Body></ui:OpenBrowser>')
+    assert "if False:\n        print(_vb_cstr('kept'))" in code
+    assert "sync_playwright" not in code
+
+
+def test_generated_workflow_changes_dom_and_waits_for_delayed_button(tmp_path, monkeypatch):
+    html = tmp_path / "demo.html"
+    html.write_text("""<!doctype html>
+        <title>Loading</title><main id="form">
+        <input name="message"><output id="result"></output></main>
+        <script>
+        setTimeout(() => document.title = 'W1 Form', 400);
+        setTimeout(() => {
+            const button = document.createElement('button');
+            button.id = 'submit';
+            button.textContent = 'Submit';
+            button.onclick = () => document.querySelector('output').textContent =
+                document.querySelector('input').value;
+            document.querySelector('main').append(button);
+        }, 750);
+        </script>""", encoding="utf-8")
+    page = "<html title='W1 Form'/>"
+    field = _classic_target("TypeInto", page + "<webctrl tag='MAIN' id='form'/><webctrl name='message'/>")
+    button = quoteattr("<webctrl tag='BUTTON' id='submit' css-selector='body&gt;main&gt;button'/>")
+    result = _classic_target("GetText", page + "<webctrl tag='OUTPUT' id='result'/>")
+    code = _workflow(tmp_path, _open(html.as_uri(),
+        f'<ui:TypeInto Text="Hello W1">{field}</ui:TypeInto>'
+        f'<uix:NClick ClickType="Single" MouseButton="Left" TimeoutMS="2000" InteractionMode="DebuggerApi"><uix:NClick.Target>'
+        f'<uix:TargetAnchorable ScopeSelectorArgument={quoteattr(page)} FullSelectorArgument={button}/>'
+        f'</uix:NClick.Target></uix:NClick>'
+        f'<ui:GetText Text="[result]">{result}</ui:GetText><WriteLine Text="[result]"/>'
+    ))
+    assert "timeout=_vb_num('2000')" in code
+    assert "_web_type_into(lambda _deadline: _web_select(" in code
+    assert "_web_get_text(lambda _deadline: _web_select(" in code
+    assert "pywinauto" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "Hello W1"
+
+
+@pytest.mark.parametrize("failure", ["strict mode violation", "matched 0 pages", "matched 2 pages"])
+def test_generated_workflow_rejects_ambiguous_dom_or_page(tmp_path, monkeypatch, failure):
+    html = tmp_path / "duplicates.html"
+    html.write_text("<title>W1 Tabs</title><button>A</button><button>B</button>", encoding="utf-8")
+    title = "Missing" if failure == "matched 0 pages" else "W1 Tabs"
+    target = _classic_target("Click", f"<html title='{title}'/><webctrl tag='BUTTON'/>")
+    click = f"<ui:Click>{target}</ui:Click>"
+    body = _open(html.as_uri(), click) if failure != "matched 2 pages" else (
+        _open(html.as_uri()) + _open(html.as_uri(), click)
+    )
+    run = _run_chromium(tmp_path, monkeypatch, _workflow(tmp_path, body))
+    assert run.returncode != 0
+    assert failure in run.stderr
+
+
+def test_scoped_navigation_uses_innermost_page(tmp_path, monkeypatch):
+    start = tmp_path / "start.html"
+    start.write_text("<title>Start</title>", encoding="utf-8")
+    other = tmp_path / "other.html"
+    other.write_text("<title>Other</title><p id='message'>outer remains</p>", encoding="utf-8")
+    end = tmp_path / "end.html"
+    end.write_text("<title>End</title><p id='message'>navigated</p>", encoding="utf-8")
+    page = quoteattr("<html title='Start'/>")
+    target = _classic_target("GetText", "<html title='End'/><webctrl tag='P' id='message'/>")
+    scope = (
+        f'<ui:BrowserScope Selector={page}><ui:BrowserScope.Body><ActivityAction><Sequence>'
+        f'<uix:NGoToUrl Url={quoteattr(end.as_uri())}/>'
+        f'</Sequence></ActivityAction></ui:BrowserScope.Body></ui:BrowserScope>'
+    )
+    end_page = quoteattr("<html title='End'/>")
+    card = (
+        f'<uix:NApplicationCard OpenMode="Never" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={end_page}/>'
+        f'</uix:NApplicationCard.TargetApp><uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[message]">{target}</ui:GetText><WriteLine Text="[message]"/>'
+        f'</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    )
+    outer = _classic_target("GetText", "<html title='Other'/><webctrl tag='P' id='message'/>")
+    verify_outer = f'<ui:GetText Text="[outer]">{outer}</ui:GetText><WriteLine Text="[outer]"/>'
+    code = _workflow(tmp_path, _open(start.as_uri()) + _open(other.as_uri(), scope + verify_outer) + card)
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "outer remains\nnavigated"
+
+
+def test_project_emits_one_shared_page_manager(tmp_path):
+    from dump_daemon.uipath_codegen import generate_project_python
+
+    _workflow(tmp_path, _open("https://example.test") +
+        '<ui:InvokeWorkflowFile WorkflowFileName="Next.xaml"/>')
+    entry = tmp_path / "Web.xaml"
+    next_path = tmp_path / "Next.xaml"
+    next_path.write_text(
+        entry.read_text(encoding="utf-8").split("<Sequence>", 1)[0].replace('x:Class="Web"', 'x:Class="Next"')
+        + '<Sequence><ui:NavigateTo Url="https://example.test/next"/></Sequence></Activity>',
+        encoding="utf-8",
+    )
+    code = generate_project_python(entry)
+    assert code.count("def _web_context(") == 1
+    assert "Next()" in code and "_web_current().goto(" in code
+    compile(code, str(entry), "exec")
+
+
+def test_partial_desktop_selector_matches_pre_w1_output(tmp_path):
+    """031a2e9 の Desktop 呼び出しとセレクタ警告を保持する。"""
+    selector = "<ctrl name='OK' role='push button' />"
+    click = _classic_target("Click", selector)
+    typing = _classic_target("TypeInto", selector)
+    get = _classic_target("GetText", selector)
+    code = _workflow(tmp_path, f'<ui:Click>{click}</ui:Click>'
+        f'<ui:TypeInto Text="x">{typing}</ui:TypeInto>'
+        f'<ui:GetText Text="[output]">{get}</ui:GetText>')
+    assert code.count("# WARNING: node 0 (ctrl): unmapped selector attributes ignored: role='push button'") == 3
+    chain = 'Desktop(backend="uia").window(title=\'OK\')'
+    assert f"{chain}.click_input()" in code
+    assert f"{chain}.type_keys(_pywinauto_type_keys_escape(_vb_cstr('x')))" in code
+    assert f"output = {chain}.window_text()" in code
+    assert "_web_" not in code
+
+
+@pytest.mark.parametrize("tag", ["", "input", "textarea", "select"])
+def test_get_text_unspecified_tag_or_form_controls_are_todo(tmp_path, tag):
+    element = f"<webctrl tag='{tag}' id='field'/>" if tag else "<webctrl id='field'/>"
+    target = _classic_target("GetText", "<html title='Demo'/>" + element)
+    code = _workflow(tmp_path, f'<ui:GetText Text="[value]">{target}</ui:GetText>')
+    assert "Get Text needs an explicit non-form HTML tag" in code
+    assert "_web_get_text(" not in code
+
+
+@pytest.mark.parametrize("suffix, reason", [
+    ("<webctrl tag='MAIN'/><webctrl css-selector='body&gt;main&gt;button'/>", "after the first"),
+    ("<webctrl tag='INPUT' type='text'/>", "type"),
+    ("<webctrl tag='A' href='http://example.test/a'/>", "href"),
+])
+def test_unconfirmed_selector_constraints_never_broaden_search(suffix, reason):
+    result = selector_text_to_playwright("<html title='Demo'/>" + suffix)
+    assert not result.expr
+    assert reason in result.warnings[-1]
+
+
+def test_web_typing_spends_one_deadline():
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
+
+    env = {}
+    exec(WEB_HELPER_SOURCE, env)
+    now = 0.0
+    timeouts = []
+
+    def action(*args, timeout, **kwargs):
+        nonlocal now
+        timeouts.append(timeout)
+        now += 0.045
+
+    def find(deadline):
+        nonlocal now
+        assert deadline == 0.180
+        now += 0.015
+        return SimpleNamespace(click=action, press=action, press_sequentially=action)
+
+    env["_web_time"] = SimpleNamespace(monotonic=lambda: now)
+    with pytest.raises(TimeoutError, match="deadline expired"):
+        env["_web_type_into"](find, "test", click_before=True, clear=True, timeout=180)
+    assert timeouts == pytest.approx([165, 120, 75, 30])
+
+
+@pytest.fixture
+def demo_origin():
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/entry":
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<title>Home</title><p id='result'>home</p>")
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+@pytest.mark.parametrize("suffix", ["", "#f"])
+def test_root_url_normalization(tmp_path, monkeypatch, demo_origin, suffix):
+    expected = demo_origin.upper() + suffix
+    target = _classic_target("GetText", f"<html url='{expected}'/><webctrl tag='P' id='result'/>")
+    body = f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+    code = _workflow(tmp_path, _open(expected, body))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().url)")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["home", demo_origin + "/" + suffix]
+
+
+@pytest.mark.parametrize("pages, explicit, has_url", [(0, False, True), (1, True, True), (2, True, True), (0, True, False), (1, True, False), (2, True, False)])
+def test_if_not_open_binds_only_one_matching_page(tmp_path, monkeypatch, demo_origin, pages, explicit, has_url):
+    old = tmp_path / "existing.html"
+    old.write_text("<title>Home</title><p id='result'>existing</p>", encoding="utf-8")
+    selector = quoteattr("<html title='Home'/>")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    mode = ' OpenMode="IfNotOpen"' if explicit else ""
+    url = f" Url={quoteattr(demo_origin)}" if has_url else ""
+    code = _workflow(tmp_path, _open(old.as_uri()) * pages + (
+        f'<uix:NApplicationCard{mode} CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector}{url}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    ))
+    assert "Inferred, not confirmed: IfNotOpen matches only the page selector" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().url)")
+    if pages > 1 or (pages == 0 and not has_url):
+        assert run.returncode != 0
+        assert f"matched {pages} pages" in run.stderr
+    else:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.splitlines() == (["existing", old.as_uri()] if pages else ["home", demo_origin + "/"])
+
+
+def test_if_not_open_without_selector_condition_leaves_no_helper_in_non_web_body(tmp_path):
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
+        '<uix:NApplicationCard.TargetApp><uix:TargetApp Selector="&lt;html app=&quot;chrome.exe&quot;/&gt;" Url="https://example.test/"/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><WriteLine Text="kept"/></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    assert "requires a page selector condition" in code
+    assert "_web_scope(" not in code
+    assert "sync_playwright" not in code
+
+
+def test_web_first_action_timeout_is_monotonic():
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
+
+    env = {}
+    exec(WEB_HELPER_SOURCE, env)
+    budgets = []
+    for timeout in (-1, 0, 1, 19, 25, 40, 150, 300):
+        env["_web_time"] = SimpleNamespace(monotonic=lambda: 0)
+        deadline = env["_web_deadline"](timeout)
+        env["_web_time"] = SimpleNamespace(monotonic=lambda: 0.004)
+        budgets.append(env["_web_remaining"](env["_web_first_action_deadline"](deadline)))
+    assert budgets == pytest.approx([150] * 7 + [296])
+    assert budgets == sorted(budgets)
+
+
+@pytest.mark.parametrize("url", ["http://example.test?q", "https://example.test/a?c"])
+def test_question_mark_in_page_url_is_a_wildcard(url):
+    rendered = selector_text_to_playwright(f"<html url='{url}'/>", page_only=True)
+    assert "_web_re.compile(" in rendered.expr
+    compile(rendered.expr, "<url selector>", "eval")
+
+
+@pytest.mark.parametrize("present", [False, True])
+@pytest.mark.parametrize("timeout", [0, 2])
+def test_short_element_timeout_attempts_click(tmp_path, monkeypatch, present, timeout):
+    html = tmp_path / "short.html"
+    button = """<button onclick="document.title='Clicked'">OK</button>""" if present else ""
+    html.write_text("<title>Before</title>" + button, encoding="utf-8")
+    target = _classic_target("Click", "<html title='Before'/><webctrl tag='BUTTON'/>", timeout=timeout)
+    code = _workflow(tmp_path, _open(html.as_uri(), f'<ui:Click>{target}</ui:Click>'))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().title())")
+    if present:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == "Clicked"
+    else:
+        assert run.returncode != 0
+        assert "Locator.click: Timeout 150ms exceeded" in run.stderr or "waiting for locator" in run.stderr
+
+
+def test_unsupported_modern_browser_launch_keeps_body_executable(tmp_path, capsys):
+    code = _workflow(tmp_path, '''
+        <uix:NApplicationCard OpenMode="Always">
+          <uix:NApplicationCard.TargetApp>
+            <uix:TargetApp Url="[Unsupported()]" />
+          </uix:NApplicationCard.TargetApp>
+          <uix:NApplicationCard.Body><ActivityAction><WriteLine Text="kept" /></ActivityAction></uix:NApplicationCard.Body>
+        </uix:NApplicationCard>
+    ''')
+    # URL を持つカードを認識させつつ、起動先の式は変換できない形にする。
+    assert "# TODO:" in code
+    assert "_web_scope(" not in code and "sync_playwright" not in code
+    env = {}
+    exec(code, env)
+    env["Web"]()
+    assert capsys.readouterr().out.strip() == "kept"
+
+
+def test_element_lookup_leaves_current_page_for_unscoped_navigation(tmp_path, monkeypatch):
+    first = tmp_path / "first.html"
+    first.write_text("<title>First</title><p>first page</p>", encoding="utf-8")
+    second = tmp_path / "second.html"
+    second.write_text("<title>Second</title><p>second page</p>", encoding="utf-8")
+    end = tmp_path / "end.html"
+    end.write_text("<title>End</title>", encoding="utf-8")
+    target = _classic_target("GetText", "<html title='First'/><webctrl tag='P'/>")
+    code = _workflow(tmp_path, _open(first.as_uri()) + _open(second.as_uri()) +
+        f'<ui:GetText Text="[value]">{target}</ui:GetText>'
+        f'<ui:NavigateTo Url={quoteattr(end.as_uri())}/>'
+        f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>')
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "first page"
+
+
+@pytest.mark.parametrize("operation", ["navigation", "unqualified_locator", "qualified_locator"])
+def test_unbound_modern_browser_does_not_touch_existing_tab(tmp_path, monkeypatch, operation):
+    bank = tmp_path / "bank.html"
+    bank.write_text("<title>Bank</title><button onclick=\"document.title='Clicked'\">OK</button>", encoding="utf-8")
+    other = tmp_path / "other.html"
+    other.write_text("<title>Other</title>", encoding="utf-8")
+    if operation == "navigation":
+        web_child = f'<uix:NGoToUrl Url={quoteattr(other.as_uri())}/>'
+    else:
+        root = "<html/>" if operation == "unqualified_locator" else "<html title='Bank'/>"
+        target = _classic_target("Click", root + "<webctrl tag='BUTTON'/>")
+        web_child = f'<ui:Click>{target}</ui:Click>'
+    card = (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp FilePath="chrome.exe" Url={quoteattr(other.as_uri())}/>'
+        '</uix:NApplicationCard.TargetApp><uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<WriteLine Text="kept"/>{web_child}'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>'
+    )
+    code = _workflow(tmp_path, _open(bank.as_uri()) + card)
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""try:
+    Web()
+except RuntimeError as error:
+    print(error)
+    print(_web_current().url)
+    print(_web_current().title())
+else:
+    raise AssertionError("Unbound operation succeeded")
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [
+        "kept", "Modern Use Browser scope has no bound page", bank.as_uri(), "Bank",
+    ]
+
+
+@pytest.mark.parametrize("uses_web", [False, True])
+def test_browser_card_scope_accounts_for_invoked_workflow(tmp_path, uses_web):
+    from dump_daemon.uipath_codegen import generate_project_python
+
+    call = '<ui:InvokeWorkflowFile WorkflowFileName="Next.xaml"/>'
+    _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        '<uix:NApplicationCard.TargetApp><uix:TargetApp Url="[Unsupported()]"/></uix:NApplicationCard.TargetApp>'
+        f'<uix:NApplicationCard.Body><ActivityAction>{call}</ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    entry = tmp_path / "Web.xaml"
+    header = entry.read_text(encoding="utf-8").split("<Sequence>", 1)[0]
+    next_body = '<ui:NavigateTo Url="https://example.test/next"/>' if uses_web else '<WriteLine Text="kept"/>'
+    (tmp_path / "Next.xaml").write_text(
+        header.replace('x:Class="Web"', 'x:Class="Next"') + f"<Sequence>{next_body}</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_project_python(entry)
+    assert ("    with _web_scope(None):" in code) is uses_web
+    assert ("def _web_context(" in code) is uses_web
+    compile(code, str(entry), "exec")
+
+
+def test_empty_always_card_opens_page_for_later_never_card(tmp_path, monkeypatch, demo_origin):
+    url = quoteattr(demo_origin)
+    selector = quoteattr("<html title='Home'/>")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Url={url} Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '</uix:NApplicationCard>'
+        '<uix:NApplicationCard OpenMode="Never" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    assert "with _web_scope(_web_open(" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "home"
+
+
+def _w2_target(prefix, activity, selector, timeout=2000):
+    if prefix == "ui":
+        return _classic_target(activity, "<html/>" + selector, timeout)
+    return (f'<uix:{activity}.Target><uix:TargetAnchorable ScopeSelectorArgument="&lt;html/&gt;" '
+            f'FullSelectorArgument={quoteattr(selector)}/></uix:{activity}.Target>')
+
+
+@pytest.mark.parametrize("prefix", ["ui", "uix"])
+def test_w2_element_actions_and_iframe(tmp_path, monkeypatch, prefix):
+    inner = tmp_path / "inner.html"
+    inner.write_text("""<iframe srcdoc="<button aria-label='Hover me' onmouseover=&quot;this.textContent='hovered'&quot;>idle</button>"></iframe>""", encoding="utf-8")
+    page = tmp_path / "iframe.html"
+    page.write_text('''<title>W2</title>
+      <iframe src="inner.html"></iframe>
+      <select id="choices"><option>A</option><option>B</option></select>
+      <input id="check" type="checkbox" onchange="document.querySelector('p').textContent += this.checked ? '1' : '0'">
+      <p id="status">initial</p><div id="parent"><span id="target">target text<span hidden>hidden text</span></span></div><div><span>other</span></div>
+    ''', encoding="utf-8")
+
+    def activity(name, selector, attrs="", output=""):
+        name = "N" + name if prefix == "uix" else name
+        target = _w2_target(prefix, name, selector)
+        result = (f'<{prefix}:{name}.Result><OutArgument>[{output}]</OutArgument></{prefix}:{name}.Result>'
+                  if output else "")
+        return f'<{prefix}:{name} {attrs}>{target}{result}</{prefix}:{name}>'
+
+    status = _classic_target("GetText", "<html/><webctrl tag='P' id='status'/>")
+    hover_text = _classic_target("GetText", "<html/><webctrl tag='IFRAME'/><webctrl tag='IFRAME'/><webctrl tag='BUTTON' aria-label='Hover me'/>")
+    body = activity("Hover", "<webctrl tag='IFRAME'/><webctrl tag='IFRAME'/><webctrl tag='BUTTON' aria-label='Hover me'/>")
+    body += activity("SelectItem", "<webctrl tag='SELECT' id='choices'/>", 'Item="B"')
+    body += "".join(activity("Check", "<webctrl tag='INPUT' id='check'/>", f'Action="{action}"')
+                    for action in ("Check", "Uncheck", "Toggle"))
+    body += activity("GetAttribute", "<webctrl tag='SPAN' id='target'/>", 'Attribute="visibleinnertext"', "attr")
+    body += (f'<ui:GetText Text="[state]">{status}</ui:GetText><WriteLine Text="[state]"/>'
+             f'<ui:GetText Text="[hovered]">{hover_text}</ui:GetText><WriteLine Text="[hovered]"/>'
+             '<WriteLine Text="[attr]"/>')
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    for marker in (".frame_locator(", "'hover'", "'select_option'", "'check'", "'uncheck'",
+                   "_web_toggle(lambda", "attr = _web_action(", ".frame_locator('css=iframe').frame_locator("):
+        assert marker in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=(
+        "Web(); print(_web_current().locator('#choices').input_value())"))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["initial101", "hovered", "target text", "B"]
+
+
+def test_w2_waits_for_appearance_and_disappearance(tmp_path, monkeypatch):
+    page = tmp_path / "wait.html"
+    page.write_text("""<title>W2 wait</title><main></main><script>
+      setTimeout(() => document.querySelector('main').innerHTML = '<p id="later">present</p>', 400);
+      setTimeout(() => document.querySelector('#later')?.remove(), 1100);
+    </script>""", encoding="utf-8")
+    selector = "<webctrl tag='P' id='later'/>"
+    classic = _classic_target("UiElementExists", "<html/>" + selector)
+    modern = _w2_target("uix", "NCheckState", selector)
+    body = (f'<ui:UiElementExists Exists="[exists]">{classic}</ui:UiElementExists><WriteLine Text="[exists]"/>'
+            f'<uix:NCheckState Mode="WaitDisappear" Timeout="2">{modern}'
+            '<uix:NCheckState.IfExists><WriteLine Text="gone"/></uix:NCheckState.IfExists>'
+            '<uix:NCheckState.IfNotExists><WriteLine Text="timeout"/></uix:NCheckState.IfNotExists>'
+            '</uix:NCheckState>'
+            f'<uix:NCheckState Timeout="0">{modern}'
+            '<uix:NCheckState.IfExists><WriteLine Text="unexpected"/></uix:NCheckState.IfExists>'
+            '<uix:NCheckState.IfNotExists><WriteLine Text="missing"/></uix:NCheckState.IfNotExists>'
+            '</uix:NCheckState>')
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "'attached'" in code and "'hidden'" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["True", "gone", "missing"]
+
+
+@pytest.mark.parametrize("modern", [False, True])
+def test_w2_navigation_is_bound_to_page(tmp_path, monkeypatch, modern):
+    first = tmp_path / "first.html"
+    first.write_text("""<title>First</title><script>
+      const n = Number(sessionStorage.getItem('visits') || '0') + 1;
+      sessionStorage.setItem('visits', n);
+      document.title = 'First' + n;
+    </script>""", encoding="utf-8")
+    second = tmp_path / "second.html"
+    second.write_text("<title>Second</title>", encoding="utf-8")
+    if modern:
+        back = '<uix:NNavigateBrowser DisplayName="Navigate Browser - Go Back"/>'
+        refresh = '<uix:NNavigateBrowser Action="Refresh"/>'
+        close = '<uix:NNavigateBrowser Action="CloseTab"/>'
+    else:
+        back, refresh, close = "<ui:GoBack/>", "<ui:RefreshBrowser/>", "<ui:CloseTab/>"
+    code = _workflow(tmp_path, _open(first.as_uri(),
+        f'<ui:NavigateTo Url={quoteattr(second.as_uri())}/>{back}{refresh}')
+        + close)
+    assert "_web_current().go_back()" in code
+    assert "_web_current().reload()" in code
+    assert "_web_close_tab()" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""original_close = _web_close_tab
+def _web_close_tab():
+    print(_web_current().title())
+    original_close()
+Web()
+print(sum(len(context.pages) for context in _web_contexts))""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["First3", "0"]
+
+
+def test_w2_unknown_attribute_and_unsupported_state_selector_remain_todo(tmp_path):
+    target = _classic_target("GetAttribute", "<html/><webctrl tag='INPUT'/>")
+    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' idx='1'/>")
+    code = _workflow(tmp_path, (
+        f'<ui:GetAttribute Attribute="checked">{target}'
+        '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
+        f'<uix:NCheckState>{state}'
+        '<uix:NCheckState.IfExists><WriteLine Text="yes"/></uix:NCheckState.IfExists>'
+        '<uix:NCheckState.IfNotExists><WriteLine Text="no"/></uix:NCheckState.IfNotExists></uix:NCheckState>'
+    ))
+    assert "Web attribute 'checked' mapping unconfirmed" in code
+    assert "Web selector: Web selector idx ordering is unconfirmed" in code
+    assert code.count("if False:") == 2
+    assert "print(_vb_cstr('yes'))" in code and "print(_vb_cstr('no'))" in code
+
+
+def test_w2_missing_page_explains_unresolved_launch_url(tmp_path, monkeypatch):
+    selector = quoteattr("<html title='Missing'/>")
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector} Url="[Unsupported()]"/></uix:NApplicationCard.TargetApp>'
+        '</uix:NApplicationCard>'
+    ))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "matched 0 pages (expected 1); launch URL could not be converted" in run.stderr
+
+
+def test_w2_partial_desktop_selector_keeps_legacy_calls(tmp_path):
+    selector = "<ctrl name='OK'/>"
+    body = ""
+    for name, args in (("Hover", ""), ("SelectItem", 'Item="OK"'), ("UiElementExists", 'Exists="[present]"')):
+        target = _classic_target(name, selector)
+        body += f'<ui:{name} {args}>{target}</ui:{name}>'
+    code = _workflow(tmp_path, body)
+    chain = 'Desktop(backend="uia").window(title=\'OK\')'
+    assert f"{chain}.click_input(button='move')" in code
+    assert f"{chain}.select(_vb_cstr('OK'))" in code
+    assert f"present = {chain}.exists()" in code
+    assert "sync_playwright" not in code
+
+
+def _w2_state(title, selector, label, *, visibility=None, vanish=False, timeout="0"):
+    scope = quoteattr(f"<html title='{title}'/>")
+    attrs = f' Visibility="{visibility}"' if visibility is not None else ""
+    mode = ' Mode="WaitDisappear"' if vanish else ""
+    return (
+        f'<uix:NCheckState Timeout="{timeout}"{mode}>'
+        '<uix:NCheckState.Target>'
+        f'<uix:TargetAnchorable ScopeSelectorArgument={scope} FullSelectorArgument={quoteattr(selector)}{attrs}/>'
+        '</uix:NCheckState.Target>'
+        f'<uix:NCheckState.IfExists><WriteLine Text="{label}: yes"/></uix:NCheckState.IfExists>'
+        f'<uix:NCheckState.IfNotExists><WriteLine Text="{label}: no"/></uix:NCheckState.IfNotExists>'
+        '</uix:NCheckState>'
+    )
+
+
+def test_w2_page_absence_is_a_state_and_title_change_is_disappearance(tmp_path, monkeypatch):
+    page = tmp_path / "wait-page.html"
+    page.write_text(
+        """<title>Original</title><p id='target'>text</p>
+        <button onclick="setTimeout(() => document.title = 'New', 350)">Change page title</button>""",
+        encoding="utf-8",
+    )
+    selector = "<webctrl tag='P' id='target'/>"
+    missing = _classic_target("UiElementExists", "<html title='Missing'/>" + selector, timeout=0)
+    timer = _classic_target("Click", "<html/><webctrl tag='BUTTON'/>")
+    body = (
+        f'<ui:UiElementExists Exists="[found]">{missing}</ui:UiElementExists><WriteLine Text="[found]"/>'
+        + _w2_state("Missing", selector, "appearance")
+        + _w2_state("Missing", selector, "already absent", vanish=True)
+        + f'<ui:Click>{timer}</ui:Click>'
+        + _w2_state("Original", selector, "title changed", vanish=True, timeout="3")
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["False", "appearance: no", "already absent: yes", "title changed: yes"]
+
+
+def test_w2_wait_multiple_elements_and_visibility_modes(tmp_path, monkeypatch):
+    page = tmp_path / "visibility.html"
+    page.write_text(
+        "<title>Visibility</title><button hidden>A</button><button>B</button>"
+        "<div id='hidden' style='display:none'>hidden</div>", encoding="utf-8",
+    )
+    hidden = "<webctrl tag='DIV' id='hidden'/>"
+    multi = "<webctrl tag='BUTTON'/>"
+    classic_multi = _classic_target("UiElementExists", "<html/>" + multi, timeout=0)
+    classic_hidden = _classic_target("UiElementExists", "<html/>" + hidden, timeout=0)
+    body = (
+        f'<ui:UiElementExists Exists="[found]">{classic_multi}</ui:UiElementExists><WriteLine Text="[found]"/>'
+        f'<ui:UiElementExists Exists="[found]">{classic_hidden}</ui:UiElementExists><WriteLine Text="[found]"/>'
+        + _w2_state("Visibility", multi, "any visible")
+        + _w2_state("Visibility", hidden, "interactive", visibility="Interactive")
+        + _w2_state("Visibility", hidden, "none", visibility="None")
+        + _w2_state("Visibility", hidden, "hide", vanish=True)
+    )
+    run = _run_chromium(tmp_path, monkeypatch, _workflow(tmp_path, _open(page.as_uri(), body)))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [
+        "True", "True", "any visible: yes", "interactive: no", "none: yes", "hide: yes",
+    ]
+
+
+def test_w2_unconfirmed_innertext_and_visibility_are_todo(tmp_path):
+    attribute = _classic_target("GetAttribute", "<html/><webctrl tag='B'/>")
+    code = _workflow(tmp_path,
+        f'<ui:GetAttribute Attribute="innertext">{attribute}'
+        '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
+        + _w2_state("Visibility", "<webctrl tag='P'/>", "full", visibility="FullyVisible")
+    )
+    assert "Web attribute 'innertext' mapping unconfirmed" in code
+    assert "unsupported Modern options (Visibility)" in code
+    assert code.count("if False:") == 2
+
+
+def test_w2_existence_does_not_treat_ambiguous_page_as_not_found(tmp_path, monkeypatch):
+    page = tmp_path / "duplicate.html"
+    page.write_text("<title>Duplicate</title><button>OK</button>", encoding="utf-8")
+    target = _classic_target("UiElementExists", "<html title='Duplicate'/><webctrl tag='BUTTON'/>", timeout=0)
+    code = _workflow(tmp_path, _open(page.as_uri()) + _open(page.as_uri())
+                     + f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists>')
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "matched 2 pages" in run.stderr
+
+
+# 2026-12-01。実例の構造をもとに再構成。ライセンス未確認の原文は使用しない。
+# Generic: https://github.com/dariiing/Flight-Finder-Automation/blob/bcfc74d2dfa4db1e625819ef8e50a280b52b52ed/Find%20flight.xaml
+# Generic Result 確認: https://github.com/bogdanripa/Order-Food-Now/blob/c9946bbe2edc2114e797fe6bacbabf7a87cc4cb3/Pick%20Options.xaml
+# Extract: https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml
+def _w3_table_activity(*, limit="0", child="", tag="TABLE"):
+    metadata = (
+        "<extract-table get_columns_name='1' get_empty_columns='1' columns_name_source='Longest'>"
+        "<column name='Product' attr='text'/><column name='Price' attr='text'/></extract-table>"
+    )
+    settings = (
+        "<Table xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' Type='Table'>"
+        "<Column xsi:type='DataColumn' ReferenceName='Product' ReferenceIdx='0' Name='Item'>"
+        "<Format xsi:type='TextColumnFormat'/></Column>"
+        "<Column xsi:type='DataColumn' ReferenceName='Price' ReferenceIdx='1' Name='Price'>"
+        "<Format xsi:type='TextColumnFormat'/></Column></Table>"
+    )
+    return (
+        f'<uix:NExtractData DataTable="[data]" AppendResults="False" LimitExtractionTo="Rows" MaximumResults="{limit}" '
+        f'ExtractMetadata={quoteattr(metadata)} ExtractDataSettings={quoteattr(settings)}>'
+        + _w2_target("uix", "NExtractData", f"<webctrl tag='{tag}' id='orders'/>")
+        + child + "</uix:NExtractData>"
+    )
+
+
+def test_w3_extract_dictionary_rows_and_generic_attribute(tmp_path, monkeypatch):
+    page = tmp_path / "orders.html"
+    page.write_text(
+        "<title>W3 Orders 42</title><p id='label'>Ready<span hidden>ignored</span></p>"
+        "<table id='orders'><thead><tr><th>Product</th><th>Price</th></tr></thead>"
+        "<tbody><tr><td>Tea</td><td>100</td></tr><tr><td>Coffee</td><td>200</td></tr></tbody></table>",
+        encoding="utf-8",
+    )
+    title_selector = quoteattr("<html title='W3 Orders ??'/>")
+    label_selector = quoteattr("<webctrl tag='P' id='label*'/>")
+    generic = (
+        '<uix:NGetAttributeGeneric x:TypeArguments="x:String" Attribute="visibleInnerText" Result="[label]">'
+        '<uix:NGetAttributeGeneric.Target><uix:TargetAnchorable '
+        f'ScopeSelectorArgument={title_selector} '
+        f'FullSelectorArgument={label_selector}/>'
+        '</uix:NGetAttributeGeneric.Target></uix:NGetAttributeGeneric>'
+    )
+    code = _workflow(tmp_path, _open(
+        page.as_uri(), generic + '<WriteLine Text="[label]"/>' + _w3_table_activity() + '<WriteLine Text="[data]"/>',
+    ))
+    assert "label = _web_action(" in code
+    assert "data = _web_extract_table(" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    import ast
+    label, data = run.stdout.splitlines()
+    assert label == "Ready"
+    assert ast.literal_eval(data) == [{"Item": "Tea", "Price": "100"}, {"Item": "Coffee", "Price": "200"}]
+
+
+def test_w3_wildcards_match_whole_values_case_sensitively(tmp_path, monkeypatch):
+    page = tmp_path / "wildcard.html"
+    page.write_text("<title>Orders 42</title><button id='item42done'>OK</button>", encoding="utf-8")
+
+    def exists(selector):
+        target = _classic_target("UiElementExists", selector, timeout=0)
+        return f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists><WriteLine Text="[found]"/>'
+
+    root = "<html title='Orders ??'/>"
+    by_url = quoteattr(page.as_uri().replace("wildcard.html", "wild?ard.*"))
+    selectors = [
+        root + "<webctrl tag='BUTTON' id='*42*'/>",
+        f"<html url={by_url}/><webctrl id='*done'/>",
+        "<html title='orders ??'/><webctrl id='item*'/>",
+        "<html title='Orders ?'/><webctrl id='item*'/>",
+        root + "<webctrl id='ITEM*'/>",
+        root + "<webctrl id='*other*'/>",
+    ]
+    code = _workflow(tmp_path, _open(page.as_uri(), "".join(map(exists, selectors))))
+    assert ".compile(" in code and "id*=" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["True", "True", "False", "False", "False", "False"]
+
+
+def test_w3_unconfirmed_extraction_generic_and_patterns_are_todo(tmp_path):
+    generic = (
+        '<uix:NGetAttributeGeneric x:TypeArguments="x:Int32" Attribute="visibleInnerText">'
+        + _w2_target("uix", "NGetAttributeGeneric", "<webctrl tag='P'/>")
+        + '<uix:NGetAttributeGeneric.Result><OutArgument>[value]</OutArgument></uix:NGetAttributeGeneric.Result>'
+        '</uix:NGetAttributeGeneric>'
+    )
+    table = _w3_table_activity(limit="10", child='<uix:NExtractData.NextLink><uix:TargetAnchorable/></uix:NExtractData.NextLink>')
+    code = _workflow(tmp_path, generic + table)
+    assert "TypeArguments='x:Int32'" in code
+    assert "NextLink, extraction limit" in code
+    assert "_web_extract_table(" not in code
+    assert not selector_text_to_playwright("<html title='A*'/><webctrl id='a?b'/>").expr
+    assert not selector_text_to_playwright(r"<html title='A\*'/><webctrl id='a'/>").expr
+
+
+def _w4_card(target, body="", *, options="", properties=""):
+    return (
+        f"<uix:NApplicationCard {options}>{properties}"
+        f"<uix:NApplicationCard.TargetApp>{target}</uix:NApplicationCard.TargetApp>"
+        "<uix:NApplicationCard.Body><ActivityAction><Sequence>"
+        f"{body}</Sequence></ActivityAction></uix:NApplicationCard.Body>"
+        "</uix:NApplicationCard>"
+    )
+
+
+def _w4_target_app(url, title):
+    return f"<uix:TargetApp Selector={quoteattr(f'<html title={quoteattr(title)}/>')} Url={quoteattr(url)}/>"
+
+
+@pytest.mark.parametrize(("close_mode", "reuse", "closed", "never_open"), [
+    ("Always", True, True, False),
+    ("Never", False, False, False),
+    ("IfOpenedByAppBrowser", True, False, False),
+    ("IfOpenedByAppBrowser", False, True, False),
+    (None, False, True, False),
+    (None, True, False, True),
+])
+def test_w4a_close_mode_leaves_unrelated_pages_open(tmp_path, monkeypatch, close_mode, reuse, closed, never_open):
+    other = tmp_path / "other.html"
+    other.write_text("<title>Other</title>", encoding="utf-8")
+    page = tmp_path / "demo.html"
+    page.write_text("<title>Demo</title><p>reached</p>", encoding="utf-8")
+    options = f'CloseMode="{close_mode}"' if close_mode else ""
+    if never_open:
+        options += ' OpenMode="Never"'
+    target = _classic_target("GetText", "<html/><webctrl tag='P'/>")
+    card = _w4_card(
+        _w4_target_app(page.as_uri(), "Demo"),
+        f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>',
+        options=options,
+    )
+    code = _workflow(tmp_path, _open(other.as_uri()) + (_open(page.as_uri()) if reuse else "") + card)
+    assert "# TODO: Modern Use Browser" not in code
+    can_close = not never_open and close_mode != "Never"
+    assert ("CloseMode closes only the bound tab after successful completion" in code) is can_close
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=(
+        "Web(); print(','.join(sorted(p.title() for p in _web_contexts[0].pages)))"
+    ))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == ["reached", "Other" if closed else "Demo,Other"]
+
+
+def test_w4a_property_elements_and_runtime_vb_url(tmp_path, monkeypatch):
+    page = tmp_path / "dynamic.html"
+    page.write_text("<title>Dynamic</title>", encoding="utf-8")
+    target = (
+        '<uix:TargetApp Selector="&lt;html title=\'Dynamic\'/&gt;">'
+        '<uix:TargetApp.Url><InArgument x:TypeArguments="x:String">[launchUrl]'
+        '</InArgument></uix:TargetApp.Url></uix:TargetApp>'
+    )
+    properties = (
+        '<uix:NApplicationCard.OpenMode><InArgument x:TypeArguments="uix:NAppOpenMode">'
+        '<CSharpValue>UiPath.UIAutomationNext.Enums.NAppOpenMode.Always</CSharpValue>'
+        '</InArgument></uix:NApplicationCard.OpenMode>'
+        '<uix:NApplicationCard.CloseMode><InArgument x:TypeArguments="uix:NAppCloseMode">'
+        '<Literal Value="Never"/></InArgument></uix:NApplicationCard.CloseMode>'
+    )
+    set_url = (
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[launchUrl]</OutArgument></Assign.To>'
+        f'<Assign.Value><InArgument x:TypeArguments="x:String">{page.as_uri()}</InArgument></Assign.Value></Assign>'
+    )
+    code = _workflow(tmp_path, set_url + _w4_card(target, properties=properties))
+    assert "with _web_scope(_web_open(_vb_cstr(launchUrl), None)):" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="Web(); print(_web_current().title())")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "Dynamic"
+
+
+def test_w4a_dynamic_enum_is_todo(tmp_path):
+    prop = (
+        '<uix:NApplicationCard.OpenMode><InArgument>[chosenMode]</InArgument>'
+        '</uix:NApplicationCard.OpenMode>'
+    )
+    code = _workflow(tmp_path, _w4_card(_w4_target_app("https://example.test/", "Demo"), properties=prop))
+    assert "requires a supported OpenMode" in code
+    assert "with _web_scope(" not in code
+
+
+@pytest.mark.parametrize(("mode", "card_mode"), [
+    ("DebuggerApi", None), ("HardwareEvents", None), ("Simulate", None),
+    ("SameAsCard", "Simulate"), (None, "DebuggerApi"), (None, "Simulate"),
+])
+def test_w4b_web_input_changes_dom(tmp_path, monkeypatch, mode, card_mode):
+    simulate = mode == "Simulate" or card_mode == "Simulate"
+    debugger_api = mode == "DebuggerApi" or card_mode == "DebuggerApi"
+    page = tmp_path / "inputs.html"
+    page.write_text("""
+        <title>Inputs</title>
+        <button id="button" onclick="document.querySelector('#status').textContent = 'clicked'">Click</button>
+        <input id="text" value="pre"
+          oninput="document.querySelector('#status').textContent += ':' + this.value"
+          onkeydown="if (event.key === 'Tab' && event.ctrlKey && event.shiftKey) {
+            event.preventDefault(); document.querySelector('#status').textContent += ':ctrl-shift-tab';
+          }">
+        <p id="status"></p>
+    """, encoding="utf-8")
+    click = _w2_target("uix", "NClick", "<webctrl tag='BUTTON' id='button'/>")
+    typing = _w2_target("uix", "NTypeInto", "<webctrl tag='INPUT' id='text'/>")
+    shortcut = _w2_target("uix", "NKeyboardShortcuts", "<webctrl tag='INPUT' id='text'/>")
+    options = 'CloseMode="Never"' + (f' InteractionMode="{card_mode}"' if card_mode else "")
+    activity_mode = f' InteractionMode="{mode}"' if mode else ""
+    empty_field = ' EmptyFieldMode="None"' if not simulate else ""
+    shortcut_mode = "" if card_mode == "DebuggerApi" else ' InteractionMode="DebuggerApi"'
+    body = (
+        f'<uix:NClick{activity_mode}>{click}</uix:NClick>'
+        f'<uix:NTypeInto{activity_mode}{empty_field} Text="abc">{typing}</uix:NTypeInto>'
+        f'<uix:NKeyboardShortcuts{shortcut_mode} Shortcuts="[d(hk)][d(ctrl)d(shift)][k(tab)][u(shift)u(ctrl)][u(hk)]">'
+        f'{shortcut}</uix:NKeyboardShortcuts>'
+    )
+    code = _workflow(tmp_path, _w4_card(_w4_target_app(page.as_uri(), "Inputs"), body, options=options))
+    assert ("'dispatch_event', type=\"click\"" in code) is simulate
+    assert ("simulate=True)" in code) is simulate
+    assert ("without physical mouse or keyboard input" in code) is (mode == "HardwareEvents")
+    assert ("fill(), which replaces existing text" in code) is simulate
+    assert ("per-character Playwright events" in code) is debugger_api
+    assert "'press', key='Control+Shift+Tab'" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=(
+        'Web(); print(_web_current().locator("#status").inner_text()); '
+        'print(_web_current().locator("#text").input_value())'
+    ))
+    assert run.returncode == 0, run.stderr
+    status = "clicked:abc" if simulate else "clicked:apre:abpre:abcpre"
+    assert run.stdout.splitlines() == [f"{status}:ctrl-shift-tab", "abc" if simulate else "abcpre"]
+
+
+def test_w4b_unresolved_inheritance_and_simulate_hotkeys_are_todo(tmp_path):
+    click = _w2_target("uix", "NClick", "<webctrl tag='BUTTON'/>")
+    keys = _w2_target("uix", "NKeyboardShortcuts", "<webctrl tag='INPUT'/>")
+    code = _workflow(tmp_path, (
+        f'<uix:NClick InteractionMode="SameAsCard">{click}</uix:NClick>'
+        f'<uix:NKeyboardShortcuts InteractionMode="Simulate" Shortcuts="[d(hk)][k(enter)][u(hk)]">'
+        f'{keys}</uix:NKeyboardShortcuts>'
+    ))
+    assert "SameAsCard requires a literal card InteractionMode" in code
+    assert "Simulate hotkey semantics are unconfirmed" in code
+
+
+def test_w4b_card_without_mode_and_simulate_preserve_text_are_todo(tmp_path):
+    target = _w4_target_app("https://example.test/", "Demo")
+    typing = _w2_target("uix", "NTypeInto", "<webctrl tag='INPUT'/>")
+    body = f'<uix:NTypeInto Text="abc">{typing}</uix:NTypeInto>'
+    preserve = f'<uix:NTypeInto Text="abc" EmptyFieldMode="None">{typing}</uix:NTypeInto>'
+    code = _workflow(tmp_path, _w4_card(target, body) + _w4_card(
+        target, preserve, options='InteractionMode="Simulate"',
+    ))
+    assert "Type Into Web SameAsCard requires a literal card InteractionMode" in code
+    assert 'Type Into Web Simulate with EmptyFieldMode="None" cannot preserve existing text' in code
+    assert "_web_type_into(lambda" not in code
+
+
+def test_w4a_body_exception_keeps_bound_tab_open(tmp_path, monkeypatch):
+    page = tmp_path / "exception.html"
+    page.write_text("<title>Exception</title>", encoding="utf-8")
+    missing = _classic_target("Click", "<html/><webctrl tag='BUTTON' id='missing'/>", timeout=1)
+    code = _workflow(tmp_path, _w4_card(
+        _w4_target_app(page.as_uri(), "Exception"),
+        f"<ui:Click>{missing}</ui:Click>",
+        options='OpenMode="Always" CloseMode="Always"',
+    ))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""from playwright.sync_api import TimeoutError
+try:
+    Web()
+except TimeoutError:
+    assert not _web_scopes
+    print(_web_current().title())
+else:
+    raise AssertionError("Missing target was clicked")
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "Exception"
+
+
+@pytest.mark.parametrize(("indirect", "activity"), [
+    (False, "Click"), (True, "Click"), (False, "UiElementExists"), (True, "UiElementExists"),
+    (False, "CheckState"), (True, "CheckState"),
+])
+def test_w4c_parentid_agrees_or_raises_before_using_result(tmp_path, monkeypatch, indirect, activity):
+    page = tmp_path / "parent.html"
+    button = '<button onclick="document.title = \'clicked\'">OK</button>'
+    candidates = button + (f"<section>{button}</section>" if indirect else "")
+    page.write_text(f'<title>Demo</title><main id="box">{candidates}</main>', encoding="utf-8")
+    selector = "<webctrl tag='BUTTON' parentid='box'/>"
+    target = _classic_target(activity, "<html/>" + selector)
+    if activity == "CheckState":
+        body = _w2_state("Demo", selector, "found", visibility="Interactive")
+    elif activity == "Click":
+        body = f"<ui:Click>{target}</ui:Click>"
+    else:
+        body = f'<ui:UiElementExists Exists="[present]">{target}</ui:UiElementExists><WriteLine Text="[present]"/>'
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "_web_parent_selector('button', 'box')" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""try:
+    Web()
+except Exception as error:
+    print(error)
+print(_web_current().title())
+""")
+    assert run.returncode == 0, run.stderr
+    if indirect:
+        assert "direct parent and nearest ID ancestor disagree" in run.stdout
+        assert run.stdout.splitlines()[-1] == "Demo"
+        assert not {"True", "found: yes", "found: no"}.intersection(run.stdout.splitlines())
+    else:
+        expected = {"Click": ["clicked"], "UiElementExists": ["True", "Demo"], "CheckState": ["found: yes", "Demo"]}
+        assert run.stdout.splitlines() == expected[activity]
+
+
+def test_w4c_type_without_dom_attribute_remains_todo(tmp_path, monkeypatch):
+    page = tmp_path / "type.html"
+    page.write_text('<input id="field" value="original">', encoding="utf-8")
+    target = _classic_target("TypeInto", "<html/><webctrl tag='INPUT' type='text' id='field'/>")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:TypeInto Text="changed">{target}</ui:TypeInto>'))
+    assert "unconfirmed Web attribute semantics: type" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="""Web()
+field = _web_current().locator('#field')
+print(field.get_attribute('type'), field.evaluate('(element) => element.type'), field.input_value())
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "None text original"
+
+
+def _w4_full_target(activity, full, scope=None):
+    scope_attr = f" ScopeSelectorArgument={quoteattr(scope)}" if scope is not None else ""
+    return (
+        f'<uix:{activity}.Target><uix:TargetAnchorable FullSelectorArgument={quoteattr(full)}'
+        f'{scope_attr}/></uix:{activity}.Target>'
+    )
+
+
+@pytest.mark.parametrize("style", ["literal", "format", "plus", "ampersand"])
+def test_w4d_full_selector_targets_its_own_page(tmp_path, monkeypatch, style):
+    from html import escape
+
+    current, other = tmp_path / "current.html", tmp_path / "other.html"
+    current.write_text("<title>Current</title><button onclick='document.title = \"wrong\"'>Wrong</button>")
+    value = r'Control \ name [x] É'
+    other.write_text(
+        f'<title>Other</title><button id="{escape(value, quote=True)}" '
+        f'onclick="document.title = \'clicked\'">Correct</button>'
+        '<button onclick="document.title = \'wrong\'">Other</button>',
+        encoding="utf-8",
+    )
+    root = "<html title='Other'/>"
+    scope = None
+    if style == "format":
+        full = f'[String.Format("{root}<webctrl tag=\'BUTTON\' id=\'{{0}}\'/>", selected)]'
+    elif style in ("plus", "ampersand"):
+        op = "+" if style == "plus" else "&"
+        full = f'["<webctrl tag=\'BUTTON\' id=\'" {op} selected {op} "\'/>"]'
+        scope = root
+    else:
+        full = root + "<webctrl tag='BUTTON' id='" + escape(value, quote=True) + "'/>"
+    target = _w4_full_target("NClick", full, scope)
+    body = f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>'
+    code = _workflow(tmp_path, _open(other.as_uri()) + _w4_card(
+        _w4_target_app(current.as_uri(), "Current"), body, options='OpenMode="Always" CloseMode="Never"',
+    ))
+    assert "_web_select('Other'" in code
+    assert ("_web_css_string(_web_values[0])" in code) is (style != "literal")
+    assert ("_vb_add(_vb_add(" in code) is (style == "plus")
+    run = _run_chromium(tmp_path, monkeypatch, f"selected = {value!r}\n" + code, entry=(
+        "Web(); print(','.join(sorted(p.title() for p in _web_contexts[0].pages)))"
+    ))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "Current,clicked"
+
+
+@pytest.mark.parametrize("expression", [
+    """[String.Format("<webctrl {0}='field' tag='INPUT'/>", variable)]""",
+    """[String.Format("<webctrl tag='{0}'/>", variable)]""",
+    """[String.Format("<webctrl aaname='{0}' tag='INPUT'/>", variable)]""",
+    """[String.Format("<webctrl id='{0:000}' tag='INPUT'/>", variable)]""",
+    """[GetSelector(variable)]""",
+])
+def test_w4d_unconfirmed_dynamic_selector_shapes_stay_todo(tmp_path, expression):
+    target = _w4_full_target("NClick", expression, "<html title='Demo'/>")
+    code = _workflow(tmp_path, f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>')
+    assert "# TODO: Click" in code
+    assert "_web_click(lambda" not in code
+
+
+@pytest.mark.parametrize("with_scroll", [False, True])
+def test_w4d_property_arguments_and_scroll_to_web_element(tmp_path, monkeypatch, with_scroll):
+    current, destination = tmp_path / "current.html", tmp_path / "destination.html"
+    current.write_text("<title>Current</title>")
+    destination.write_text("""
+        <title>Destination</title><div style="height: 2400px"></div>
+        <select id="choice" onkeydown="if(event.key==='Enter') document.title = this.value">
+          <option>First</option><option>Second</option>
+        </select>
+    """, encoding="utf-8")
+    nav = (
+        "<uix:NGoToUrl><uix:NGoToUrl.Url><InArgument>[destination]</InArgument>"
+        "</uix:NGoToUrl.Url></uix:NGoToUrl>"
+    )
+    selector = "<html title='Destination'/><webctrl tag='SELECT' id='choice'/>"
+    scroll = (
+        '<uix:NMouseScroll InteractionMode="HardwareEvents" Direction="Up" MovementUnits="10" ActivityExtra="x">'
+        "<uix:NMouseScroll.VerifyOptions/>"
+        + _w4_full_target("NMouseScroll", selector).replace(" FullSelectorArgument=", ' MainExtra="x" FullSelectorArgument=')
+        + "<uix:NMouseScroll.SearchedElement><uix:SearchedElement>"
+        + _w4_full_target("SearchedElement", selector).replace(" FullSelectorArgument=", ' SearchExtra="x" FullSelectorArgument=')
+        + "<uix:SearchedElement.Timeout><InArgument/></uix:SearchedElement.Timeout>"
+        "</uix:SearchedElement></uix:NMouseScroll.SearchedElement></uix:NMouseScroll>"
+    )
+    select = (
+        "<uix:NSelectItem><uix:NSelectItem.Item><InArgument>[choice]</InArgument></uix:NSelectItem.Item>"
+        + _w4_full_target("NSelectItem", selector) + "</uix:NSelectItem>"
+    )
+    keys = (
+        '<uix:NKeyboardShortcuts InteractionMode="DebuggerApi"><uix:NKeyboardShortcuts.Shortcuts>'
+        '<InArgument>["[d(hk)][k(enter)][u(hk)]"]</InArgument></uix:NKeyboardShortcuts.Shortcuts>'
+        + _w4_full_target("NKeyboardShortcuts", selector) + "</uix:NKeyboardShortcuts>"
+    )
+    code = _workflow(tmp_path, _open(current.as_uri(), nav + (scroll if with_scroll else "") + select + keys))
+    assert ("'scroll_into_view_if_needed'" in code) is with_scroll
+    if with_scroll:
+        assert "can scroll against Direction" in code
+        assert "VerifyOptions (execution verification)" in code
+        assert "ignored: ActivityExtra, MainExtra" in code
+        assert "ignored: SearchExtra" in code
+    assert "_web_current().goto(_vb_cstr(destination))" in code
+    assert "label=_vb_cstr(choice)" in code
+    assert "'press', key='Enter'" in code
+    prefix = f"destination = {destination.as_uri()!r}\nchoice = 'Second'\n"
+    run = _run_chromium(tmp_path, monkeypatch, prefix + code, entry="""original_action = _web_action
+def _web_action(find, method, **options):
+    if method == "select_option":
+        print(_web_current().evaluate("scrollY > 0"))
+    return original_action(find, method, **options)
+Web()
+print(_web_current().title())
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [str(with_scroll), "Second"]
+
+
+@pytest.mark.parametrize("selected", ["Sub*", "Sub?", "'", '"', "&amp;", "<", ">", "\n", "\r"])
+def test_w4d_selector_rejects_xml_and_wildcard_characters_before_lookup(tmp_path, monkeypatch, selected):
+    page = tmp_path / "ambiguous.html"
+    page.write_text(
+        '<title>Untouched</title><button id="&amp;amp;" onclick="document.title = \'wrong\'">A</button>'
+        '<button id="&amp;" onclick="document.title = \'wrong\'">B</button>',
+        encoding="utf-8",
+    )
+    full = """[String.Format("<webctrl tag='BUTTON' id='{0}'/>", selected)]"""
+    target = _w4_full_target("NClick", full, "<html/>")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>'))
+    run = _run_chromium(tmp_path, monkeypatch, f"selected = {selected!r}\n" + code, entry="""try:
+    Web()
+except ValueError as error:
+    print(error)
+print(_web_current().title())
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [
+        "Unsupported XML or wildcard character in dynamic Web selector value", "Untouched",
+    ]
+
+
+def test_w4d_dynamic_page_condition_rejects_wildcards_during_existence_check(tmp_path, monkeypatch):
+    page = tmp_path / "exists.html"
+    page.write_text('<title>Submit</title><button>Click</button>', encoding="utf-8")
+    target = _w4_full_target(
+        "NCheckState", """[String.Format("<html title='{0}'/><webctrl tag='BUTTON'/>", selected)]""",
+    )
+    body = (
+        '<uix:NCheckState Timeout="0">' + target
+        + '<uix:NCheckState.IfExists><WriteLine Text="yes"/></uix:NCheckState.IfExists>'
+        '<uix:NCheckState.IfNotExists><WriteLine Text="no"/></uix:NCheckState.IfNotExists></uix:NCheckState>'
+    )
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    run = _run_chromium(tmp_path, monkeypatch, 'selected = "Sub*"\n' + code)
+    assert run.returncode != 0
+    assert "Unsupported XML or wildcard character" in run.stderr
+    assert run.stdout == ""
+
+
+@pytest.mark.parametrize(("style", "selected", "message"), [
+    ("plus", 5, "could not convert string to float"),
+    ("format", 5.25, ".NET formatting and array expansion are unsupported"),
+    ("format", ["field"], ".NET formatting and array expansion are unsupported"),
+])
+def test_w4d_selector_uses_vb_plus_and_checks_format_argument_type(tmp_path, monkeypatch, style, selected, message):
+    page = tmp_path / "types.html"
+    page.write_text('<title>Types</title><button id="5">Test</button>', encoding="utf-8")
+    full = (
+        """["<webctrl tag='BUTTON' id='" + selected + "'/>"]""" if style == "plus"
+        else """[String.Format("<webctrl tag='BUTTON' id='{0}'/>", selected)]"""
+    )
+    target = _w4_full_target("NClick", full, "<html/>")
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>'))
+    run = _run_chromium(tmp_path, monkeypatch, f"selected = {selected!r}\n" + code)
+    assert run.returncode != 0
+    assert message in run.stderr
+    if style == "format":
+        assert "UserWarning" in run.stderr
+
+
+def test_w4d_literal_in_argument_keeps_brackets(tmp_path):
+    body = (
+        '<uix:NGoToUrl><uix:NGoToUrl.Url><InArgument x:TypeArguments="x:String">'
+        '<Literal x:TypeArguments="x:String" Value="[abc]"/>'
+        '</InArgument></uix:NGoToUrl.Url></uix:NGoToUrl>'
+    )
+    code = _workflow(tmp_path, body)
+    assert "_web_current().goto(_vb_cstr('[abc]'))" in code
+
+
+@pytest.mark.parametrize(("activity", "argument", "todo"), [
+    ("NSelectItem", '<uix:NSelectItem.Item><InArgument>[value]</InArgument></uix:NSelectItem.Item>',
+     'Select Item with unsupported Modern options (Item property element)'),
+    ("NSetText", '<uix:NSetText.Text><InArgument>[value]</InArgument></uix:NSetText.Text>',
+     'Set Text with unsupported Modern options (Text property element)'),
+    ("NKeyboardShortcuts", '', 'Keyboard Shortcuts with unsupported Modern options (Shortcuts format)'),
+])
+def test_w4d_desktop_argument_generated_output_matches_pre_w4cd(tmp_path, activity, argument, todo):
+    # Snapshot of the generated function at 8df9d31 (4903de2~1).
+    options = ' Shortcuts="[&quot;[d(hk)][k(enter)][u(hk)]&quot;]"' if not argument else ""
+    target = _w4_full_target(activity, "<wnd cls='Edit'/>", "<wnd app='notepad.exe'/>")
+    code = _workflow(tmp_path, f"<uix:{activity}{options}>{argument}{target}</uix:{activity}>")
+    assert code.strip() == (
+        "def Web():\n"
+        "    # NOTE: Modern target — FuzzySelector/Image fallback (SearchSteps=(not set)) not reproduced; strict selector only\n"
+        f"    # TODO: {todo}\n"
+        "    pass"
+    )
+
+
+@pytest.mark.parametrize("parentid", [False, True])
+def test_w4c_parentid_existence_does_not_silently_skip_open_shadow_dom(tmp_path, monkeypatch, parentid):
+    page = tmp_path / "shadow.html"
+    page.write_text("""
+        <div id="host"></div>
+        <script>
+        document.getElementById("host").attachShadow({mode: "open"}).innerHTML =
+            '<main id="box"><button>Button</button></main>';
+        </script>
+    """, encoding="utf-8")
+    attr = " parentid='box'" if parentid else ""
+    target = _classic_target("UiElementExists", f"<html/><webctrl tag='BUTTON'{attr}/>")
+    body = f'<ui:UiElementExists Exists="[present]">{target}</ui:UiElementExists><WriteLine Text="[present]"/>'
+    run = _run_chromium(tmp_path, monkeypatch, _workflow(tmp_path, _open(page.as_uri(), body)))
+    if parentid:
+        assert run.returncode != 0
+        assert "open shadow root may contain additional candidates" in run.stderr
+        assert run.stdout == ""
+    else:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == "True"

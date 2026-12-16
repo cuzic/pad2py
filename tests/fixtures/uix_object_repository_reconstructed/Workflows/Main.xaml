@@ -1,0 +1,25 @@
+<!-- 2026-11-30 取得の実例を参照して .objects と XAML の構造を再構成した。
+     https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/Main.xaml
+     https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/Main.xaml
+     参照元にはライセンス表示がなく、ID、セレクタ、画像の値はテスト用。 -->
+<Activity x:Class="ObjectRepositoryDemo" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence>
+    <uix:NClick>
+      <uix:NClick.Target>
+        <uix:TargetAnchorable Reference="LocalLibraryId/AddressFieldId"
+                              ScopeSelectorArgument="&lt;wnd cls='ExampleWindow' /&gt;"/>
+      </uix:NClick.Target>
+    </uix:NClick>
+    <uix:NClick>
+      <uix:NClick.Target><uix:TargetAnchorable Reference="LocalLibraryId/MissingElementId"/></uix:NClick.Target>
+    </uix:NClick>
+    <uix:NClick>
+      <uix:NClick.Target>
+        <uix:TargetAnchorable Reference="LocalLibraryId/AddressFieldId"
+                              ScopeSelectorArgument="&lt;wnd cls='ExampleWindow' /&gt;"
+                              FullSelectorArgument="&lt;ctrl name='Inline' /&gt;"/>
+      </uix:NClick.Target>
+    </uix:NClick>
+    <WriteLine Text="following child retained"/>
+  </Sequence>
+</Activity>

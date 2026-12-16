@@ -1,0 +1,46 @@
+<!-- 2026-11-30 取得の実例の構造から再構成した最小デスクトップ用 XAML。
+     セレクタ、分岐内の処理、Base64 はテスト用。
+     https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml
+     https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml
+     上記2件は Freeware License, Copyright (c) 2021 Adeel Javed, Anum Sundrani, Nadia Malik, Sidney Madison Prescott。
+     https://github.com/tp064128/hash-slinging-bot/blob/510da0432adc224b6bed92481965643b8ffbd8cb/SHA1/SHA1_Open.xaml
+     MIT License, Copyright 2019 UiPath (SHA1_Open, 構造の参照のみ)。
+     https://github.com/phanikvr/UiPathWorkShop/blob/83ff44f734709b8535129019fe264ae309751f56/PDF%20filling/Main.xaml
+     ライセンス表示なしにつき再構成のみ。 -->
+<Activity x:Class="Demo" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence>
+    <uix:NSelectItem Item="Sample" Version="V4">
+      <uix:NSelectItem.Target>
+        <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                              FullSelectorArgument="&lt;ctrl name='Options' /&gt;"
+                              FuzzySelectorArgument="&lt;ctrl name='Opt*' /&gt;"
+                              SearchSteps="Selector, FuzzySelector, Image"
+                              ImageBase64="TEST_ONLY_BASE64" />
+      </uix:NSelectItem.Target>
+    </uix:NSelectItem>
+    <uix:NCheckState Exists="{x:Null}" Mode="WaitDisappear" Timeout="15">
+      <uix:NCheckState.IfExists>
+        <Sequence DisplayName="Target disappears">
+          <WriteLine Text="Wait succeeded" />
+        </Sequence>
+      </uix:NCheckState.IfExists>
+      <uix:NCheckState.IfNotExists>
+        <Sequence DisplayName="Target does not disappear">
+          <WriteLine Text="Wait timed out" />
+        </Sequence>
+      </uix:NCheckState.IfNotExists>
+      <uix:NCheckState.Target>
+        <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                              FullSelectorArgument="&lt;ctrl name='Progress' /&gt;"
+                              SearchSteps="Selector" />
+      </uix:NCheckState.Target>
+    </uix:NCheckState>
+    <uix:NKeyboardShortcuts ActivateBefore="True" ClickBeforeMode="None"
+                            Shortcuts="[d(hk)][d(ctrl)d(shift)]s[u(shift)u(ctrl)][u(hk)]">
+      <uix:NKeyboardShortcuts.Target>
+        <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                              FullSelectorArgument="&lt;ctrl name='Editor' /&gt;" />
+      </uix:NKeyboardShortcuts.Target>
+    </uix:NKeyboardShortcuts>
+  </Sequence>
+</Activity>

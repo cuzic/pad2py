@@ -1,0 +1,397 @@
+"""ADR W1 (知見297) の生成コードへ埋め込むページ管理。
+
+PAD2PY_WEB_PROFILE は永続プロファイルのディレクトリ、
+PAD2PY_WEB_CDP_ENDPOINT は既存 Chromium 系ブラウザーの接続先、
+PAD2PY_WEB_HEADLESS=1 はテスト用の非表示起動を指定する。
+"""
+
+WEB_HELPER_SOURCE = '''
+import atexit as _web_atexit
+import json as _web_json
+import os as _web_os
+import re as _web_re
+import time as _web_time
+import warnings as _web_warnings
+from contextlib import contextmanager as _web_contextmanager
+from pathlib import Path as _web_path
+
+# NOTE: 自分で起動したブラウザーはスクリプト終了時に閉じる。Cookie は永続プロファイルに残る。
+_web_driver = None
+_web_contexts = None
+_web_engine = None
+_web_channels = {"Chrome": "chrome", "Edge": "msedge", "Firefox": "firefox"}
+_web_page = None
+_web_scopes = []
+
+
+# Compare both interpretations during every Playwright selector resolution.
+# The direct-parent matches are always a subset of the nearest-ID matches.
+_web_parent_engine = """
+(() => {
+    function queryAll(root, encoded) {
+        const [css, id] = JSON.parse(encoded.replace(/../g, pair =>
+            String.fromCharCode(parseInt(pair, 16))
+        ));
+        // The native query does not pierce open shadow roots like Playwright CSS.
+        if (root.shadowRoot?.childElementCount ||
+            Array.from(root.querySelectorAll('*')).some(element => element.shadowRoot?.childElementCount)) {
+            throw new Error('Web selector parentid: open shadow root may contain additional candidates');
+        }
+        const matches = [];
+        for (const element of root.querySelectorAll(css)) {
+            const parent = element.parentElement;
+            const direct = parent?.getAttribute('id') === id;
+            const nearest = parent?.closest('[id]')?.getAttribute('id') === id;
+            if (direct !== nearest) {
+                throw new Error('Web selector parentid: direct parent and nearest ID ancestor disagree');
+            }
+            if (direct) matches.push(element);
+        }
+        return matches;
+    }
+
+    return { queryAll, query(root, encoded) { return queryAll(root, encoded)[0]; } };
+})()
+"""
+
+
+def _web_selector_value(value):
+    if any(char in value for char in ("*", "?", "'", chr(34), "&", "<", ">", chr(10), chr(13), chr(9))):
+        raise ValueError("Unsupported XML or wildcard character in dynamic Web selector value")
+    if any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF or ord(char) in (0xFFFE, 0xFFFF) for char in value):
+        raise ValueError("Invalid code point in dynamic Web selector value")
+    return value
+
+
+def _web_format_selector_value(value):
+    if not isinstance(value, str):
+        message = "Web selector String.Format requires a String: .NET formatting and array expansion are unsupported"
+        _web_warnings.warn(message, stacklevel=2)
+        raise ValueError(message)
+    return _web_selector_value(value)
+
+
+def _web_check_selector_concat(value, template, markers, values):
+    replacements = dict(zip(markers, values))
+    pattern = "|".join(map(_web_re.escape, markers))
+    expected = _web_re.sub(pattern, lambda match: replacements[match[0]], template)
+    if value != expected:
+        raise ValueError("VB concatenation changed the structure or values of the dynamic Web selector")
+    return values
+
+
+def _web_css_string(value):
+    if any(ord(char) == 0 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
+        raise ValueError("Invalid code point in Web selector value")
+    # Hex escapes with a terminator cannot end a CSS string or add a selector clause.
+    return "".join(chr(92) + f"{ord(char):x} " for char in value)
+
+
+def _web_parent_selector(css, parent_id):
+    payload = _web_json.dumps([css, parent_id], ensure_ascii=True).encode("ascii").hex()
+    return "pad2py_parentid=" + payload
+
+
+def _web_context(browser_type):
+    global _web_driver, _web_contexts, _web_engine
+    endpoint = _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
+    engine = _web_channels.get(browser_type)
+    if _web_contexts is not None:
+        if engine and engine != _web_engine and not endpoint:
+            # 最初の活動が BrowserType を指定せず同梱の Chromium で起動した後に、
+            # Chrome/Edge を指定した活動が来ることがある（どの活動が先に動くかで
+            # 結果が変わらないように）。同じ Chromium 系なので警告して続ける。
+            # Firefox との食い違いや Chrome と Edge の食い違いは従来どおりエラー
+            # （コードレビューの指摘、2026-12-01）。
+            if _web_engine is None and engine in ("chrome", "msedge"):
+                _web_warnings.warn(
+                    f"BrowserType {browser_type!r} requested after bundled Chromium was started; "
+                    "continuing with bundled Chromium", stacklevel=2,
+                )
+                return _web_contexts
+            raise RuntimeError("Requested BrowserType differs from the active browser")
+        return _web_contexts
+    from playwright.sync_api import sync_playwright
+
+    if engine is None:
+        _web_warnings.warn(f"Unknown BrowserType {browser_type!r}; using Chromium", stacklevel=2)
+    _web_driver = sync_playwright().start()
+    try:
+        _web_driver.selectors.register("pad2py_parentid", _web_parent_engine, content_script=True)
+        if endpoint:
+            if engine == "firefox":
+                raise RuntimeError("CDP is supported only for Chromium-based browsers")
+            contexts = _web_driver.chromium.connect_over_cdp(endpoint).contexts
+            if not contexts:
+                raise RuntimeError("CDP browser has no context")
+        else:
+            profile = _web_os.environ.get("PAD2PY_WEB_PROFILE")
+            if not profile:
+                profile = _web_path(globals().get("__file__", "workflow.py")).resolve().parent / ".pad2py-web"
+            browser = _web_driver.firefox if engine == "firefox" else _web_driver.chromium
+            options = {"channel": engine} if engine in ("chrome", "msedge") else {}
+            contexts = [browser.launch_persistent_context(
+                profile, headless=_web_os.environ.get("PAD2PY_WEB_HEADLESS") == "1", **options
+            )]
+    except BaseException:
+        _web_driver.stop()
+        raise
+    _web_engine = engine
+    _web_contexts = contexts
+    _web_atexit.register(_web_cleanup, endpoint)
+    return contexts
+
+
+def _web_cleanup(endpoint):
+    try:
+        if not endpoint:
+            _web_contexts[0].close()
+    finally:
+        _web_driver.stop()
+
+
+def _web_open(url, browser_type):
+    global _web_page
+    context = _web_context(browser_type)[0]
+    startup_page = None
+    if not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT") and _web_page is None:
+        if len(context.pages) == 1 and context.pages[0].url == "about:blank":
+            startup_page = context.pages[0]
+    page = context.new_page()
+    page.goto(url)
+    if startup_page is not None:
+        startup_page.close()
+    _web_page = page
+    return page
+
+
+def _web_url(url):
+    # Chromium と同じく HTTP(S) のスキーム・ホストを小文字にし、空パスに / を補う。
+    match = _web_re.fullmatch(r"(https?)://([^/?#\\s]+)(.*)", url or "", flags=_web_re.IGNORECASE)
+    if not match:
+        return url
+    scheme, authority, suffix = match.groups()
+    credentials, separator, host = authority.rpartition("@")
+    if not suffix.startswith("/"):
+        suffix = "/" + suffix
+    return f"{scheme.lower()}://{credentials}{separator}{host.lower()}{suffix}"
+
+
+def _web_matches_value(value, condition):
+    if isinstance(condition, _web_re.Pattern):
+        return condition.fullmatch(value) is not None
+    return value == condition
+
+
+def _web_matches(contexts, title, url):
+    return [
+        page for context in contexts for page in context.pages
+        if (title is None or _web_matches_value(page.title(), title))
+        and (url is None or _web_matches_value(_web_url(page.url), url))
+    ]
+
+
+def _web_deadline(timeout):
+    """ページ選択は期限が切れていても最初の照合を一度行う。"""
+    return _web_time.monotonic() + max(1, 30000 if timeout is None else timeout) / 1000
+
+
+def _web_first_action_deadline(deadline):
+    """知見297: 1 ms では IPC やフレーム待ちだけで期限切れになる。
+
+    最初の操作の期限は、残り時間と150 msの長い方を採用する。
+    150 ms は Chromium で IPC・描画フレームをまたぐ初回試行を確認した下限。
+    この猶予は一度だけで、複数ステップの操作も同じ期限を使う。
+    Playwright の timeout=0 は無制限なので渡さない。
+    """
+    now = _web_time.monotonic()
+    return max(deadline, now + 0.150)
+
+
+def _web_remaining(deadline):
+    remaining = (deadline - _web_time.monotonic()) * 1000
+    if remaining <= 0:
+        raise TimeoutError("Web activity deadline expired")
+    return max(1, remaining)
+
+
+class _WebPageNotFound(RuntimeError):
+    pass
+
+
+def _web_select(
+    title, url, browser_type, *, expected_browser_type=None, use_scope=False,
+    timeout=None, deadline=None, open_url=None, open_url_unresolved=False, probe=False, track_open=False,
+):
+    global _web_page
+    if deadline is not None:
+        _web_require_bound_scope()
+    contexts = _web_context(browser_type)
+    if (
+        expected_browser_type and _web_engine
+        and _web_channels[expected_browser_type] != _web_engine
+        and not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
+    ):
+        raise RuntimeError("html app disagrees with the active browser type")
+    element_lookup = deadline is not None
+    if use_scope and _web_scopes and title is None and url is None:
+        return _web_current()
+    if timeout is not None:
+        deadline = _web_deadline(timeout)
+    if isinstance(url, str):
+        url = _web_url(url)
+    pages = _web_matches(contexts, title, url)
+    while not pages and deadline is not None and not probe:
+        remaining = deadline - _web_time.monotonic()
+        if remaining <= 0:
+            break
+        _web_time.sleep(min(0.05, remaining))
+        pages = _web_matches(contexts, title, url)
+    if not pages and open_url is not None:
+        page = _web_open(open_url(), browser_type)
+        return (page, True) if track_open else page
+    if len(pages) != 1:
+        reason = "; launch URL could not be converted" if not pages and open_url_unresolved else ""
+        error = RuntimeError if pages else _WebPageNotFound
+        raise error(f"Web page selector matched {len(pages)} pages (expected 1){reason}")
+    if not element_lookup:
+        _web_page = pages[0]
+    return (pages[0], False) if track_open else pages[0]
+
+
+def _web_require_bound_scope():
+    if _web_scopes and _web_scopes[-1] is None:
+        raise RuntimeError("Modern Use Browser scope has no bound page")
+
+
+def _web_current():
+    _web_require_bound_scope()
+    page = _web_scopes[-1] if _web_scopes else _web_page
+    if page is None or page.is_closed():
+        raise RuntimeError("No current Web page; open or attach a browser first")
+    return page
+
+
+def _web_action(find, method, *, timeout=None, **options):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
+
+
+def _web_click(find, method, *, timeout=None, **options):
+    _web_action(find, method, timeout=timeout, **options)
+
+
+def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False):
+    if any(token in text for token in ("[k(", "[d(", "[u(")):
+        raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    if simulate:
+        return locator.fill(text, timeout=_web_remaining(deadline))
+    if click_before:
+        locator.click(timeout=_web_remaining(deadline))
+    if clear:
+        for key in ("End", "Shift+Home", "Delete"):
+            locator.press(key, timeout=_web_remaining(deadline))
+    locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
+
+
+def _web_get_text(find, *, timeout=None):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    locator.wait_for(state="visible", timeout=_web_remaining(deadline))
+    return locator.inner_text(timeout=_web_remaining(deadline))
+
+
+def _web_close_tab():
+    _web_close_page(_web_current())
+
+
+def _web_close_page(page):
+    global _web_page
+    if not page.is_closed():
+        page.close()
+    if _web_page is page:
+        # 順序だけで別タブを選ばない。候補が一つなら現在ページに戻す。
+        pages = [candidate for context in _web_contexts for candidate in context.pages]
+        _web_page = pages[0] if len(pages) == 1 else None
+
+
+def _web_toggle(find, *, timeout=None):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    checked = locator.is_checked(timeout=_web_remaining(deadline))
+    locator.set_checked(not checked, timeout=_web_remaining(deadline))
+
+
+def _web_extract_table(find, columns, *, timeout=None):
+    """知見299: 1行のヘッダーと矩形の HTML 表だけを辞書行へ変換する。"""
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    return locator.evaluate(
+        """(table, columns) => {
+            if (table.tagName !== 'TABLE' || table.querySelector('table') ||
+                table.tFoot || !table.tHead || table.tHead.rows.length !== 1 ||
+                table.querySelector('[rowspan], [colspan]')) {
+                throw new Error('Extract Table Data requires a simple HTML table');
+            }
+            const header = Array.from(table.tHead.rows[0].cells);
+            if (header.length !== columns.length ||
+                header.some((cell, index) => cell.tagName !== 'TH' ||
+                          cell.innerText.trim() !== columns[index][0])) {
+                throw new Error('Extract Table Data header does not match the metadata');
+            }
+            return Array.from(table.tBodies).flatMap(body =>
+                Array.from(body.rows, row => {
+                    const cells = Array.from(row.cells);
+                    if (cells.length !== columns.length || cells.some(cell =>
+                        cell.tagName !== 'TD' || cell.getClientRects().length === 0)) {
+                        throw new Error('Extract Table Data requires visible rectangular data rows');
+                    }
+                    return Object.fromEntries(columns.map(([, name], index) =>
+                        [name, cells[index].innerText]));
+                }));
+        }""",
+        columns, timeout=_web_remaining(deadline),
+    )
+
+
+def _web_wait(find, state, *, timeout=None):
+    """知見298: 複数一致時の UiPath の規則は未確認。存在判定は1件以上とする。
+
+    first は有無の判定にだけ使い、要素を操作しない。毎回ページから検索し、
+    遷移後に HTML 条件が外れた場合も対象全体の消滅として扱う。
+    """
+    deadline = _web_first_action_deadline(_web_deadline(timeout))
+    expected = state in ("attached", "visible")
+    while True:
+        try:
+            found = bool(find(deadline).first.count())
+        except _WebPageNotFound:
+            found = False
+        if found == expected:
+            return True
+        remaining = deadline - _web_time.monotonic()
+        if remaining <= 0:
+            return False
+        _web_time.sleep(min(0.05, remaining))
+
+
+@_web_contextmanager
+def _web_scope(page, *, close=False, close_if_opened=False):
+    if close_if_opened:
+        page, close = page
+    _web_scopes.append(page)
+    try:
+        yield
+        if close:
+            _web_close_page(page)
+    finally:
+        _web_scopes.pop()
+'''.strip()

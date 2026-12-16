@@ -1,0 +1,54 @@
+<!-- 再構成フィクスチャ: 実在の `uix:NGetText` 3ファイルの属性構成から
+     `uix:NApplicationCard` → `Do` → `uix:NGetText`×2 の最小形を再構成した
+     もの(実機ファイルそのものではない。参照元リポジトリにライセンス表示が
+     無いため抜粋ではなく再構成とした)。
+     参照元:
+     - https://github.com/RamyaP-01/220701217-OAI1903-RPA-LAB/blob/main/Main.xaml
+       (`TextString` 属性形、2026-11-30 取得)
+     - https://github.com/UiPath-TAM-Team/UiBankTestSuiteDemo (`Loan Result.xaml`
+       の `<NGetText.Text><OutArgument>` 子要素形、2026-11-30 取得)
+     - https://github.com/VivanThakrar-282/UI-PATH (`BOT.xaml`、
+       `HealingAgentBehavior` 付き、2026-11-30 取得)
+     いずれも `CommentOut` を含まないことを確認済み。セレクタはデスクトップ
+     (wnd/ctrl)形にしてコード生成の正系を確認できるようにした。
+     design/adr-uipath-modern-ui.md 段階Bの検証用。 -->
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence DisplayName="Main">
+    <uix:NApplicationCard AttachMode="ByInstance" DisplayName="Use Application: Untitled - Notepad" Version="V1">
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do">
+            <uix:NGetText DisplayName="Get Text 'Status'" TextString="[statusText]" Version="V3">
+              <uix:NGetText.Target>
+                <uix:TargetAnchorable
+                  ElementType="Text"
+                  FriendlyName="'Status'"
+                  FullSelectorArgument="&lt;wnd aaname='Status' cls='msctls_statusbar32' /&gt;&lt;ctrl name='Ready' role='text' /&gt;"
+                  FuzzySelectorArgument="&lt;wnd aaname='Status' cls='msctls_statusbar32' /&gt;&lt;ctrl name='Ready' role='text' automationid='' /&gt;"
+                  ScopeSelectorArgument="&lt;wnd app='notepad.exe' cls='Notepad' title='Untitled - Notepad' /&gt;"
+                  SearchSteps="Selector, FuzzySelector, Image" />
+              </uix:NGetText.Target>
+            </uix:NGetText>
+            <uix:NGetText DisplayName="Get Text 'Title'">
+              <uix:NGetText.Target>
+                <uix:TargetAnchorable
+                  ElementType="Text"
+                  FriendlyName="'Title'"
+                  FullSelectorArgument="&lt;ctrl name='Untitled - Notepad' role='text' /&gt;"
+                  FuzzySelectorArgument="&lt;ctrl name='Untitled - Notepad' role='text' automationid='' /&gt;"
+                  ScopeSelectorArgument="&lt;wnd app='notepad.exe' cls='Notepad' title='Untitled - Notepad' /&gt;"
+                  SearchSteps="Selector, FuzzySelector, Image" />
+              </uix:NGetText.Target>
+              <uix:NGetText.Text>
+                <OutArgument x:TypeArguments="x:String">[windowTitle]</OutArgument>
+              </uix:NGetText.Text>
+            </uix:NGetText>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

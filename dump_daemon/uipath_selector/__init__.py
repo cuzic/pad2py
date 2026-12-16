@@ -7,8 +7,11 @@ design/uipath_xaml_findings.md 知見37(公式ドキュメント調査、VM不�
 
 1. **Classic Selector(`WND`/`CTRL`タグ)のみ対応**。Dynamic Selector
    (`{{Value}}`)・Anchor Base・Computer Vision・Modern活動の
-   `Fuzzy selector`/`Strict selector`(知見37、実XAML形が未確認のまま)は
-   対象外。
+   `Fuzzy selector`(知見37)は対象外。Modern の `Strict selector`
+   (`FullSelectorArgument`)は、`ScopeSelectorArgument` との連結により
+   Classic の1本のセレクタと同じ形になるため、段階A
+   (design/adr-uipath-modern-ui.md、知見286)で対応済み——連結自体は
+   `uipath_dsl` の責務で、本モジュールは連結後の文字列を受けるだけ。
 2. **`cls`→`class_name`・`name`→`title`は実機のUIAツリーと一致することを
    確認済み**(知見38)——実際のNotepadの`Edit`コントロールに対し、
    `class_name='Edit'`は一意にマッチし、その要素の実`name`属性値も
@@ -27,6 +30,7 @@ design/uipath_xaml_findings.md 知見37(公式ドキュメント調査、VM不�
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from lxml import etree
@@ -157,3 +161,212 @@ def selector_text_to_pywinauto(selector_text: str) -> RenderedSelector:
     nodes = parse_selector(selector_text)
     mapped = map_selector_nodes(nodes)
     return render_pywinauto_chain(mapped)
+
+
+_WEB_APPS = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox"}
+
+
+def is_web_selector(text: str | None) -> bool:
+    """ADR W1: 解決後のセレクタの先頭タグで Web を識別する。"""
+    return bool(text and re.match(r"\s*<html(?=[\s/>])", text))
+
+
+def is_window_selector(text: str | None) -> bool:
+    """ADR W1: デスクトップのウィンドウセレクタか判別する。"""
+    return bool(text and re.match(r"\s*<wnd(?=[\s/>])", text))
+
+
+def _normalize_url_pattern(value: str) -> str:
+    """ワイルドカードを含む url を、照合相手の page.url と同じ規則で正規化する。
+
+    生成コードの `_web_url` は page.url の HTTP(S) のスキームとホストを小文字にし、
+    空のパスに / を補う。パターン側もそろえないと、`https://Example.com/*` や
+    `https://example.com?x=1` が一致しなくなる（コードレビューの指摘、
+    2026-12-01）。ホスト部分にワイルドカードがある場合は、どこまでがホストか
+    決められないので変えない。
+    """
+    match = re.fullmatch(r"(https?)://([^/?#*\s]+)(.*)", value, flags=re.IGNORECASE | re.DOTALL)
+    if not match:
+        return value
+    scheme, authority, suffix = match.groups()
+    if suffix and suffix[0] not in "/?#*":
+        return value
+    credentials, separator, host = authority.rpartition("@")
+    if not suffix.startswith(("/", "*")):
+        suffix = "/" + suffix
+    return f"{scheme.lower()}://{credentials}{separator}{host.lower()}{suffix}"
+
+
+def _page_condition(value: str | None, *, url: bool = False) -> str:
+    """知見299: ワイルドカードは大文字小文字を区別する全体照合。"""
+    if value is None or not any(char in value for char in "*?"):
+        return repr(value)
+    if url:
+        value = _normalize_url_pattern(value)
+    pattern = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in value)
+    return f"_web_re.compile({pattern!r}, _web_re.DOTALL)"
+
+
+def _css_web_attribute(key: str, value: str) -> str | None:
+    """知見299: CSS で等価に表現できる端の * のみを写す。"""
+    operator = "="
+    if "*" in value or "?" in value:
+        if value == "*":
+            return f"[{key}]"
+        leading, trailing = value.startswith("*"), value.endswith("*")
+        value = value.removeprefix("*").removesuffix("*")
+        if not (leading or trailing) or not value or "*" in value or "?" in value:
+            return None
+        operator = "*=" if leading and trailing else "$=" if leading else "^="
+    escaped = "".join(
+        f"\\{ord(char):x} " if char in '\\"' or ord(char) < 32 else char
+        for char in value
+    )
+    return f'[{key}{operator}"{escaped}"]'
+
+
+def _web_value_source(value: str, bindings: dict[str, str], *, css: bool = False) -> str:
+    if not bindings:
+        return repr(value)
+    pattern = "|".join(map(re.escape, bindings))
+    chunks: list[str] = []
+    start = 0
+    for match in re.finditer(pattern, value):
+        if match.start() > start:
+            chunks.append(repr(value[start:match.start()]))
+        expression = bindings[match[0]]
+        chunks.append(f"_web_css_string({expression})" if css else expression)
+        start = match.end()
+    if start < len(value) or not chunks:
+        chunks.append(repr(value[start:]))
+    return " + ".join(chunks)
+
+
+def selector_text_to_playwright(
+    selector_text: str, *, page_only: bool = False, browser_type: str | None = None,
+    deadline: str | None = None, require_text_tag: bool = False,
+    probe: bool = False, visible: bool = False,
+    bindings: dict[str, str] | None = None,
+) -> RenderedSelector:
+    """知見297: 確認済みの完全一致だけを CSS とページ条件へ写す。
+
+    expr が空なら対象の絞り込みを安全に生成できない。idx の母集団と
+    順序は公式資料から一意に決められないため操作を生成しない。
+    """
+    warnings: list[str] = []
+    bindings = bindings or {}
+
+    def unsupported(reason: str) -> RenderedSelector:
+        return RenderedSelector("", [*warnings, reason])
+
+    try:
+        nodes = parse_selector(selector_text)
+    except etree.XMLSyntaxError:
+        return unsupported("invalid Web selector XML")
+    if not nodes or nodes[0].tag != "html":
+        return unsupported("Web selector must begin with html")
+    if page_only != (len(nodes) == 1):
+        return unsupported("expected a page selector" if page_only else "no webctrl target")
+    for index, node in enumerate(nodes):
+        for key, value in node.attrs.items():
+            if any(marker in value for marker in bindings):
+                allowed_dynamic = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "parentid"}
+                if key not in allowed_dynamic or any(char in value for char in "*?"):
+                    return unsupported(f"dynamic Web selector attribute {key!r} is unsupported")
+    page = nodes[0].attrs
+    app = page.get("app")
+    inferred = _WEB_APPS.get(app.casefold()) if app else None
+    if browser_type and inferred and browser_type != inferred:
+        return unsupported("BrowserType disagrees with html app")
+    if app and not inferred:
+        warnings.append(f"unknown html app {app!r}")
+    args = []
+    for key in ("title", "url"):
+        value = page.get(key)
+        if value is not None and any(marker in value for marker in bindings):
+            args.append(_web_value_source(value, bindings))
+        else:
+            args.append(_page_condition(value, url=key == "url"))
+    args.append(repr(browser_type))
+    if inferred and not browser_type:
+        args.append(f"expected_browser_type={inferred!r}")
+    if not page_only and page.get("title") is None and page.get("url") is None:
+        args.append("use_scope=True")
+    if deadline is not None:
+        args.append(f"deadline={deadline}")
+    if probe:
+        args.append("probe=True")
+    expr = f"_web_select({', '.join(args)})"
+    for index, node in enumerate(nodes):
+        for key, value in node.attrs.items():
+            if node.tag == "html" and key == "app":
+                continue
+            if "{{" in value:
+                return unsupported("wildcard or dynamic Web selector")
+            if "*" in value or "?" in value:
+                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label"}
+                if key not in supported or "\\" in value or any(":" in attr for attr in node.attrs):
+                    return unsupported("unsupported Web wildcard or matching modifier")
+        if "idx" in node.attrs:
+            return unsupported("Web selector idx ordering is unconfirmed")
+        if index == 0:
+            allowed = {"title", "url", "app"}
+        else:
+            if node.tag != "webctrl":
+                return unsupported(f"Web selector node {node.tag!r} is unsupported")
+            tag = node.attrs.get("tag", "").lower()
+            if tag == "frame":
+                return unsupported("legacy frame Web selector")
+            if "tag" in node.attrs and not re.fullmatch(r"[a-z][a-z0-9-]*", tag):
+                return unsupported("invalid Web element tag")
+            if require_text_tag and index == len(nodes) - 1 and tag in {"", "input", "textarea", "select"}:
+                return unsupported("Get Text needs an explicit non-form HTML tag")
+            unconfirmed = sorted(node.attrs.keys() & {"type", "href"})
+            if unconfirmed:
+                return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")
+            allowed = {"tag", "id", "name", "css-selector", "aria-label", "parentid"}
+            css = tag
+            if "css-selector" in node.attrs:
+                if index != 1:
+                    return unsupported("absolute Web css-selector after the first webctrl")
+                # 知見297: 実例で確認した body からの子結合 CSS パス。
+                path = node.attrs["css-selector"].lower()
+                if not re.fullmatch(r"body(?:\s*>\s*[a-z][a-z0-9-]*)+", path):
+                    return unsupported("unconfirmed Web css-selector syntax")
+                if re.search(r">\s*(?:iframe|frame)(?=\s|>|$)", path):
+                    return unsupported("iframe Web selector")
+                css = path + (f":is({tag})" if tag else "")
+            for key, value in node.attrs.items():
+                if key in allowed - {"tag", "css-selector", "parentid"}:
+                    condition = _css_web_attribute(key, value)
+                    if condition is None:
+                        return unsupported("unsupported Web wildcard inside DOM attribute")
+                    css += condition
+            parent_id = node.attrs.get("parentid")
+            if not css and parent_id is None:
+                return unsupported(f"Web selector node {index} has no mappable attributes")
+            method = "frame_locator" if tag == "iframe" and index < len(nodes) - 1 else "locator"
+            needs_visibility = visible and index == len(nodes) - 1
+            if parent_id is not None:
+                css_source = _web_value_source(css or "*", bindings, css=True)
+                id_source = _web_value_source(parent_id, bindings)
+                expr += f".{method}(_web_parent_selector({css_source}, {id_source}))"
+                if needs_visibility:
+                    expr += ".filter(visible=True)"
+            else:
+                if needs_visibility:
+                    css += ":visible"
+                expr += f".{method}({_web_value_source('css=' + css, bindings, css=True)})"
+        ignored = sorted(node.attrs.keys() - allowed)
+        if ignored:
+            if probe:
+                # 存在確認（Element Exists / Check App State）は「1 つ以上あるか」で
+                # 判定し、strict mode の歯止めが無い。属性を無視して一致を広げると、
+                # 別の要素を見つけて誤って True になるので、TODO にする
+                # （コードレビューの指摘、2026-12-01）。
+                return unsupported(
+                    f"Web selector node {index}: existence check cannot ignore "
+                    f"attributes {', '.join(ignored)}"
+                )
+            warnings.append(f"Web selector node {index}: ignored attributes {', '.join(ignored)}")
+    return RenderedSelector(expr, warnings)

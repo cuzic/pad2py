@@ -1,0 +1,29 @@
+<!-- 取得日 2026-11-30。公開 XAML の属性構造を参照して再構成したテスト用 XAML。
+     https://github.com/akhil888binoy/CodeEx/blob/1bd6fb392b31f83d46463356b50362aed9dd4238/Main.xaml
+     https://github.com/spritlesoftware/Uipath-RPA-AutomationProjects/blob/3253463da6b9b0574e46770c402c441be0eec26d/FirstProcess/Main.xaml
+     上記のリポジトリはライセンス表示なし。XAML の本体は独自に作成した。 -->
+<Activity x:Class="LaunchDemo" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence>
+    <uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">
+      <uix:NApplicationCard.TargetApp>
+        <uix:TargetApp FilePath="C:\Apps\Demo.exe" Selector="&lt;wnd app='demo.exe' cls='DemoWindow' title='Demo' /&gt;">
+          <uix:TargetApp.WorkingDirectory><InArgument x:TypeArguments="x:String" /></uix:TargetApp.WorkingDirectory>
+        </uix:TargetApp>
+      </uix:NApplicationCard.TargetApp>
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object"><Sequence><WriteLine Text="desktop child" /></Sequence></ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+    <uix:NApplicationCard OpenMode="Always" CloseMode="Never">
+      <uix:NApplicationCard.TargetApp>
+        <uix:TargetApp BrowserType="Chrome" Url="https://example.test/start" Selector="&lt;html app='chrome.exe' title='Example' /&gt;" />
+      </uix:NApplicationCard.TargetApp>
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object"><Sequence>
+          <uix:NGoToUrl Url="https://example.test/next" />
+          <WriteLine Text="browser child" />
+        </Sequence></ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

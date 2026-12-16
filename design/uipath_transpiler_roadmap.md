@@ -267,6 +267,12 @@ Phase 7本来の目的自体は、既に`tests/test_uipath_dsl.py`・
   2層分離のセレクタ構造)も判明済みだが、v1スコープはClassicのみという
   Phase 1の決定は変えず、Modern対応自体はPhase 8のスコープ外のまま据え置く
   (新Studio問題(知見33〜35)の解消を待たずにここまでは調査できた)
+  ——**追記(2026-11-30)**: この決定のうち「Modern対応自体はスコープ外」
+  の部分は design/adr-uipath-modern-ui.md で撤回し、`uix:NApplicationCard`/
+  `uix:NClick` を段階Aとして対応範囲へ加えた(知見286)。`.objects/` の解決・
+  FuzzySelector の近似・アプリの起動は引き続き範囲外のまま据え置く。
+  **後続段階(知見295)**: プロジェクト変換でローカル `.objects/` の記述子から
+  厳密セレクタを補完する。外部 UI Library と Fuzzy/CV の実行は保留。
 - **State Machine**: Phase 1でスコープに含めると決めた場合のみ着手
 - **Orchestratorのキュー/アセット/トリガー連携**: 実際のOrchestrator
   接続を伴い共有状態への副作用リスクがある(`uipath_migration_priorities.md`
@@ -3233,6 +3239,11 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      (前tickの`uix:NMouseScroll`誤認の反省)——これにより
      UIAutomationNext(`uix:`)名前空間全体を今後の候補から除外する
      方針を確定した(`ueab:`Modern Excel系、知見230と同じ扱い)。
+     **追記(2026-11-30)**: この除外方針は design/adr-uipath-modern-ui.md
+     で部分的に撤回し、`uix:NApplicationCard`/`uix:NClick` を段階Aとして
+     対応範囲へ加えた(知見286)。ただし本項目が確立した厳格な方法論
+     (活動ごとに実際のXAMLを2件以上確認、`CommentOut`無効化の明示確認、
+     Classicからの類推禁止)は段階B以降も維持する。
      同じ発見パスで`ui:CreateDirectory`(1760件ヒット)・
      `ui:MergeDataTable`(319件ヒット)・`ui:FormatValue`(13件ヒット)
      を次の候補として記録。
@@ -4116,3 +4127,57 @@ GitHub上の実機保存済みXAMLを直接確認する経路で解決した—�
      (`tests/test_uipath_dsl.py`2件・`tests/test_uipath_codegen.py`
      4件、うち1件は実際の`openpyxl`ワークブックで`exec()`経由の確認を
      含む)、リポジトリ全体で全2520件通過(本活動の6件分の純増)。
+
+242. **(完了、2026-11-30)** Modern UI Automation 段階Bの最初の一歩として
+     `uix:NTypeInto`・`uix:NGetText`を新規実装(知見287)——段階Bの方法論
+     (活動ごとに実際のXAMLを2件以上確認、項目192の厳格な方法論を継承)
+     に従い、`NTypeInto` は実機5ファイル11件・`NGetText` は実機3ファイル
+     7件(いずれも`CommentOut`なし)を実装前に確保した。既存の
+     `TypeIntoNode`/`GetTextNode`(とその生成関数)を再利用し、段階Aと
+     同じく Scope+Full 連結・`ModernTargetInfo`・Base64 非保持。
+     `EmptyFieldMode="SingleLine"`(実機11件全て)は消去の機構が公式
+     ドキュメントで`[End, Shift+Home, Del]`と確認済みのため
+     `type_keys("{END}+{HOME}{DELETE}")`で再現し(キー名はpywinauto
+     自身のソースで確認)、`InteractionMode`/`ClipboardMode`の非既定値・
+     未確認値は`unsupported_options`経由で`# TODO`へ倒す。
+     `VerifyOptions`は検証を外しても本体は同じため`# WARNING:`に留める
+     (ついでに`NClick`の`VerifyOptions`無視も修正、段階Aのテスト結果は
+     不変)。フィクスチャは MIT 明記の1件のみ全体収録し、残りは属性構成
+     からの再構成とした(ライセンス不明のリポジトリからは抜粋しない)。
+     回帰テスト追加(`tests/test_uipath_dsl.py`6件・
+     `tests/test_uipath_codegen.py`8件)、リポジトリ全体で全2550件通過
+     (28件skip、本対応の14件分の純増)。
+
+243. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NHover` と `uix:NKeyboardShortcuts` に対応(知見288)。
+     無効化されていない実例を活動ごとに2ファイル以上確認し、Scope+Full
+     の連結と Classic の Hover/SendHotkey 生成を再利用した。Hover の滞留は
+     警告する。Keyboard Shortcuts は確認済みの単一操作を変換し、複数操作、
+     対象なし、未対応オプションは TODO に倒す。
+
+244. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NSelectItem` と `uix:NCheckState` に対応(知見289)。
+     Select Item は既存の選択生成を使用。Check App State は Scope+Full の
+     対象が出現または消失するまで待機し、成功・タイムアウトの分岐を生成する。
+     両活動は `CommentOut` の外にある実例を各2ファイル以上確認した。
+     `NKeyboardShortcuts` は完全一致表を構文解析に置き換え、
+     確認済みのキー表記による単一操作を変換する。
+
+
+245. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NCheck`、`uix:NGetAttribute`、`uix:NGoToUrl` を各2ファイル以上
+     の実例で確認(知見290)。Check/Uncheck/Toggle は UIA へ変換する。
+     Get Attribute と Go to URL は既存ノードに正規化し、それぞれ
+     属性取得の互換性とブラウザーの束縛が未解決のため TODO を出す。
+
+246. **(完了、2026-11-30)** Modern UI Automation 段階Bで
+     `uix:NMouseScroll` の明示対象・固定距離の縦スクロールと
+     `uix:NSetText` のデスクトップ編集に対応(知見291)。
+     要素待機は既存の `uix:NCheckState` を使い、UiElement 出力の
+     束縛が未対応の場合は理由を明示し、両分岐を保持する。
+
+247. **(完了、2026-11-30)** Modern Use Application/Browser の起動を
+     段階Bで一部実装(知見292)。対象の実行ファイルと完全一致のウィンドウ指定が
+     ある場合は `IfNotOpen` を判定し、`Always` は所定の起動処理へ写す。
+     ブラウザーは `Always` と単純な URL に限り既定ブラウザーで開く。
+     `Never` は起動済み前提の NOTE を出す。待機・終了・既存タブの判定は TODO。

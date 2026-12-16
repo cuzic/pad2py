@@ -1,0 +1,12 @@
+<!-- 2026-11-30 取得の実例の条件式を参照し、独立した最小ワークフローとして再構成。
+     https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml
+     MIT License, Copyright 2019 UiPath（参照元）。 -->
+<Activity x:Class="FloorExample" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members><x:Property Name="amount" Type="InArgument(x:Double)" /></x:Members>
+  <Sequence>
+    <If Condition="[amount = Math.Floor(amount)]">
+      <If.Then><WriteLine Text="integral" /></If.Then>
+      <If.Else><WriteLine Text="fractional" /></If.Else>
+    </If>
+  </Sequence>
+</Activity>

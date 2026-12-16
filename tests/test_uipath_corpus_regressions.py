@@ -71,10 +71,10 @@ def test_multiline_selector_in_todo_comment_stays_one_line(tmp_path):
     code = _convert(
         tmp_path,
         '<ui:Click><ui:Click.Target><ui:Target Selector="'
-        "&lt;html app='chrome.exe' /&gt;&#xA;&lt;webctrl tag='A' /&gt;"
+        "&lt;wnd foo='x' /&gt;&#xA;&lt;ctrl bar='y' /&gt;"
         '" /></ui:Click.Target></ui:Click>',
     )
-    assert "\\n<webctrl" in code
+    assert "\\n<ctrl" in code
 
 
 def test_selector_omit_prefixed_attributes_are_dropped():
@@ -94,10 +94,10 @@ def test_crlf_selector_in_todo_comment_stays_one_line(tmp_path):
     code = _convert(
         tmp_path,
         '<ui:Click><ui:Click.Target><ui:Target Selector="'
-        "&lt;html app='chrome.exe' /&gt;&#xD;&#xA;&lt;webctrl tag='A' /&gt;"
+        "&lt;wnd foo='x' /&gt;&#xD;&#xA;&lt;ctrl bar='y' /&gt;"
         '" /></ui:Click.Target></ui:Click>',
     )
-    assert "\\r\\n<webctrl" in code
+    assert "\\r\\n<ctrl" in code
 
 
 def test_other_output_targets_are_checked_for_assignability(tmp_path):

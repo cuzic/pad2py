@@ -13,11 +13,17 @@ design/uipath_xaml_findings.md 知見1の利点をそのまま活かす設計)�
 from __future__ import annotations
 
 import keyword
+import math
 import re
+from contextvars import ContextVar
 from pathlib import Path
 
 from lxml import etree
 
+from ..uipath_expr import StringLiteral, parse_vb_expr
+from ..uipath_selector import is_web_selector, is_window_selector
+from ..uipath_selector.dynamic import web_selector_template
+from .object_repository import ObjectRepository, UIX_NS
 from .types import (
     ActivateNode,
     AddDataColumnNode,
@@ -118,6 +124,7 @@ from .types import (
     RepeatNumberOfTimesXNode,
     GenerateDataTableNode,
     GetAttributeNode,
+    ModernExtractTableNode,
     GetOcrTextNode,
     ReadPDFWithOCRNode,
     GetOutlookMailMessagesNode,
@@ -156,6 +163,11 @@ from .types import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernCheckStateNode,
+    ModernMouseScrollNode,
+    ModernSetTextNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     Node,
@@ -200,6 +212,7 @@ from .types import (
     SendMailNode,
     SendOutlookMailNode,
     SequenceNode,
+    SequenceXNode,
     SetToClipboardNode,
     SwitchArm,
     SwitchNode,
@@ -240,9 +253,17 @@ from .types import (
 
 # 知見1〜36で確認済みの主要XML名前空間URI。
 WF_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities"
+EXCEL_BUSINESS_NS = "clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities"
 UI_NS = "http://schemas.uipath.com/workflow/activities"
 X_NS = "http://schemas.microsoft.com/winfx/2006/xaml"
 SAP_NS = "http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+# 知見39: Modern UI Automation 活動(`uix:NApplicationCard`/`uix:NClick`等)
+# の名前空間。design/adr-uipath-modern-ui.md 段階Aで `NApplicationCard` と
+# `NClick` だけを `_DISPATCH` に登録し、そのほかの `uix:` 活動はこれまで
+# どおり `UnknownActivityNode` のまま残す。
+_OBJECT_REPOSITORY: ContextVar[ObjectRepository | None] = ContextVar(
+    "uipath_object_repository", default=None
+)
 # 知見193・知見200: `UiPath.PDF.Activities`パッケージのうち
 # `GetPDFPageCount`/`JoinPDF`/`ExtractPDFPageRange`等のPDFファイル
 # 操作系活動群だけが使う、本調査で初めて遭遇した非`http://schemas.
@@ -464,7 +485,12 @@ def _parse_variables(elem: etree._Element) -> list[VariableDecl]:
 
 
 def _parse_sequence(elem: etree._Element) -> SequenceNode:
-    return SequenceNode(
+    # SequenceX shares the direct children and Variables layout with Sequence,
+    # but its Excel process scope needs a distinct code generation path.
+    node_type = (
+        SequenceXNode if _split_tag(elem.tag) == (EXCEL_BUSINESS_NS, "SequenceX") else SequenceNode
+    )
+    return node_type(
         variables=_parse_variables(elem),
         body=_parse_body(elem),
         display_name=_attr(elem, "DisplayName"),
@@ -934,6 +960,16 @@ def _cursor_offset(cursor_elem: etree._Element, attr_name: str) -> str | None:
     return children[0].text
 
 
+def _target_timeout(elem: etree._Element) -> Expr:
+    """知見297: Classic のタイムアウトは Target に格納される。"""
+    prop = _find_property_element(elem, "Target")
+    if prop is not None:
+        for target in _direct_children(prop):
+            if _split_tag(target.tag)[1] == "Target":
+                return _attr_expr(target, "TimeoutMS") or _in_argument_property_expr(target, "TimeoutMS")
+    return None
+
+
 def _target_selector(elem: etree._Element) -> str | None:
     """知見163: `<X.Target><ui:Target Selector="..." /></X.Target>`から
     `Selector`属性を取得する共通ヘルパー——`Click`/`Hover`/`Activate`/
@@ -963,6 +999,851 @@ def _target_selector(elem: etree._Element) -> str | None:
     return selector
 
 
+# design/adr-uipath-modern-ui.md 段階A: `uix:NClick` と
+# `uix:TargetAnchorable` の確認済み属性の許可リスト(知見39の実機 Notepad 例
+# + 実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml`(2026-11-30 取得)の
+# `NClick` 要素構成で確認)。ここに無い非名前空間属性は
+# `ModernTargetInfo.unknown_attributes` へ記録し、コード生成時に
+# `# WARNING:` へ列挙する——挙動に影響しうる未知の属性があっても
+# `# TODO` にはしない(実際の XAML には版ごとに属性が増えるため)。
+_MODERN_NCLICK_KNOWN_ATTRS = frozenset(
+    {"ClickType", "DisplayName", "KeyModifiers", "MouseButton"}
+)
+# 段階B: `uix:NTypeInto` の確認済み属性(実機5ファイル11件 + UiPath
+# 公式ドキュメントの TypeInto API リファレンスで確認)。`Text` は入力文字列
+# 属性、`SecureText` はパスワード入力用(＋付随する `IsPassword` メタデータ、
+# Classic の `ui:TypeSecureText` と同じく `text` へ入れる)。
+# ここに無い属性(`Timeout`/`HealingAgentBehavior`/`ScopeIdentifier`/
+# `Version` 等)は `unknown_attributes` へ回り `# WARNING:` になる。
+_MODERN_NTYPEINTO_KNOWN_ATTRS = frozenset(
+    {
+        "DisplayName",
+        "Text",
+        "SecureText",
+        "IsPassword",
+        "ActivateBefore",
+        "ClickBeforeMode",
+        "EmptyFieldMode",
+        "ClipboardMode",
+        "InteractionMode",
+    }
+)
+# 段階B: `uix:NGetText` の確認済み属性(実機3ファイル7件で確認)。
+# 出力先は `TextString` 属性か `<NGetText.Text>` 子要素形のいずれか。
+_MODERN_NGETTEXT_KNOWN_ATTRS = frozenset({"DisplayName", "TextString"})
+_MODERN_NHOVER_KNOWN_ATTRS = frozenset({"DisplayName", "HoverTime", "InteractionMode"})
+_MODERN_SHORTCUT_DEFAULTS = {
+    "ActivateBefore": "True",
+    "ClickBeforeMode": "None",
+    "DelayBetweenShortcuts": "{x:Null}",
+    "DelayBetweenKeys": "{x:Null}",
+    "InteractionMode": "HardwareEvents",
+}
+_MODERN_NSHORTCUTS_KNOWN_ATTRS = frozenset(
+    {"DisplayName", "Shortcuts", *_MODERN_SHORTCUT_DEFAULTS}
+)
+_MODERN_SHORTCUT_PART = re.compile(r"\[((?:[duk]\([A-Za-z0-9]+\))+)\]|([a-z0-9])")
+_MODERN_SHORTCUT_EVENT = re.compile(r"([duk])\(([A-Za-z0-9]+)\)")
+_MODERN_SHORTCUT_MODIFIERS = {"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift"}
+_MODERN_SHORTCUT_NAMED_KEYS = frozenset({"tab", "enter", "down", "end", "del", "f3", "f4"})
+_MODERN_SELECT_GUARDED = (
+    "AlterIfDisabled", "ContinueOnError", "DelayAfter", "DelayBefore",
+    "InteractionMode", "InUiElement", "OutUiElement",
+)
+_MODERN_SELECT_KNOWN_ATTRS = frozenset({"DisplayName", "Item", *_MODERN_SELECT_GUARDED})
+_MODERN_CHECK_GUARDED = ("Exists", "InUiElement", "OutUiElement", "DelayBefore")
+_MODERN_CHECK_KNOWN_ATTRS = frozenset({
+    "DisplayName", "Mode", "Timeout", "EnableIfExists", "EnableIfNotExists",
+    *_MODERN_CHECK_GUARDED,
+})
+_MODERN_TARGET_KNOWN_ATTRS = frozenset(
+    {
+        "ElementType",
+        "FriendlyName",
+        "FullSelectorArgument",
+        "FuzzySelectorArgument",
+        "ScopeSelectorArgument",
+        "Reference",
+        "SearchSteps",
+        "ImageBase64",
+        "InformativeScreenshot",
+        "DesignTimeRectangle",
+    }
+)
+# 値を保持せず存在だけ記録するデザイン時メタデータ(Base64 の値を
+# 生成コードやテスト出力へ流さないため)。
+_MODERN_TARGET_DESIGN_TIME_ATTRS = frozenset(
+    {"ImageBase64", "DesignTimeRectangle", "InformativeScreenshot"}
+)
+# 実機確認済みの列挙値だけ Classic の語彙へ写す(知見39)。ここに無い値
+# (`Double`/`Right` 等)は生のまま保持し、既存の `_CLICK_TYPE_KWARGS`/
+# `_MOUSE_BUTTON_KWARGS` に無い値として `# TODO` へ倒れる。
+_MODERN_CLICK_TYPE_MAP = {"Single": "CLICK_SINGLE"}
+_MODERN_MOUSE_BUTTON_MAP = {"Left": "BTN_LEFT"}
+
+
+def _modern_unknown_attrs(elem: etree._Element, known: frozenset[str]) -> list[str]:
+    """許可リストに無い非名前空間属性名をソート済みで返す。`sap:`/
+    `sap2010:` 等の名前空間付き属性(デザイナーの表示用メタデータ)は
+    判定の対象外とする。"""
+    return sorted(key for key in elem.attrib if not key.startswith("{") and key not in known)
+
+
+def _modern_selector_part(raw: str | None) -> str | None:
+    """`ScopeSelectorArgument`/`FullSelectorArgument` の1片を取り出す。
+    欠落・`{x:Null}`・空・変数参照など文字列リテラルでない場合は `None`
+    (呼び出し側がセレクタ全体を `None` にし、既存の「no selector
+    captured」の `# TODO` に倒れる)。"""
+    expr = _parse_expr(raw)
+    if not isinstance(expr, Literal):
+        return None
+    if not expr.value.strip():
+        return None
+    return expr.value
+
+
+def _modern_target_anchor(elem: etree._Element) -> etree._Element | None:
+    target_prop = _find_property_element(elem, "Target")
+    if target_prop is not None:
+        for child in _direct_children(target_prop):
+            if _split_tag(child.tag)[1] == "TargetAnchorable":
+                return child
+    return None
+
+
+def _parse_modern_target(
+    elem: etree._Element, known_attrs: frozenset[str]
+) -> tuple[str | None, ModernTargetInfo]:
+    """Modern UI 活動共通のターゲット抽出
+    (段階Aで `_parse_modern_click` 内にあった処理を段階Bで共通化したもの
+    ——`NClick` の振る舞いは変えない)。`Target` 配下の最初の
+    `TargetAnchorable` から Scope+Full 連結セレクタと `ModernTargetInfo`
+    を作る。`VerifyOptions` 子要素があれば `has_verify_options` を立てる
+    (実行後の検証は再現しないが `# WARNING:` に留める、段階Aの Fuzzy
+    フォールバックと同じ基準)。"""
+    target_anchor = _modern_target_anchor(elem)
+    selector: str | None = None
+    fuzzy_selector: str | None = None
+    search_steps: str | None = None
+    element_type: str | None = None
+    friendly_name: str | None = None
+    design_time_attributes: list[str] = []
+    target_unknowns: list[str] = []
+    reference = None
+    repository_status = None
+    web_selector_variables: dict[str, str] = {}
+    web_selector_concat = None
+    web_selector_format = False
+    if target_anchor is not None:
+        raw_scope = _attr_or_none(target_anchor, "ScopeSelectorArgument")
+        raw_full = _attr_or_none(target_anchor, "FullSelectorArgument")
+        scope = _modern_selector_part(raw_scope)
+        full = _modern_selector_part(raw_full)
+        fuzzy_selector = _attr_or_none(target_anchor, "FuzzySelectorArgument")
+        search_steps = _attr_or_none(target_anchor, "SearchSteps")
+        reference = _attr_or_none(target_anchor, "Reference")
+        scope_missing = raw_scope is None or not raw_scope.strip()
+        full_expr = _parse_expr(raw_full)
+        if scope_missing and is_web_selector(full):
+            selector = full
+        elif isinstance(full_expr, VbExpr) and (scope_missing or is_web_selector(scope)):
+            dynamic = web_selector_template(scope or "", full_expr.text)
+            if dynamic is not None:
+                selector, web_selector_variables, concat_template, web_selector_format = dynamic
+                if concat_template is not None:
+                    web_selector_concat = (full_expr.text, concat_template)
+        if reference:
+            # Retain the existing repository diagnostic for expressions; a
+            # descriptor must not take precedence over an inline VB template.
+            if (selector is not None and not web_selector_variables) or (scope is not None and full is not None):
+                repository_status = "inline"
+            else:
+                repo = _OBJECT_REPOSITORY.get()
+                descriptor = repo.target(reference) if repo is not None else None
+                if descriptor is None:
+                    repository_status = "local descriptor unavailable"
+                else:
+                    repo_steps = descriptor.get("SearchSteps")
+                    fuzzy_selector = fuzzy_selector or descriptor.get("FuzzySelectorArgument")
+                    recovered, repository_status = _recover_repository_selector(
+                        raw_scope, raw_full, search_steps, descriptor
+                    )
+                    search_steps = search_steps or repo_steps
+                    if recovered is not None and not web_selector_variables:
+                        scope, full = recovered
+        if scope is not None and full is not None:
+            selector = scope + full
+        element_type = _attr_or_none(target_anchor, "ElementType")
+        friendly_name = _attr_or_none(target_anchor, "FriendlyName")
+        design_time_attributes = sorted(
+            name
+            for name in _MODERN_TARGET_DESIGN_TIME_ATTRS
+            if _attr_or_none(target_anchor, name) is not None
+        )
+        target_unknowns = _modern_unknown_attrs(target_anchor, _MODERN_TARGET_KNOWN_ATTRS)
+    activity_unknowns = _modern_unknown_attrs(elem, known_attrs)
+    modern = ModernTargetInfo(
+        fuzzy_selector=fuzzy_selector,
+        search_steps=search_steps,
+        element_type=element_type,
+        friendly_name=friendly_name,
+        unknown_attributes=sorted(set(activity_unknowns) | set(target_unknowns)),
+        design_time_attributes=design_time_attributes,
+        has_verify_options=_find_property_element(elem, "VerifyOptions") is not None,
+        object_reference=reference,
+        object_repository_status=repository_status,
+        web_selector_variables=web_selector_variables,
+        web_selector_concat=web_selector_concat,
+        web_selector_format=web_selector_format,
+    )
+    return selector, modern
+
+
+def _recover_repository_selector(
+    raw_scope: str | None,
+    raw_full: str | None,
+    search_steps: str | None,
+    descriptor: dict[str, str],
+) -> tuple[tuple[str, str] | None, str]:
+    """Fill absent selector parts without replacing expressions or mixing targets."""
+    scope = _modern_selector_part(descriptor.get("ScopeSelectorArgument"))
+    full = _modern_selector_part(descriptor.get("FullSelectorArgument"))
+    if scope is None or full is None:
+        return None, "descriptor has no complete strict selector"
+    for steps in (search_steps, descriptor.get("SearchSteps")):
+        if steps and "Selector" not in {part.strip() for part in steps.split(",")}:
+            return None, "strict selector disabled"
+    for inline, stored in ((raw_scope, scope), (raw_full, full)):
+        if inline and inline.strip() and _modern_selector_part(inline) != stored:
+            return None, "inline selector disagrees with descriptor or is an expression"
+    if any(marker in part for part in (scope, full) for marker in ("{{", "}}")):
+        return None, "parameterized descriptor"
+    try:
+        for part in (scope, full):
+            root = etree.fromstring(
+                f"<selector>{part}</selector>".encode("utf-8"),
+                parser=etree.XMLParser(resolve_entities=False, no_network=True),
+            )
+            if len(root) == 0 or any(not isinstance(child.tag, str) for child in root):
+                return None, "invalid strict selector"
+    except etree.XMLSyntaxError:
+        return None, "invalid strict selector"
+    return (scope, full), "resolved"
+
+
+def _modern_web_timings(elem: etree._Element, selector: str | None, modern: ModernTargetInfo) -> dict[str, Expr]:
+    """Web だけで使用するミリ秒の XAML 属性（知見297）。
+
+    Modern の `DelayBefore`/`DelayAfter` は秒単位（`_parse_modern_check` と同じ
+    前提）で、Classic のミリ秒のフィールドへ渡すと待機が約 1000 分の 1 になる。
+    暗黙に変換せず、値が設定されていれば `unsupported_options` に入れて TODO に
+    する（コードレビューの指摘、2026-12-01）。`TimeoutMS` はミリ秒の属性なので
+    そのまま渡す。
+    """
+    if not is_web_selector(selector):
+        return {}
+    seconds = ("DelayBefore", "DelayAfter")
+    modern.unknown_attributes = [
+        name for name in modern.unknown_attributes if name not in (*seconds, "TimeoutMS")
+    ]
+    modern.unsupported_options.extend(
+        name for name in seconds
+        if _modern_argument_is_bound(elem, name) and name not in modern.unsupported_options
+    )
+    return {"timeout_ms": _attr_expr(elem, "TimeoutMS")}
+
+
+def _web_interaction_mode(elem: etree._Element) -> str | None:
+    if _find_property_element(elem, "InteractionMode") is not None:
+        return "(property element)"
+    return _attr_or_none(elem, "InteractionMode")
+
+
+def _parse_modern_click(elem: etree._Element) -> ClickNode:
+    """`uix:NClick`(知見39、design/adr-uipath-modern-ui.md 段階A)を既存の
+    `ClickNode` へ正規化する。セレクタは同じ `TargetAnchorable` の
+    `ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結した
+    もの(連結結果は Classic の1本のセレクタと同じ形になり、
+    `selector_text_to_pywinauto` にそのまま渡せる)。`ScopeSelectorArgument`
+    が無いときに祖先カードのセレクタで補うことは、実機で確認できていない
+    のでしない——パーサーは文脈に依存せず、カードの外の `NClick` も同じ
+    規則で扱う。Modern 固有の情報は `modern_target` に保持する(捨てない)。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NCLICK_KNOWN_ATTRS)
+    raw_click_type = _attr(elem, "ClickType")
+    raw_mouse_button = _attr(elem, "MouseButton")
+    web_options = []
+    if is_web_selector(selector):
+        modern.web_interaction_mode = _web_interaction_mode(elem)
+        for name in ("ContinueOnError", "InUiElement", "OutUiElement"):
+            default = "False" if name == "ContinueOnError" else None
+            if _modern_argument_is_bound(elem, name) and (
+                _attr_or_none(elem, name) != default or _find_property_element(elem, name) is not None
+            ):
+                web_options.append(name)
+    return ClickNode(
+        selector=selector,
+        web_unsupported_options=web_options,
+        display_name=_attr(elem, "DisplayName"),
+        click_type=_MODERN_CLICK_TYPE_MAP.get(raw_click_type, raw_click_type),
+        mouse_button=_MODERN_MOUSE_BUTTON_MAP.get(raw_mouse_button, raw_mouse_button),
+        # `KeyModifiers`: 実機確認済みの `None` はそのまま、それ以外の値も
+        # 生で保持する(既存の `_KEY_MODIFIERS_CONFIRMED_DEFAULTS` に無い値
+        # として `# TODO` へ倒れる)。
+        key_modifiers=_attr(elem, "KeyModifiers"),
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _parse_modern_type_into(elem: etree._Element) -> TypeIntoNode:
+    """`uix:NTypeInto`(design/adr-uipath-modern-ui.md 段階B、実機5ファイル
+    11件で確認)を既存の `TypeIntoNode` へ正規化する。セレクタ合成は
+    `_parse_modern_target` で `NClick` と共通。列挙値の写像は実例と公式
+    ドキュメントで確認できたものだけ——`ClickBeforeMode` は `None`→未設定・
+    `Single`→`"True"`(入力前のシングルクリック、Classic の
+    `ClickBeforeTyping="True"` と同じ `.click_input()`)のみ写し、
+    `Double`(ドキュメント上の語彙だが実例未確認)等は生のまま入れて既存の
+    ガードで `# TODO` に倒す。`EmptyFieldMode` は生のまま `empty_field`
+    へ入れる(`"SingleLine"` は実機11件全てで確認＋消去の機構が公式
+    ドキュメントで `[End, Shift+Home, Del]` と確認済みのためコード生成側が
+    再現する。それ以外は既存のガードで `# TODO`)。`Text` 属性が無ければ
+    `SecureText` 属性を使う(Classic の `ui:TypeSecureText` と同じ判断)。
+    デスクトップの `InteractionMode` は `"HardwareEvents"`(生成コードの `type_keys()`
+    そのもの、ドキュメント上の語彙)以外が明示されれば
+    `unsupported_options` へ入れて `# TODO` に倒す(`SameAsCard` はカード
+    継承の解決が未確認のため再現できない)。`ClipboardMode` も `"Never"`
+    (1文字ずつ入力、生成コードと同じ)以外は同様に `# TODO`。
+    `ActivateBefore` は Classic と同じ真偽値のためそのまま渡す。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NTYPEINTO_KNOWN_ATTRS)
+    raw_click_before = _attr_or_none(elem, "ClickBeforeMode")
+    if raw_click_before in (None, "None"):
+        click_before_typing: Expr = None
+    elif raw_click_before == "Single":
+        click_before_typing = Literal("True")
+    else:
+        # 生のまま保持し、既存のガードで `# TODO` に倒す。`_attr_expr` を
+        # 使わないのは、VB式が `VbExpr` になると `_literal_str` が `None`
+        # を返して「クリックしない」扱いで実コード生成されてしまう(危険側)
+        # ため——`Literal` の生値ならガードが確実に `# TODO` に倒す(安全側)。
+        click_before_typing = Literal(raw_click_before)
+    raw_empty_field = _attr_or_none(elem, "EmptyFieldMode")
+    empty_field: Expr = None if raw_empty_field is None else Literal(raw_empty_field)
+    raw_clipboard = _attr_or_none(elem, "ClipboardMode")
+    if raw_clipboard is not None and raw_clipboard != "Never":
+        modern.unsupported_options.append(f"ClipboardMode={raw_clipboard!r}")
+    raw_interaction = _attr_or_none(elem, "InteractionMode")
+    if is_web_selector(selector):
+        modern.web_interaction_mode = _web_interaction_mode(elem)
+        modern.unsupported_options.extend(
+            name for name in ("ClickBeforeMode", "EmptyFieldMode", "ClipboardMode", "ActivateBefore",
+                              "DelayBetweenKeys", "DeselectAfter", "InUiElement", "OutUiElement")
+            if _find_property_element(elem, name) is not None
+            or (name in ("DelayBetweenKeys", "DeselectAfter", "InUiElement", "OutUiElement")
+                and _modern_argument_is_bound(elem, name))
+        )
+    elif raw_interaction is not None and raw_interaction != "HardwareEvents":
+        modern.unsupported_options.append(f"InteractionMode={raw_interaction!r}")
+    modern.unsupported_options.sort()
+    return TypeIntoNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        text=_attr_expr(elem, "Text") or _attr_expr(elem, "SecureText"),
+        empty_field=empty_field,
+        click_before_typing=click_before_typing,
+        activate_before=_attr_expr(elem, "ActivateBefore"),
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _parse_modern_get_text(elem: etree._Element) -> GetTextNode:
+    """`uix:NGetText`(design/adr-uipath-modern-ui.md 段階B、実機3ファイル
+    7件で確認、可視テキストの取得)を既存の `GetTextNode`
+    (`full_text=False` のまま)へ正規化する。セレクタ合成は
+    `_parse_modern_target` で共通。出力先は `TextString` 属性(実機3件)か
+    `<NGetText.Text><OutArgument>...</OutArgument></NGetText.Text>` という
+    子要素形(実機1件、`GetFullText`/`GetValue` と同じ抽出方法)のいずれか。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NGETTEXT_KNOWN_ATTRS)
+    return GetTextNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        text=_attr_expr(elem, "TextString") or _in_argument_property_expr(elem, "Text"),
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _parse_modern_hover(elem: etree._Element) -> HoverNode:
+    """実例の HoverTime は移動後の滞留秒数で、Classic の DelayBefore
+    とは順序が異なる。Classic のマウス移動を使い、滞留は生成時に警告する。
+    明示された非 HardwareEvents の入力方式はマウス移動で代用しない。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NHOVER_KNOWN_ATTRS)
+    interaction = _attr(elem, "InteractionMode")
+    if interaction not in (None, "HardwareEvents"):
+        modern.unsupported_options.append(f"InteractionMode={interaction!r}")
+    if _find_property_element(elem, "InteractionMode") is not None:
+        modern.unsupported_options.append("InteractionMode property element")
+    hover_time = _attr(elem, "HoverTime")
+    if _find_property_element(elem, "HoverTime") is not None:
+        hover_time = "property element"
+    return HoverNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+        hover_time=hover_time,
+    )
+
+
+def _parse_modern_single_shortcut(raw: str | None) -> tuple[str, str] | None:
+    """hk で囲んだ1打鍵を読み、前後の修飾キーが逆順で対応することを確認する。
+    同方向の複数イベントを一つの角括弧にまとめた Studio の記録形も扱う。
+    """
+    if raw is None or not raw.startswith("[d(hk)]") or not raw.endswith("[u(hk)]"):
+        return None
+    body = raw[len("[d(hk)]"):-len("[u(hk)]")]
+    events: list[tuple[str, str]] = []
+    end = 0
+    for part in _MODERN_SHORTCUT_PART.finditer(body):
+        if part.start() != end:
+            return None
+        end = part.end()
+        group, character = part.groups()
+        if group is None:
+            events.append(("literal", character))
+            continue
+        tokens = _MODERN_SHORTCUT_EVENT.findall(group.lower())
+        if len(tokens) > 1 and {action for action, _ in tokens} not in ({"d"}, {"u"}):
+            return None
+        events.extend(tokens)
+    if end != len(body):
+        return None
+
+    presses = [i for i, (action, _) in enumerate(events) if action in ("k", "literal")]
+    if len(presses) != 1:
+        return None
+    press = presses[0]
+    action, key = events[press]
+    if action == "k" and key not in _MODERN_SHORTCUT_NAMED_KEYS:
+        return None
+    modifiers = [name for _, name in events[:press]]
+    if len(set(modifiers)) != len(modifiers) or any(
+        name not in _MODERN_SHORTCUT_MODIFIERS for name in modifiers
+    ):
+        return None
+    if events[:press] != [("d", name) for name in modifiers] or events[press + 1:] != [
+        ("u", name) for name in reversed(modifiers)
+    ]:
+        return None
+    return key, ", ".join(_MODERN_SHORTCUT_MODIFIERS[name] for name in modifiers) or "None"
+
+
+def _modern_string_argument(elem: etree._Element, name: str, modern: ModernTargetInfo, *, web: bool) -> Expr:
+    """Recognize the Inline InArgument form without treating C# as a literal."""
+    prop = _find_property_element(elem, name)
+    if prop is None or not web:
+        if prop is not None:
+            modern.unsupported_options.append(f"{name} property element")
+        return _attr_expr(elem, name)
+    children = _direct_children(prop)
+    if (
+        _attr_or_none(elem, name) is None and not (prop.text or "").strip()
+        and len(children) == 1 and _split_tag(children[0].tag)[1] == "InArgument"
+    ):
+        arg = children[0]
+        nested = _direct_children(arg)
+        if not nested or (
+            len(nested) == 1 and _split_tag(nested[0].tag)[1] == "Literal"
+            and not (arg.text or "").strip() and not _direct_children(nested[0])
+        ):
+            value = _in_argument_property_expr(elem, name)
+            if value is not None:
+                return value
+    modern.unsupported_options.append(f"{name} property element")
+    return None
+
+
+def _parse_modern_keyboard_shortcuts(elem: etree._Element) -> SendHotkeyNode:
+    """記録形式の単一操作だけを Classic の Key/KeyModifiers に写す。
+    複数操作、未確認のキー表記や VB 式はキーとして解釈しない。
+    ActivateBefore=False は現在のウィンドウへの送信になるため、ターゲット
+    に送信する Classic の Activate=False には写さない。クリック・待機・
+    入力方式の明示的な非既定オプションも推測せず TODO にする。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_NSHORTCUTS_KNOWN_ATTRS)
+    web = is_web_selector(selector)
+    if web:
+        modern.web_interaction_mode = _web_interaction_mode(elem)
+    for name, expected in _MODERN_SHORTCUT_DEFAULTS.items():
+        if web and name == "InteractionMode":
+            continue
+        raw = _attr(elem, name)
+        if raw not in (None, expected):
+            modern.unsupported_options.append(f"{name}={raw!r}")
+        if _find_property_element(elem, name) is not None:
+            modern.unsupported_options.append(f"{name} property element")
+    if web:
+        shortcut_arg = _modern_string_argument(elem, "Shortcuts", modern, web=True)
+        if isinstance(shortcut_arg, VbExpr):
+            raw_shortcut = f"[{shortcut_arg.text}]"
+            if not raw_shortcut.startswith("[d(hk)]"):
+                constant, _ = parse_vb_expr(shortcut_arg.text)
+                raw_shortcut = constant.value if isinstance(constant, StringLiteral) else None
+        else:
+            raw_shortcut = shortcut_arg.value if isinstance(shortcut_arg, Literal) else None
+        shortcut = _parse_modern_single_shortcut(raw_shortcut)
+        if shortcut is None and "Shortcuts property element" not in modern.unsupported_options:
+            modern.unsupported_options.append("Shortcuts format")
+    else:
+        shortcut = _parse_modern_single_shortcut(_attr(elem, "Shortcuts"))
+        if shortcut is None or _find_property_element(elem, "Shortcuts") is not None:
+            modern.unsupported_options.append("Shortcuts format")
+            shortcut = None
+    return SendHotkeyNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        key=Literal(shortcut[0]) if shortcut is not None else None,
+        key_modifiers=Literal(shortcut[1]) if shortcut is not None else None,
+        activate=Literal("True") if _attr(elem, "ActivateBefore") == "True" else None,
+        modern_target=modern,
+    )
+
+
+def _modern_argument_is_bound(elem: etree._Element, name: str) -> bool:
+    """属性値、または空の InArgument/OutArgument 以外のプロパティを検出する。"""
+    if _attr_or_none(elem, name) is not None:
+        return True
+    prop = _find_property_element(elem, name)
+    if prop is None:
+        return False
+    return bool((prop.text or "").strip()) or any(
+        _split_tag(child.tag)[1] not in {"InArgument", "OutArgument"}
+        or _direct_children(child)
+        or (child.text or "").strip()
+        or any(not key.startswith("{") for key in child.attrib)
+        for child in _direct_children(prop)
+    )
+
+
+def _parse_modern_select_item(elem: etree._Element) -> SelectItemNode:
+    """実例の Item 属性は Classic と同じ。Items の一覧は設計時の候補。
+    実行方式や UIElement 引数を伴う選択は汎用 select() で代用しない。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_SELECT_KNOWN_ATTRS)
+    modern.unsupported_options.extend(
+        name for name in _MODERN_SELECT_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    return SelectItemNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        item=_modern_string_argument(elem, "Item", modern, web=is_web_selector(selector)),
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _parse_modern_check_state(elem: etree._Element) -> ModernCheckStateNode:
+    """省略時は出現待ち。WaitDisappear でも IfExists は待機成功側。
+    False の分岐フラグは Studio が保存した空の Sequence も無効にする。
+    非リテラルの待機時間と変数参照の出力は TODO に残す。
+    """
+    selector, modern = _parse_modern_target(elem, _MODERN_CHECK_KNOWN_ATTRS)
+    modern.unsupported_options.extend(
+        name for name in _MODERN_CHECK_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    mode = _attr(elem, "Mode")
+    if mode not in (None, "WaitDisappear") or _find_property_element(elem, "Mode") is not None:
+        modern.unsupported_options.append("Mode")
+
+    target = _modern_target_anchor(elem)
+    visibility = _attr(target, "Visibility") if target is not None else None
+    supported_visibility = (None, "Interactive", "None") if is_web_selector(selector) else (None, "Interactive")
+    if target is not None and (
+        visibility not in supported_visibility
+        or _find_property_element(target, "Visibility") is not None
+    ):
+        modern.unsupported_options.append("Visibility")
+
+    timeout = _attr_expr(elem, "Timeout") or _in_argument_property_expr(elem, "Timeout")
+    timeout_seconds = 5.0
+    if isinstance(timeout, Literal) and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", timeout.value):
+        timeout_seconds = float(timeout.value)
+        if not math.isfinite(timeout_seconds):
+            modern.unsupported_options.append("Timeout")
+    elif timeout is not None or _modern_argument_is_bound(elem, "Timeout"):
+        modern.unsupported_options.append("Timeout")
+
+    for name in ("EnableIfExists", "EnableIfNotExists"):
+        if _attr(elem, name) not in (None, "False") or _find_property_element(elem, name) is not None:
+            modern.unsupported_options.append(name)
+
+    return ModernCheckStateNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        wait_for_disappearance=mode == "WaitDisappear",
+        web_check_visibility=visibility != "None",
+        timeout_seconds=timeout_seconds,
+        then_body=_single_body(_find_property_element(elem, "IfExists"))
+        if _attr(elem, "EnableIfExists") != "False" else [],
+        else_body=_single_body(_find_property_element(elem, "IfNotExists"))
+        if _attr(elem, "EnableIfNotExists") != "False" else [],
+        modern_target=modern,
+    )
+
+
+_MODERN_CHECK_OPTIONS = (
+    "AlterIfDisabled", "ContinueOnError", "DelayAfter", "DelayBefore", "InteractionMode",
+    "InUiElement", "OutUiElement",
+)
+_MODERN_GET_ATTRIBUTE_OPTIONS = (
+    "ContinueOnError", "DelayAfter", "DelayBefore", "InUiElement", "OutUiElement",
+)
+_MODERN_GO_TO_URL_OPTIONS = ("ContinueOnError", "DelayAfter", "DelayBefore", "InUiElement", "InScope")
+
+
+def _parse_modern_check(elem: etree._Element) -> CheckNode:
+    """Check/Uncheck は Classic と同じ状態設定。Toggle は単発の反転。
+    Modern の秒単位の待機を Classic のミリ秒へ暗黙には渡さない。
+    """
+    selector, modern = _parse_modern_target(
+        elem, frozenset({"DisplayName", "Action", *_MODERN_CHECK_OPTIONS})
+    )
+    action = _attr(elem, "Action")
+    if action not in ("Check", "Uncheck", "Toggle") or _find_property_element(elem, "Action") is not None:
+        modern.unsupported_options.append(f"Action={action!r}")
+    modern.unsupported_options.extend(
+        name for name in _MODERN_CHECK_OPTIONS if _modern_argument_is_bound(elem, name)
+    )
+    return CheckNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        action=action,
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _parse_modern_get_attribute(elem: etree._Element) -> GetAttributeNode:
+    """実例の Result/OutArgument と属性名を Classic と同じ IR に保持する。
+    DOM・アクセシビリティ属性を UIA の近似値で置き換えると結果の値や型が
+    変わりうるため、Classic と同じ変換境界を適用する。
+    """
+    selector, modern = _parse_modern_target(
+        elem, frozenset({"DisplayName", "Attribute", "Result", *_MODERN_GET_ATTRIBUTE_OPTIONS})
+    )
+    modern.unsupported_options.extend(
+        name for name in _MODERN_GET_ATTRIBUTE_OPTIONS if _modern_argument_is_bound(elem, name)
+    )
+    return GetAttributeNode(
+        selector=selector,
+        display_name=_attr(elem, "DisplayName"),
+        attribute=_attr(elem, "Attribute"),
+        result=_in_argument_property_expr(elem, "Result"),
+        modern_target=modern,
+        **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _unhandled_modern_activity(elem: etree._Element) -> UnknownActivityNode:
+    return UnknownActivityNode(tag=elem.tag, display_name=_attr(elem, "DisplayName"), attrs=dict(elem.attrib))
+
+
+def _parse_modern_get_attribute_generic(elem: etree._Element) -> Node:
+    """知見299: Web の String 出力を既存の属性取得へ正規化する。"""
+    node = _parse_modern_get_attribute(elem)
+    if not is_web_selector(node.selector):
+        return _unhandled_modern_activity(elem)
+    type_argument = elem.get("{http://schemas.microsoft.com/winfx/2006/xaml}TypeArguments")
+    if type_argument != "x:String":
+        node.modern_target.unsupported_options.append(f"TypeArguments={type_argument!r}")
+    if _modern_argument_is_bound(elem, "Timeout"):
+        node.modern_target.unsupported_options.append("Timeout")
+    node.result = _attr_expr(elem, "Result") or node.result
+    if not isinstance(node.result, VbExpr) or not re.fullmatch(r"[A-Za-z_]\w*", node.result.text):
+        node.modern_target.unsupported_options.append("Result needs a simple variable")
+    return node
+
+
+_XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
+
+
+def _extract_table_columns(metadata: str, settings: str) -> tuple[tuple[str, str], ...]:
+    """知見299: 自動認識された単一表のテキスト列だけを受ける。"""
+    try:
+        documents = [
+            etree.fromstring(value.encode(), parser=etree.XMLParser(resolve_entities=False, no_network=True))
+            for value in (metadata, settings)
+        ]
+    except etree.XMLSyntaxError:
+        return ()
+    if any(doc.getroottree().docinfo.doctype for doc in documents):
+        return ()
+    extract, table = documents
+    if (
+        extract.tag != "extract-table"
+        or dict(extract.attrib) != {"get_columns_name": "1", "get_empty_columns": "1", "columns_name_source": "Longest"}
+        or table.tag != "Table" or dict(table.attrib) != {"Type": "Table"}
+        or not len(extract) or len(extract) != len(table)
+    ):
+        return ()
+    columns = []
+    for index, (column, configured) in enumerate(zip(extract, table)):
+        source = column.get("name")
+        output = configured.get("Name")
+        if (
+            not source or not output or column.tag != "column" or len(column)
+            or dict(column.attrib) != {"name": source, "attr": "text"}
+            or configured.tag != "Column" or dict(configured.attrib) != {
+                _XSI_TYPE: "DataColumn", "ReferenceName": source, "ReferenceIdx": str(index), "Name": output,
+            }
+            or len(configured) != 1 or configured[0].tag != "Format" or len(configured[0])
+            or dict(configured[0].attrib) != {_XSI_TYPE: "TextColumnFormat"}
+        ):
+            return ()
+        columns.append((source, output))
+    if len({name for _, name in columns}) != len(columns):
+        return ()
+    return tuple(columns)
+
+
+def _parse_modern_extract_data(elem: etree._Element) -> Node:
+    guard = ("NextLink", "InUiElement", "OutUiElement", "DelayBetweenPages", "InteractionMode",
+             "AppendResults", "ContinueOnError", "GenerateDataType", "Timeout")
+    selector, modern = _parse_modern_target(elem, frozenset({
+        "DisplayName", "DataTable", "ExtractMetadata", "ExtractDataSettings",
+        "LimitExtractionTo", "MaximumResults", *guard,
+    }))
+    if not is_web_selector(selector):
+        return _unhandled_modern_activity(elem)
+    for name in guard:
+        if not _modern_argument_is_bound(elem, name):
+            continue
+        if name in ("AppendResults", "ContinueOnError", "GenerateDataType") and (
+            _attr(elem, name) == "False" and _find_property_element(elem, name) is None
+        ):
+            continue
+        modern.unsupported_options.append(name)
+    if (
+        _attr(elem, "MaximumResults") != "0"
+        or _attr(elem, "LimitExtractionTo") not in (None, "None", "Rows")
+        or any(_find_property_element(elem, name) is not None for name in ("MaximumResults", "LimitExtractionTo"))
+    ):
+        modern.unsupported_options.append("extraction limit")
+    output = _attr_expr(elem, "DataTable") or _in_argument_property_expr(elem, "DataTable")
+    if not isinstance(output, VbExpr) or not re.fullmatch(r"[A-Za-z_]\w*", output.text):
+        modern.unsupported_options.append("DataTable needs a simple variable")
+    columns = _extract_table_columns(_attr(elem, "ExtractMetadata") or "", _attr(elem, "ExtractDataSettings") or "")
+    if not columns:
+        modern.unsupported_options.append("ExtractMetadata/ExtractDataSettings")
+    return ModernExtractTableNode(
+        selector=selector, output=output, columns=columns, display_name=_attr(elem, "DisplayName"),
+        modern_target=modern, **_modern_web_timings(elem, selector, modern),
+    )
+
+
+def _parse_modern_go_to_url(elem: etree._Element) -> NavigateToNode:
+    """実例では Target がなく、URL はカードのブラウザーへ渡される。
+    W1 の生成コードはスコープまたは現在のページに遷移を指示する。
+    未確認の追加オプションは TODO にする。
+    """
+    selector, modern = _parse_modern_target(
+        elem, frozenset({"DisplayName", "Url", *_MODERN_GO_TO_URL_OPTIONS})
+    )
+    modern.unsupported_options.extend(
+        name for name in _MODERN_GO_TO_URL_OPTIONS if _modern_argument_is_bound(elem, name)
+    )
+    url = _modern_string_argument(
+        elem, "Url", modern,
+        web=is_web_selector(selector) or _find_property_element(elem, "Target") is None,
+    )
+    return NavigateToNode(display_name=_attr(elem, "DisplayName"), url=url, modern_target=modern)
+
+
+_MODERN_MOUSE_SCROLL_GUARDED = (
+    "KeyModifiers", "SearchedElement", "ScrollType", "ScrollContainer",
+    "InUiElement", "OutUiElement", "InScope", "ContinueOnError", "DelayBefore", "DelayAfter",
+)
+_MODERN_SET_TEXT_GUARDED = (
+    "InUiElement", "OutUiElement", "ContinueOnError", "DelayBefore", "DelayAfter",
+    "AlterIfDisabled", "InteractionMode",
+)
+
+
+def _modern_web_scroll_target(
+    elem: etree._Element, main_selector: str | None, main_target: ModernTargetInfo,
+) -> tuple[str, ModernTargetInfo] | None:
+    prop = _find_property_element(elem, "SearchedElement")
+    if prop is None or _attr_or_none(elem, "SearchedElement") is not None:
+        return None
+    children = _direct_children(prop)
+    if len(children) != 1 or children[0].tag != f"{{{UIX_NS}}}SearchedElement":
+        return None
+    searched = children[0]
+    if any(_modern_argument_is_bound(searched, name) for name in ("Timeout", "InUiElement", "OutUiElement")):
+        return None
+    supported_properties = {"Target", "Timeout", "InUiElement", "OutUiElement"}
+    if _modern_unknown_attrs(searched, frozenset(supported_properties)) or any(
+        _split_tag(child.tag)[1].removeprefix("SearchedElement.") not in supported_properties
+        for child in _direct_children(searched)
+    ):
+        return None
+    selector, modern = _parse_modern_target(searched, frozenset())
+    if not is_web_selector(selector):
+        return None
+    if _find_property_element(elem, "Target") is not None and (
+        main_selector != selector or main_target.web_selector_variables != modern.web_selector_variables
+        or main_target.web_selector_concat != modern.web_selector_concat
+        or main_target.web_selector_format != modern.web_selector_format
+    ):
+        return None
+    return selector, modern
+
+
+def _parse_modern_mouse_scroll(elem: etree._Element) -> ModernMouseScrollNode:
+    """Web の検索対象へのスクロールと、既存の固定距離操作を区別する。"""
+    selector, modern = _parse_modern_target(elem, frozenset({
+        "DisplayName", "Direction", "MovementUnits", "InteractionMode", *_MODERN_MOUSE_SCROLL_GUARDED,
+    }))
+    searched = _modern_web_scroll_target(elem, selector, modern)
+    searched_target = None
+    if searched is not None:
+        selector, searched_target = searched
+    modern.unsupported_options.extend(
+        name for name in _MODERN_MOUSE_SCROLL_GUARDED
+        if (name != "SearchedElement" or searched is None) and _modern_argument_is_bound(elem, name)
+    )
+    if _attr(elem, "InteractionMode") != "HardwareEvents" or _find_property_element(elem, "InteractionMode") is not None:
+        modern.unsupported_options.append("InteractionMode (requires HardwareEvents)")
+    for name in ("Direction", "MovementUnits"):
+        if _find_property_element(elem, name) is not None:
+            modern.unsupported_options.append(f"{name} property element")
+    return ModernMouseScrollNode(
+        selector=selector, display_name=_attr(elem, "DisplayName"),
+        direction=_attr(elem, "Direction"), movement_units=_attr_expr(elem, "MovementUnits"),
+        modern_target=modern, searched_target=searched_target,
+    )
+
+
+def _parse_modern_set_text(elem: etree._Element) -> ModernSetTextNode:
+    """テキスト属性のリテラル・VB 式を保持する。実例の CSharpValue は
+    式バックエンドの対象外であり、空文字として実行しない。
+    """
+    selector, modern = _parse_modern_target(elem, frozenset({
+        "DisplayName", "Text", *_MODERN_SET_TEXT_GUARDED,
+    }))
+    modern.unsupported_options.extend(
+        name for name in _MODERN_SET_TEXT_GUARDED if _modern_argument_is_bound(elem, name)
+    )
+    return ModernSetTextNode(
+        selector=selector, display_name=_attr(elem, "DisplayName"), text=_modern_string_argument(elem, "Text", modern, web=is_web_selector(selector)),
+        modern_target=modern,
+    )
+
+
 def _parse_click(elem: etree._Element) -> ClickNode:
     selector = _target_selector(elem)
     cursor_position = None
@@ -976,8 +1857,13 @@ def _parse_click(elem: etree._Element) -> ClickNode:
                 cursor_position = _attr(child, "Position")
                 cursor_offset_x = _cursor_offset(child, "OffsetX")
                 cursor_offset_y = _cursor_offset(child, "OffsetY")
+    web_options = [
+        name for name in ("SimulateClick", "SendWindowMessages", "ContinueOnError", "AlterIfDisabled")
+        if is_web_selector(selector) and _attr_or_none(elem, name) not in (None, "False")
+    ]
     return ClickNode(
         selector=selector,
+        web_unsupported_options=web_options,
         display_name=_attr(elem, "DisplayName"),
         click_type=_attr(elem, "ClickType"),
         mouse_button=_attr(elem, "MouseButton"),
@@ -987,6 +1873,8 @@ def _parse_click(elem: etree._Element) -> ClickNode:
         cursor_offset_y=cursor_offset_y,
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_ms=_attr_expr(elem, "DelayMS"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 
@@ -1013,6 +1901,7 @@ def _parse_hover(elem: etree._Element) -> HoverNode:
         delay_ms=_attr_expr(elem, "DelayMS"),
         send_window_messages=_attr_expr(elem, "SendWindowMessages"),
         simulate_hover=_attr_expr(elem, "SimulateHover"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -1028,13 +1917,15 @@ def _parse_activate(elem: etree._Element) -> ActivateNode:
 
 
 def _parse_check(elem: etree._Element) -> CheckNode:
+    selector = _target_selector(elem)
     return CheckNode(
-        selector=_target_selector(elem),
+        selector=selector,
         display_name=_attr(elem, "DisplayName"),
         action=_attr(elem, "Action"),
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_after=_attr_expr(elem, "DelayAfter"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -1107,12 +1998,14 @@ def _parse_generate_data_table(elem: etree._Element) -> GenerateDataTableNode:
 
 
 def _parse_get_attribute(elem: etree._Element) -> GetAttributeNode:
+    selector = _target_selector(elem)
     return GetAttributeNode(
-        selector=_target_selector(elem),
+        selector=selector,
         display_name=_attr(elem, "DisplayName"),
         attribute=_attr(elem, "Attribute"),
         result=_in_argument_property_expr(elem, "Result"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -1900,6 +2793,19 @@ def _parse_go_back(elem: etree._Element) -> GoBackNode:
     )
 
 
+def _parse_modern_navigate_browser(elem: etree._Element) -> Node:
+    """知見298: Studio の Go Back は Action を省略して保存する。"""
+    action = _attr_or_none(elem, "Action")
+    factory = {None: GoBackNode, "Refresh": RefreshBrowserNode, "CloseTab": CloseTabNode}.get(action)
+    options = ("InUiElement", "InScope", "ContinueOnError", "DelayBefore", "DelayAfter", "TimeoutMS")
+    if (
+        factory is None or _find_property_element(elem, "Action") is not None
+        or any(_modern_argument_is_bound(elem, name) for name in options)
+    ):
+        return UnknownActivityNode(tag=elem.tag, display_name=_attr(elem, "DisplayName"), attrs=dict(elem.attrib))
+    return factory(display_name=_attr(elem, "DisplayName"))
+
+
 def _parse_navigate_to(elem: etree._Element) -> NavigateToNode:
     return NavigateToNode(
         browser=_attr_expr(elem, "Browser"),
@@ -1930,6 +2836,8 @@ def _parse_type_into(elem: etree._Element) -> TypeIntoNode:
         activate_before=activate_before,
         alter_if_disabled=_attr_expr(elem, "AlterIfDisabled"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 
@@ -1992,6 +2900,8 @@ def _parse_get_text(elem: etree._Element) -> GetTextNode:
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_ms=_attr_expr(elem, "DelayMS"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
     )
 
 
@@ -2028,8 +2938,10 @@ def _parse_get_value(elem: etree._Element) -> GetTextNode:
     属性は`ContinueOnError`+`Target`のみ——`DelayBefore`/`DelayMS`は
     実機で一度も確認できなかった(`ui:GetText`の属性形とは違い、常に
     省略されるらしい)。"""
+    selector = _target_selector(elem)
     return GetTextNode(
-        selector=_target_selector(elem),
+        selector=selector,
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
         display_name=_attr(elem, "DisplayName"),
         text=_in_argument_property_expr(elem, "Value"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
@@ -2064,6 +2976,7 @@ def _parse_select_item(elem: etree._Element) -> SelectItemNode:
         delay_after=_attr_expr(elem, "DelayAfter"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
         alter_if_disabled=_attr_expr(elem, "AlterIfDisabled"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -2087,6 +3000,7 @@ def _parse_ui_element_exists(elem: etree._Element) -> UiElementExistsNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         exists=_attr_expr(elem, "Exists"),
+        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
     )
 
 
@@ -2834,6 +3748,8 @@ def _in_argument_property_expr(elem: etree._Element, prop_name: str) -> Expr:
     nested = _direct_children(in_arg)
     if nested:
         value = _attr(nested[0], "Value")
+        if value is not None and _split_tag(nested[0].tag)[1] == "Literal":
+            return Literal(value)
         return _parse_expr(value) if value is not None else None
     return _parse_expr(in_arg.text)
 
@@ -2980,6 +3896,7 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
     action = _find_activity_action(body_elem) if body_elem is not None else None
     body = _unwrap_body_sequence(action) if action is not None else []
     return AttachWindowNode(
+        is_browser_scope=True,
         selector=_attr(elem, "Selector"),
         body=body,
         display_name=_attr(elem, "DisplayName"),
@@ -2989,6 +3906,95 @@ def _parse_browser_scope(elem: etree._Element) -> AttachWindowNode:
         browser_type=_attr(elem, "BrowserType"),
         ui_browser=_attr_expr(elem, "UiBrowser"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
+    )
+
+
+def _parse_modern_card_mode(elem: etree._Element, kind: str, *, web: bool) -> str | None:
+    name = f"{kind}Mode"
+    prop = _find_property_element(elem, name)
+    if prop is None:
+        return _attr_or_none(elem, name)
+    if web:
+        children = _direct_children(prop)
+        if len(children) == 1 and _split_tag(children[0].tag)[1] == "InArgument":
+            values = _direct_children(children[0])
+            if not values:
+                return (children[0].text or "").strip() or "(property element)"
+            if len(values) == 1:
+                value = values[0]
+                if _split_tag(value.tag)[1] == "Literal" and _attr(value, "Value") is not None:
+                    return _attr(value, "Value")
+                if _split_tag(value.tag)[1] == "CSharpValue":
+                    qualified = (value.text or "").strip()
+                    if qualified.startswith(f"UiPath.UIAutomationNext.Enums.NApp{kind}Mode."):
+                        return f"[{qualified}]"
+        elif not children and (prop.text or "").strip():
+            return prop.text.strip()
+    return "(property element)"
+
+
+def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCardNode:
+    """起動情報は TargetApp の属性と InArgument から取り出す(知見292)。
+    空の InArgument は未設定扱いとし、未対応の式形は起動を止める。
+    段階Aのカード直下 Selector/FilePath もフォールバックとして扱う。
+    """
+    body_elem = _find_property_element(elem, "Body")
+    action = _find_activity_action(body_elem) if body_elem is not None else None
+    body = _unwrap_body_sequence(action) if action is not None else []
+    target_app_prop = _find_property_element(elem, "TargetApp")
+    target = next(
+        (child for child in _direct_children(target_app_prop) if _split_tag(child.tag)[1] == "TargetApp"),
+        None,
+    ) if target_app_prop is not None else None
+    unsupported = []
+    if target_app_prop is not None and target is None:
+        unsupported.append("TargetApp structure")
+
+    def target_value(name: str) -> Expr:
+        if target is None:
+            return None
+        value = _attr_expr(target, name) or _in_argument_property_expr(target, name)
+        if value is None and _modern_argument_is_bound(target, name):
+            unsupported.append(f"TargetApp.{name} expression")
+        return value
+
+    selector_value = target_value("Selector")
+    selector = _attr_or_none(elem, "Selector")
+    if selector is None and isinstance(selector_value, Literal):
+        selector = selector_value.value
+    file_path = target_value("FilePath") or _attr_expr(elem, "FilePath")
+    url = target_value("Url")
+    arguments = target_value("Arguments")
+    working_directory = target_value("WorkingDirectory")
+    for name in ("InUiElement", "OutUiElement", "ContinueOnError", "ResizeWindow"):
+        if _modern_argument_is_bound(elem, name):
+            unsupported.append(name)
+    for name in ("IsIncognito", "WebDriverMode"):
+        if (
+            _attr_or_none(elem, name) not in (None, "False")
+            or _find_property_element(elem, name) is not None
+        ):
+            unsupported.append(name)
+    browser_type = _attr_or_none(target, "BrowserType") if target is not None else None
+    web = is_web_selector(selector) or (
+        not is_window_selector(selector) and (browser_type is not None or url is not None)
+    )
+    open_mode = _parse_modern_card_mode(elem, "Open", web=web)
+    close_mode = _parse_modern_card_mode(elem, "Close", web=web)
+    return ModernApplicationCardNode(
+        display_name=_attr(elem, "DisplayName"),
+        attach_mode=_attr_or_none(elem, "AttachMode"),
+        open_mode=open_mode,
+        close_mode=close_mode,
+        selector=selector,
+        file_path=file_path,
+        url=url,
+        browser_type=browser_type,
+        arguments=arguments,
+        working_directory=working_directory,
+        unsupported_launch_options=unsupported,
+        web_interaction_mode=_web_interaction_mode(elem) if web else None,
+        body=body,
     )
 
 
@@ -3654,6 +4660,7 @@ def _flow_start_node(elem: etree._Element, name_to_node: dict[str, FlowNode]) ->
 # 登録する。それ以外は`UnknownActivityNode`へフォールバックする。
 _DISPATCH = {
     (WF_NS, "Sequence"): _parse_sequence,
+    (EXCEL_BUSINESS_NS, "SequenceX"): _parse_sequence,
     (WF_NS, "Assign"): _parse_assign,
     (WF_NS, "If"): _parse_if,
     (WF_NS, "TryCatch"): _parse_try_catch,
@@ -3849,6 +4856,22 @@ _DISPATCH = {
     (UI_NS, "AttachWindow"): _parse_attach_window,
     (UI_NS, "WindowScope"): _parse_window_scope,
     (UI_NS, "BrowserScope"): _parse_browser_scope,
+    (UIX_NS, "NApplicationCard"): _parse_modern_application_card,
+    (UIX_NS, "NClick"): _parse_modern_click,
+    (UIX_NS, "NTypeInto"): _parse_modern_type_into,
+    (UIX_NS, "NGetText"): _parse_modern_get_text,
+    (UIX_NS, "NHover"): _parse_modern_hover,
+    (UIX_NS, "NKeyboardShortcuts"): _parse_modern_keyboard_shortcuts,
+    (UIX_NS, "NSelectItem"): _parse_modern_select_item,
+    (UIX_NS, "NCheckState"): _parse_modern_check_state,
+    (UIX_NS, "NCheck"): _parse_modern_check,
+    (UIX_NS, "NGetAttribute"): _parse_modern_get_attribute,
+    (UIX_NS, "NGetAttributeGeneric"): _parse_modern_get_attribute_generic,
+    (UIX_NS, "NExtractData"): _parse_modern_extract_data,
+    (UIX_NS, "NNavigateBrowser"): _parse_modern_navigate_browser,
+    (UIX_NS, "NGoToUrl"): _parse_modern_go_to_url,
+    (UIX_NS, "NMouseScroll"): _parse_modern_mouse_scroll,
+    (UIX_NS, "NSetText"): _parse_modern_set_text,
     (UI_NS, "OpenApplication"): _parse_open_application,
     (UI_NS, "StartProcess"): _parse_start_process,
     (UI_NS, "OpenBrowser"): _parse_open_browser,
@@ -4014,12 +5037,22 @@ def _normalize_identifier_case_in_tree(root: etree._Element, canonical: dict[str
                     elem.text = f"[{normalized}]"
 
 
-def parse_workflow_file(path: str | Path) -> WorkflowFile:
+def parse_workflow_file(
+    path: str | Path, *, object_repository: ObjectRepository | None = None
+) -> WorkflowFile:
+    """Parse a workflow, optionally using an explicit project-local repository."""
+    token = _OBJECT_REPOSITORY.set(object_repository)
+    try:
+        return _parse_workflow_file(path)
+    finally:
+        _OBJECT_REPOSITORY.reset(token)
+
+
+def _parse_workflow_file(path: str | Path) -> WorkflowFile:
     """`.xaml`ファイル1つをパースして`WorkflowFile`を返す公開エントリポイント。
 
     対象はProcessプロジェクトの通常ワークフロー(`x:Class`付き、ルートが
-    `Sequence`または`Flowchart`のいずれか——Phase 1の決定「対象ワークフロー
-    種別: Sequence/Flowchartのみ」、知見100でFlowchartの実装に着手)のみ。
+    `Sequence`、`Flowchart`、または StudioX の `SequenceX`)のみ。
     Libraryの`ActivityBuilder`形(知見26)・State Machineはv1スコープ外で、
     このパーサーも未対応(遭遇すると`ValueError`)。
     """
@@ -4081,7 +5114,7 @@ def parse_workflow_file(path: str | Path) -> WorkflowFile:
     flowchart_elem = None
     for child in _activity_children(root):
         c_ns, c_local = _split_tag(child.tag)
-        if (c_ns, c_local) == (WF_NS, "Sequence"):
+        if (c_ns, c_local) in ((WF_NS, "Sequence"), (EXCEL_BUSINESS_NS, "SequenceX")):
             seq_elem = child
             break
         if (c_ns, c_local) == (WF_NS, "Flowchart"):

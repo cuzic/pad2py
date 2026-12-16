@@ -84,6 +84,7 @@ class ScopeInfo:
     indexable_vars: frozenset[str] = frozenset()
     # 例外型と分かっている変数(Catch の例外変数・Exception 型の引数/変数、小文字)。
     exception_vars: frozenset[str] = frozenset()
+    web_workflow_functions: frozenset[str] | None = None
 
 
 _ACTIVE_SCOPE: ContextVar[ScopeInfo | None] = ContextVar("uipath_codegen_scope", default=None)
@@ -1223,6 +1224,28 @@ def _render_new_object(node: NewObject) -> str:
     )
 
 
+VB_FLOOR_HELPER_NAME = "_vb_math_floor"
+VB_FLOOR_HELPER_SOURCE = """\
+def _vb_math_floor(value):
+    from decimal import Decimal, ROUND_FLOOR
+    import math
+
+    if isinstance(value, Decimal) and value.is_finite():
+        return value.to_integral_value(rounding=ROUND_FLOOR)
+    if isinstance(value, float):
+        if value == 0.0 or not math.isfinite(value):
+            return value
+        return float(math.floor(value))
+    # VB は Integer/Long を Decimal と Double のどちらにも暗黙に広げられ、
+    # Decimal は Double へ広げられるのでより限定的な Decimal の版が選ばれる
+    # (コードレビューの指摘、2026-12-01)。bool は VB の Boolean で、
+    # 数値として扱わない。
+    if isinstance(value, int) and not isinstance(value, bool):
+        return Decimal(value)
+    raise TypeError("Math.Floor requires a Double, Decimal or integer")
+"""
+
+
 def _render_func_call(node: FuncCall) -> str:
     key = node.name.lower()
     # `System.IO.File.Exists` / `System.Convert.ToInt32` を短縮形と同じ表で引く。
@@ -1240,6 +1263,10 @@ def _render_func_call(node: FuncCall) -> str:
     if key == "file.exists" and len(args) == 1:
         # .NET は null / 空文字 / ディレクトリで False。`or ""` で None を TypeError にしない。
         return f'os.path.isfile({args[0]} or "")'
+    if key in ("math.floor", "system.math.floor"):
+        if len(args) != 1:
+            raise NotImplementedError("Math.Floor expects exactly 1 argument")
+        return f"{VB_FLOOR_HELPER_NAME}({args[0]})"
     if key == "cstr":
         if len(args) != 1:
             raise NotImplementedError("CStr expects exactly 1 argument")

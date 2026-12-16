@@ -79,6 +79,14 @@ class SequenceNode:
 
 
 @dataclass
+class SequenceXNode(SequenceNode):
+    """StudioX Single Excel Process Scope with sequence-shaped children.
+
+    The Excel process and project settings are not represented in this IR.
+    """
+
+
+@dataclass
 class AssignNode:
     """`<Assign><Assign.To>...</Assign.To><Assign.Value>...</Assign.Value></Assign>`
     (知見2)。`target`は変数名(`OutArgument`の中身からVB式/リテラルの区別を
@@ -663,6 +671,56 @@ class ParallelNode:
 
 
 @dataclass
+class ModernTargetInfo:
+    """Modern UI Automation(`uix:`名前空間)のターゲット記述子が持つ、
+    Classic の `ui:Target` には無い固有の情報(知見39、
+    design/adr-uipath-modern-ui.md 段階A)。`ClickNode.modern_target`
+    専用の補助データクラスであり、`Node`合併型には加えない
+    (`SwitchArm`/`CatchArm`/`IfElseIfBlockNode`と同じ扱い)。
+
+    `fuzzy_selector`/`search_steps`/`element_type`/`friendly_name`は
+    `uix:TargetAnchorable` の同名属性の生テキスト(`{x:Null}`は`None`へ
+    正規化済み)。`unknown_attributes`は `uix:NClick` 要素と
+    `uix:TargetAnchorable` 要素に現れた、段階Aで確認済みの属性の
+    許可リストに無い属性名の一覧(ソート済み)——コード生成時に
+    `# WARNING:` へ列挙する。`design_time_attributes`は値を保持しない
+    デザイン時メタデータ(`ImageBase64`/`DesignTimeRectangle`/
+    `InformativeScreenshot`)のうち実際に属性として存在したものの名前
+    (ソート済み)——Base64 の値を生成コードやテスト出力へ流さないため、
+    存在だけを記録する。
+
+    段階B(design/adr-uipath-modern-ui.md、`uix:NTypeInto`/`uix:NGetText`
+    対応)で2フィールドを追加した。`unsupported_options`は活動レベルの
+    Modern 固有オプションのうち、忠実な再現ができずコード生成を
+    `# TODO` に倒すべきものの説明文字列(例:
+    `"InteractionMode='SameAsCard'"`、ソート済み)——ターゲット情報では
+    ないが、新しいノードフィールドを増やさないためここに畳む(段階Aで
+    `ClickNode` に `modern_target` 以外の Modern フィールドを足さなかっ
+    たのと同じ判断)。`has_verify_options`は `VerifyOptions` 子要素
+    (実行後に結果を検証するオプション、実機確認済みの `Mode` は
+    `"Appears"` のみ)の有無——検証自体は再現しないが入力/取得の本体は
+    再現できるため `# TODO` にはせず `# WARNING:` に留める(Fuzzy
+    フォールバックを NOTE に留めた段階Aと同じ「外した堅牢性は警告、
+    再現できない本体は TODO」という基準)。
+    """
+
+    fuzzy_selector: str | None = None
+    search_steps: str | None = None
+    element_type: str | None = None
+    friendly_name: str | None = None
+    unknown_attributes: list[str] = field(default_factory=list)
+    design_time_attributes: list[str] = field(default_factory=list)
+    unsupported_options: list[str] = field(default_factory=list)
+    has_verify_options: bool = False
+    object_reference: str | None = None
+    object_repository_status: str | None = None
+    web_interaction_mode: str | None = None
+    web_selector_variables: dict[str, str] = field(default_factory=dict)
+    web_selector_concat: tuple[str, str] | None = None
+    web_selector_format: bool = False
+
+
+@dataclass
 class ClickNode:
     """`<ui:Click>`(知見9)。`selector`は`ui:Click.Target`配下の`ui:Target`
     要素の`Selector`属性(素のXML文字列、意味論は知見37参照——本パーサーでは
@@ -700,7 +758,16 @@ class ClickNode:
     列挙型属性とは異なりnullable——`_attr_expr`経由で`Expr`として捕捉し、
     `{x:Null}`は正しく`None`になる)。`delay_ms`は同じ`DelayMS`属性だが
     公式ドキュメントに記載が無く意味論が未確認のため、捕捉はするが
-    コード生成では確認済みの既定値(`None`)以外は`# TODO`へ倒す。"""
+    コード生成では確認済みの既定値(`None`)以外は`# TODO`へ倒す。
+
+    段階A(design/adr-uipath-modern-ui.md): Modern の `uix:NClick`
+    (知見39)もこのノードへ正規化して再利用する——パーサーが
+    `ScopeSelectorArgument`+`FullSelectorArgument`を連結して
+    `selector`へ入れ、実機確認済みの列挙値だけ Classic の語彙
+    (`Single`→`CLICK_SINGLE`、`Left`→`BTN_LEFT`)へ写す。`modern_target`
+    はその Modern 固有の情報を保持する省略可能なフィールドで、
+    Classic の `ui:Click` からは常に `None`(既定値)のまま——Classic の
+    挙動は一切変えない。"""
 
     selector: str | None = None
     display_name: str | None = None
@@ -712,6 +779,10 @@ class ClickNode:
     cursor_offset_y: str | None = None
     delay_before: Expr = None
     delay_ms: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
+    web_unsupported_options: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -745,6 +816,10 @@ class HoverNode:
     delay_ms: Expr = None
     send_window_messages: Expr = None
     simulate_hover: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    hover_time: str | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -809,6 +884,8 @@ class CheckNode:
     delay_before: Expr = None
     delay_after: Expr = None
     continue_on_error: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
 
 
 @dataclass
@@ -994,6 +1071,24 @@ class GetAttributeNode:
     attribute: str | None = None
     result: Expr = None
     continue_on_error: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
+
+
+@dataclass
+class ModernExtractTableNode:
+    """知見299の単一 HTML 表。列は元ヘッダー名と出力名の組。"""
+
+    selector: str
+    output: Expr
+    columns: tuple[tuple[str, str], ...] = ()
+    display_name: str | None = None
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -2803,6 +2898,7 @@ class NavigateToNode:
     browser: Expr = None
     url: Expr = None
     display_name: str | None = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -2837,7 +2933,19 @@ class TypeIntoNode:
     `~^%+(){}`はpywinauto独自の特殊キー構文として解釈されてしまうため
     (`dump_daemon/pad_ui_helpers.py`の`set_vb_expression_field`docstringが
     PAD調査時に発見した同じ罠)、生成コード側でエスケープヘルパーを
-    必ず経由させる。"""
+    必ず経由させる。
+
+    段階B(design/adr-uipath-modern-ui.md): Modern の `uix:NTypeInto`
+    もこのノードへ正規化して再利用する(段階Aの `uix:NClick`→`ClickNode`
+    と同じ設計)。`Text`/`SecureText`属性→`text`、`ActivateBefore`は
+    そのまま、`ClickBeforeMode` は `None`→未設定・`Single`→`"True"` の
+    み写し、`EmptyFieldMode` は生のまま `empty_field` へ入れる(実機
+    11件全て `"SingleLine"`——消去の機構は公式ドキュメントで
+    `[End, Shift+Home, Del]` のキー連打と確認済みのため、コード生成側が
+    `type_keys("{END}+{HOME}{DELETE}")` で再現する。それ以外の値は既存
+    のガードで `# TODO` に倒れる)。`modern_target` は Modern 固有の
+    情報を保持する省略可能なフィールドで、Classic の `ui:TypeInto`
+    からは常に `None`(既定値)のまま——Classic の挙動は一切変えない。"""
 
     selector: str | None = None
     display_name: str | None = None
@@ -2852,6 +2960,9 @@ class TypeIntoNode:
     activate_before: Expr = None
     alter_if_disabled: Expr = None
     continue_on_error: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -2891,6 +3002,7 @@ class SendHotkeyNode:
     delay_between_keys: Expr = None
     delay_ms: Expr = None
     activate: Expr = None
+    modern_target: ModernTargetInfo | None = None
 
 
 @dataclass
@@ -2924,7 +3036,16 @@ class GetTextNode:
     フルテキスト」と明確に区別しており、両方をpywinautoの同じ
     `window_text()`へ変換するのは`GetText`単体より一段弱い近似だと
     `_generate_get_text`の警告コメントで明示する(`full_text=True`の
-    場合は別の警告文言を出す)。"""
+    場合は別の警告文言を出す)。
+
+    段階B(design/adr-uipath-modern-ui.md): Modern の `uix:NGetText`
+    (可視テキストの取得、Classic の `ui:GetText` と同じ意味論)もこの
+    ノードへ正規化して再利用する。出力先は `TextString` 属性(実機3件)
+    か `<NGetText.Text><OutArgument>...</OutArgument></NGetText.Text>`
+    という子要素形(実機1件、`GetFullText`/`GetValue` と同じ抽出方法)の
+    いずれか。`modern_target` は Modern 固有の情報を保持する省略可能な
+    フィールドで、Classic からは常に `None`(既定値)のまま——Classic の
+    挙動は一切変えない。"""
 
     selector: str | None = None
     display_name: str | None = None
@@ -2934,6 +3055,9 @@ class GetTextNode:
     continue_on_error: Expr = None
     full_text: bool = False
     ignore_hidden: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
+    delay_after: Expr = None
 
 
 @dataclass
@@ -3014,6 +3138,8 @@ class SelectItemNode:
     delay_after: Expr = None
     continue_on_error: Expr = None
     alter_if_disabled: Expr = None
+    modern_target: ModernTargetInfo | None = None
+    timeout_ms: Expr = None
 
 
 @dataclass
@@ -3085,6 +3211,52 @@ class UiElementExistsNode:
     selector: str | None = None
     display_name: str | None = None
     exists: Expr = None
+    timeout_ms: Expr = None
+    delay_before: Expr = None
+    delay_after: Expr = None
+
+
+@dataclass
+class ModernMouseScrollNode:
+    """`uix:NMouseScroll`。指定対象の縦ホイールを固定ノッチ数だけ送る。
+    Web の検索対象が確定する場合は、その要素をビューポートへ移動する。
+    """
+
+    selector: str | None = None
+    display_name: str | None = None
+    direction: str | None = None
+    movement_units: Expr = None
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+    searched_target: ModernTargetInfo | None = None
+
+
+@dataclass
+class ModernSetTextNode:
+    """`uix:NSetText`。キーボード入力とは異なり、編集コントロールの値を
+    直接置き換える。確認できたデスクトップ形を UIA ValuePattern に写す。
+    """
+
+    selector: str | None = None
+    display_name: str | None = None
+    text: Expr = None
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+
+
+@dataclass
+class ModernCheckStateNode:
+    """`uix:NCheckState` (知見289)。Classic の UiElementExists は真偽値
+    の代入のみ。Modern はイベント待機と分岐を1活動で表現するため専用ノード
+    とする。IfExists は待機成功側で、WaitDisappear では対象が消えた側。
+    """
+
+    selector: str | None = None
+    display_name: str | None = None
+    wait_for_disappearance: bool = False
+    timeout_seconds: float = 5.0
+    then_body: list[Node] = field(default_factory=list)
+    else_body: list[Node] = field(default_factory=list)
+    modern_target: ModernTargetInfo = field(default_factory=ModernTargetInfo)
+    web_check_visibility: bool = True
 
 
 @dataclass
@@ -4579,6 +4751,38 @@ class ExcelReadCellNode:
 
 
 @dataclass
+class ModernApplicationCardNode:
+    """`<uix:NApplicationCard>`(Modern の Use Application/Browser、知見39、
+    design/adr-uipath-modern-ui.md 段階A)。`.Body` は `ActivityAction`+
+    `DelegateInArgument`(`Name` は `"WSSessionData"` 固定)で、
+    `ForEach`/`ExcelApplicationScope` と同じ構造(知見22)。
+
+    `AttachWindowNode`(知見153)と同じく透過ラッパーとして扱う——各
+    ターゲットが自分の `ScopeSelectorArgument` を持っていて自己完結的に
+    解決できるため、スコープ変数は作らない。`selector`はカード側に
+    ターゲットアプリのセレクタがあればその生の値(`Selector`属性、無ければ
+    `NApplicationCard.TargetApp` 配下の `TargetApp` 要素の `Selector` 属性
+    ——後者は実機 `atenbensel/AMS-Alert-Reponse` の `Main.xaml` で確認)。
+    起動情報は実例の `TargetApp` から保持する(知見292)。起動後も
+    子活動は独立したセレクタを使い、ブラウザーやウィンドウを束縛しない。
+    """
+
+    display_name: str | None = None
+    attach_mode: str | None = None
+    open_mode: str | None = None
+    selector: str | None = None
+    file_path: Expr = None
+    body: list["Node"] = field(default_factory=list)
+    close_mode: str | None = None
+    url: Expr = None
+    browser_type: str | None = None
+    arguments: Expr = None
+    working_directory: Expr = None
+    unsupported_launch_options: list[str] = field(default_factory=list)
+    web_interaction_mode: str | None = None
+
+
+@dataclass
 class AttachWindowNode:
     """`<ui:AttachWindow Selector="...">...</ui:AttachWindow>`(知見153、
     `UiPath.Core.Activities`。GitHub code searchで1100件ヒット)。
@@ -4638,6 +4842,7 @@ class AttachWindowNode:
     browser_type: str | None = None
     ui_browser: Expr = None
     continue_on_error: Expr = None
+    is_browser_scope: bool = False
 
 
 @dataclass
@@ -6004,6 +6209,7 @@ Node = (
     | WindowStateNode
     | GenerateDataTableNode
     | GetAttributeNode
+    | ModernExtractTableNode
     | GetPasswordNode
     | LoadImageNode
     | LookupDataTableNode
@@ -6061,6 +6267,9 @@ Node = (
     | SelectItemNode
     | SelectMultipleItemsNode
     | UiElementExistsNode
+    | ModernCheckStateNode
+    | ModernMouseScrollNode
+    | ModernSetTextNode
     | WaitUiElementAppearNode
     | DatabaseConnectNode
     | DatabaseDisconnectNode
@@ -6114,6 +6323,7 @@ Node = (
     | ExcelReadCellNode
     | ExcelWriteCellNode
     | AttachWindowNode
+    | ModernApplicationCardNode
     | OpenApplicationNode
     | OpenBrowserNode
     | ExcelApplicationScopeNode

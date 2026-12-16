@@ -171,6 +171,8 @@ from dump_daemon.uipath_dsl import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     OpenApplicationNode,
@@ -7563,24 +7565,22 @@ def test_create_file_with_continue_on_error_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_close_tab_sends_ctrl_w_via_global_send_keys():
-    """知見170: `ui:CloseTab`(GitHub code searchで782件ヒット)。
-    主要ブラウザ共通の標準キーボードショートカット`Ctrl+W`を
-    pywinautoの`keyboard.send_keys()`(対象を指定しないグローバルな
-    キー送信)で実現する。"""
+def test_close_tab_closes_current_page():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([CloseTabNode()])
     code = generate_python(wf)
-    assert "send_keys('^w')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_close_tab()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_close_tab_display_name_becomes_a_comment():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([CloseTabNode(display_name="Close Tab")])
     code = generate_python(wf)
     assert "# Close Tab" in code
-    assert "send_keys('^w')" in code
+    assert "_web_close_tab()" in code
     _compiles(code)
 
 
@@ -7595,23 +7595,22 @@ def test_close_tab_with_browser_variable_reference_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_refresh_browser_sends_f5_via_global_send_keys():
-    """知見175: `ui:RefreshBrowser`(GitHub code searchで59件ヒット)。
-    `CloseTab`(知見170)の`send_keys('^w')`と同じ経路で、主要ブラウザ
-    共通の標準キーボードショートカット`F5`を送る。"""
+def test_refresh_browser_reloads_current_page():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([RefreshBrowserNode()])
     code = generate_python(wf)
-    assert "send_keys('{F5}')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_current().reload()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_refresh_browser_display_name_becomes_a_comment():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([RefreshBrowserNode(display_name="Refresh Browser")])
     code = generate_python(wf)
     assert "# Refresh Browser" in code
-    assert "send_keys('{F5}')" in code
+    assert "_web_current().reload()" in code
     _compiles(code)
 
 
@@ -7626,14 +7625,12 @@ def test_refresh_browser_with_browser_variable_reference_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_go_back_sends_alt_left_via_global_send_keys():
-    """知見242: `ui:GoBack`(タグ名限定GitHub検索で88件ヒット)。
-    `RefreshBrowser`(知見175)と同じ経路で、主要ブラウザ共通の標準
-    キーボードショートカット`Alt+Left`(履歴を1つ戻る)を送る。"""
+def test_go_back_uses_current_page_history():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([GoBackNode()])
     code = generate_python(wf)
-    assert "send_keys('%{LEFT}')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_current().go_back()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -7649,33 +7646,12 @@ def test_go_back_with_browser_variable_reference_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_navigate_to_with_literal_url_exec():
-    """知見242: `ui:NavigateTo`(タグ名限定GitHub検索で423件ヒット)。
-    `Ctrl+L`でアドレスバーへフォーカスし、`TypeInto`(知見110)と同じ
-    `_pywinauto_type_keys_escape()`でエスケープした`Url`を入力して
-    `Enter`で確定する。`pywinauto`自体はこのサンドボックス(Linux、
-    X11無し)では`import`すら失敗するため(既存の`CloseTab`/
-    `RefreshBrowser`のテストも同じ理由で`exec()`せず文字列検証のみに
-    留めている)、エスケープ処理自体は生成コードを介さず
-    `_pywinauto_type_keys_escape`ヘルパーを直接呼んで検証する——
-    クエリ文字列に含まれる`+`がpywinautoの特殊キー構文と衝突しない
-    よう`{+}`へエスケープされることを確認する。"""
-    wf = _wrap([NavigateToNode(url=Literal(value="https://example.com/?a=1+2"))])
-    code = generate_python(wf)
-    assert "send_keys('^l')" in code
-    assert (
-        "send_keys(_pywinauto_type_keys_escape(_vb_cstr("
-        "'https://example.com/?a=1+2')) + '{ENTER}')"
-    ) in code
-    assert "# TODO" not in code
+def test_navigate_to_with_literal_url():
+    """知見297: Ctrl+L のキー送信から、現在ページを使う goto に更新した。"""
+    code = generate_python(_wrap([NavigateToNode(url=Literal("https://example.com/?a=1+2"))]))
+    assert "_web_current().goto(_vb_cstr('https://example.com/?a=1+2'))" in code
+    assert "send_keys(" not in code
     _compiles(code)
-    from dump_daemon.uipath_codegen import _TYPE_KEYS_ESCAPE_HELPER_SOURCE
-
-    helper_ns: dict[str, object] = {}
-    exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, helper_ns)  # noqa: S102 - 信頼できる自作コード
-    assert helper_ns["_pywinauto_type_keys_escape"]("https://example.com/?a=1+2") == (
-        "https://example.com/?a=1{+}2"
-    )
 
 
 def test_navigate_to_with_browser_variable_reference_is_todo_not_guessed():
@@ -10365,11 +10341,8 @@ def test_window_scope_with_timeout_ms_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_browser_scope_recurses_into_body_with_selector_comment():
-    """知見161: `ui:BrowserScope`(「Attach Browser」、GitHub code
-    searchで3388件ヒット)。`BrowserType`は単純な注釈情報のため
-    decline判定の対象にせず、`AttachWindow`/`WindowScope`と同じ透過的
-    ラッパーとして子を再帰生成する。"""
+def test_browser_scope_selects_page_and_recurses_into_body():
+    """知見297: BrowserScope はページを選んで本体を束縛する。"""
     wf = _wrap(
         [
             AttachWindowNode(
@@ -10380,7 +10353,7 @@ def test_browser_scope_recurses_into_body_with_selector_comment():
         ]
     )
     code = generate_python(wf)
-    assert "# Attach window: <html app='chrome.exe' />" in code
+    assert "with _web_scope(_web_select(None, None, 'Chrome')):" in code
     assert "print(_vb_cstr('hi'))" in code
     assert "# TODO" not in code
     _compiles(code)
@@ -10678,12 +10651,8 @@ def test_start_process_with_synchronous_execution_type_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_open_browser_launches_via_webbrowser_module_and_recurses_into_body():
-    """知見168: `ui:OpenBrowser`(GitHub code searchで2648件ヒット)。
-    `BrowserType`別の実行ファイルパスがXAMLに明示されないため、
-    `OpenApplication`の`subprocess.Popen([file_name])`のような経路は
-    使えず、Python標準ライブラリの`webbrowser.open(url)`(特定のブラウザ
-    実行ファイルパスを一切推測しない確認済みの標準API)を使う。"""
+def test_open_browser_launches_playwright_and_recurses_into_body():
+    """知見297: OS の既定ブラウザー起動から Playwright のページ生成に更新した。"""
     wf = _wrap(
         [
             OpenBrowserNode(
@@ -10694,21 +10663,21 @@ def test_open_browser_launches_via_webbrowser_module_and_recurses_into_body():
         ]
     )
     code = generate_python(wf)
-    assert "webbrowser.open(_vb_cstr('https://example.com'))" in code
-    assert "import webbrowser" in code
-    assert "BrowserType='Chrome'" in code
+    assert "with _web_scope(_web_open(_vb_cstr('https://example.com'), 'Chrome')):" in code
+    assert "launch_persistent_context(" in code
     assert "print(_vb_cstr('hi'))" in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_open_browser_display_name_becomes_a_comment():
+    """知見297: ページを開く Playwright スコープに更新した。"""
     wf = _wrap(
         [OpenBrowserNode(url=Literal(value="https://example.com"), display_name="Open Browser")]
     )
     code = generate_python(wf)
     assert "# Open Browser" in code
-    assert "webbrowser.open(" in code
+    assert "with _web_scope(_web_open(" in code
     _compiles(code)
 
 
@@ -10786,8 +10755,7 @@ def test_open_browser_with_communication_method_is_todo_not_guessed():
 
 
 def test_open_browser_child_todo_still_surfaces():
-    """知見168: スコープ自体は`# TODO`にならないが、未対応な子の
-    `# TODO`は引き続き正しく出る(知見84・154と同じ教訓)。"""
+    """知見297: ページを開く Playwright スコープに更新した。"""
     wf = _wrap(
         [
             OpenBrowserNode(
@@ -10797,7 +10765,7 @@ def test_open_browser_child_todo_still_surfaces():
         ]
     )
     code = generate_python(wf)
-    assert "webbrowser.open(" in code
+    assert "with _web_scope(_web_open(" in code
     assert "# TODO: unsupported in v1 codegen: InvokeCodeNode" in code
     _compiles(code)
 
@@ -17157,3 +17125,815 @@ def test_generate_project_python_discovers_invoke_workflow_file_nested_in_flowch
     _compiles(code)
     assert "# TODO: unresolved Invoke Workflow File" not in code
     assert "Sub1()" in code
+
+
+_MODERN_FIXTURE_DIR = Path(__file__).parent / "fixtures"
+
+
+def test_modern_nclick_finding39_generates_pywinauto_chain():
+    """design/adr-uipath-modern-ui.md 段階Aの検証: 知見39の例から Classic
+    と同じ pywinauto の呼び出し連鎖が生成され、`app`/`aaname`/`role`
+    について既存の WARNING が出ること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_notepad.xaml")
+    code = generate_python(wf)
+    assert (
+        'Desktop(backend="uia")'
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='Edit')"
+        ".child_window(title='Text Editor')"
+        ".click_input()" in code
+    )
+    assert "# WARNING:" in code
+    assert "app='notepad.exe'" in code
+    assert "aaname='Horizontal'" in code
+    assert "role='editable text'" in code
+    _compiles(code)
+
+
+def test_modern_nclick_emits_note_fuzzy_and_warning_comments():
+    """`modern_target` があるときは NOTE(Fuzzy/Image フォールバック非再現)、
+    Fuzzy セレクタのコメント、未知属性名の WARNING が付くこと。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        display_name="Click 'editable text'",
+        click_type="CLICK_SINGLE",
+        mouse_button="BTN_LEFT",
+        modern_target=ModernTargetInfo(
+            fuzzy_selector="<wnd cls='Notepad' automationid='' />",
+            search_steps="Selector, FuzzySelector, Image",
+            unknown_attributes=["BrowserURL", "TextSelector"],
+        ),
+    )
+    code = generate_python(_wrap([node]))
+    assert (
+        "# NOTE: Modern target — FuzzySelector/Image fallback "
+        "(SearchSteps=Selector, FuzzySelector, Image) not reproduced; "
+        "strict selector only" in code
+    )
+    assert (
+        "# Fuzzy selector (not used): <wnd cls='Notepad' automationid='' />"
+        in code
+    )
+    assert (
+        "# WARNING: unconfirmed Modern target attributes ignored: "
+        "BrowserURL, TextSelector" in code
+    )
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_nclick_with_no_selector_is_todo_with_note():
+    """セレクタ欠落の Modern クリックは既存の「no selector captured」の
+    `# TODO` に倒れ、NOTE も付くこと。"""
+    node = ClickNode(
+        selector=None,
+        display_name="Click 'x'",
+        modern_target=ModernTargetInfo(search_steps="FuzzySelector, Image"),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Click with no selector captured" in code
+    assert "# NOTE: Modern target" in code
+    assert "(SearchSteps=FuzzySelector, Image)" in code
+    _compiles(code)
+
+
+def test_modern_nclick_double_right_is_todo():
+    """実機未確認の列挙値(`Double`/`Right`)は生のまま `# TODO` に倒れること。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        click_type="Double",
+        mouse_button="Right",
+        modern_target=ModernTargetInfo(),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Click with non-default ClickType/MouseButton/KeyModifiers" in code
+    assert "ClickType='Double'" in code
+    assert "MouseButton='Right'" in code
+    _compiles(code)
+
+
+def test_modern_application_card_is_transparent_wrapper():
+    """`NApplicationCard` は `AttachWindow` と同様の透過ラッパーとして生成
+    されること。起動指定なしのカードは従来どおり起動済み前提だが、
+    段階Bで明示的な起動に対応したため NOTE から起動未実装の記述を除いた。"""
+    card = ModernApplicationCardNode(
+        display_name="Use Application: Untitled - Notepad",
+        attach_mode="ByInstance",
+        body=[
+            ClickNode(
+                selector="<wnd cls='Notepad' />",
+                display_name="Click 'x'",
+                modern_target=ModernTargetInfo(search_steps="Selector"),
+            )
+        ],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# Use Application: Untitled - Notepad" in code
+    assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
+    assert "# NOTE: target application must already be running" in code
+    assert ".click_input()" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_application_card_always_launches_and_continues_children():
+    """段階Bは、段階Aで TODO だった Always とリテラルの絶対パスで
+    Popen を生成する。ウィンドウ待機は TODO のまま、子も出力する。"""
+    card = ModernApplicationCardNode(
+        display_name="Use Application: app",
+        open_mode="Always",
+        file_path=Literal(value="C:\\app\\app.exe"),
+        selector="<wnd app='app.exe' />",
+        body=[ClickNode(selector="<wnd cls='App' />")],
+    )
+    code = generate_python(_wrap([card]))
+    assert "subprocess.Popen(" in code
+    assert "# TODO: Modern ApplicationCard does not wait" in code
+    assert "OpenMode='Always'" in code
+    assert "# Attach window: <wnd app='app.exe' />" in code
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_github_browser_excerpt_requires_card_input_mode_for_click():
+    """知見301: カードと子活動の両方が入力方式を省略した実例。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    assert "BrowserURL" in code
+    assert "Click Web SameAsCard requires a literal card InteractionMode" in code
+    assert "_web_click(lambda _deadline: " not in code
+    assert "with _web_scope(_web_select('Care Center AMS', None, 'Chrome', open_url=lambda:" in code
+    assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
+    _compiles(code)
+
+
+def test_modern_type_into_desktop_generates_click_clear_type():
+    """段階B: `EmptyFieldMode="SingleLine"` は公式ドキュメント確認済みの
+    `[End, Shift+Home, Del]` 連打で再現され、クリック→消去→入力の順に
+    生成されること。"""
+    wf = parse_workflow_file(
+        _MODERN_FIXTURE_DIR / "uix_ntypeinto_desktop_reconstructed.xaml"
+    )
+    code = generate_python(wf)
+    chain = (
+        'Desktop(backend="uia")'
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='Edit')"
+        ".child_window(title='Text Editor')"
+    )
+    assert f"{chain}.click_input()" in code
+    assert f'{chain}.type_keys("{{END}}+{{HOME}}{{DELETE}}")' in code
+    assert ".type_keys(_pywinauto_type_keys_escape(_vb_cstr('hello')))" in code
+    assert "# NOTE: Modern target" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_type_into_unsupported_options_is_todo():
+    """再現できない Modern 固有オプションは `# TODO` に倒れること。"""
+    node = TypeIntoNode(
+        selector="<wnd cls='Notepad' />",
+        text=Literal("hi"),
+        modern_target=ModernTargetInfo(
+            search_steps="Selector",
+            unsupported_options=[
+                "ClipboardMode='Always'",
+                "InteractionMode='SameAsCard'",
+            ],
+        ),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Type Into with unsupported Modern options" in code
+    assert "InteractionMode='SameAsCard'" in code
+    assert "ClipboardMode='Always'" in code
+    _compiles(code)
+
+
+def test_modern_type_into_unconfirmed_empty_field_is_todo():
+    """`EmptyFieldMode` の未確認値(`"MultiLine"` は語彙のみ確認・実例なし、
+    `"None"` は未確認)は既存のガードで `# TODO` に倒れること。"""
+    for raw in ("MultiLine", "None"):
+        node = TypeIntoNode(
+            selector="<wnd cls='Notepad' />",
+            text=Literal("hi"),
+            empty_field=Literal(raw),
+            modern_target=ModernTargetInfo(),
+        )
+        code = generate_python(_wrap([node]))
+        assert "# TODO: Type Into with EmptyField set" in code, raw
+        assert f"Literal(value='{raw}')" in code, raw
+        _compiles(code)
+
+
+def test_modern_type_into_no_text_is_todo_with_note():
+    """`Text` の無い Modern 入力は既存の `# TODO` に倒れ、NOTE も付くこと。"""
+    node = TypeIntoNode(
+        selector="<wnd cls='Notepad' />",
+        display_name="Type Into 'x'",
+        modern_target=ModernTargetInfo(search_steps="FuzzySelector, Image"),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Type Into with no Text captured" in code
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_get_text_reconstructed_generates_window_text():
+    """段階B: 再構成フィクスチャの2件(`TextString` 属性形と子要素形)から
+    `window_text()` の代入が生成されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ngettext_reconstructed.xaml")
+    code = generate_python(wf)
+    assert (
+        "statusText = Desktop(backend=\"uia\")"
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='msctls_statusbar32')"
+        ".child_window(title='Ready').window_text()" in code
+    )
+    assert (
+        "windowTitle = Desktop(backend=\"uia\")"
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(title='Untitled - Notepad').window_text()" in code
+    )
+    assert "# NOTE: Modern target" in code
+    assert "# Fuzzy selector (not used):" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_get_text_no_output_is_todo_with_note():
+    """出力先の無い Modern 取得は既存の `# TODO` に倒れ、NOTE も付くこと。"""
+    node = GetTextNode(
+        selector="<wnd cls='Notepad' />",
+        modern_target=ModernTargetInfo(),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Get Text with no output Text captured" in code
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_acme_login_fixture_can_attach_with_unresolved_open_url():
+    """知見297: 既存ページに接続できる。起動用 URL の `in_Config("ACME_URL")` は、
+    `in_Config` が Dictionary 型と宣言されているので添字として解決され、実行時に評価する。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    assert "BrowserURL" in code
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert ".press_sequentially(" in code
+    assert (
+        "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge', "
+        "open_url=lambda: _vb_cstr(_vb_cstr(in_Config['ACME_URL'])))):"
+    ) in code
+    assert "open_url_unresolved=True" not in code
+    assert "with _web_scope(None):" not in code
+    assert "if False:" not in code
+    assert "OpenMode='IfNotOpen'" in code
+    _compiles(code)
+
+
+def test_modern_nclick_verify_options_warns():
+    """段階Bのついでの整合性修正: `VerifyOptions` 付き `NClick` で警告が
+    出ること(検証の再現はしないが `# TODO` にはしない)。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        modern_target=ModernTargetInfo(has_verify_options=True),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_hover_and_keyboard_shortcuts_generate_from_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".window(class_name='DemoWindow').child_window(title='Menu').click_input(button='move')" in code
+    assert ".window(class_name='DemoWindow').child_window(title='Editor').type_keys('^a')" in code
+    assert "# NOTE: Modern target" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Men*' />" in code
+    assert "# WARNING: unconfirmed Modern target attributes ignored: Guid, Version" in code
+    assert "# WARNING: Modern Hover dwell time (HoverTime='3') is not reproduced" in code
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "activity", "reason", "call"),
+    [
+        ("HoverTime=\"3\"", 'InteractionMode="Simulate"', "Hover", "InteractionMode", ".click_input("),
+        ('ActivateBefore="True"', 'ActivateBefore="False"', "Keyboard Shortcuts", "ActivateBefore", ".type_keys("),
+        ('ClickBeforeMode="None"', 'ClickBeforeMode="Single"', "Keyboard Shortcuts", "ClickBeforeMode", ".type_keys("),
+        ('ClickBeforeMode="None"', 'DelayBetweenShortcuts="1"', "Keyboard Shortcuts", "DelayBetweenShortcuts", ".type_keys("),
+        ("[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]", "[shortcut]", "Keyboard Shortcuts", "Shortcuts format", ".type_keys("),
+        ("[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]", "[d(hk)][k(tab)][u(hk)][d(hk)][k(tab)][u(hk)]",
+         "Keyboard Shortcuts", "Shortcuts format", ".type_keys("),
+    ],
+)
+def test_modern_hover_and_shortcuts_unsupported_options_are_todos(
+    tmp_path, before, after, activity, reason, call
+):
+    fixture = _MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace(before, after), encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert f"# TODO: {activity} with unsupported Modern options ({reason}" in code
+    assert call not in code
+    _compiles(code)
+
+
+def test_modern_hover_excerpt_with_dynamic_selector_generates_todo():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
+    code = generate_python(wf)
+    assert "# TODO: Hover Web selector: dynamic Web selector attribute 'tableRow' is unsupported" in code
+    assert "_web_action(lambda" not in code
+    assert ".click_input(" not in code
+    _compiles(code)
+
+
+def test_modern_select_check_and_shortcut_generate_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".child_window(title='Options').select(_vb_cstr('Sample'))" in code
+    assert ".child_window(title='Progress').wait_not('exists', timeout=15.0)" in code
+    assert "import pywinauto.timings" in code
+    assert "except pywinauto.timings.TimeoutError:" in code
+    failure, success = code.split("except pywinauto.timings.TimeoutError:", 1)[1].split("else:", 1)
+    assert "Wait timed out" in failure
+    assert "Wait succeeded" in success
+    assert ".child_window(title='Editor').type_keys('^+s')" in code
+    assert "# Fuzzy selector (not used):" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("replacement", "present", "absent"),
+    [
+        ('Exists="{x:Null}"', ".wait('exists', timeout=5.0)", ".wait_not("),
+        (
+            'Mode="WaitDisappear" EnableIfNotExists="False"',
+            ".wait_not('exists', timeout=5.0)",
+            "Wait timed out",
+        ),
+        ('Mode="WaitWindowInactive"', "unsupported Modern options (Mode)", ".wait("),
+        ('Timeout="[seconds]"', "unsupported Modern options (Timeout)", ".wait("),
+        ('Exists="[state]"', "unsupported Modern options (Exists)", ".wait("),
+    ],
+)
+def test_modern_check_state_modes_flags_and_unsupported_options(tmp_path, replacement, present, absent):
+    fixture = _MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml"
+    xml = fixture.read_text(encoding="utf-8").replace(
+        'Exists="{x:Null}" Mode="WaitDisappear" Timeout="15"', replacement
+    )
+    path = tmp_path / "Main.xaml"
+    path.write_text(xml, encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert present in code
+    assert absent not in code
+    _compiles(code)
+
+
+def test_modern_select_check_mit_excerpt_compiles():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_form_filling_excerpt.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_check_state_todo_keeps_both_branch_bodies():
+    """条件を変換できない Check App State でも分岐本体を捨てず、
+    どちらも実行されない `if False:` の下に残す。"""
+    from dump_daemon.uipath_dsl import MessageBoxNode, ModernCheckStateNode, ModernTargetInfo
+    from dump_daemon.uipath_dsl.types import Literal
+
+    node = ModernCheckStateNode(
+        selector=None,
+        modern_target=ModernTargetInfo(),
+        then_body=[MessageBoxNode(text=Literal("found"))],
+        else_body=[MessageBoxNode(text=Literal("missing"))],
+    )
+    from dump_daemon.uipath_codegen import _generate_modern_check_state
+
+    code = "\n".join(_generate_modern_check_state(node, 0))
+    assert "# TODO: Check App State with no selector captured" in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "found" in code and "missing" in code
+    compile(code, "<generated>", "exec")
+
+
+def test_modern_check_attribute_and_url_generation_preserves_todo_children():
+    """知見297: Go to URL はスコープまたは現在ページに対する goto を生成する。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml")
+    code = generate_python(wf)
+    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert "_web_current().goto(" in code
+    assert "send_keys(" not in code
+    assert ".child_window(title='Option'), True)" in code
+    assert "# TODO: GetAttribute (Attribute='checked')" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Opt*' />" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "success stays" in code and "failure stays" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ("Uncheck", ".child_window(title='Option'), False)"),
+        ("Toggle", ".child_window(title='Option').wrapper_object().toggle()"),
+        ("Unknown", "unsupported Modern options (Action='Unknown')"),
+    ],
+)
+def test_modern_check_action_mapping(tmp_path, action, expected):
+    fixture = _MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace('Action="Check"', f'Action="{action}"'),
+                    encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert expected in code
+    if action == "Unknown":
+        assert "_pywinauto_set_toggle_state(" not in code and ".toggle()" not in code
+    _compiles(code)
+
+
+def test_modern_go_to_url_mit_excerpt_compiles():
+    """知見297: Go to URL はスコープまたは現在ページに対する goto を生成する。"""
+    code = generate_python(parse_workflow_file(
+        _MODERN_FIXTURE_DIR / "uix_go_to_url_excerpt.xaml"
+    ))
+    assert "_web_current().goto(" in code
+    assert "send_keys(" not in code
+    _compiles(code)
+
+
+def test_modern_scroll_set_text_and_wait_generate_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".child_window(title='List').wheel_mouse_input(wheel_dist=-5)" in code
+    assert ".child_window(class_name='Edit').set_edit_text(_vb_cstr(replacement))" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Lis*' />" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "cannot bind the located UiElement" in code
+    assert ".wait(" not in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "success stays" in code and "timeout stays" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected", "absent"),
+    [
+        ('Direction="Down"', 'Direction="Up"', "wheel_mouse_input(wheel_dist=5)", "wheel_dist=-5"),
+        ('Direction="Down"', 'Direction="Left"', "unsupported Direction ('Left')", ".wheel_mouse_input("),
+        ('MovementUnits="5"', 'MovementUnits="[count]"', "requires positive literal MovementUnits", ".wheel_mouse_input("),
+        ('InteractionMode="HardwareEvents"', 'InteractionMode="SameAsCard"', "requires HardwareEvents", ".wheel_mouse_input("),
+        ("&lt;wnd cls='Edit' /&gt;", "&lt;webctrl name='Edit' /&gt;", "requires a native UIA edit target", ".set_edit_text("),
+        ('Text="[replacement]"', 'Text=""', "set_edit_text(_vb_cstr(''))", "no Text captured"),
+        (
+            '<uix:NSetText Text="[replacement]">',
+            '<uix:NSetText><uix:NSetText.Text><InArgument>[replacement]</InArgument></uix:NSetText.Text>',
+            "Text property element", ".set_edit_text(",
+        ),
+        (
+            '<uix:NSetText Text="[replacement]">',
+            '<uix:NSetText><uix:NSetText.Text><InArgument><CSharpValue>value</CSharpValue>'
+            '</InArgument></uix:NSetText.Text>',
+            "Text property element", ".set_edit_text(",
+        ),
+    ],
+)
+def test_modern_scroll_and_set_text_options(tmp_path, before, after, expected, absent):
+    fixture = _MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace(before, after), encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert expected in code
+    assert absent not in code
+    _compiles(code)
+
+
+def test_modern_wait_scroll_mit_excerpt_generates_todos():
+    code = generate_python(parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_wait_scroll_excerpt.xaml"))
+    assert "cannot bind the located UiElement" in code
+    assert "unsupported Modern options (SearchedElement)" in code
+    assert ".wheel_mouse_input(" not in code
+    _compiles(code)
+
+
+def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
+    """知見297: Web 起動と遷移を Playwright へ移し、デスクトップ起動は従来どおり。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_reconstructed.xaml")
+    code = generate_python(wf)
+    assert 'Desktop(backend="uia").windows(process=proc.info["pid"], class_name=' in code
+    assert "psutil.process_iter(" in code
+    assert "ntpath.normcase(" in code
+    assert "subprocess.Popen(" in code
+    assert "_web_open(_vb_cstr('https://example.test/start'), 'Chrome')" in code
+    assert "does not wait for the launched window" in code
+    assert "desktop child" in code and "browser child" in code
+    assert "_web_current().goto(_vb_cstr('https://example.test/next'))" in code
+    assert "send_keys(" not in code
+    _compiles(code)
+
+
+def test_modern_card_mit_excerpt_tracks_open_and_keeps_unsupported_desktop_launch():
+    """知見297: 空の UiBank 本体でもページの選択または起動を生成する。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
+    code = generate_python(wf)
+    assert "unsupported options (Arguments)" in code
+    assert (
+        "with _web_scope(_web_select('UiBank', None, 'Chrome', "
+        "open_url=lambda: _vb_cstr(strUiBankUrl), track_open=True), close_if_opened=True):\n        pass"
+    ) in code
+    assert "CloseMode closes only the bound tab after successful completion" in code
+    assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize("mode", ["Never", "[UiPath.UIAutomationNext.Enums.NAppOpenMode.Never]"])
+def test_modern_card_never_does_not_launch_even_with_filename(mode):
+    card = ModernApplicationCardNode(
+        open_mode=mode, close_mode="Never", file_path=Literal(r"C:\Apps\Demo.exe"),
+        body=[MessageBoxNode(text=Literal("kept child"))],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# NOTE: target application must already be running" in code
+    assert "# TODO:" not in code
+    assert "subprocess.Popen(" not in code
+    assert "kept child" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize("selector", [None, "<wnd cls='Demo*' title='Demo' />", "<wnd title='Demo' />"])
+def test_modern_card_desktop_if_not_open_requires_exact_selector(selector):
+    card = ModernApplicationCardNode(
+        open_mode="IfNotOpen", selector=selector, file_path=Literal(r"C:\Apps\Demo.exe"),
+        body=[MessageBoxNode(text=Literal("kept child"))],
+    )
+    code = generate_python(_wrap([card]))
+    assert "desktop IfNotOpen requires an exact top-level window Selector" in code
+    assert "subprocess.Popen(" not in code
+    assert "kept child" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(("matching_pid", "expected_launches"), [(7, 0), (8, 1)])
+def test_modern_card_if_not_open_checks_executable_and_keeps_children(
+    matching_pid, expected_launches, capsys
+):
+    import ntpath
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen import _generate_modern_application_card_body
+
+    path = r"C:\Apps\Demo.exe"
+    card = ModernApplicationCardNode(
+        open_mode="IfNotOpen", file_path=Literal(path),
+        selector="<wnd app='demo.exe' cls='DemoWindow' title='Demo' />",
+        body=[WriteLineNode(text=Literal("child"))],
+    )
+    processes = [
+        SimpleNamespace(info={"pid": 7, "exe": r"c:\apps\DEMO.exe"}),
+        SimpleNamespace(info={"pid": 8, "exe": r"c:\other\demo.exe"}),
+    ]
+    launched = []
+
+    def windows(*, process, class_name, title, visible_only):
+        assert (class_name, title, visible_only) == ("DemoWindow", "Demo", False)
+        return [object()] if process == matching_pid else []
+
+    exec("\n".join(_generate_modern_application_card_body(card, 0)), {
+        "Desktop": lambda **kwargs: SimpleNamespace(windows=windows),
+        "psutil": SimpleNamespace(process_iter=lambda fields: processes),
+        "ntpath": ntpath,
+        "subprocess": SimpleNamespace(Popen=launched.append),
+        "_vb_cstr": str,
+    })
+    assert launched == [[path]] * expected_launches
+    assert capsys.readouterr().out.strip() == "child"
+
+
+def test_vb_math_floor_generated_if(capsys):
+    fixture = _MODERN_FIXTURE_DIR / "vb_math_floor_reconstructed.xaml"
+    generated = generate_python(parse_workflow_file(fixture))
+    namespace = {}
+    exec(compile(generated, "<generated>", "exec"), namespace)
+    namespace["FloorExample"](-2.0)
+    namespace["FloorExample"](-1.25)
+    assert capsys.readouterr().out.splitlines() == ["integral", "fractional"]
+
+
+def test_vb_math_floor_helper_preserves_overload_type_and_special_values():
+    from decimal import Decimal, localcontext
+    from math import copysign, isnan
+
+    from dump_daemon.uipath_codegen.render import VB_FLOOR_HELPER_SOURCE, render_expr
+
+    assert render_expr(VbExpr("SYSTEM.Math.FLOOR(value)")) == "_vb_math_floor(value)"
+    with pytest.raises(NotImplementedError, match="exactly 1 argument"):
+        render_expr(VbExpr("Math.Floor(1.1, 2.2)"))
+    namespace = {}
+    exec(VB_FLOOR_HELPER_SOURCE, namespace)
+    floor = namespace["_vb_math_floor"]
+    assert type(floor(-1.25)) is float and floor(-1.25) == -2.0
+    assert floor(1.25) == 1.0
+    assert copysign(1.0, floor(-0.0)) == -1.0
+    assert isnan(floor(float("nan")))
+    assert floor(float("inf")) == float("inf")
+    assert floor(float("-inf")) == float("-inf")
+    with localcontext() as context:
+        context.prec = 3
+        value = floor(Decimal("-123456789.01"))
+    assert type(value) is Decimal and value == Decimal("-123456790")
+    # VB は Integer を Decimal の版で解決する(コードレビューの指摘、2026-12-01)。
+    assert type(floor(5)) is Decimal and floor(5) == Decimal(5)
+    assert floor(-3) == Decimal(-3)
+    with pytest.raises(TypeError, match="Double, Decimal or integer"):
+        floor("1.25")
+    with pytest.raises(TypeError, match="Double, Decimal or integer"):
+        floor(True)
+
+
+def test_modern_object_repository_resolves_only_in_project_conversion():
+    root = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    entry = root / "Workflows" / "Main.xaml"
+    project = generate_project_from_json(root)
+    assert project == generate_project_python(entry)
+    assert "Object Repository target resolved locally: 'LocalLibraryId/AddressFieldId'" in project
+    assert ".child_window(title='Address').click_input()" in project
+    assert "# Fuzzy selector (not used): <ctrl name='Addr*' />" in project
+    assert "Object Repository target 'LocalLibraryId/MissingElementId': local descriptor unavailable" in project
+    assert "using inline selector for Object Repository target" in project
+    assert ".child_window(title='Inline').click_input()" in project
+    assert "TEST_ONLY_BASE64" not in project
+    assert "following child retained" in project
+    _compiles(project)
+
+    standalone = generate_python(parse_workflow_file(entry))
+    assert "Object Repository target 'LocalLibraryId/AddressFieldId': local descriptor unavailable" in standalone
+    assert ".child_window(title='Address').click_input()" not in standalone
+    assert ".child_window(title='Inline').click_input()" in standalone
+    _compiles(standalone)
+
+
+def test_modern_object_repository_legacy_descriptor_validates_identity(tmp_path):
+    import shutil
+
+    fixture = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    root = tmp_path / "repo"
+    shutil.copytree(fixture, root)
+    element = root / ".objects" / "aaaa" / "bbbb" / "cccc" / "dddd" / ".data"
+    (element / "ObjectRepositoryTargetData" / ".content").unlink()
+    legacy = element / "TargetAnchorable"
+    legacy.mkdir()
+    xml = (
+        '<?xml version="1.0" encoding="utf-16"?>'
+        '<TargetAnchorable xmlns="http://schemas.uipath.com/workflow/activities/uix" '
+        'Reference="LocalLibraryId/AddressFieldId" ScopeSelectorArgument="&lt;wnd cls=\'ExampleWindow\' /&gt;" '
+        'FullSelectorArgument="&lt;ctrl name=\'Legacy\' /&gt;"/>'
+    )
+    content = legacy / ".content"
+    content.write_text(xml, encoding="utf-16")
+    code = generate_project_from_json(root)
+    assert ".child_window(title='Legacy').click_input()" in code
+    _compiles(code)
+    content.write_text(xml.replace("LocalLibraryId", "ExternalLibraryId"), encoding="utf-16")
+    code = generate_project_from_json(root)
+    assert ".child_window(title='Legacy').click_input()" not in code
+    assert "local descriptor unavailable" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("change", "diagnostic"),
+    [
+        ("fuzzy-only", "descriptor has no complete strict selector"),
+        ("conflict", "inline selector disagrees with descriptor"),
+        ("foreign", "local descriptor unavailable"),
+    ],
+)
+def test_modern_object_repository_rejects_unsafe_fallback(tmp_path, change, diagnostic):
+    import shutil
+
+    source = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    root = tmp_path / "repo"
+    shutil.copytree(source, root)
+    entry = root / "Workflows" / "Main.xaml"
+    if change == "fuzzy-only":
+        content = next((root / ".objects").rglob(".content"))
+        xml = content.read_text(encoding="utf-8")
+        content.write_text(
+            xml.replace('FullSelectorArgument="&lt;ctrl name=\'Address\' /&gt;"', ""),
+            encoding="utf-8",
+        )
+    else:
+        xml = entry.read_text(encoding="utf-8")
+        if change == "conflict":
+            xml = xml.replace("cls='ExampleWindow'", "cls='AnotherApp'", 1)
+        else:
+            xml = xml.replace("LocalLibraryId/AddressFieldId", "ForeignLibraryId/AddressFieldId", 1)
+        entry.write_text(xml, encoding="utf-8")
+    code = generate_project_from_json(root)
+    assert diagnostic in code
+    assert ".child_window(title='Address').click_input()" not in code
+    assert ".child_window(title='Inline').click_input()" in code
+    assert "following child retained" in code
+    _compiles(code)
+
+
+def test_studiox_sequence_x_todo_preserves_variables_and_children_without_running(capsys):
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml")
+    code = generate_python(wf)
+    assert code.count("# TODO: SequenceX Single Excel Process Scope is not implemented") == 2
+    assert code.count("if False:  # Excel scope required") == 2
+    assert "outerMessage = 'outer value'" in code
+    assert "innerMessage = 'inner value'" in code
+    assert "ExcelApplicationCard" in code
+    assert "last child" in code
+    namespace = {}
+    exec(compile(code, "<generated>", "exec"), namespace)
+    namespace["SequenceXExample"]()
+    assert capsys.readouterr().out == ""
+
+
+def test_sequence_x_without_excel_activities_runs_as_plain_sequence(tmp_path, capsys):
+    """知見296: SequenceX のスコープが効くのは中の Modern Excel 活動だけなので、
+    子孫にそれが無ければ普通の Sequence と同じく実行されるコードを出す。"""
+    fixture = _MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml"
+    xml = fixture.read_text(encoding="utf-8").replace(
+        '<ueab:ExcelApplicationCard DisplayName="Use Excel File" />', ""
+    )
+    assert "ExcelApplicationCard" not in xml
+    path = tmp_path / "Main.xaml"
+    path.write_text(xml, encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert "contains no Modern Excel activities" in code
+    assert "if False:  # Excel scope required" not in code
+    assert "TODO: SequenceX" not in code
+    namespace = {}
+    exec(compile(code, "<generated>", "exec"), namespace)
+    namespace["SequenceXExample"]()
+    assert capsys.readouterr().out == "outer value\ninner value\nlast child\n"
+
+
+def test_ship_review_fixes_modern_web_delay_seconds_become_todo():
+    """Modern の DelayBefore/DelayAfter は秒単位で、Classic のミリ秒へ渡すと
+    待機が約 1000 分の 1 になる。値があれば TODO にする（コードレビュー、2026-12-01）。"""
+    from lxml import etree
+
+    from dump_daemon.uipath_dsl import ModernTargetInfo
+    from dump_daemon.uipath_dsl.xaml_tree import _modern_web_timings
+
+    elem = etree.fromstring('<NClick DelayAfter="2" TimeoutMS="5000"/>')
+    modern = ModernTargetInfo(unknown_attributes=["DelayAfter", "TimeoutMS"])
+    fields = _modern_web_timings(elem, "<html title='T'/><webctrl id='b'/>", modern)
+    assert "delay_after" not in fields and "delay_before" not in fields
+    assert fields["timeout_ms"] is not None
+    assert modern.unsupported_options == ["DelayAfter"]
+    assert modern.unknown_attributes == []
+
+
+def test_ship_review_fixes_existence_check_does_not_ignore_attributes():
+    """存在確認は strict mode の歯止めが無いので、属性を無視して一致を広げない。"""
+    from dump_daemon.uipath_selector import selector_text_to_playwright
+
+    selector = "<html title='T'/><webctrl tag='SPAN' innertext='Error'/>"
+    assert selector_text_to_playwright(selector, probe=True).expr == ""
+    assert selector_text_to_playwright(selector).expr  # 操作では WARNING のまま
+
+
+def test_ship_review_fixes_url_wildcard_pattern_is_normalized_like_page_url():
+    from dump_daemon.uipath_selector import _normalize_url_pattern
+
+    assert _normalize_url_pattern("https://Example.com/*") == "https://example.com/*"
+    assert _normalize_url_pattern("https://example.com?x=1") == "https://example.com/?x=1"
+    assert _normalize_url_pattern("https://ex*.com/a") == "https://ex*.com/a"
+
+
+def test_ship_review_fixes_sequence_x_detects_excel_inside_any_container():
+    from dump_daemon.uipath_codegen import _contains_modern_excel_activity
+    from dump_daemon.uipath_dsl import RetryScopeNode, UnknownActivityNode
+
+    excel = UnknownActivityNode(
+        tag="{clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities}WriteCellX"
+    )
+    assert _contains_modern_excel_activity([RetryScopeNode(body=[excel])])
+    assert not _contains_modern_excel_activity([RetryScopeNode(body=[])])
+
+
+def test_ship_review_fixes_html_window_scope_keeps_window_guard():
+    from dump_daemon.uipath_codegen import _generate_attach_window
+    from dump_daemon.uipath_dsl import AttachWindowNode
+
+    node = AttachWindowNode(selector="<html title='X'/>", window=VbExpr(text="w"))
+    code = "\n".join(_generate_attach_window(node, 0))
+    assert "# TODO: BrowserScope with Window set" in code
