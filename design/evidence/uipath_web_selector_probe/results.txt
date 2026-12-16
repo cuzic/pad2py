@@ -962,3 +962,93 @@ MS nav-max0 10416
 DONE
 
 
+
+## run 19
+DT r1-b1 rows=2 text=[B\r\nc2\r\ndirect3\r\n]
+r1-b1|OK
+DT r1-b2 rows=0 text=[\r\n]
+r1-b2|OK
+DT r1-self rows=2 text=[B\r\nc2\r\nnested3direct3\r\n]
+r1-self|OK
+DT r1-anydiv rows=3 text=[B\r\nc2\r\nnested3direct3\r\no4\r\n]
+r1-anydiv|OK
+DT r2-div2-p rows=1 text=[P\r\nb-p1\r\n]
+r2-div2-p|OK
+DT r2-div-p1 rows=3 text=[P\r\na-p1\r\nb-p1\r\nc-p1\r\n]
+r2-div-p1|OK
+DT r2-div-p2 rows=1 text=[P\r\na-p2\r\n]
+r2-div-p2|OK
+DT r3-ul1-li rows=2 text=[S\r\nx1\r\nx2\r\n]
+r3-ul1-li|OK
+DT r3-ul-li1 rows=2 text=[S\r\nx1\r\ny1\r\n]
+r3-ul-li1|OK
+DT r4-tp rows=3 text=[T,U,P\r\nC1,http://127.0.0.1:8765/c1,10\r\nC2,http://127.0.0.1:8765/c2,\r\nC4,http://127.0.0.1:8765/c4,40\r\n]
+r4-tp|OK
+DT r4-pt rows=3 text=[P,T,U\r\n10,C1,http://127.0.0.1:8765/c1\r\n30,,\r\n40,C4,http://127.0.0.1:8765/c4\r\n]
+r4-pt|OK
+DT r4-row rows=4 text=[T,U,P\r\nC1,http://127.0.0.1:8765/c1,10\r\nC2,http://127.0.0.1:8765/c2,\r\n,,30\r\nC4,http://127.0.0.1:8765/c4,40\r\n]
+r4-row|OK
+DT r4-max2 rows=2 text=[T,U,P\r\nC1,http://127.0.0.1:8765/c1,10\r\nC2,http://127.0.0.1:8765/c2,\r\n]
+r4-max2|OK
+DT r4-fulltext rows=3 text=[T\r\nC1\r\nC2\r\nC4\r\n]
+r4-fulltext|OK
+DT r4-href rows=3 text=[U\r\nhttp://127.0.0.1:8765/c1\r\nhttp://127.0.0.1:8765/c2\r\nhttp://127.0.0.1:8765/c4\r\n]
+r4-href|OK
+DONE
+
+
+
+## run 20
+DT class-a rows=1 text=[C\r\na\r\n]
+class-a|OK
+DT class-ab rows=1 text=[C\r\nab\r\n]
+class-ab|OK
+DT class-ab-space rows=1 text=[C\r\nab-space\r\n]
+class-ab-space|OK
+DT class-star rows=0 text=[\r\n]
+class-star|OK
+DT text rows=2 text=[T\r\nlead and trail bold\r\nhidden-row\r\n]
+text|OK
+DT fulltext rows=2 text=[T\r\nlead and trail bold\r\nhidden-row\r\n]
+fulltext|OK
+DT span-text rows=2 text=[T\r\nlead and trail \r\nhidden-row\r\n]
+span-text|OK
+DT span-full rows=2 text=[T\r\nlead and trail \r\nhidden-row\r\n]
+span-full|OK
+DT two-repeats rows=3 text=[S\r\nx1\r\nx2\r\ny1\r\n]
+two-repeats|OK
+DT row-deeper rows=0 text=[\r\n]
+row-deeper|OK
+DT row-mismatch rows=0 text=[\r\n]
+row-mismatch|OK
+list-merge-a|OK
+DT list-merge-b rows=3 text=[Name,Val,Extra\r\na1,1,\r\na2,2,\r\nx1,,x2\r\n]
+list-merge-b|OK
+DT list-nl rows=5 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n]
+list-nl|OK
+DONE
+
+
+
+## run 21
+DT sim-true ms=16042 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n]
+sim-true|OK
+LOG sim-true d:false u:false click:false d:false u:false click:false d:false u:false click:false d:false u:false click:false
+log-sim-true|OK
+nav-p21j.html|OK
+DT sim-false ms=11171 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n]
+sim-false|OK
+LOG sim-false d:true u:true click:true d:true u:true click:true d:true u:true click:true d:true u:true click:true
+log-sim-false|OK
+nav-p21j.html|OK
+DT sim-absent ms=10259 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n]
+sim-absent|OK
+LOG sim-absent d:false u:false click:false d:false u:false click:false d:false u:false click:false d:false u:false click:false
+log-sim-absent|OK
+nav-p21j.html|OK
+classic-type|ERR|ElementOperationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG classic-type e1:mousedown:orig e1:keydown=End:orig e1:keydown=Shift:orig e1:keydown=Home:orig e1:keydown=Delete:orig
+log-classic-type|OK
+DONE
+
+

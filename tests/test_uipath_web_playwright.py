@@ -2202,10 +2202,129 @@ def test_extract_data_next_link_and_continue_on_error_match_the_robot(tmp_path, 
     assert out["coe-missing-prefilled"] == [{"Name": "a1", "Val": "1"}]
 
 
-def test_extract_data_list_and_desktop_stay_todo(tmp_path):
-    page = EXTRACT_PROBE / "p16.html"
-    listing = "<extract><column exact='1' name='T' attr='text'><webctrl tag='div' class='item'/></column></extract>"
-    code = _workflow(tmp_path, _open(page.as_uri(), _extract("<webctrl id='list' tag='DIV' />", options=listing)))
-    assert "# TODO: Extract Structured Data list extraction (<extract>) is unmeasured" in code
+def _w(tag, cls=None, idx=None):
+    return f"<webctrl tag='{tag}'" + (f" class='{cls}'" if cls else "") + (f" idx='{idx}'" if idx else "") + "/>"
+
+
+def _col(name, chain, attr="text", extra=""):
+    return f"<column exact='1' name='{name}' attr='{attr}'{extra}>{chain}</column>"
+
+
+def test_extract_data_list_matches_the_robot(tmp_path, monkeypatch):
+    """知見317・318(実機 run 19・20): リスト抽出の段は直接の子要素を tag と class の完全一致で選ぶ。"""
+    t_col = _col("T", _w("div", "card") + _w("a", "t", 1), extra=" name2='U' attr2='href'")
+    p_col = _col("P", _w("div", "card") + _w("span", "p", 1))
+    cases = {
+        "r1-b1": ("p19.html", "r1", _col("B", _w("div", "it") + _w("b", idx=1)), "B\r\nc2\r\ndirect3\r\n"),
+        "r1-b2": ("p19.html", "r1", _col("B", _w("div", "it") + _w("b", idx=2)), "\r\n"),
+        "r1-self": ("p19.html", "r1", _col("B", _w("div", "it")), "B\r\nc2\r\nnested3direct3\r\n"),
+        "r1-anydiv": ("p19.html", "r1", _col("B", _w("div")), "B\r\nc2\r\nnested3direct3\r\no4\r\n"),
+        "r2-div2-p": ("p19.html", "r2", _col("P", _w("div", idx=2) + _w("p")), "P\r\nb-p1\r\n"),
+        "r2-div-p1": ("p19.html", "r2", _col("P", _w("div") + _w("p", idx=1)), "P\r\na-p1\r\nb-p1\r\nc-p1\r\n"),
+        "r2-div-p2": ("p19.html", "r2", _col("P", _w("div") + _w("p", idx=2)), "P\r\na-p2\r\n"),
+        "r3-ul1-li": ("p19.html", "r3", _col("S", _w("ul", "L", 1) + _w("li") + _w("span", idx=1)), "S\r\nx1\r\nx2\r\n"),
+        "r3-ul-li1": ("p19.html", "r3", _col("S", _w("ul", "L") + _w("li", idx=1) + _w("span", idx=1)), "S\r\nx1\r\ny1\r\n"),
+        "r4-tp": ("p19.html", "r4", t_col + p_col, "T,U,P\r\nC1,{base}/c1,10\r\nC2,{base}/c2,\r\nC4,{base}/c4,40\r\n"),
+        "r4-pt": ("p19.html", "r4", p_col + t_col, "P,T,U\r\n10,C1,{base}/c1\r\n30,,\r\n40,C4,{base}/c4\r\n"),
+        "r4-row": ("p19.html", "r4", "<row exact='1'>" + _w("div", "card") + "</row>" + t_col + p_col,
+                   "T,U,P\r\nC1,{base}/c1,10\r\nC2,{base}/c2,\r\n,,30\r\nC4,{base}/c4,40\r\n"),
+        "class-a": ("p20.html", "r5", _col("C", _w("div", "a") + _w("i", idx=1)), "C\r\na\r\n"),
+        "class-ab": ("p20.html", "r5", _col("C", _w("div", "a b") + _w("i", idx=1)), "C\r\nab\r\n"),
+        "class-ab-space": ("p20.html", "r5", _col("C", _w("div", "a b ") + _w("i", idx=1)), "C\r\nab-space\r\n"),
+        "text": ("p20.html", "r6", _col("T", _w("div", "it")), "T\r\nlead and trail bold\r\nhidden-row\r\n"),
+        "span-full": ("p20.html", "r6", _col("T", _w("div", "it") + _w("span", idx=1), attr="fulltext"), "T\r\nlead and trail \r\nhidden-row\r\n"),
+        "two-repeats": ("p20.html", "r7", _col("S", _w("ul") + _w("li") + _w("span", idx=1)), "S\r\nx1\r\nx2\r\ny1\r\n"),
+    }
+    from dump_daemon.uipath_codegen import _extract_list_spec
+    import lxml.etree
+    entry = ["Web()", "import json", "out = {}"]
+    for label, (page, root, columns, _) in cases.items():
+        spec = _extract_list_spec(lxml.etree.fromstring("<extract>" + columns + "</extract>"))
+        assert isinstance(spec, dict), (label, spec)
+        uri = (EXTRACT_PROBE / page).as_uri()
+        entry += [f"_web_current().goto({uri!r})",
+                  f"out[{label!r}] = _web_extract_data(lambda d: _web_current().locator('#{root}'), None, list_spec={spec!r})"]
+    entry.append("print(json.dumps(out))")
+    listing = "<extract>" + cases["r4-tp"][2] + "</extract>"
+    body = ('<Sequence><Sequence.Variables><Variable x:TypeArguments="x:Object" Name="dt" /></Sequence.Variables>'
+            + _extract("<webctrl id='r4' tag='DIV' />", options=listing) + "</Sequence>")
+    code = _workflow(tmp_path, _open((EXTRACT_PROBE / "p19.html").as_uri(), body))
+    assert "list_spec=" in code
+    run = _run_chromium(tmp_path, monkeypatch, code, entry="\n".join(entry))
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout.strip().splitlines()[-1])
+    base = EXTRACT_PROBE.as_uri().split("/design/")[0].replace("file://", "file://")
+    for label, (_, _, _, measured) in cases.items():
+        expected = _measured_table(measured.replace("{base}", "file://")) if measured != "\r\n" else []
+        got = [{k: (v.split("/")[-2] if v.startswith("file://") and False else v) for k, v in row.items()} for row in out[label]]
+        if "{base}" in measured:
+            # The robot served the page over HTTP; here the links resolve against the file URL.
+            got = [{k: ("file:///" + v.rsplit("/", 1)[-1] if v.startswith("file://") else v) for k, v in row.items()} for row in got]
+            expected = _measured_table(measured.replace("{base}/", "file:///"))
+        assert got == expected, label
+
+
+def test_extract_data_list_shapes_that_returned_no_rows_stay_todo():
+    """知見318: <row> と同じ要素で終わる列・<row> と違う先頭の列は、ロボットでは 0 行だった。"""
+    from dump_daemon.uipath_codegen import _extract_list_spec
+    import lxml.etree
+    same = "<row exact='1'>" + _w("ul", idx=1) + _w("li") + _w("span", idx=1) + "</row>" + _col("S", _w("ul", idx=1) + _w("li") + _w("span", idx=1))
+    other = "<row exact='1'>" + _w("ul", idx=2) + _w("li") + "</row>" + _col("S", _w("ul", idx=1) + _w("li") + _w("span", idx=1))
+    for columns in (same, other):
+        assert isinstance(_extract_list_spec(lxml.etree.fromstring("<extract>" + columns + "</extract>")), str)
+    assert isinstance(_extract_list_spec(lxml.etree.fromstring("<extract>" + _col("C", "<webctrl tag='div' id='x'/>") + "</extract>")), str)
+
+
+def test_extract_data_paging_reads_recreated_rows_and_simulate_click(tmp_path, monkeypatch):
+    """知見318(実機 run 21): Loading の行も 1 ページとして読む。SimulateClick=False は本物のクリック。"""
+    js = (EXTRACT_PROBE / "p21j.html").as_uri()
+    code = _workflow(tmp_path, _open(js, ""))
+    table = "lambda d: _web_current().locator('#t')"
+    nxt = "lambda d: _web_current().locator('#jsnext')"
+    entry = "\n".join([
+        "Web()", "import json", "out = {}",
+        f"out['true'] = _web_extract_data({table}, None, next_link={nxt}, continue_on_error=True, timeout=3000)",
+        "out['log-true'] = _web_current().locator('#log').inner_text()",
+        f"_web_current().goto({js!r})",
+        f"out['false'] = _web_extract_data({table}, None, next_link={nxt}, simulate_click=False, continue_on_error=True, timeout=3000)",
+        "out['log-false'] = _web_current().locator('#log').inner_text()",
+        "print(json.dumps(out))",
+    ])
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout.strip().splitlines()[-1])
+    measured = _measured_table("Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n")
+    # The page re-renders from two timers; with slower clicks the last page can be read twice.
+    for rows in (out["true"], out["false"]):
+        assert rows[:4] == measured[:4] and rows[-1] == measured[-1]
+    assert set(out["log-true"].split()) == {"d:false", "u:false", "click:false"}
+    assert set(out["log-false"].split()) == {"d:true", "u:true", "click:true"}
+
+
+def test_extract_data_continue_on_error_hides_only_missing_elements(tmp_path, monkeypatch):
+    page = (EXTRACT_PROBE / "p16.html").as_uri()
+    code = _workflow(tmp_path, _open(page, ""))
+    entry = "\n".join([
+        "Web()", "out = []",
+        "for css, prev, link in (('#list', None, None), ('#t1', [{'a': '1'}], (lambda d: _web_current().locator('#t1')))):",
+        "    try:\n        _web_extract_data(lambda d: _web_current().locator(css), prev, next_link=link, continue_on_error=True, timeout=500)",
+        "    except NotImplementedError as error:\n        out.append(str(error))",
+        "print(out)",
+    ])
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
+    assert run.returncode == 0, run.stderr
+    assert "not a TABLE" in run.stdout and "already has rows" in run.stdout
+
+
+def test_extract_data_desktop_stays_todo(tmp_path):
     code = _workflow(tmp_path, _extract("<wnd cls='AVL_AVView' /><ctrl role='table' />"))
     assert "# TODO: Extract Structured Data outside a Web page is unmeasured" in code
+
+
+def test_new_data_table_default_is_an_empty_list(tmp_path):
+    body = ('<Sequence><Sequence.Variables>'
+            '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New System.Data.DataTable]" Name="a" />'
+            '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New DataTable()]" Name="b" />'
+            '</Sequence.Variables></Sequence>')
+    code = _workflow(tmp_path, body)
+    assert "a = []" in code and "b = []" in code

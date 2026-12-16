@@ -628,11 +628,14 @@ def _web_extract_table(find, columns, *, timeout=None):
     )
 
 
-_web_extract_data_js = """(table, [useNames, keepEmpty]) => {
+_web_extract_data_js = """(table, [useNames, keepEmpty, check, mark]) => {
     // findings 315-316: a grid of innerText values, spans copied, rows in table.rows order.
-    if (table.tagName !== 'TABLE') throw new Error('Extract Data target is not a TABLE');
+    if (table.tagName !== 'TABLE') return {unsupported: 'a target that is not a TABLE'};
     if (table.querySelector('table')) return {unsupported: 'a nested table'};
     const rows = Array.from(table.rows), grid = rows.map(() => []);
+    // finding 318: after Next the robot took any re-created rows as the next page.
+    if (check !== null && [table, ...rows].every(element => element.pad2pyExtract === check)) return {same: true};
+    for (const element of [table, ...rows]) element.pad2pyExtract = mark;
     for (const [r, row] of rows.entries()) {
         let c = 0;
         for (const cell of row.cells) {
@@ -650,7 +653,9 @@ _web_extract_data_js = """(table, [useNames, keepEmpty]) => {
     if (grid.slice(headerCount).some(isHeader)) return {unsupported: 'a header row after data rows'};
     const width = Math.max(0, ...grid.map(cells => cells.length));
     const header = grid.slice(0, headerCount);
-    if (header.length > 1 && header.some(cells => cells.some(item => item && (item.cell.rowSpan > 1 || !item.value))))
+    if (header.some(cells => cells.some(item => item && rows.indexOf(item.cell.parentElement) + item.cell.rowSpan > headerCount)))
+        return {unsupported: 'a header cell spanning into data rows'};
+    if (header.length > 1 && header.some(cells => cells.length < width || cells.some(item => !item || item.cell.rowSpan > 1 || !item.value)))
         return {unsupported: 'a multi-row header with rowspan or empty cells'};
     const columns = [], seen = new Set();
     for (let c = 0; c < width; c++) {
@@ -673,43 +678,91 @@ _web_extract_data_js = """(table, [useNames, keepEmpty]) => {
 }"""
 
 
-def _web_extract_data_page(find, names, empty_columns, deadline):
+_web_extract_list_js = """(root, [spec, check, mark]) => {
+    // findings 317-318: each step picks direct children by tag and the exact class string;
+    // idx is the n-th such child, no idx is every such child.
+    const step = (elements, [tag, cls, idx]) => elements.flatMap(element => {
+        const kids = Array.from(element.children).filter(kid => kid.tagName.toLowerCase() === tag &&
+            (cls === null || kid.getAttribute('class') === cls));
+        return idx === null ? kids : kids.slice(idx - 1, idx);
+    });
+    const value = (element, attr) => element === undefined ? '' :
+        attr === 'href' ? (typeof element.href === 'string' ? element.href : '') : element.innerText;
+    const rows = [], found_rows = spec.row.reduce(step, [root]);
+    // finding 318: after Next the robot took any re-created rows as the next page.
+    if (check !== null && [root, ...found_rows].every(element => element.pad2pyExtract === check)) return {same: true};
+    for (const element of [root, ...found_rows]) element.pad2pyExtract = mark;
+    for (const row of found_rows) {
+        const found = spec.columns.map(column => column.path.reduce(step, [row])[0]);
+        if (spec.first_column_rows && found[0] === undefined) continue;
+        rows.push(spec.columns.flatMap((column, c) => column.fields.map(([, attr]) => value(found[c], attr))));
+    }
+    return {columns: spec.columns.flatMap(column => column.fields.map(([name]) => name)), rows};
+}"""
+
+
+_web_extract_marks = iter(range(1, 1 << 62))
+
+
+def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None, check=None):
+    """Read one page. With check, return None while the page still has the rows marked check."""
     locator = find(deadline)
-    page = locator.evaluate(_web_extract_data_js, [names, empty_columns], timeout=_web_remaining(deadline))
+    mark = next(_web_extract_marks)
+    if list_spec is not None:
+        page = locator.evaluate(_web_extract_list_js, [list_spec, check, mark], timeout=_web_remaining(deadline))
+    else:
+        page = locator.evaluate(_web_extract_data_js, [names, empty_columns, check, mark],
+                                timeout=_web_remaining(deadline))
+    if page.get("same"):
+        return None
+    page["mark"] = mark
     if "unsupported" in page:
         raise NotImplementedError("Extract Data on " + page["unsupported"] + " is unmeasured")
     return page
 
 
-def _web_extract_data(find, previous, *, names=True, empty_columns=True, max_results=0, next_link=None,
-                      delay_between_pages=None, continue_on_error=False, timeout=None):
-    """Classic Extract Structured Data for an HTML table (findings 315-316).
+def _web_extract_data_swallowed(error):
+    # ContinueOnError hides what the robot reported in runs 17-18: a missing element or a timeout.
+    if isinstance(error, (TimeoutError, _WebPageNotFound)):
+        return True
+    from playwright.sync_api import TimeoutError as playwright_timeout
+    return isinstance(error, playwright_timeout)
+
+
+def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_columns=True, max_results=0, next_link=None,
+                      simulate_click=True, delay_between_pages=None, continue_on_error=False, timeout=None):
+    """Classic Extract Structured Data of an HTML table or a list (findings 315-318).
 
     UiPath merges the rows into an existing DataTable by column name and keeps the first
     max_results rows in total. With a next link it clicks it (SimulateClick) and waits until
-    the table changes; a missing link or an unchanged table is an error, which
+    the rows are re-created; a missing link or unchanged rows are an error, which
     ContinueOnError swallows while keeping the rows read so far.
     """
     max_results = int(max_results)
     if previous is not None and not (isinstance(previous, list) and all(isinstance(row, dict) for row in previous)):
         raise NotImplementedError("Extract Data into a DataTable that is not a list of dict rows")
+    if previous and next_link is not None:
+        raise NotImplementedError("Extract Data paging into a DataTable that already has rows is unmeasured")
     pages = []
     try:
         deadline = _web_first_action_deadline(_web_deadline(timeout))
-        page = _web_extract_data_page(find, names, empty_columns, deadline)
+        page = _web_extract_data_page(find, names, empty_columns, deadline, list_spec)
         pages.append(page)
         while next_link is not None and not (max_results and sum(len(p["rows"]) for p in pages) >= max_results):
-            _web_click(next_link, "dispatch_event", cursor=("Center", 0, 0), timeout=timeout)
+            if simulate_click:  # finding 316: True or omitted sends untrusted events, False a real click
+                _web_click(next_link, "dispatch_event", cursor=("Center", 0, 0), timeout=timeout)
+            else:
+                _web_click(next_link, "click", timeout=timeout)
             deadline = _web_deadline(timeout)
             while True:
                 try:
-                    current = _web_extract_data_page(find, names, empty_columns, deadline)
+                    current = _web_extract_data_page(find, names, empty_columns, deadline, list_spec, page["mark"])
                 except NotImplementedError:
                     raise
                 except Exception:
                     current = None  # the page may be navigating
-                if current is not None and current != page:
-                    break
+                if current is not None:
+                    break  # finding 318: the robot also takes the first re-created rows, e.g. a Loading row
                 if deadline - _web_time.monotonic() <= 0:
                     raise TimeoutError("Extract Data: the table did not change after clicking the next link")
                 _web_time.sleep(0.1)
@@ -717,14 +770,14 @@ def _web_extract_data(find, previous, *, names=True, empty_columns=True, max_res
                 _web_time.sleep(delay_between_pages / 1000.0)
             page = current
             pages.append(page)
-    except NotImplementedError:
-        raise
-    except Exception:
-        if not continue_on_error:
+    except Exception as error:
+        if not (continue_on_error and _web_extract_data_swallowed(error)):
             raise
     columns = [name for row in (previous or [])[:1] for name in row]
     for page in pages:
         columns += [name for name in page["columns"] if name not in columns]
+    if len({name.lower() for name in columns}) != len(columns):
+        raise NotImplementedError("Extract Data merging column names that differ only in case is unmeasured")
     rows = [{name: row.get(name, "") for name in columns} for row in previous or []]
     for page in pages:
         rows += [{name: dict(zip(page["columns"], values)).get(name, "") for name in columns} for values in page["rows"]]

@@ -15251,11 +15251,47 @@ Target の TimeoutMS は 3000。
 - ContinueOnError="True" で要素が見つからないと、タイムアウト(約 3.2〜4 秒)の後、変数が Nothing なら
   列も行も無い空の表になり、表が入っていればそのまま残った。ContinueOnError="False" は
   SelectorNotFoundException。
-- NextLinkSelector(SimulateClick="True")は、ページを読み、Next を押して次のページを読む。
+- NextLinkSelector(この run では SimulateClick を付けていない。知見318 で省略は True と同じと確認)は、
+  ページを読み、Next を押して次のページを読む。
   MaxNumberOfResults に達すると(3 なら a1・a2・b1)エラーなしで止まり、ブラウザーはそのページに残る。
 - リンクで遷移する型で最後のページに Next が無いと SelectorNotFoundException(約 12.8 秒)。
   JS の型で押しても表が変わらないと ActivityTimeoutException(TimeoutMS 3000 で約 8.4 秒、10000 で約 16 秒)。
 - ContinueOnError="True" なら、どちらのエラーも握りつぶし、それまでに読んだ全行が変数に入った。
-- 変換: Next を SimulateClick(知見312 と同じ untrusted な 4 イベント)で押し、表の内容が変わるまで
-  Target の TimeoutMS だけ待つ。ロボットより約 5 秒早くエラーになる点と、DelayBetweenPagesMS を
-  表の変化の後に待つ点(未測定)は WARNING に残す。SimulateClick が True 以外のページ送りは TODO。
+- 変換: 知見318 を参照。
+
+## 317. Extract Structured Data のリスト抽出(`<extract>`)を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen19.py`・`p19.html` が run 19、`gen20.py`・`p20.html` が run 20)。
+対象は `<webctrl id='…' tag='DIV' />`、列は `<column exact='1' name=… attr=…>` の中の webctrl の並び。
+
+- 各段は、ひとつ前の要素の**直接の子要素**から、tag(大文字小文字を区別しない)と class 属性の文字列の
+  完全一致で選ぶ(`class='a'` は `class="a b"` に一致せず、末尾の空白も区別し、`*` も一致しない)。
+  `idx='n'` はその条件に合う子要素の n 番目、idx の無い段は合う子要素すべて(繰り返し)。
+  繰り返しの段が 2 つあれば全部の組み合わせを文書順に展開する(`ul` × `li` → x1, x2, y1)。
+- 行: `<row>` が無いと、最初の列の繰り返しの段までが行で、最初の列の要素が無い行は出ない
+  (`a` の無い card が消え、列の順を入れ替えると `span` の無い card が消えた)。`<row>` があれば
+  その要素ごとに 1 行で、要素の無い列は空。繰り返しの段で終わる列はその要素自身を読む。
+- 値: `attr='text'` と `attr='fulltext'` はどちらも innerText(前後の空白も除かない。非表示の要素は
+  textContent)。`attr='href'` は絶対 URL、href の無い要素は空。`name2`/`attr2` は同じ要素から 2 列目を作る。
+- MaxNumberOfResults は先頭 N 行。既存の表への出力は表の抽出と同じく列名で合わせて足し、合計で打ち切る
+  (`list-merge-a`・`list-merge-b`)。ページ送り(ContinueOnError="True")も表と同じく全ページを読んだ。
+- `<row>` と同じ要素で終わる列、`<row>` と先頭の段が違う列は 0 行になった。変換はこの形と、
+  tag・class・idx 以外の属性を持つ段、exact が 1 以外、text・fulltext・href 以外の attr を TODO にする。
+
+## 318. ページ送りの変化の判定と SimulateClick、Classic Type Into のエラーの順を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen21.py`・`p21j.html`、結果は run 21)。p21j は Next を押すと表を
+「Loading」の 1 行に作り直し、800 ms 後に次のページを描く。最後のページでは押しても変わらない。
+
+- SimulateClick="True" と省略は、Next に untrusted な mousedown・mouseup・click を送った。
+  SimulateClick="False" は trusted なクリックだった。
+- どれも結果は j1, j2, Loading, Loading, j5(j3 は読まれない)。ロボットは Next を押した後、表の行が
+  作り直されたら(中身が同じ Loading でも)次のページとして読み、すぐ次の Next を押した。
+- Classic の Type Into(ClickBeforeTyping・EmptyField が True、式 `"x[1] y" + String.Empty`)も、
+  クリックと End・Shift+Home・Delete の後で「special key character '['」の ElementOperationException になった。
+- 変換: 読んだ行と表(リストでは対象と行の要素)に印を付け、Next の後に印の無い要素が現れたら次の
+  ページとして読む。現れないまま Target の TimeoutMS が過ぎたらエラー(ロボットは約 5 秒長かった)。
+  ContinueOnError="True" が握りつぶすのは要素が見つからない・時間切れのエラーだけ。既に行がある表へ
+  のページ送りは未測定として NotImplementedError。DelayBetweenPagesMS は次のページを読んだ後に待つ
+  (位置は未測定)。ページのタイマーで行が何度も作り直されるページでは、押す速さで読む回数が変わる。
+- 変数の既定値 `[New System.Data.DataTable]` は空の表(`[]`)に変換する。

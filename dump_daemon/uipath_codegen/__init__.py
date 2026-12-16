@@ -1933,6 +1933,10 @@ def _render_variable_init(decl: VariableDecl) -> str:
             value = decl.default
         elif type_tag in _BOOLEAN_TYPES:
             value = "True" if decl.default.strip().lower() == "true" else "False"
+        elif type_tag.endswith(":datatable") and re.fullmatch(
+            r"\[\s*new\s+(system\.data\.)?datatable\s*(\(\s*\))?\s*\]", decl.default.strip(), re.IGNORECASE
+        ):
+            value = "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
         else:
             value = repr(decl.default)
     return f"{decl.name} = {value}"
@@ -3728,6 +3732,70 @@ def _generate_modern_extract_table(node: ModernExtractTableNode, indent: int) ->
     return _with_scope_child_display_name(node, lines, prefix)
 
 
+def _extract_list_steps(element) -> list[list] | str:
+    """知見317・318: 段は tag・class(完全一致)・idx だけを測った。"""
+    steps = []
+    for step in element:
+        attrs = dict(step.attrib)
+        if step.tag != "webctrl" or "tag" not in attrs or set(attrs) - {"tag", "class", "idx"}:
+            return f"unmeasured step {lxml.etree.tostring(step, encoding='unicode')}"
+        idx = attrs.get("idx")
+        if idx is not None and not (idx.isdigit() and int(idx) >= 1):
+            return f"unmeasured idx {idx!r}"
+        steps.append([attrs["tag"].lower(), attrs.get("class"), None if idx is None else int(idx)])
+    return steps
+
+
+def _extract_list_spec(metadata) -> dict | str:
+    """`<extract>` を実行時の仕様へ。未測定の形は理由の文字列を返す。"""
+    if metadata.attrib:
+        return "attributes on <extract>"
+    row = None
+    columns = []
+    for child in metadata:
+        if child.get("exact") != "1":
+            return f"exact={child.get('exact')!r}"
+        steps = _extract_list_steps(child)
+        if isinstance(steps, str):
+            return steps
+        if child.tag == "row" and row is None and not columns and set(child.attrib) == {"exact"}:
+            row = steps
+            continue
+        if child.tag != "column":
+            return f"<{child.tag}>"
+        fields, n = [], 1
+        while child.get("name" if n == 1 else f"name{n}") is not None:
+            suffix = "" if n == 1 else str(n)
+            fields.append([child.get("name" + suffix), child.get("attr" + suffix)])
+            n += 1
+        if not fields or set(child.attrib) != {"exact", *(f"{k}{'' if i == 1 else i}" for i in range(1, n) for k in ("name", "attr"))}:
+            return "column attributes"
+        if any(attr not in ("text", "fulltext", "href") for _, attr in fields):
+            return "unmeasured attr"
+        columns.append((steps, fields))
+    if not columns:
+        return "no columns"
+    names = [name for _, fields in columns for name, _ in fields]
+    if len({name.lower() for name in names}) != len(names):
+        return "repeated column names"
+    first_column_rows = row is None
+    if row is None:
+        first = columns[0][0]
+        repeats = [i for i, (_, _, idx) in enumerate(first) if idx is None]
+        if not repeats:
+            return "a column without a repeated step"
+        row = first[: repeats[-1] + 1]
+    spec_columns = []
+    for steps, fields in columns:
+        path = steps[len(row):]
+        # 知見317・318: 列が行の先頭と違う形と、<row> と同じ要素で終わる列は 0 行になった。
+        # <row> が無ければ、繰り返しの段で終わる列はその要素自身を読む(r1-self)。
+        if steps[: len(row)] != row or (not path and not first_column_rows) or any(idx is None for _, _, idx in path):
+            return "a column that does not extend the row with idx steps"
+        spec_columns.append({"path": path, "fields": fields})
+    return {"row": row, "columns": spec_columns, "first_column_rows": first_column_rows}
+
+
 _EXTRACT_TABLE_OPTIONS = {
     "get_columns_name": ("0", "1"), "get_empty_columns": ("0", "1"), "columns_name_source": ("Longest",),
 }
@@ -3750,19 +3818,26 @@ def _generate_extract_data_body(node: ExtractDataNode, indent: int) -> list[str]
         metadata = lxml.etree.fromstring(node.metadata or "")
     except XMLSyntaxError:
         return [f"{prefix}# TODO: Extract Structured Data with unreadable ExtractMetadata"]
-    if metadata.tag != "extract-table":
-        return [f"{prefix}# TODO: Extract Structured Data list extraction (<{metadata.tag}>) is unmeasured"]
-    options = dict(metadata.attrib)
-    if any(value not in _EXTRACT_TABLE_OPTIONS.get(key, ()) for key, value in options.items()) or any(
-        child.tag != "column" for child in metadata
-    ):
-        return [f"{prefix}# TODO: Extract Structured Data table options are unmeasured: {node.metadata}"]
+    list_spec = None
+    options: dict[str, str] = {}
+    if metadata.tag == "extract":
+        list_spec = _extract_list_spec(metadata)
+        if isinstance(list_spec, str):
+            return [f"{prefix}# TODO: Extract Structured Data list extraction: {list_spec}"]
+    elif metadata.tag != "extract-table":
+        return [f"{prefix}# TODO: Extract Structured Data <{metadata.tag}> is unmeasured"]
+    else:
+        options = dict(metadata.attrib)
+        if any(value not in _EXTRACT_TABLE_OPTIONS.get(key, ()) for key, value in options.items()) or any(
+            child.tag != "column" for child in metadata
+        ):
+            return [f"{prefix}# TODO: Extract Structured Data table options are unmeasured: {node.metadata}"]
     continue_on_error = _literal_str(node.continue_on_error)
-    if continue_on_error not in (None, "True", "False"):
+    if node.continue_on_error is not None and continue_on_error not in ("True", "False"):
         return [f"{prefix}# TODO: Extract Structured Data with a non-literal ContinueOnError"]
     todo: list[str] = []
     data_table = _render_value_or_todo(node.data_table, prefix, todo)
-    args = []
+    args = [] if list_spec is None else [f"list_spec={list_spec!r}"]
     if options.get("get_columns_name", "1") == "0":
         args.append("names=False")
     if options.get("get_empty_columns", "1") == "0":
@@ -3771,19 +3846,23 @@ def _generate_extract_data_body(node: ExtractDataNode, indent: int) -> list[str]
         args.append(f"max_results={VB_NUM_HELPER_NAME}({_render_value_or_todo(node.max_results, prefix, todo)})")
     lines = []
     if node.next_link_selector is not None:
-        if _literal_str(node.simulate_click) != "True":
-            return [f"{prefix}# TODO: Extract Structured Data next link without SimulateClick=True is unmeasured"]
+        simulate_click = _literal_str(node.simulate_click)
+        if node.simulate_click is not None and simulate_click not in ("True", "False"):
+            return [f"{prefix}# TODO: Extract Structured Data with a non-literal SimulateClick"]
         next_link = _render_web_target(ExtractDataNode(selector=node.next_link_selector), deadline="_deadline")
         if not next_link.expr:
             return _web_selector_todo("Extract Structured Data next link", next_link.warnings, prefix)
         lines += [f"{prefix}# WARNING: {warning}" for warning in next_link.warnings]
         args.append(f"next_link=lambda _deadline: {next_link.expr}")
+        if simulate_click == "False":
+            args.append("simulate_click=False")  # 知見316: False は本物のクリック、True・省略は untrusted
         if node.delay_between_pages is not None:
             delay = _render_value_or_todo(node.delay_between_pages, prefix, todo)
             args.append(f"delay_between_pages={VB_NUM_HELPER_NAME}({delay})")
         lines.append(
-            f"{prefix}# WARNING: Extract Structured Data stops paging after the table stays unchanged for the "
-            "timeout (UiPath measured about 5 s longer); DelayBetweenPagesMS placement is unmeasured."
+            f"{prefix}# WARNING: Extract Structured Data reads the first change after each Next click, as UiPath did "
+            "(also a Loading row); it stops after the timeout without a change (UiPath took about 5 s longer); "
+            "DelayBetweenPagesMS placement is unmeasured."
         )
     if continue_on_error == "True":
         args.append("continue_on_error=True")

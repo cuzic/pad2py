@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><title>p21j</title></head><body><div id="label">js-0</div><table id="t"><thead><tr><th>Name</th><th>Val</th></tr></thead><tbody id="tb"></tbody></table>
+<a id="jsnext" href="#">Next</a><div id="log"></div><input id="e1" value="orig">
+<script>
+const pages=[[["j1","1"],["j2","2"]],[["j3","3"]],[["j5","5"]]]; let cur=0; const out=[];
+const L = s => { out.push(s); document.getElementById('log').textContent = out.join(' '); };
+function render(){ document.getElementById('tb').innerHTML = pages[cur].map(r => '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join(''); document.getElementById('label').textContent='js-'+cur; }
+const nx = document.getElementById('jsnext');
+for (const t of ['mousedown','mouseup']) nx.addEventListener(t, e => L(t[5]+':'+e.isTrusted));
+nx.addEventListener('click', e => { e.preventDefault(); L('click:'+e.isTrusted); if (cur < pages.length-1) { cur++; document.getElementById('tb').innerHTML='<tr><td>Loading</td><td></td></tr>'; setTimeout(render, 800); } });
+const e1 = document.getElementById('e1');
+for (const t of ['mousedown','keydown']) e1.addEventListener(t, e => L('e1:'+t+(e.key?'='+e.key:'')+':'+e1.value));
+render();
+</script></body></html>
