@@ -17915,7 +17915,7 @@ def test_ship_review_fixes_existence_check_does_not_ignore_attributes():
     """存在確認は strict mode の歯止めが無いので、属性を無視して一致を広げない。"""
     from dump_daemon.uipath_selector import selector_text_to_playwright
 
-    selector = "<html title='T'/><webctrl tag='SPAN' innertext='Error'/>"
+    selector = "<html title='T'/><webctrl tag='SPAN' autocapitalize='off'/>"
     assert selector_text_to_playwright(selector, probe=True).expr == ""
     assert selector_text_to_playwright(selector).expr  # 操作では WARNING のまま
 

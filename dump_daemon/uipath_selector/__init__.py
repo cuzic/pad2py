@@ -164,6 +164,17 @@ def selector_text_to_pywinauto(selector_text: str) -> RenderedSelector:
 
 
 _WEB_APPS = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox"}
+# 知見310 で値と照合を測った webctrl 属性。値はエンジンで計算し、完全一致で比べる。
+_WEB_ENGINE_ATTRIBUTES = {
+    "aria-role": ("attr", "role"),  # HTML の role 属性(暗黙の役割は使わない)
+    "tabindex": ("attr", "tabindex"),
+    "placeholder": ("attr", "placeholder"),
+    "data-testid": ("attr", "data-testid"),
+    "isleaf": ("isleaf", "isleaf"),  # 子要素が無ければ 1
+    "parentclass": ("parentclass", "parentclass"),  # class 属性を持つ最も近い祖先の class
+    "innertext": ("text", "innertext"),  # textContent
+    "visibleinnertext": ("visibletext", "visibleinnertext"),  # innerText
+}
 
 
 def is_web_selector(text: str | None) -> bool:
@@ -334,6 +345,9 @@ def selector_text_to_playwright(
                 # 親ノードが複数に一致すると、Playwright の連鎖は子孫の和集合を数える。
                 return unsupported("Web selector idx below another webctrl node is unsupported")
         if index == 0:
+            if "htmlwindowname" in node.attrs:
+                # 知見310: Edge では使えず、html ノードの既定は iexplore.exe になった。
+                return unsupported("htmlwindowname is an Internet Explorer selector attribute")
             allowed = {"title", "url", "app"}
         else:
             if node.tag != "webctrl":
@@ -351,7 +365,7 @@ def selector_text_to_playwright(
             # class は属性値全体の完全一致(大文字小文字を区別、トークン単位ではない。知見304)。
             # aaname は知見305 で測った要素の種類だけエンジンで計算し、それ以外は実行時に例外にする。
             allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx", "aaname",
-                       "tableRow", "tableCol"}
+                       "tableRow", "tableCol", *_WEB_ENGINE_ATTRIBUTES}
             conditions: list[tuple[str, str, str]] = []
             css = tag
             if "css-selector" in node.attrs:
@@ -367,6 +381,10 @@ def selector_text_to_playwright(
             for key, value in node.attrs.items():
                 if key == "aaname":
                     conditions.append(("aaname", key, value))
+                elif key in _WEB_ENGINE_ATTRIBUTES:
+                    if key == "isleaf" and value not in {"0", "1"}:
+                        return unsupported("unconfirmed Web isleaf value")
+                    conditions.append(_WEB_ENGINE_ATTRIBUTES[key] + (value,))
                 elif key in {"tableRow", "tableCol"}:
                     # 知見307: 囲むセルの行・列の位置。数字だけを測った。
                     if not re.fullmatch(r"[1-9][0-9]*", value):
@@ -377,7 +395,7 @@ def selector_text_to_playwright(
                 elif key == "class" and (not value or _css_web_attribute(key, value) is None):
                     # 空は属性が無い要素にも一致し、`?`・途中の `*` は CSS で表せない(知見305)。
                     conditions.append(("attr", key, value))
-                elif key in allowed - {"tag", "css-selector", "parentid", "type", "idx", "tableRow", "tableCol"}:
+                elif key in {"id", "name", "class", "aria-label"}:
                     condition = _css_web_attribute(key, value)
                     if condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")

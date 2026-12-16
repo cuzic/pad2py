@@ -434,3 +434,283 @@ ta-text|OK
 LOG box:click:117,67 trusted=false | k1:kd:Shift+S | k1:kd:%+S | k1:kd:Shift+S | k1:kd:A+S | k1:kd:B+S | k2:kd:C+S | k2:kd:D+S
 log|OK
 DONE
+
+## run 10
+A r1 aria-role=[button]
+A r1 aria-role|OK
+A r1 isleaf=[1]
+A r1 isleaf|OK
+A r1 parentclass=[]
+A r1 parentclass|OK
+A r1 tabindex=[]
+A r1 tabindex|OK
+A r1 placeholder=[]
+A r1 placeholder|OK
+A r1 data-testid=[]
+A r1 data-testid|OK
+A r2 aria-role=[]
+A r2 aria-role|OK
+A r2 isleaf=[1]
+A r2 isleaf|OK
+A r2 parentclass=[]
+A r2 parentclass|OK
+A r2 tabindex=[]
+A r2 tabindex|OK
+A r2 placeholder=[]
+A r2 placeholder|OK
+A r2 data-testid=[]
+A r2 data-testid|OK
+A r3 aria-role=[]
+A r3 aria-role|OK
+A r3 isleaf=[1]
+A r3 isleaf|OK
+A r3 parentclass=[]
+A r3 parentclass|OK
+A r3 tabindex=[]
+A r3 tabindex|OK
+A r3 placeholder=[]
+A r3 placeholder|OK
+A r3 data-testid=[]
+A r3 data-testid|OK
+A r4 aria-role=[]
+A r4 aria-role|OK
+A r4 isleaf=[1]
+A r4 isleaf|OK
+A r4 parentclass=[]
+A r4 parentclass|OK
+A r4 tabindex=[]
+A r4 tabindex|OK
+A r4 placeholder=[]
+A r4 placeholder|OK
+A r4 data-testid=[]
+A r4 data-testid|OK
+A r5 aria-role=[tab]
+A r5 aria-role|OK
+A r5 isleaf=[1]
+A r5 isleaf|OK
+A r5 parentclass=[]
+A r5 parentclass|OK
+A r5 tabindex=[]
+A r5 tabindex|OK
+A r5 placeholder=[]
+A r5 placeholder|OK
+A r5 data-testid=[]
+A r5 data-testid|OK
+A r6 aria-role=[]
+A r6 aria-role|OK
+A r6 isleaf=[1]
+A r6 isleaf|OK
+A r6 parentclass=[]
+A r6 parentclass|OK
+A r6 tabindex=[]
+A r6 tabindex|OK
+A r6 placeholder=[]
+A r6 placeholder|OK
+A r6 data-testid=[]
+A r6 data-testid|OK
+A r7 aria-role=[]
+A r7 aria-role|OK
+A r7 isleaf=[1]
+A r7 isleaf|OK
+A r7 parentclass=[]
+A r7 parentclass|OK
+A r7 tabindex=[]
+A r7 tabindex|OK
+A r7 placeholder=[]
+A r7 placeholder|OK
+A r7 data-testid=[]
+A r7 data-testid|OK
+A l1 aria-role=[]
+A l1 aria-role|OK
+A l1 isleaf=[1]
+A l1 isleaf|OK
+A l1 parentclass=[]
+A l1 parentclass|OK
+A l1 tabindex=[]
+A l1 tabindex|OK
+A l1 placeholder=[]
+A l1 placeholder|OK
+A l1 data-testid=[]
+A l1 data-testid|OK
+A l2 aria-role=[]
+A l2 aria-role|OK
+A l2 isleaf=[0]
+A l2 isleaf|OK
+A l2 parentclass=[]
+A l2 parentclass|OK
+A l2 tabindex=[]
+A l2 tabindex|OK
+A l2 placeholder=[]
+A l2 placeholder|OK
+A l2 data-testid=[]
+A l2 data-testid|OK
+A l3 aria-role=[]
+A l3 aria-role|OK
+A l3 isleaf=[1]
+A l3 isleaf|OK
+A l3 parentclass=[]
+A l3 parentclass|OK
+A l3 tabindex=[]
+A l3 tabindex|OK
+A l3 placeholder=[]
+A l3 placeholder|OK
+A l3 data-testid=[]
+A l3 data-testid|OK
+A l4 aria-role=[]
+A l4 aria-role|OK
+A l4 isleaf=[0]
+A l4 isleaf|OK
+A l4 parentclass=[]
+A l4 parentclass|OK
+A l4 tabindex=[]
+A l4 tabindex|OK
+A l4 placeholder=[]
+A l4 placeholder|OK
+A l4 data-testid=[]
+A l4 data-testid|OK
+A pc1 aria-role=[]
+A pc1 aria-role|OK
+A pc1 isleaf=[1]
+A pc1 isleaf|OK
+A pc1 parentclass=[p1 x]
+A pc1 parentclass|OK
+A pc1 tabindex=[]
+A pc1 tabindex|OK
+A pc1 placeholder=[]
+A pc1 placeholder|OK
+A pc1 data-testid=[]
+A pc1 data-testid|OK
+A pc2 aria-role=[]
+A pc2 aria-role|OK
+A pc2 isleaf=[1]
+A pc2 isleaf|OK
+A pc2 parentclass=[p1]
+A pc2 parentclass|OK
+A pc2 tabindex=[]
+A pc2 tabindex|OK
+A pc2 placeholder=[]
+A pc2 placeholder|OK
+A pc2 data-testid=[]
+A pc2 data-testid|OK
+A pc3 aria-role=[]
+A pc3 aria-role|OK
+A pc3 isleaf=[1]
+A pc3 isleaf|OK
+A pc3 parentclass=[]
+A pc3 parentclass|OK
+A pc3 tabindex=[]
+A pc3 tabindex|OK
+A pc3 placeholder=[]
+A pc3 placeholder|OK
+A pc3 data-testid=[]
+A pc3 data-testid|OK
+A t1 aria-role=[]
+A t1 aria-role|OK
+A t1 isleaf=[1]
+A t1 isleaf|OK
+A t1 parentclass=[]
+A t1 parentclass|OK
+A t1 tabindex=[0]
+A t1 tabindex|OK
+A t1 placeholder=[]
+A t1 placeholder|OK
+A t1 data-testid=[]
+A t1 data-testid|OK
+A ph1 aria-role=[]
+A ph1 aria-role|OK
+A ph1 isleaf=[1]
+A ph1 isleaf|OK
+A ph1 parentclass=[]
+A ph1 parentclass|OK
+A ph1 tabindex=[]
+A ph1 tabindex|OK
+A ph1 placeholder=[Ask anything]
+A ph1 placeholder|OK
+A ph1 data-testid=[]
+A ph1 data-testid|OK
+A dt1 aria-role=[]
+A dt1 aria-role|OK
+A dt1 isleaf=[1]
+A dt1 isleaf|OK
+A dt1 parentclass=[]
+A dt1 parentclass|OK
+A dt1 tabindex=[]
+A dt1 tabindex|OK
+A dt1 placeholder=[]
+A dt1 placeholder|OK
+A dt1 data-testid=[sendDM]
+A dt1 data-testid|OK
+A g1 innertext=[  a   b    c  ]
+A g1 innertext|OK
+A g1 visibleinnertext=[a b c]
+A g1 visibleinnertext|OK
+A g5 innertext=[shownHIDDENtail]
+A g5 innertext|OK
+A g5 visibleinnertext=[showntail]
+A g5 visibleinnertext|OK
+A g3 innertext=[R2aR2deep]
+A g3 innertext|OK
+A g3 visibleinnertext=[R2a\nR2deep]
+A g3 visibleinnertext|OK
+A g2 innertext=[line1line2]
+A g2 innertext|OK
+A g2 visibleinnertext=[line1\nline2]
+A g2 visibleinnertext|OK
+A g9 innertext=[x vh y]
+A g9 innertext|OK
+A g9 visibleinnertext=[x  y]
+A g9 visibleinnertext|OK
+A l2 innertext=[child]
+A l2 innertext|OK
+A l2 visibleinnertext=[child]
+A l2 visibleinnertext|OK
+A html htmlwindowname|ERR|ElementOperationException: Attribute not supported by the current UiNode.
+S role-div-button=[R1]
+S role-div-button|OK
+S role-button-button|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' aria-role='button' />   The closest matches found are:  [50%] <webctrl aria-role='' tag='BUTTON'/> [50%] <webctrl aria-role='' tag='BUTTON'/> [50%] <webctrl aria-role='' tag='BUTTON'/> [50%] <webctrl aria-role='' tag='BUTTON'/>
+S role-h2-heading|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='H2' aria-role='heading' />   The closest matches found are:  [50%] <webctrl aria-role='' tag='H2'/>
+S role-a-link|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='A' aria-role='link' />   The closest matches found are:  [50%] <webctrl aria-role='' tag='A'/>
+S isleaf-div-1-idx2=[R5]
+S isleaf-div-1-idx2|OK
+S isleaf-div-1-idx3=[R7]
+S isleaf-div-1-idx3|OK
+S pc-whole=[PC1]
+S pc-whole|OK
+S pc-token=[PC2]
+S pc-token|OK
+S tabindex0=[T1]
+S tabindex0|OK
+S placeholder=[]
+S placeholder|OK
+S testid=[DT1]
+S testid|OK
+S innertext-g5=[shownHIDDENtail]
+S innertext-g5|OK
+S innertext-g5b|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' innertext='showntail' />   The closest matches found are:  [87%] <webctrl innertext='shownHIDDENtail' tag='DIV'/> [71%] <webctrl innertext='child' tag='DIV'/> [59%] <webctrl innertext='T1' tag='DIV'/> [58%] <webctrl innertext='DT1' tag='DIV'/> [58%] <webctrl innertext='leaf' tag='DIV'/> [58%] <webctrl innertext='text' tag='DIV'/> [57%] <webctrl innertext='x vh y' tag='DIV'/> [56%] <webctrl innertext='R2aR2deep' tag='DIV'/> [55%] <webctrl innertext='  a   b    c  ' tag='DIV'/> [50%] <webctrl innertext='R1' tag='DIV'/>
+S vit-g5=[shownHIDDENtail]
+S vit-g5|OK
+S winname|ERR|SelectorNotFoundException: No open windows found for 'iexplore.exe'. Please check if the application is running.
+S winname-bad|ERR|SelectorNotFoundException: No open windows found for 'iexplore.exe'. Please check if the application is running.
+F g1 ih=True=[  a   b\n   c  ]
+F g1 ih=True|OK
+F g1 ih=False=[  a   b\n   c  ]
+F g1 ih=False|OK
+F g5 ih=True=[shownHIDDENtail]
+F g5 ih=True|OK
+F g5 ih=False=[shownHIDDENtail]
+F g5 ih=False|OK
+F g3 ih=True=[R2aR2deep]
+F g3 ih=True|OK
+F g3 ih=False=[R2aR2deep]
+F g3 ih=False|OK
+F g2 ih=True=[line1line2]
+F g2 ih=True|OK
+F g2 ih=False=[line1line2]
+F g2 ih=False|OK
+F g9 ih=True=[x vh y]
+F g9 ih=True|OK
+F g9 ih=False=[x vh y]
+F g9 ih=False|OK
+DONE
+
+

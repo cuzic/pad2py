@@ -15113,3 +15113,26 @@ Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /de
 - SimulateClick で CursorPosition を省くと中心(117,67)をクリックした(知見307 の推定を確認)。
 - `aaname`: SPAN(`<i>` の子)・LI(`<a>` の子)・H2(`<a>` の子)も直下のテキストだけ
   (` Edit`・` tail`・` own`)。子要素の無い H2・EM はそのテキスト。
+
+## 310. webctrl の属性(aria-role・isleaf・parentclass など)と Get Full Text を UiPath 実機で確認した
+
+知見304 と同じ環境で、17 個の要素に Get Attribute を、16 通りのセレクタに Get Text を、
+5 個の要素に Get Full Text を使った(`gen10.py`・`p10.html`、結果は `results.txt` の run 10)。
+
+- `aria-role` は HTML の `role` 属性の値。`<button>`・`<h2>`・`<a>` の暗黙の役割は使わず空になり、
+  `tag='BUTTON' aria-role='button'` は見つからない。
+- `isleaf` は子要素が無ければ `1`、あれば `0`(`text<br>` も `0`、空の要素は `1`)。
+  `tag='DIV' isleaf='1' idx='2'` は子要素の無い DIV を文書順に数えた 2 番目。
+- `parentclass` は class 属性を持つ最も近い祖先の class(`<div class="p1"><span><button>` の
+  button は `p1`)。照合は値全体の完全一致(`p1` は `p1 x` の子に一致しない)。
+- `tabindex`・`placeholder`・`data-testid` は属性の値そのもの(無ければ空)。完全一致で照合する。
+- `innertext` は textContent(非表示の子も含む)。`visibleinnertext` は innerText と同じ
+  (非表示の子を除き、ブロック要素と `<br>` の区切りが改行、visibility:hidden の子の前後の空白は残る)。
+  照合は値全体。`innertext='showntail'` は非表示の子を含む要素に一致しない。
+- `htmlwindowname` は Edge の html ノードでは「Attribute not supported」。セレクタの html ノードに
+  使うと既定の `iexplore.exe` を探して失敗した。Internet Explorer 用の属性として拒否する。
+- Get Full Text は IgnoreHidden が True でも False でも textContent をそのまま返した
+  (非表示の子も含む、空白・改行を詰めない、`<br>` は何も入れない)。
+- 変換: これらの属性はカスタムエンジンで計算して完全一致で照合する(ワイルドカードは未測定なので拒否)。
+  parentclass で空の class を持つ祖先に当たった場合は未測定なので例外にする。
+  Web の Get Full Text は Classic の Get Text と同じく textContent を返す。

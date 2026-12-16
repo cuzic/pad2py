@@ -58,11 +58,11 @@ def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
 @pytest.mark.parametrize("suffix, reason", [
     ("<webctrl tag='BUTTON' idx='0'/>", "idx value"),
     ("<webctrl id='a'/><webctrl tag='BUTTON' idx='2'/>", "idx below another webctrl"),
-    ("<webctrl tag='BUTTON' innertext='Save' idx='2'/>", "idx with ignored attributes"),
+    ("<webctrl tag='BUTTON' autocapitalize='off' idx='2'/>", "idx with ignored attributes"),
     ("<webctrl tag='BUTTON' id='*' idx='2'/>", "idx with a bare *"),
     ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
     ("<webctrl tag='BUTTON' id='sa*ve'/>", "wildcard"),
-    ("<webctrl innertext='Save'/>", "no mappable"),
+    ("<webctrl autocapitalize='off'/>", "no mappable"),
 ])
 def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
     result = selector_text_to_playwright("<html title='Demo'/>" + suffix)
@@ -72,11 +72,11 @@ def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
 
 def test_selector_escapes_css_values_and_keeps_css_engine():
     result = selector_text_to_playwright(
-        """<html title='Demo'/><webctrl tag='DIV' id='a&quot;b'/><webctrl name='field' innertext='Field'/>"""
+        """<html title='Demo'/><webctrl tag='DIV' id='a&quot;b'/><webctrl name='field' autocapitalize='off'/>"""
     )
     assert result.expr.count(".locator('css=") == 2
     assert r'\\22 ' in result.expr
-    assert "innertext" in result.warnings[0]
+    assert "autocapitalize" in result.warnings[0]
     compile(result.expr, "<selector>", "eval")
 
 
@@ -588,7 +588,7 @@ print(sum(len(context.pages) for context in _web_contexts))""")
 
 def test_w2_unknown_attribute_and_unsupported_state_selector_remain_todo(tmp_path):
     target = _classic_target("GetAttribute", "<html/><webctrl tag='INPUT'/>")
-    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' innertext='x' idx='1'/>")
+    state = _w2_target("uix", "NCheckState", "<webctrl tag='DIV' autocapitalize='x' idx='1'/>")
     code = _workflow(tmp_path, (
         f'<ui:GetAttribute Attribute="checked">{target}'
         '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
@@ -1841,3 +1841,70 @@ def test_table_with_tfoot_before_tbody_fails_loudly(tmp_path, monkeypatch):
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0
     assert "table layout is unconfirmed" in run.stderr
+
+
+ATTRIBUTE_PAGE = (
+    '<title>a</title><div id="r1" role="button">R1</div><button id="r2">R2</button><h2 id="r4">R4</h2>'
+    '<div id="r5" role="tab">R5</div><div id="r7">R7</div><div id="l2"><span>child</span></div>'
+    '<div class="p1 x"><button id="pc1">PC1</button></div><div class="p1"><span><button id="pc2">PC2</button></span></div>'
+    '<div><button id="pc3">PC3</button></div><div id="t1" tabindex="0">T1</div>'
+    '<div id="dt1" data-testid="sendDM">DT1</div>'
+    '<div id="g5">shown<span style="display:none">HIDDEN</span>tail</div>'
+)
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("<webctrl tag='DIV' aria-role='button' />", "R1"),
+    ("<webctrl tag='DIV' isleaf='1' idx='2' />", "R5"),
+    ("<webctrl tag='DIV' isleaf='1' idx='3' />", "R7"),
+    ("<webctrl tag='BUTTON' parentclass='p1 x' />", "PC1"),
+    ("<webctrl tag='BUTTON' parentclass='p1' />", "PC2"),
+    ("<webctrl tag='DIV' tabindex='0' />", "T1"),
+    ("<webctrl tag='DIV' data-testid='sendDM' />", "DT1"),
+    ("<webctrl tag='DIV' innertext='shownHIDDENtail' />", "shownHIDDENtail"),
+    ("<webctrl tag='DIV' visibleinnertext='showntail' />", "shownHIDDENtail"),
+])
+def test_selector_attributes_match_uipath(tmp_path, monkeypatch, selector, expected):
+    """知見310(UiPath 実機 run 10 の Get Text と同じ結果)。"""
+    page = tmp_path / "a.html"
+    page.write_text(ATTRIBUTE_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    assert "WARNING: Web selector" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("selector", [
+    "<webctrl tag='BUTTON' aria-role='button' />", "<webctrl tag='H2' aria-role='heading' />",
+    "<webctrl tag='DIV' innertext='showntail' />",
+])
+def test_selector_attributes_not_found_like_uipath(tmp_path, monkeypatch, selector):
+    """知見310: 暗黙の役割には一致せず、innertext は非表示のテキストも含めて比べる。"""
+    page = tmp_path / "a.html"
+    page.write_text(ATTRIBUTE_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+
+
+def test_htmlwindowname_is_refused():
+    from dump_daemon.uipath_selector import selector_text_to_playwright
+
+    assert not selector_text_to_playwright("<html htmlwindowname='WI-Update' /><webctrl id='a' />").expr
+
+
+@pytest.mark.parametrize("ignore_hidden", ["True", "False"])
+def test_get_full_text_returns_text_content(tmp_path, monkeypatch, ignore_hidden):
+    """知見310: Get Full Text は IgnoreHidden に関係なく textContent を返す。"""
+    page = tmp_path / "f.html"
+    page.write_text('<title>f</title><div id="g5">shown<span style="display:none">HIDDEN</span>tail</div>', encoding="utf-8")
+    target = _classic_target("GetFullText", "<webctrl id='g5' tag='DIV' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(),
+        f'<ui:GetFullText IgnoreHidden="{ignore_hidden}">{target}<ui:GetFullText.Text><OutArgument x:TypeArguments="x:String">[value]</OutArgument>'
+        '</ui:GetFullText.Text></ui:GetFullText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "shownHIDDENtail"

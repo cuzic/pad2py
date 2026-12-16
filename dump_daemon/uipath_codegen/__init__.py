@@ -6638,8 +6638,6 @@ def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     rendered = _render_web_target(node, deadline="_deadline", require_text_tag=True)
     if not rendered.expr:
         return _web_selector_todo("Get Text", rendered.warnings, prefix)
-    if node.full_text:
-        return [f"{prefix}# TODO: Get Full Text Web extraction is outside W1"]
     todo: list[str] = []
     delays, timeout = _web_action_options(node, prefix, todo)
     target = _render_value_or_todo(node.text, prefix, todo)
@@ -6648,7 +6646,8 @@ def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     if timeout:
         args += f", {timeout}"
     if node.modern_target is None:
-        # 知見306: Classic の Get Text は textContent をそのまま返す(非表示の要素も)。
+        # 知見306・310: Classic の Get Text と Get Full Text は textContent をそのまま返す
+        # (非表示の要素も、Get Full Text は IgnoreHidden に関係なく)。
         args += ", content=True"
     return todo or [
         *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
@@ -6684,7 +6683,10 @@ def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
             f"({_describe_expr_for_comment(node.continue_on_error)}) — "
             "error-continuation mapping not confirmed, refusing to guess"
         ]
-    if _literal_str(node.ignore_hidden) not in (None, "False"):
+    # 知見310: Web の Get Full Text は IgnoreHidden に関係なく textContent を返した。
+    if _literal_str(node.ignore_hidden) not in (None, "False") and not (
+        node.modern_target is None and is_web_selector(node.selector) and _literal_str(node.ignore_hidden) == "True"
+    ):
         return [
             f"{prefix}# TODO: {label} with non-default IgnoreHidden "
             f"({node.ignore_hidden!r}) — exact mechanism not confirmed, "

@@ -110,6 +110,24 @@ _web_parent_engine = """
         }
         return String(key === 'tableRow' ? row.rowIndex + 1 : cell.cellIndex + 1);
     }
+    // isleaf, parentclass, innertext and visibleinnertext as measured in finding 310.
+    function parentClass(element) {
+        let parent = element.parentElement;
+        while (parent && !parent.hasAttribute('class')) parent = parent.parentElement;
+        if (parent && parent.getAttribute('class') === '') {
+            throw new Error('Web selector parentclass: an ancestor with an empty class is unconfirmed');
+        }
+        return parent ? parent.getAttribute('class') : '';
+    }
+    function conditionValue(element, kind, key) {
+        if (kind === 'aaname') return aaname(element);
+        if (kind === 'table') return tablePosition(element, key);
+        if (kind === 'isleaf') return element.childElementCount ? '0' : '1';
+        if (kind === 'parentclass') return parentClass(element);
+        if (kind === 'text') return element.textContent;
+        if (kind === 'visibletext') return element.innerText;
+        return element.getAttribute(key) ?? '';
+    }
     function queryAll(root, encoded) {
         const [css, id, type, conditions] = JSON.parse(encoded.replace(/../g, pair =>
             String.fromCharCode(parseInt(pair, 16))
@@ -133,8 +151,7 @@ _web_parent_engine = """
             // A missing attribute matches type='' (finding 304).
             if (type !== null && (element.getAttribute('type') ?? '') !== type) continue;
             if (!(conditions ?? []).every(([kind, key, pattern]) => glob(pattern,
-                kind === 'aaname' ? aaname(element) : kind === 'table' ? tablePosition(element, key) :
-                element.getAttribute(key) ?? ''))) continue;
+                conditionValue(element, kind, key)))) continue;
             matches.push(element);
         }
         return matches;
