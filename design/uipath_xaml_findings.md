@@ -15355,3 +15355,29 @@ run 25 はページ側のクリック時刻とロボット側の開始時刻を�
     書き換える(`firstChild.data`)クリックは次のページとして読んだ。
   - 変換: 読んだ後 1.3 秒待ってクリックし、DelayBetweenPagesMS(未設定なら 300 ms)待ってから TimeoutMS
     まで変化を待つ。これで run 21 の p21j と run 23 の 3 種のページが実機と同じ行になった。
+
+## 322. Classic の動的 Web セレクタ(String.Format・連結)と aaname を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Element Exists(`ui:UiElementExists`)の
+Selector に VB 式を書いて測った(`gen27.py`・`p27.html`、結果は `results.txt` の run 27)。
+
+- `String.Format("<webctrl aaname='      {0}        ' tag='DIV' />", v)` は、前後の空白まで同じ
+  `      INV123        ` の DIV に一致した。空白の無い `aaname='{0}'` は一致しなかった(知見305 の
+  完全一致のまま。差し込んだ値も同じ規則で照合する)。
+- `"<webctrl aaname='" + v + "' tag='BUTTON' />"` は `@alice` の BUTTON に一致し、`@bob` では False。
+- コーパス(MalikaRPA)と同じ `aaname='     {0}     ' tableCol='2' tableRow='1' idx='1'` は、
+  1 行目 2 列目のセルの値で True、2 行目の値で False。
+- `title='p*'` と `id='{0}'` の完全セレクタも一致した。
+- 値に `*` があるとワイルドカードとして効いた(`INV*` が `      INV123        ` に一致)。値に `'` が
+  あると XML が壊れ、例外ではなく False になった。整数の引数(`{0}` に 123)は文字列と同じに一致した。
+- 変換: Classic の活動の Selector が、Modern で扱っている形(知見303 の `String.Format` と `+`/`&` の
+  連結)なら、Modern と同じく目印を置いたセレクタと変数の束縛にして、実行時に値を差し込む。
+  動的に変えてよい属性に `aaname` を足した(`*`・`?` を含む値、`'` などは従来どおり実行時に例外、
+  文字列でない `String.Format` の引数も例外にする。実機とは「失敗する」側に違う)。
+  aaname は測っていない要素で例外にするので、tableRow などほかの条件で絞ってから計算する
+  (tag の無い MalikaRPA の形で `<html>` の aaname を計算して失敗しないように)。代わりに、入れ子の
+  表など tableRow を測っていない配置では、aaname が合わない要素でも table の例外になる(失敗側)。
+  差し込む値が空のときは測っていないので例外にする(空の属性が無視されて別の要素に一致しうるため)。
+  動的な aaname は Modern の活動にも効く(測ったのは Classic だけだが、値を差し込む仕組みは共通)。
+  Classic の Send Hotkey・Type Secure Text は、静的なセレクタと同じく TimeoutMS を読まない(既存の制約)。
+  これで Web の TODO 行は 137 → 129 になった。

@@ -299,6 +299,7 @@ from ..uipath_selector import (
     selector_text_to_playwright,
     selector_text_to_pywinauto,
 )
+from ..uipath_selector.dynamic import web_selector_template
 from .render import (
     VB_ADD_HELPER_NAME,
     VB_ADD_HELPER_SOURCE,
@@ -972,6 +973,15 @@ def _generate_node(
     out_arg_resolver: dict[str, frozenset[str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
+    classic = _classic_dynamic_web_target(node)
+    if classic is not None:
+        token = _classic_web_selector.set(classic)
+        try:
+            return _generate_node(
+                dataclasses.replace(node, selector=classic[0]), indent, invoke_resolver, out_arg_resolver,
+            )
+        finally:
+            _classic_web_selector.reset(token)
     if isinstance(node, FlowchartNode):
         return _generate_flowchart(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, SequenceXNode):
@@ -3060,6 +3070,36 @@ def _web_action_options(
 _in_classic_web_scope: ContextVar[bool] = ContextVar("_in_classic_web_scope", default=False)
 
 
+# Classic の活動の Selector が VB 式の動的 Web セレクタなら、Modern と同じ形
+# (変数を目印に置き換えたセレクタと束縛)に直す。ブラウザーのスコープなどは対象外。
+_CLASSIC_DYNAMIC_WEB_NODES = (
+    ClickNode, HoverNode, CheckNode, TypeIntoNode, SendHotkeyNode, GetTextNode, GetAttributeNode,
+    SelectItemNode, UiElementExistsNode, WaitUiElementAppearNode, ExtractDataNode,
+)
+_classic_web_selector: ContextVar[tuple[str, ModernTargetInfo] | None] = ContextVar(
+    "_classic_web_selector", default=None,
+)
+
+
+def _classic_dynamic_web_target(node) -> tuple[str, ModernTargetInfo] | None:
+    selector = getattr(node, "selector", None)
+    if (
+        not isinstance(node, _CLASSIC_DYNAMIC_WEB_NODES) or getattr(node, "modern_target", None) is not None
+        or not selector or not selector.startswith("[") or not selector.endswith("]")
+    ):
+        return None
+    expression = selector[1:-1]
+    dynamic = web_selector_template("", expression)
+    if dynamic is None:
+        return None
+    template, variables, concat, is_format = dynamic
+    return template, ModernTargetInfo(
+        web_selector_variables=variables,
+        web_selector_concat=None if concat is None else (expression, concat),
+        web_selector_format=is_format,
+    )
+
+
 def _render_web_target(node, *, modern_target=None, **options) -> RenderedSelector:
     if (
         node.selector and not is_full_web_selector(node.selector)
@@ -3067,6 +3107,9 @@ def _render_web_target(node, *, modern_target=None, **options) -> RenderedSelect
     ):
         return RenderedSelector("", ["partial Web selector outside Attach Browser / Open Browser"])
     modern = modern_target if modern_target is not None else getattr(node, "modern_target", None)
+    classic = _classic_web_selector.get()
+    if modern is None and classic is not None and classic[0] == node.selector:
+        modern = classic[1]
     if modern is None or not modern.web_selector_variables:
         return selector_text_to_playwright(node.selector, **options)
     bindings = {

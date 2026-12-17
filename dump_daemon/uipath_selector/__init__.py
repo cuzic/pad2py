@@ -300,7 +300,7 @@ def selector_text_to_playwright(
     for index, node in enumerate(nodes):
         for key, value in node.attrs.items():
             if any(marker in value for marker in bindings):
-                allowed_dynamic = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "parentid"}
+                allowed_dynamic = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "parentid", "aaname"}
                 if key not in allowed_dynamic or any(char in value for char in "*?"):
                     return unsupported(f"dynamic Web selector attribute {key!r} is unsupported")
     page = nodes[0].attrs
@@ -432,7 +432,11 @@ def selector_text_to_playwright(
                 id_source = _web_value_source(parent_id, bindings) if parent_id is not None else "None"
                 type_arg = f", {type_value!r}" if type_value is not None or conditions else ""
                 if conditions:
-                    type_arg += f", {[list(c) for c in conditions]!r}"
+                    # 条件は AND。aaname は測っていない要素で例外にするので、ほかの条件で絞ってから計算する。
+                    conditions.sort(key=lambda condition: condition[0] == "aaname")
+                    # 動的な aaname は実行時の値を差し込む(値の * ? は _web_selector_value が拒否する)。
+                    sources = (f"[{kind!r}, {name!r}, {_web_value_source(value, bindings)}]" for kind, name, value in conditions)
+                    type_arg += f", [{', '.join(sources)}]"
                 expr += f".{method}(_web_parent_selector({css_source}, {id_source}{type_arg})){nth}"
                 if needs_visibility:
                     expr += ".filter(visible=True)"

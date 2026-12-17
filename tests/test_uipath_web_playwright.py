@@ -1125,7 +1125,6 @@ def test_w4d_full_selector_targets_its_own_page(tmp_path, monkeypatch, style):
 @pytest.mark.parametrize("expression", [
     """[String.Format("<webctrl {0}='field' tag='INPUT'/>", variable)]""",
     """[String.Format("<webctrl tag='{0}'/>", variable)]""",
-    """[String.Format("<webctrl aaname='{0}' tag='INPUT'/>", variable)]""",
     """[String.Format("<webctrl id='{0:000}' tag='INPUT'/>", variable)]""",
     """[GetSelector(variable)]""",
 ])
@@ -1134,6 +1133,50 @@ def test_w4d_unconfirmed_dynamic_selector_shapes_stay_todo(tmp_path, expression)
     code = _workflow(tmp_path, f'<uix:NClick InteractionMode="DebuggerApi">{target}</uix:NClick>')
     assert "# TODO: Click" in code
     assert "_web_click(lambda" not in code
+
+
+def test_classic_dynamic_web_selector_with_aaname(tmp_path, monkeypatch):
+    """知見322(実機 run 27): Classic の String.Format・連結のセレクタも値を差し込み、
+    aaname は前後の空白を含めて完全一致で照合する。値の * は変換では例外にする。"""
+    page = tmp_path / "dyn.html"
+    page.write_text("""<title>p27</title><div id="d1">      INV123        </div><button>@alice</button>
+      <table><tr><td>   A1   </td><td>     VIN9     </td></tr><tr><td>A2</td><td>     VIN8     </td></tr></table>""",
+                    encoding="utf-8")
+    q = chr(34)
+
+    def exists(value, expression):
+        assign = (f'<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[v]</OutArgument></Assign.To>'
+                  f'<Assign.Value><InArgument x:TypeArguments="x:String">[{q}{value}{q}]</InArgument>'
+                  '</Assign.Value></Assign>')
+        target = _classic_target("UiElementExists", f"[{expression}]", timeout=0)
+        return (f'{assign}<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists>'
+                '<WriteLine Text="[found]"/>')
+
+    def refused(value):
+        return (f'<TryCatch><TryCatch.Try>{exists(value, pad)}</TryCatch.Try><TryCatch.Catches>'
+                '<Catch x:TypeArguments="s:Exception" xmlns:s="clr-namespace:System;assembly=mscorlib">'
+                '<ActivityAction x:TypeArguments="s:Exception"><ActivityAction.Argument>'
+                '<DelegateInArgument x:TypeArguments="s:Exception" Name="ex"/></ActivityAction.Argument>'
+                '<WriteLine Text="[ex.Message]"/></ActivityAction></Catch></TryCatch.Catches></TryCatch>')
+
+    pad = f"String.Format({q}<webctrl aaname='      {{0}}        ' tag='DIV' />{q}, v)"
+    bare = f"String.Format({q}<webctrl aaname='{{0}}' tag='DIV' />{q}, v)"
+    concat = f"{q}<webctrl aaname='{q} + v + {q}' tag='BUTTON' />{q}"
+    cell = f"String.Format({q}<webctrl aaname='     {{0}}     ' tableCol='2' tableRow='1' idx='1' />{q}, v)"
+    body = "".join([
+        exists("INV123", pad), exists("INV123", bare), exists("@alice", concat), exists("@bob", concat),
+        exists("VIN9", cell), exists("VIN8", cell),
+        *(refused(value) for value in ("INV*", "")),
+    ])
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "# TODO" not in code.split("def Web")[1]
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [
+        "True", "False", "True", "False", "True", "False",
+        "Unsupported XML or wildcard character in dynamic Web selector value",
+        "Empty value in dynamic Web selector is unconfirmed",
+    ]
 
 
 @pytest.mark.parametrize("with_scroll", [False, True])

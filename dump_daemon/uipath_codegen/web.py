@@ -169,6 +169,9 @@ _web_parent_engine = """
 
 
 def _web_selector_value(value):
+    if not value:
+        # An empty value was not measured on UiPath; it could match an unrelated element.
+        raise ValueError("Empty value in dynamic Web selector is unconfirmed")
     if any(char in value for char in ("*", "?", "'", chr(34), "&", "<", ">", chr(10), chr(13), chr(9))):
         raise ValueError("Unsupported XML or wildcard character in dynamic Web selector value")
     if any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF or ord(char) in (0xFFFE, 0xFFFF) for char in value):

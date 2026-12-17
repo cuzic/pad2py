@@ -1191,3 +1191,29 @@ imm-None|OK
 LOG imm-None L 1797464892285 1797464893957 1797464895581
 log-imm-None|OK
 DONE
+
+
+## run 27
+EX fmt-pad True
+fmt-pad|OK
+EX fmt-nopad False
+fmt-nopad|OK
+EX fmt-wild True
+fmt-wild|OK
+EX fmt-wild2 True
+fmt-wild2|OK
+EX cat-btn True
+cat-btn|OK
+EX cat-btn-no False
+cat-btn-no|OK
+EX fmt-cell True
+fmt-cell|OK
+EX fmt-cell-row2 False
+fmt-cell-row2|OK
+EX fmt-int True
+fmt-int|OK
+EX fmt-full True
+fmt-full|OK
+EX fmt-apos False
+fmt-apos|OK
+DONE

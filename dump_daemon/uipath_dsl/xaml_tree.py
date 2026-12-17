@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import keyword
 import math
+import functools
 import re
 from contextvars import ContextVar
 from pathlib import Path
@@ -1854,6 +1855,18 @@ def _parse_modern_set_text(elem: etree._Element) -> ModernSetTextNode:
     )
 
 
+@functools.lru_cache(maxsize=256)  # 1 つの活動で何度も同じ式を解析しないように
+def _is_classic_web_selector(selector: str | None) -> bool:
+    """Classic の Selector が Web セレクタか。VB 式の動的セレクタ(String.Format・連結)も含める。
+
+    コード生成は同じ形の式を Modern と同じく値を差し込んで変換する(知見322)。"""
+    if is_web_selector(selector):
+        return True
+    if not selector or not selector.startswith("[") or not selector.endswith("]"):
+        return False
+    return web_selector_template("", selector[1:-1]) is not None
+
+
 def _parse_click(elem: etree._Element) -> ClickNode:
     selector = _target_selector(elem)
     cursor_position = None
@@ -1867,10 +1880,10 @@ def _parse_click(elem: etree._Element) -> ClickNode:
                 cursor_position = _attr(child, "Position")
                 cursor_offset_x = _cursor_offset(child, "OffsetX")
                 cursor_offset_y = _cursor_offset(child, "OffsetY")
-    simulate = is_web_selector(selector) and _attr_or_none(elem, "SimulateClick") == "True"
+    simulate = _is_classic_web_selector(selector) and _attr_or_none(elem, "SimulateClick") == "True"
     web_options = [
         name for name in ("SimulateClick", "SendWindowMessages", "ContinueOnError", "AlterIfDisabled")
-        if is_web_selector(selector) and _attr_or_none(elem, name) not in (None, "False")
+        if _is_classic_web_selector(selector) and _attr_or_none(elem, name) not in (None, "False")
         and not (simulate and name == "SimulateClick")
     ]
     return ClickNode(
@@ -1886,8 +1899,8 @@ def _parse_click(elem: etree._Element) -> ClickNode:
         cursor_offset_y=cursor_offset_y,
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_ms=_attr_expr(elem, "DelayMS"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
-        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -1914,7 +1927,7 @@ def _parse_hover(elem: etree._Element) -> HoverNode:
         delay_ms=_attr_expr(elem, "DelayMS"),
         send_window_messages=_attr_expr(elem, "SendWindowMessages"),
         simulate_hover=_attr_expr(elem, "SimulateHover"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -1938,7 +1951,7 @@ def _parse_check(elem: etree._Element) -> CheckNode:
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_after=_attr_expr(elem, "DelayAfter"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -2018,7 +2031,7 @@ def _parse_get_attribute(elem: etree._Element) -> GetAttributeNode:
         attribute=_attr(elem, "Attribute"),
         result=_in_argument_property_expr(elem, "Result"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -2849,8 +2862,8 @@ def _parse_type_into(elem: etree._Element) -> TypeIntoNode:
         activate_before=activate_before,
         alter_if_disabled=_attr_expr(elem, "AlterIfDisabled"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
-        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -2914,8 +2927,8 @@ def _parse_get_text(elem: etree._Element) -> GetTextNode:
         delay_before=_attr_expr(elem, "DelayBefore"),
         delay_ms=_attr_expr(elem, "DelayMS"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
-        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -2953,8 +2966,8 @@ def _parse_get_full_text(elem: etree._Element) -> GetTextNode:
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
         full_text=True,
         ignore_hidden=_attr_expr(elem, "IgnoreHidden"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
-        delay_after=_attr_expr(elem, "DelayAfter") if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
+        delay_after=_attr_expr(elem, "DelayAfter") if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -2976,7 +2989,7 @@ def _parse_get_value(elem: etree._Element) -> GetTextNode:
     selector = _target_selector(elem)
     return GetTextNode(
         selector=selector,
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
         display_name=_attr(elem, "DisplayName"),
         text=_in_argument_property_expr(elem, "Value"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
@@ -3011,7 +3024,7 @@ def _parse_select_item(elem: etree._Element) -> SelectItemNode:
         delay_after=_attr_expr(elem, "DelayAfter"),
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
         alter_if_disabled=_attr_expr(elem, "AlterIfDisabled"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -3035,7 +3048,7 @@ def _parse_ui_element_exists(elem: etree._Element) -> UiElementExistsNode:
         selector=selector,
         display_name=_attr(elem, "DisplayName"),
         exists=_attr_expr(elem, "Exists"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
     )
 
 
@@ -3047,7 +3060,7 @@ def _parse_wait_ui_element_appear(elem: etree._Element) -> WaitUiElementAppearNo
         found_element=_attr_expr(elem, "FoundElement"),
         wait_active=_attr_expr(elem, "WaitActive"),
         wait_visible=_attr_expr(elem, "WaitVisible"),
-        timeout_ms=_target_timeout(elem) if is_web_selector(selector) else None,
+        timeout_ms=_target_timeout(elem) if _is_classic_web_selector(selector) else None,
         continue_on_error=_attr_expr(elem, "ContinueOnError"),
     )
 
