@@ -15406,3 +15406,25 @@ Selector に VB 式を書いて測った(`gen27.py`・`p27.html`、結果は `re
 - 測るときに、VM のユーザー領域にあった UiPath 21.4.4 の Robot サービスが立ち上がっていて、
   27.0 の `UiRobot.exe execute` が `Too many parameters for GetFeeds()` で失敗した。
   そのプロセスを止めて実行した。
+
+## 324. 動的な tableRow(String.Format に Int32)と「変数 + *」の title を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text(`ui:GetValue`)と Element Exists に、
+コーパス(Uipathtutorials の Selectors.xaml、allenlooplee の Demo4)と同じ形の VB 式のセレクタを
+書いて測った(`gen29.py`・`p29.html`、結果は `results.txt` の run 29)。
+
+- `String.Format("<webctrl id='t' tag='TABLE' /><webctrl tableRow='{0}' tag='TD' tableCol='1' />", n)`
+  (n は Int32)は、n=2・3 で 2・3 行目 1 列目のセルの文字を返した。n=0・-1・9(範囲外)は
+  SelectorNotFoundException(エラーメッセージの中では `tableRow='-1'` と書かれていた)で、Element Exists は False。
+- 文字列の連結で `"2"` は 2 行目に一致し、`"02"` は見つからなかった。行番号は数値ではなく文字列として照合している。
+- `"<html app='msedge.exe' title='" + v + "*' />..."` は、v=`p29` でタイトル `p29 dyn` に一致した。
+  `P29`(大文字小文字が違う)と `zz` は False。v が空文字のときは `title='*'` になり True だった。
+- 変換: Web セレクタの webctrl ノードで、値全体が 1 つの変数である tableRow・tableCol を、
+  実行時に値を差し込めるようにした。照合は既存のエンジンの文字列一致なので、0・-1・02 は
+  実機と同じく一致しない。`-?[0-9]+` 以外の値(前後の空白・全角数字など)は測っていないので実行時に例外にする。
+  動的な tableCol は測っておらず、tableRow と同じ照合だと類推して同じに扱う。String.Format の引数が整数なら 10 進の文字列にする(知見322 の 123 と
+  ここの -1)。html ノードの title は、静的な部分の `*`・`?` をワイルドカード、差し込んだ値を
+  文字どおりに照合する正規表現にする(値の `\` はワイルドカードのエスケープになりうるので例外。値の `*`・`?`・空文字は従来どおり実行時に例外。実機では
+  ワイルドカードになる・`*` に一致するので、実機とは「失敗する」側に違う)。url の動的な値と
+  ワイルドカードの組み合わせ、値の一部だけを差し込む tableRow は測っていないので TODO のまま。
+  これで Web の TODO 行は 126 → 124 になった(Yahoo の aaname に `*` を含む動的な値は残る)。

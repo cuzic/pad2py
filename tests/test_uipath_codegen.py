@@ -17458,7 +17458,8 @@ def test_modern_hover_and_shortcuts_unsupported_options_are_todos(
 def test_modern_hover_excerpt_with_dynamic_selector_generates_todo():
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
     code = generate_python(wf)
-    assert "# TODO: Hover Web selector: dynamic Web selector attribute 'tableRow' is unsupported" in code
+    # 知見324 で動的な tableRow は変換するようになり、残るのは IE の htmlwindowname。
+    assert "# TODO: Hover Web selector: htmlwindowname is an Internet Explorer selector attribute" in code
     assert "_web_action(lambda" not in code
     assert ".click_input(" not in code
     _compiles(code)

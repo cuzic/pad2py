@@ -1247,3 +1247,28 @@ max4-again|OK
 S after-max4 1920x1040/1920x1040 hidden=false
 read-after-max4|OK
 DONE
+
+## run 29
+TX row-int-2 [A2]
+row-int-2|OK
+TX row-int-3 [A3]
+row-int-3|OK
+row-int-0|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='0' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='0' tag='TD' tableCol='1' />    The closest matches found are:  [67%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+row-int--1|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='-1' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='-1' tag='TD' tableCol='1' />    The closest matches found are:  [89%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [56%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+row-int-9|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='9' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='9' tag='TD' tableCol='1' />    The closest matches found are:  [67%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+EX row-int-0-ex False
+row-int-0-ex|OK
+TX row-str-2 [A2]
+row-str-2|OK
+row-str-02|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='02' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='02' tag='TD' tableCol='1' />    The closest matches found are:  [89%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [56%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+TX title-p29 [D1]
+title-p29|OK
+EX title-p29-ex True
+title-p29-ex|OK
+EX title-P29-ex False
+title-P29-ex|OK
+EX title-zz-ex False
+title-zz-ex|OK
+EX title-empty-ex True
+title-empty-ex|OK
+DONE

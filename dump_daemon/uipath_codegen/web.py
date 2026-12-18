@@ -180,11 +180,28 @@ def _web_selector_value(value):
 
 
 def _web_format_selector_value(value):
+    if type(value) is int:
+        # Findings 322, 324: an Int32 argument became its decimal digits (-1 as '-1').
+        value = str(value)
     if not isinstance(value, str):
         message = "Web selector String.Format requires a String: .NET formatting and array expansion are unsupported"
         _web_warnings.warn(message, stacklevel=2)
         raise ValueError(message)
     return _web_selector_value(value)
+
+
+def _web_table_position(value):
+    # Finding 324 compared these as text (02 did not match row 2); other shapes were not measured.
+    if not _web_re.fullmatch("-?[0-9]+", value):
+        raise ValueError("Unconfirmed tableRow or tableCol value in dynamic Web selector")
+    return value
+
+
+def _web_title_value(value):
+    # A backslash before a title wildcard may escape it on UiPath (unmeasured, finding 299).
+    if chr(92) in value:
+        raise ValueError("Backslash in a dynamic Web title with wildcards is unconfirmed")
+    return value
 
 
 def _web_check_selector_concat(value, template, markers, values):

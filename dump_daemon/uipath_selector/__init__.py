@@ -227,6 +227,25 @@ def _page_condition(value: str | None, *, url: bool = False) -> str:
     return f"_web_re.compile({pattern!r}, _web_re.DOTALL)"
 
 
+def _dynamic_page_pattern(value: str, bindings: dict[str, str]) -> str:
+    """title の静的な部分の * ? はワイルドカード、差し込んだ値は文字どおりに照合する。
+
+    値の * ? は _web_selector_value が実行時に拒否する(UiPath ではワイルドカードになる。知見322)。
+    """
+    pattern = "|".join(map(re.escape, bindings))
+    chunks: list[str] = []
+    start = 0
+    for match in [*re.finditer(pattern, value), None]:
+        end = match.start() if match else len(value)
+        literal = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in value[start:end])
+        if literal:
+            chunks.append(repr(literal))
+        if match:
+            chunks.append(f"_web_re.escape(_web_title_value({bindings[match[0]]}))")
+            start = match.end()
+    return f"_web_re.compile({' + '.join(chunks)}, _web_re.DOTALL)"
+
+
 def _css_web_attribute(key: str, value: str) -> str | None:
     """知見299: CSS で等価に表現できる端の * のみを写す。"""
     operator = "="
@@ -300,8 +319,12 @@ def selector_text_to_playwright(
     for index, node in enumerate(nodes):
         for key, value in node.attrs.items():
             if any(marker in value for marker in bindings):
-                allowed_dynamic = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "parentid", "aaname"}
-                if key not in allowed_dynamic or any(char in value for char in "*?"):
+                allowed_dynamic = {"title", "url"} if index == 0 else {
+                    "id", "name", "aria-label", "parentid", "aaname", "tableRow", "tableCol"}
+                # 知見324: 差し込んだ title の後ろの * も静的な title と同じワイルドカード。
+                if key not in allowed_dynamic or (key != "title" and any(char in value for char in "*?")):
+                    return unsupported(f"dynamic Web selector attribute {key!r} is unsupported")
+                if key in {"tableRow", "tableCol"} and value not in bindings:
                     return unsupported(f"dynamic Web selector attribute {key!r} is unsupported")
     page = nodes[0].attrs
     app = page.get("app")
@@ -314,7 +337,10 @@ def selector_text_to_playwright(
     for key in ("title", "url"):
         value = page.get(key)
         if value is not None and any(marker in value for marker in bindings):
-            args.append(_web_value_source(value, bindings))
+            if any(char in value for char in "*?"):
+                args.append(_dynamic_page_pattern(value, bindings))
+            else:
+                args.append(_web_value_source(value, bindings))
         else:
             args.append(_page_condition(value, url=key == "url"))
     args.append(repr(browser_type))
@@ -394,7 +420,8 @@ def selector_text_to_playwright(
                         conditions.append((kind, name, value))
                 elif key in {"tableRow", "tableCol"}:
                     # 知見307: 囲むセルの行・列の位置。数字だけを測った。
-                    if not re.fullmatch(r"[1-9][0-9]*", value):
+                    # 差し込んだ値は文字列のまま照合する(0・-1・02 は一致しない。知見324)。
+                    if value not in bindings and not re.fullmatch(r"[1-9][0-9]*", value):
                         return unsupported(f"unconfirmed Web {key} value")
                     conditions.append(("table", key, value))
                 elif key == "class" and value == "*":
@@ -435,7 +462,13 @@ def selector_text_to_playwright(
                     # 条件は AND。aaname は測っていない要素で例外にするので、ほかの条件で絞ってから計算する。
                     conditions.sort(key=lambda condition: condition[0] == "aaname")
                     # 動的な aaname は実行時の値を差し込む(値の * ? は _web_selector_value が拒否する)。
-                    sources = (f"[{kind!r}, {name!r}, {_web_value_source(value, bindings)}]" for kind, name, value in conditions)
+                    sources = (
+                        f"[{kind!r}, {name!r}, "
+                        + (f"_web_table_position({bindings[value]})" if kind == "table" and value in bindings
+                           else _web_value_source(value, bindings))
+                        + "]"
+                        for kind, name, value in conditions
+                    )
                     type_arg += f", [{', '.join(sources)}]"
                 expr += f".{method}(_web_parent_selector({css_source}, {id_source}{type_arg})){nth}"
                 if needs_visibility:

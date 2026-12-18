@@ -1180,6 +1180,62 @@ def test_classic_dynamic_web_selector_with_aaname(tmp_path, monkeypatch):
     ]
 
 
+def test_classic_dynamic_table_row_and_title_wildcard(tmp_path, monkeypatch):
+    """知見324(実機 run 29): String.Format の Int32 を差し込んだ tableRow は文字列として照合し
+    (0・-1・02・範囲外は見つからない)、title の「変数 + *」は変数の値で始まるタイトルに一致する。"""
+    page = tmp_path / "p29.html"
+    page.write_text("""<title>p29 dyn</title><table id="t"><tr><td>A1</td><td>B1</td></tr>
+      <tr><td>A2</td><td>B2</td></tr><tr><td>A3</td><td>B3</td></tr></table><div id="d1">D1</div>""",
+                    encoding="utf-8")
+    q = chr(34)
+
+    def assign(name, value):
+        return (f'<Assign><Assign.To><OutArgument>[{name}]</OutArgument></Assign.To>'
+                f'<Assign.Value><InArgument>[{value}]</InArgument></Assign.Value></Assign>')
+
+    def guarded(inner):
+        return (f'<TryCatch><TryCatch.Try><Sequence>{inner}</Sequence></TryCatch.Try><TryCatch.Catches>'
+                '<Catch x:TypeArguments="s:Exception" xmlns:s="clr-namespace:System;assembly=mscorlib">'
+                '<ActivityAction x:TypeArguments="s:Exception"><ActivityAction.Argument>'
+                '<DelegateInArgument x:TypeArguments="s:Exception" Name="ex"/></ActivityAction.Argument>'
+                '<WriteLine Text="[ex.Message]"/></ActivityAction></Catch></TryCatch.Catches></TryCatch>')
+
+    def text(expression):
+        target = _classic_target("GetValue", f"[{expression}]", timeout=0)
+        return guarded(f'<ui:GetValue>{target}<ui:GetValue.Value><OutArgument>[t]</OutArgument>'
+                       '</ui:GetValue.Value></ui:GetValue><WriteLine Text="[t]"/>')
+
+    def exists(expression):
+        target = _classic_target("UiElementExists", f"[{expression}]", timeout=0)
+        return guarded(f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists><WriteLine Text="[found]"/>')
+
+    row = f"String.Format({q}<webctrl id='t' tag='TABLE' /><webctrl tableRow='{{0}}' tag='TD' tableCol='1' />{q}, n)"
+    row_text = f"{q}<webctrl id='t' tag='TABLE' /><webctrl tableRow='{q} + v + {q}' tag='TD' tableCol='1' />{q}"
+    title = f"{q}<html title='{q} + v + {q}*' /><webctrl id='d1' tag='DIV' />{q}"
+    body = "".join([
+        *(assign("n", n) + text(row) for n in ("2", "3", "0", "-1", "9")),
+        assign("n", "0") + exists(row),
+        *(assign("v", f"{q}{v}{q}") + text(row_text) for v in ("2", "02", " 2")),
+        assign("v", f"{q}p29{q}") + text(title),
+        *(assign("v", f"{q}{v}{q}") + exists(title) for v in ("p29", "P29", "zz", "p2.", "p2*", "p29\\", "")),
+    ])
+    code = _workflow(tmp_path, _open(page.as_uri(), body))
+    assert "# TODO" not in code.split("def Web")[1]
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    lines = [line.split(":")[0] for line in run.stdout.splitlines() if line and not line.startswith((" ", "Call log"))]
+    missing = "Locator.wait_for"
+    assert lines == [
+        "A2", "A3", missing, missing, missing, "False", "A2", missing,
+        "Unconfirmed tableRow or tableCol value in dynamic Web selector",
+        "D1", "True", "False", "False", "False",  # p2. の . は文字どおり
+        "Unsupported XML or wildcard character in dynamic Web selector value",
+        "Backslash in a dynamic Web title with wildcards is unconfirmed",
+        # 空の title は UiPath では title='*' として一致した(失敗する側に倒す)
+        "Empty value in dynamic Web selector is unconfirmed",
+    ]
+
+
 @pytest.mark.parametrize("with_scroll", [False, True])
 def test_w4d_property_arguments_and_scroll_to_web_element(tmp_path, monkeypatch, with_scroll):
     current, destination = tmp_path / "current.html", tmp_path / "destination.html"
@@ -2545,3 +2601,16 @@ def test_window_state_refuses_values_that_are_not_tabs():
     exec(compile(WEB_HELPER_SOURCE, "web", "exec"), namespace)
     with pytest.raises(NotImplementedError, match="not a UiBrowser tab"):
         namespace["_web_window_state"](None, "maximized")
+
+
+@pytest.mark.parametrize("selector", [
+    "<html url='M0*' /><webctrl id='x' />",  # url の正規化とワイルドカードの組み合わせは測っていない
+    "<html /><webctrl tableRow='1M0' tag='TD' />",  # 値の一部だけを差し込む行番号
+    "<html /><webctrl tableRow='M0*' tag='TD' />",
+])
+def test_dynamic_web_selector_refusals(selector):
+    from dump_daemon.uipath_selector import selector_text_to_playwright
+
+    rendered = selector_text_to_playwright(selector, bindings={"M0": "_web_values[0]"})
+    assert rendered.expr == ""
+    assert "dynamic Web selector attribute" in rendered.warnings[-1]
