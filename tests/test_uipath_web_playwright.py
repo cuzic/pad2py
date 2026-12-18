@@ -59,7 +59,8 @@ def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
 
 @pytest.mark.parametrize("suffix, reason", [
     ("<webctrl tag='BUTTON' idx='0'/>", "idx value"),
-    ("<webctrl id='a'/><webctrl tag='BUTTON' idx='2'/>", "idx below another webctrl"),
+    ("<webctrl id='a' autocapitalize='off'/><webctrl tag='BUTTON' idx='2'/>", "idx below a node with ignored attributes"),
+    ("<webctrl tag='IFRAME' id='f'/><webctrl tag='BUTTON' idx='2'/>", "idx inside an iframe"),
     ("<webctrl tag='BUTTON' autocapitalize='off' idx='2'/>", "idx with ignored attributes"),
     ("<webctrl tag='BUTTON' id='*' idx='2'/>", "idx with a bare *"),
     ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
@@ -2818,6 +2819,50 @@ def test_general_css_selector_with_several_matches_fails(tmp_path, monkeypatch):
     page.write_text(CSS_PAGE, encoding="utf-8")
     target = _classic_target("GetText", "<webctrl css-selector='div.focused' tag='DIV' />", timeout=500)
     code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "strict mode violation" in run.stderr
+
+
+IDX_PAGE = (Path(__file__).parents[1] / "design/evidence/uipath_web_selector_probe/p33.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("parent, child, expected", [
+    # 実機 run 33(知見328): 途中のノードが複数に一致すると、最初の要素の子孫だけを探す。
+    ("tag='DIV' class='grp'", "tag='SPAN' idx='1'", "A1"),
+    ("tag='DIV' class='grp'", "tag='SPAN' idx='3'", None),
+    ("tag='DIV' class='grp'", "tag='SPAN' idx='5'", None),
+    ("tag='DIV' class='grp'", "tag='SPAN' id='b2'", None),
+    ("tag='DIV' id='g2'", "tag='SPAN' idx='2'", "B2"),
+    ("tag='DIV' class='grp' idx='2'", "tag='SPAN' idx='1'", "B1"),
+    ("tag='DIV' class='nest'", "tag='SPAN' idx='2'", "X2"),
+    ("tag='DIV' class='nest'", "tag='SPAN' idx='4'", "X4"),
+    ("tag='DIV' class='nest'", "tag='SPAN' idx='5'", None),
+    ("tag='DIV' class='z'", "tag='SPAN' idx='1'", None),
+    ("tag='DIV' class='z'", "tag='SPAN'", None),
+])
+def test_nodes_below_a_multiply_matched_node_search_only_the_first(tmp_path, monkeypatch, parent, child, expected):
+    page = tmp_path / "i.html"
+    page.write_text(IDX_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", f"<webctrl {parent} /><webctrl {child} />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    assert "TODO" not in code and "WARNING: Web selector" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    if expected is None:
+        assert run.returncode != 0 and "Timeout" in run.stderr, run.stderr
+    else:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == expected
+
+
+def test_node_with_ignored_attributes_keeps_strict_mode_for_its_descendants(tmp_path, monkeypatch):
+    """無視した属性(autocapitalize)で最初の親が UiPath と変わりうるので、.first を付けず複数一致で失敗させる。"""
+    page = tmp_path / "i.html"
+    page.write_text(IDX_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl tag='DIV' class='grp' autocapitalize='off' /><webctrl tag='SPAN' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    [line] = [line for line in code.splitlines() if "_web_get_text(lambda" in line]
+    assert ".first" not in line and "locator" in line
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0
     assert "strict mode violation" in run.stderr

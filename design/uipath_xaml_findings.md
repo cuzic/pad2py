@@ -14954,7 +14954,8 @@ Windows プロジェクトは Robot CLI で `.xaml` を直接実行できない�
 
 - `idx` は 1 から数える(`idx='0'` は見つからない)。同じノードの全属性に一致した
   要素を文書順(先行順)に数え、非表示の要素(`display:none`)も、一致した要素の
-  中に入れ子になった要素も数える。親ノードがあれば、その子孫の中で数える。
+  中に入れ子になった要素も数える。親ノードがあれば、その子孫の中で数える
+  (親が複数に一致するときは最初の親だけ。知見328)。
   Playwright の `locator(css).nth(idx - 1)` と同じ母集団・順序になる。
 - `idx` が無く複数に一致すると、UiPath は最初の要素を使う(エラーにならない)。
   変換は Playwright の strict mode のまま(複数一致は例外)にしている。
@@ -15504,3 +15505,31 @@ AutomateWebapp)と同じ形のセレクタを書いて測った(`gen30.py`・`p3
   idx の無いときは Playwright の CSS で探すので open shadow root の中にも一致するが、UiPath が shadow root を
   貫くかは測っていない(body からのパスの変換も同じ)。
   これで Web の TODO 行は 118 → 114 になった。
+
+## 328. 途中のノードが複数に一致したときの子ノードの探し方を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text に、親の webctrl が複数の要素に一致する
+2 ノードのセレクタを書いて測った(`gen33.py`・`p33.html`、結果は `results.txt` の run 33)。
+コーパスの tudor555 Minimum gas price(`id='tabelaRezultate' tag='TABLE'` の下の `idx='2' tableCol tableRow tag='SPAN'`)と
+upenbendre Lesson 4 web.xaml(`parentid='prices' tag='TABLE'` の下の `idx='1' tableCol tag='TD'`)が、
+子ノードの `idx` のために TODO になっていた。
+
+- 途中のノード(`idx` なし)が複数に一致すると、UiPath は文書順で最初の要素の子孫だけを探す。
+  次の要素へは進まない。class='grp' の DIV 2 つ(SPAN 2 つと 3 つ)の下で、`idx='1'` は A1、
+  `idx='3'`・`idx='5'` は見つからない(和集合なら B1・B3)。`idx` の無い `id='b2'` も、2 つ目の DIV の中に
+  あるのに見つからない。最初の DIV が SPAN を持たないと(class='z')、`idx='1'` も `idx` 無しも見つからない。
+- 入れ子の親(class='nest' の DIV の中の class='nest' の DIV)では外側の子孫を文書順に数え、`idx='4'` は X4、
+  `idx='5'` は見つからない(内側の DIV の子孫を重ねて数えない。ただし「最初の親だけ」でも
+  「重複なしの和集合」でも同じ結果になるので、最初の親だけを探すことの根拠はほかのケースによる)。
+- 親が 1 つに決まれば(`id='g2'`、または親に `idx='2'`)、その子孫の中で数える(知見304 と同じ)。
+- 測ったのは 2 ノード(webctrl が 2 つ)のセレクタと Classic の Get Text だけ。3 ノード以上でも
+  ノードごとに同じ規則が働くとみなして変換している(推論。iframe の中の途中ノードも同じとみなす)。
+- 変換: Playwright の連鎖は親の一致すべての子孫の和集合を探すので、最後ではない webctrl ノードで `idx` が
+  無いものには `.first` を付ける。これで子ノードの `idx` も UiPath と同じ母集団で数えられるので、
+  2 つ目以降の webctrl の `idx` を TODO にするのをやめた。`idx` の無い子ノードの変換も
+  `.first` で UiPath に揃った(以前は 2 つ目以降の親の子孫に一致して、UiPath では失敗する操作が成功した)。
+- 例外: そのノードか祖先のノードに写せない属性があると、最初の要素が UiPath と変わりうるので `.first` を
+  付けず(子孫の和集合に複数一致すれば strict mode で失敗する)、その下の `idx` は TODO のまま。
+  iframe のノード(`frame_locator`)は複数一致で失敗する Playwright の動作のままにし、iframe の中の
+  文書で数える `idx` も測っていないので TODO のまま。
+  これで Web の TODO 行は 114 → 112 になった。

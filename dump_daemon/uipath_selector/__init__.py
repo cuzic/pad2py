@@ -359,6 +359,7 @@ def selector_text_to_playwright(
     if probe:
         args.append("probe=True")
     expr = f"_web_select({', '.join(args)})"
+    ancestor_ignored = in_frame = False
     for index, node in enumerate(nodes):
         for key, value in node.attrs.items():
             if node.tag == "html" and key == "app":
@@ -387,9 +388,12 @@ def selector_text_to_playwright(
         if idx is not None:
             if index == 0 or not re.fullmatch(r"[1-9][0-9]*", idx):
                 return unsupported("unsupported Web selector idx value")
-            if index > 1:
-                # 親ノードが複数に一致すると、Playwright の連鎖は子孫の和集合を数える。
-                return unsupported("Web selector idx below another webctrl node is unsupported")
+            if index > 1 and ancestor_ignored:
+                # 無視した属性で親の一致が広がると、数える子孫が UiPath と変わる。
+                return unsupported("Web selector idx below a node with ignored attributes")
+            if in_frame:
+                # iframe の中の文書で数える idx は測っていない。
+                return unsupported("Web selector idx inside an iframe is unconfirmed")
         if index == 0:
             if "htmlwindowname" in node.attrs:
                 # 知見310: Edge では使えず、html ノードの既定は iexplore.exe になった。
@@ -509,7 +513,14 @@ def selector_text_to_playwright(
                 if needs_visibility and nth:
                     # 数えるのは非表示も含む全一致。選んだ要素が非表示なら操作の待機で失敗させる。
                     expr += ".filter(visible=True)"
+            if (index < len(nodes) - 1 and idx is None and method == "locator"
+                    and not ancestor_ignored and not node.attrs.keys() - allowed):
+                # 知見328: 途中のノードが複数に一致すると、UiPath は最初の要素の子孫だけを探す。
+                # 無視した属性があると最初の要素が変わりうるので、付けずに strict mode で失敗させる。
+                expr += ".first"
+            in_frame = in_frame or method == "frame_locator"
         ignored = sorted(node.attrs.keys() - allowed)
+        ancestor_ignored = ancestor_ignored or bool(ignored)
         if ignored:
             if probe:
                 # 存在確認（Element Exists / Check App State）は「1 つ以上あるか」で

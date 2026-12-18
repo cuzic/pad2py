@@ -1373,3 +1373,22 @@ c-notag|OK
 TX c-body-space [S2]
 c-body-space|OK
 DONE
+
+## run 33
+TX g-idx1 [A1]
+g-idx1|OK
+g-idx3|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='grp' /> <webctrl tag='SPAN' idx='3' /> 
+g-idx5|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='grp' /> <webctrl tag='SPAN' idx='5' /> 
+g-noidx-b2|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl tag='DIV' class='grp' /> [2] <webctrl tag='SPAN' id='b2' />   Search failed at selector tag:  [2] <webctrl tag='SPAN' id='b2' />    The closest matches found are:  [50%] <webctrl id='' tag='SPAN'/> [50%] <webctrl id='' tag='SPAN'/>
+TX g-id-idx2 [B2]
+g-id-idx2|OK
+TX g-pidx2-idx1 [B1]
+g-pidx2-idx1|OK
+TX n-idx2 [X2]
+n-idx2|OK
+TX n-idx4 [X4]
+n-idx4|OK
+n-idx5|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='nest' /> <webctrl tag='SPAN' idx='5' /> 
+z-idx1|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='z' /> <webctrl tag='SPAN' idx='1' /> 
+z-noidx|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='z' /> <webctrl tag='SPAN' /> 
+DONE
