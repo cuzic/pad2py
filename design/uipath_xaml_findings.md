@@ -15428,3 +15428,23 @@ Selector に VB 式を書いて測った(`gen27.py`・`p27.html`、結果は `re
   ワイルドカードになる・`*` に一致するので、実機とは「失敗する」側に違う)。url の動的な値と
   ワイルドカードの組み合わせ、値の一部だけを差し込む tableRow は測っていないので TODO のまま。
   これで Web の TODO 行は 126 → 124 になった(Yahoo の aaname に `*` を含む動的な値は残る)。
+
+## 325. Web の TODO のうち、ブラウザーの変換では当面扱わないものの理由
+
+Web の TODO 行を数えるスクリプト(`web`・`browser` などの語を含む TODO を拾う)に入るが、ブラウザー
+(Playwright)の変換としては実機で意味を確かめられない、または今は確かめる価値が低いものを記録する。
+変換は変えず、TODO のまま残す。
+
+- 「Extract Structured Data outside a Web page」(16 行。「Web page」の語で数に入る): 外側のスコープの
+  app は Adobe Acrobat Reader(`acrord32.exe`、cameronmcnz の PDF 系 10 ファイルで 14 行)と SAP GUI
+  (`saplogon.exe`、MalikaRPA の 2 ファイルで 2 行)で、Web ページではない。PDF の表は Acrobat の
+  アクセシビリティ木(タグ付きかどうか)に、SAP の GridView は SAP GUI Scripting に依存し、実機の VM には
+  どちらも入っていない(2026-12-18 にアンインストール情報と Program Files で確認)。ブラウザーの変換の対象外で、
+  デスクトップの変換で扱うなら Acrobat・SAP のある環境での測定が要る。
+- `htmlwindowname`(BrowserScope・Type Into・Select Item・Click で計 5 行、2 ファイル): どちらも UiPath の
+  練習用サイト ACME System 1 の `htmlwindowname='WI-Update'`。upenbendre(4 行)は html ノードに app が無く
+  `BrowserType="IE"` の Internet Explorer 用で、IE は提供が終わっていて測れない。Aledev21(1 行、BrowserScope)は
+  Studio 25.0 の Chrome 拡張で作った `app='chrome.exe'` のセレクタで、Chrome がこの属性を生成している。
+  知見310 で測ったのは Edge(「Attribute not supported」)なので、Chrome での意味は未測定。
+  `window.open(url, 'WI-Update')` で開くローカルのページを作れば Chrome で測れるが、変換が進むのは
+  この 1 行だけなので優先度は低い(候補として残す)。
