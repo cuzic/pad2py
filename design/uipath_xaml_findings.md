@@ -15597,3 +15597,27 @@ UiElement の変数で 29 行、値の形が測っていないものが 8 行、
 実機で測れて変換が進むものは、どれも形ごとに 1〜2 行ずつ(Modern の Click の ContinueOnError、`{{変数}}` の title、
 html ノードだけの Element Exists、Chrome の htmlwindowname、VB 式の値)で、ループの題材としては優先度が低い。
 今後の指標は、上の 66 行(と画像の 8 行)を除いた「ブラウザーの操作の TODO」(38 行)で見る。
+
+## 330. ブラウザー変換のループを、ここで終える判断
+
+知見329 で「実機で測れて変換が進む」とした候補を、コーパス(`~/flowir-corpus/uipath`)の XAML で数え直した。
+どれも、形ごとに変換すれば消える TODO は 1〜2 行だけ。変換は変えない。
+
+- `{{変数}}` の記法: `{{` を含む XAML は 5 ファイルあるが、セレクタの属性の値に `{{...}}` があるのは
+  PacktPublishing の ZOHOAutomation.xaml の `title='{{strBrowserTitle}}'` だけ。
+- Modern の UI の活動(`uix:N*`)の開始タグにある `ContinueOnError="True"`: 5 ファイルの 6 個(`NClick` 2・`NSelectItem` 1・`NApplicationCard` 1・`NExtractData` 1・
+  `NExtractDataGeneric` 1)。このうち「Click Web input options ['ContinueOnError']」の TODO は bogdanripa の Order.xaml の 1 行。
+  同じファイルの `NSelectItem` は「Select Item with unsupported Modern options (ContinueOnError)」の TODO で、TODO の文に
+  Web の語が無いので指標の 38 行には入っていない。Order.xaml にはほかに「Click with unsupported Modern options ['DelayBefore']」の
+  TODO もあり、ContinueOnError を変換してもファイルは変換し終わらない。Clean up.xaml の `NClick` は `InUiElement` の要素で、
+  「Click with no selector captured」の TODO になる。38 行にはほかに rpapub CloseTabs の Use Browser の
+  「Modern Use Browser with unsupported options (ContinueOnError)」が 1 行ある。
+- `<html app='chrome.exe' />` だけのセレクタで TODO になるのは 2 ファイルの 2 行(MahmoudKhaled007 の Element Exists と
+  GSA の Close Window)。ページの要素ではなくブラウザーのウィンドウそのものを指す(知見329 の「ページではないもの」)。
+  rpapub CloseTabs の Use Browser と MahmoudKhaled007 の Attach Browser のセレクタも html だけだが、スコープとしての普通の使い方で、TODO ではない。
+- 値が VB 式のセレクタ(SuneetPatil の 4 行)のうち、`ToUpper` を使うのは BookingTrain.xaml の 1 行だけで、コーパスのほかに無い。
+- Chrome の htmlwindowname は Aledev21 の 1 行(知見325)。
+
+1〜2 行のために実機(共用の VM)で新しい意味を測るのは価値が低いので、これらは変換せず、理由をここに記録して
+ブラウザー変換の作業を終える。
+終了時の指標は「ブラウザー操作の TODO 行」38(知見329 の内訳のまま)。
