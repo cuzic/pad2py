@@ -2614,3 +2614,136 @@ def test_dynamic_web_selector_refusals(selector):
     rendered = selector_text_to_playwright(selector, bindings={"M0": "_web_values[0]"})
     assert rendered.expr == ""
     assert "dynamic Web selector attribute" in rendered.warnings[-1]
+
+
+WILDCARD_PAGE = Path(__file__).parent.parent.joinpath(
+    "design/evidence/uipath_web_selector_probe/p31.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("selector, expected", [
+    # 知見326(実機 run 30・31): innertext・visibleinnertext・parentid の `*` `?` は値全体のワイルドカード。
+    ("<webctrl tag='SPAN' innertext='*10 ent*' />", "Show 10 entries"),
+    ("<webctrl tag='SPAN' innertext='?how 2*' />", "show 20 entries"),
+    ("<webctrl tag='SPAN' innertext='show*' />", "show 20 entries"),
+    ("<webctrl tag='P' innertext='*hid*' />", "vishidend"),
+    ("<webctrl tag='P' visibleinnertext='vis*' />", "vishidend"),
+    ("<webctrl tag='DIV' class='hero' innertext='*Show*' />", "Show 10 entriesshow 20 entries"),
+    ("<webctrl tag='P' innertext='*sp*' />", "  sp  "),
+    ("<webctrl parentid='ui-panel-*-content' tag='SPAN' />", "TQWL1/WL2"),
+    ("<webctrl parentid='ui-panel-?-content' tag='I' />", "P7"),
+    ("<webctrl parentid='Ui-panel-*' tag='B' />", "P9"),
+    # matching:innertext='regex' は `^` + 値 + `$` の照合(大文字小文字を区別)。
+    ("<webctrl tag='BUTTON' innertext='^StartX$' matching:innertext='regex' />", "StartX"),
+    ("<webctrl tag='BUTTON' innertext='Start.' matching:innertext='regex' />", "StartX"),
+    ("<webctrl tag='BUTTON' innertext='Start' matching:innertext='regex' idx='2' />", "Start"),
+    ("<webctrl tag='DIV' class='g2' /><webctrl tag='BUTTON' innertext='^Start' matching:innertext='regex' />", "Start"),
+    ("<webctrl tag='BUTTON' innertext='Start|xStart' matching:innertext='regex' idx='2' />", "StartX"),
+    ("<webctrl tag='BUTTON' innertext='Start|xStart' matching:innertext='regex' idx='3' />", "xStart"),
+    ("<webctrl tag='P' innertext='a b' matching:innertext='regex' />", "a\nb"),
+    ("<webctrl tag='P' innertext=' *sp *' matching:innertext='regex' />", "  sp  "),
+    ("<webctrl tag='P' innertext='a.b' matching:innertext='regex' />", "a\nb"),
+])
+def test_wildcards_and_regex_match_uipath(tmp_path, monkeypatch, selector, expected):
+    page = tmp_path / "w.html"
+    page.write_text(WILDCARD_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    assert "TODO" not in code and "WARNING: Web selector" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.rstrip("\n") == expected
+
+
+@pytest.mark.parametrize("selector, error", [
+    ("<webctrl tag='SPAN' innertext='*SHOW*' />", "Timeout"),
+    ("<webctrl tag='SPAN' innertext='10 ent*' />", "Timeout"),
+    ("<webctrl tag='P' visibleinnertext='*hid*' />", "Timeout"),
+    ("<webctrl parentid='ui-panel-?-content' tag='SPAN' />", "Timeout"),
+    ("<webctrl parentid='ui-PANEL-*' tag='B' />", "Timeout"),
+    ("<webctrl tag='BUTTON' innertext='tart' matching:innertext='regex' />", "Timeout"),
+    ("<webctrl tag='BUTTON' innertext='RESET' matching:innertext='regex' />", "Timeout"),
+    ("<webctrl tag='BUTTON' innertext='^Stop$' matching:innertext='regex' />", "Timeout"),
+    ("<webctrl tag='P' innertext='sp' matching:innertext='regex' />", "Timeout"),
+    # UiPath は 3 件の一致の最初(Round 1)を返したが、変換は複数一致を曖昧として失敗させる(既存の設計)。
+    ("<webctrl tag='BUTTON' innertext='(Round.*|Start|Reset)' matching:innertext='regex' />", "strict mode violation"),
+])
+def test_wildcards_and_regex_not_found_like_uipath(tmp_path, monkeypatch, selector, error):
+    page = tmp_path / "w.html"
+    page.write_text(WILDCARD_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    assert "TODO" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert error in run.stderr
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("<webctrl tag='SPAN' innertext='*SHOW*' />", "False"),
+    ("<webctrl tag='SPAN' innertext='*10 ent*' />", "True"),
+    ("<webctrl parentid='ui-panel-?-content' tag='SPAN' />", "False"),
+    ("<webctrl parentid='ui-panel-*-content' tag='SPAN' />", "True"),
+    ("<webctrl tag='BUTTON' innertext='^Stop$' matching:innertext='regex' />", "False"),
+    ("<webctrl tag='BUTTON' innertext='Start.' matching:innertext='regex' />", "True"),
+])
+def test_wildcards_and_regex_element_exists_like_uipath(tmp_path, monkeypatch, selector, expected):
+    """知見326(実機 run 30 の Element Exists)。"""
+    page = tmp_path / "w.html"
+    page.write_text(WILDCARD_PAGE, encoding="utf-8")
+    target = _classic_target("UiElementExists", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(),
+        f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists><WriteLine Text="[found]"/>'))
+    assert "TODO" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("body, error", [
+    # 直接の親と ID を持つ最も近い祖先で、ワイルドカードの結果が違う。
+    ('<div id="p-1"><div><b>x</b></div></div>', "direct parent and nearest ID ancestor disagree"),
+    ('<p id="r"></p><script>document.getElementById("r").textContent = "a" + String.fromCharCode(13) + "b";</script>',
+     "carriage return"),
+])
+def test_wildcard_parentid_and_regex_fail_when_unconfirmed(tmp_path, monkeypatch, body, error):
+    page = tmp_path / "w.html"
+    page.write_text("<title>w</title>" + body, encoding="utf-8")
+    selector = ("<webctrl parentid='p-*' tag='B' />" if "<b>" in body
+                else "<webctrl tag='P' innertext='a.b' matching:innertext='regex' />")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert error in run.stderr
+
+
+@pytest.mark.parametrize("suffix, reason", [
+    ("<webctrl tag='B' innertext='x' matching:innertext='exact' />", "matching modifier"),
+    ("<webctrl tag='B' innertext='x' matching:innertext='fuzzy' />", "matching modifier"),
+    ("<webctrl tag='B' id='x' matching:id='regex' />", "matching modifier"),
+    ("<webctrl tag='B' matching:innertext='regex' />", "matching modifier"),
+    ("<webctrl tag='B' innertext='a\\d' matching:innertext='regex' />", "regex syntax"),
+    ("<webctrl tag='B' innertext='(?i)a' matching:innertext='regex' />", "regex syntax"),
+    ("<webctrl tag='B' innertext='[a-z-[b]]' matching:innertext='regex' />", "regex syntax"),
+    ("<webctrl tag='B' innertext='a\\*' />", "wildcard"),
+    ("<webctrl tag='B' innertext='[]a]' matching:innertext='regex' />", "regex syntax"),
+    ("<webctrl tag='B' innertext='[^]a]' matching:innertext='regex' />", "regex syntax"),
+    ("<webctrl tag='B' innertext='[[:alpha:]]' matching:innertext='regex' />", "regex syntax"),
+    ("<webctrl tag='B' innertext='*' />", "only *"),
+    ("<webctrl tag='B' parentid='**' />", "only *"),
+    ("<webctrl tag='B' visibleinnertext='*' />", "only *"),
+    ("<webctrl tag='B' innertext='{{v}}' matching:innertext='regex' />", "wildcard or dynamic"),
+    ("<webctrl tag='B' innertext='x' fuzzylevel:innertext='0.5' />", "invalid Web selector XML"),
+])
+def test_unmeasured_matching_modifiers_are_todo(suffix, reason):
+    rendered = selector_text_to_playwright("<html title='t' />" + suffix)
+    assert not rendered.expr
+    assert any(reason in warning for warning in rendered.warnings)
+
+
+def test_matching_modifier_on_html_node_or_with_bound_value_is_todo():
+    rendered = selector_text_to_playwright("<html title='t' matching:title='regex' /><webctrl tag='B' />")
+    assert not rendered.expr
+    rendered = selector_text_to_playwright(
+        "<html title='t' /><webctrl tag='B' innertext='M0' matching:innertext='regex' />", bindings={"M0": "_web_values[0]"})
+    assert not rendered.expr

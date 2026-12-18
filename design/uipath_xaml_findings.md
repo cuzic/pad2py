@@ -15448,3 +15448,35 @@ Web の TODO 行を数えるスクリプト(`web`・`browser` などの語を含
   知見310 で測ったのは Edge(「Attribute not supported」)なので、Chrome での意味は未測定。
   `window.open(url, 'WI-Update')` で開くローカルのページを作れば Chrome で測れるが、変換が進むのは
   この 1 行だけなので優先度は低い(候補として残す)。
+
+## 326. innertext・parentid のワイルドカードと matching:innertext='regex' を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text(`ui:GetValue`)と Element Exists に、
+コーパス(SuneetPatil の IRCTC BookingTrain、Uipathtutorials の DsTablesUsecase、rpapub の
+AutomateWebapp)と同じ形のセレクタを書いて測った(`gen30.py`・`p30.html`、`gen31.py`・`p31.html`、
+結果は `results.txt` の run 30・31)。
+
+- `innertext` の `*`・`?` は値全体のワイルドカード(`*` は 0 文字以上、`?` は 1 文字)で、大文字小文字を
+  区別する(`*SHOW*` は `Show 10 entries` に一致しない、`10 ent*` は一致しない)。照合する値は知見310 と
+  同じ textContent(非表示の子を含む `*hid*` が一致、`*sp*` が `  sp  ` に一致)。
+  `visibleinnertext` は `vis*` が一致し、非表示の子の `*hid*` は一致しなかった(innerText)。
+- `parentid` の `*`・`?` も値全体のワイルドカードで大文字小文字を区別する(`ui-panel-*-content` が
+  `ui-panel-12-content` の子に、`ui-panel-?-content` は `ui-panel-7-content` の子だけに一致、
+  `ui-PANEL-*` は `Ui-panel-9-content` に一致しない)。
+- `matching:innertext='regex'` は、innertext の値を正規表現として、知見310 の値(改行を空白にした textContent)
+  に照合する。値の前後に `^` と `$` を文字列として付けた照合と同じ結果になった: `tart` は `Start` に一致せず、
+  `Start.` は `StartX` に一致、`Start|xStart` は `StartX` にも一致した(`^Start|xStart$`。idx='2' が `StartX`、
+  idx='3' が `xStart`)。大文字小文字を区別する(`RESET` は `reset` に一致しない)。`a b` は `a`・改行・`b` の
+  P に一致し、` *sp *` は `  sp  ` に一致、`sp` は一致しない。idx は正規表現に一致した要素を文書順に数える。
+  `(Round.*|Start|Reset)` は 3 つの一致のうち最初の `Round 1` を返した。
+  `matching:innertext='exact'` は「The value 'exact' for option 'matching:innertext' is invalid」の例外。
+- 変換: innertext・visibleinnertext・parentid の `*`・`?` を既存のワイルドカード照合で変換する(parentid は
+  直接の親と ID を持つ最も近い祖先の両方に同じパターンを当て、結果が違えば従来どおり例外)。
+  `matching:innertext='regex'` は、ブラウザーの JavaScript の `RegExp('^' + 値 + '$')` で照合する。
+  .NET と JavaScript で意味が変わりうる `\`(`\w`・`\d` の Unicode の扱いなど)、`(?` で始まる構文、
+  文字クラスの減算 `-[`、`]` で始まる文字クラス(`[]`・`[^]`。JavaScript では空・任意の 1 文字になる)、
+  `[:` を含む値と、ほかの属性の `matching:`・`regex` 以外の値・`fuzzylevel:` は TODO のまま。
+  照合するテキストに CR・U+2028・U+2029 があると、JavaScript の `.` がそれらに一致しないので実行時に例外にする。
+  値が `*` だけの parentid・innertext・visibleinnertext は、id の無い親・空のテキストに一致するかを
+  測っていないので TODO にする。UiPath は複数の一致から最初の要素を選ぶが、変換は従来どおり複数の一致を曖昧として失敗させる。
+  これで Web の TODO 行は 124 → 118 になった(MalikaRPA の `idx='*'` と空白を含む innertext は残る)。

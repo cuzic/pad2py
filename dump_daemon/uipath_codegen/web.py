@@ -134,6 +134,13 @@ _web_parent_engine = """
         if (kind === 'visibletext') return element.innerText;
         return element.getAttribute(key) ?? '';
     }
+    function regexMatches(pattern, value) {
+        // JavaScript's '.' does not match CR, U+2028 or U+2029, unlike .NET.
+        if ([13, 8232, 8233].some(code => value.includes(String.fromCharCode(code)))) {
+            throw new Error('Web selector regex: text with a carriage return or line separator is unconfirmed');
+        }
+        return new RegExp('^' + pattern + '$').test(value);
+    }
     function queryAll(root, encoded) {
         const [css, id, type, conditions] = JSON.parse(encoded.replace(/../g, pair =>
             String.fromCharCode(parseInt(pair, 16))
@@ -147,8 +154,10 @@ _web_parent_engine = """
         for (const element of root.querySelectorAll(css)) {
             if (id !== null) {
                 const parent = element.parentElement;
-                const direct = parent?.getAttribute('id') === id;
-                const nearest = parent?.closest('[id]')?.getAttribute('id') === id;
+                // id is a UiPath pattern like the conditions (finding 326).
+                const parentId = parent?.getAttribute('id'), nearestId = parent?.closest('[id]')?.getAttribute('id');
+                const direct = parentId != null && glob(id, parentId);
+                const nearest = nearestId != null && glob(id, nearestId);
                 if (direct !== nearest) {
                     throw new Error('Web selector parentid: direct parent and nearest ID ancestor disagree');
                 }
@@ -156,8 +165,12 @@ _web_parent_engine = """
             }
             // A missing attribute matches type='' (finding 304).
             if (type !== null && (element.getAttribute('type') ?? '') !== type) continue;
+            // 'regex' is innertext with matching:innertext='regex': UiPath wraps the pattern in ^ and $
+            // as plain text, so 'a|b' is '^a|b$' (finding 326).
             if (!(conditions ?? []).every(([kind, key, pattern]) => kind === 'parentclass'
-                ? parentClassMatches(element, pattern) : glob(pattern, conditionValue(element, kind, key)))) continue;
+                ? parentClassMatches(element, pattern) : kind === 'regex'
+                ? regexMatches(pattern, conditionValue(element, 'text', key))
+                : glob(pattern, conditionValue(element, kind, key)))) continue;
             matches.push(element);
         }
         return matches;

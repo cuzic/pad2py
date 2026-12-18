@@ -1272,3 +1272,71 @@ title-zz-ex|OK
 EX title-empty-ex True
 title-empty-ex|OK
 DONE
+
+## run 30
+TX it-mid [Show 10 entries]
+it-mid|OK
+TX it-q [show 20 entries]
+it-q|OK
+EX it-case-ex False
+it-case-ex|OK
+TX it-case [show 20 entries]
+it-case|OK
+TX it-hidden [vishidend]
+it-hidden|OK
+EX it-full-ex False
+it-full-ex|OK
+TX vit-mid [vishidend]
+vit-mid|OK
+EX vit-hidden-ex False
+vit-hidden-ex|OK
+TX it-div-class [Show 10 entriesshow 20 entries]
+it-div-class|OK
+TX pid-star [TQWL1/WL2]
+pid-star|OK
+TX pid-star-any [TQWL1/WL2]
+pid-star-any|OK
+EX pid-q-ex False
+pid-q-ex|OK
+TX pid-q [P7]
+pid-q|OK
+EX pid-case-ex False
+pid-case-ex|OK
+TX pid-case [P9]
+pid-case|OK
+TX re-alt [Round 1]
+re-alt|OK
+re-part|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' innertext='tart' matching:innertext='regex' /> 
+re-case|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' innertext='RESET' matching:innertext='regex' /> 
+TX re-anchor [StartX]
+re-anchor|OK
+TX re-dot [StartX]
+re-dot|OK
+TX re-idx2 [Start]
+re-idx2|OK
+TX re-class [Start]
+re-class|OK
+EX re-none-ex False
+re-none-ex|OK
+re-off|ERR|FindElementException: The value 'exact' for option 'matching:innertext' is invalid.
+DONE
+
+## run 31
+TX re-topalt-idx2 [StartX]
+re-topalt-idx2|OK
+TX re-topalt-idx3 [xStart]
+re-topalt-idx3|OK
+TX re-nl [a
+b]
+re-nl|OK
+TX re-nl2 [a
+b]
+re-nl2|OK
+TX re-sp [  sp  ]
+re-sp|OK
+re-sp-trim|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='P' innertext='sp' matching:innertext='regex' /> 
+TX it-sp-glob [  sp  ]
+it-sp-glob|OK
+EX it-star-only-ex True
+it-star-only-ex|OK
+DONE

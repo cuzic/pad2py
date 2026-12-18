@@ -68,9 +68,10 @@ class MappedNode:
 
 
 _OMIT_NS = "urn:uipath-selector-omit"
+_MATCHING_NS = "urn:uipath-selector-matching"
 
 
-def parse_selector(selector_text: str) -> list[SelectorNode]:
+def parse_selector(selector_text: str, *, matching: bool = False) -> list[SelectorNode]:
     """セレクタ文字列(`<wnd .../><ctrl .../>`の連鎖)をノード列に分解する。
 
     この形式は複数のルート要素を持つため単体では妥当なXMLではなく、
@@ -78,13 +79,18 @@ def parse_selector(selector_text: str) -> list[SelectorNode]:
     """
     # `omit:name='...'`はUiPathが記録だけして照合には使わない属性。接頭辞が
     # 未宣言だとXMLとして読めないため宣言してから捨てる。
-    wrapped = f'<_root xmlns:omit="{_OMIT_NS}">{selector_text}</_root>'
+    # matching=True は `matching:name='regex'` などの照合修飾を `matching:name` の属性として残す。
+    declared = f' xmlns:matching="{_MATCHING_NS}"' if matching else ""
+    wrapped = f'<_root xmlns:omit="{_OMIT_NS}"{declared}>{selector_text}</_root>'
     root = etree.fromstring(wrapped.encode("utf-8"))
     nodes = []
     for child in root:
         if not isinstance(child.tag, str):
             continue
-        attrs = {k: v for k, v in child.attrib.items() if not k.startswith(f"{{{_OMIT_NS}}}")}
+        attrs = {
+            k.replace(f"{{{_MATCHING_NS}}}", "matching:"): v
+            for k, v in child.attrib.items() if not k.startswith(f"{{{_OMIT_NS}}}")
+        }
         nodes.append(SelectorNode(tag=child.tag, attrs=attrs))
     return nodes
 
@@ -305,7 +311,7 @@ def selector_text_to_playwright(
     ):
         return unsupported("Web selector value with a newline or tab")
     try:
-        nodes = parse_selector(selector_text)
+        nodes = parse_selector(selector_text, matching=True)
     except etree.XMLSyntaxError:
         return unsupported("invalid Web selector XML")
     if nodes and nodes[0].tag == "webctrl":
@@ -357,12 +363,26 @@ def selector_text_to_playwright(
         for key, value in node.attrs.items():
             if node.tag == "html" and key == "app":
                 continue
+            if ":" in key:
+                # 知見326: 測ったのは innertext の regex だけ(値全体を `^` と `$` で挟んで照合)。
+                if index == 0 or key != "matching:innertext" or value != "regex" or "innertext" not in node.attrs:
+                    return unsupported("unsupported Web wildcard or matching modifier")
+                # .NET と JavaScript で意味が変わりうる書き方(エスケープ、`(?`、文字クラスの減算、
+                # `]` で始まる文字クラス、POSIX 風の `[:`)は拒否する。
+                if any(syntax in node.attrs["innertext"] for syntax in ("\\", "(?", "-[", "[]", "[^]", "[:")):
+                    return unsupported("unconfirmed Web regex syntax")
+                continue
             if "{{" in value:
                 return unsupported("wildcard or dynamic Web selector")
-            if "*" in value or "?" in value:
-                supported = {"title", "url"} if index == 0 else {"id", "name", "aria-label", "class", "aaname"}
-                if key not in supported or "\\" in value or any(":" in attr for attr in node.attrs):
+            if ("*" in value or "?" in value) and not (key == "innertext" and "matching:innertext" in node.attrs):
+                # 知見326: parentid・innertext・visibleinnertext の `*` `?` も値全体のワイルドカード。
+                supported = {"title", "url"} if index == 0 else {
+                    "id", "name", "aria-label", "class", "aaname", "parentid", "innertext", "visibleinnertext"}
+                if key not in supported or "\\" in value:
                     return unsupported("unsupported Web wildcard or matching modifier")
+                if key in {"parentid", "innertext", "visibleinnertext"} and not value.strip("*"):
+                    # 値の無い親・空のテキストに `*` だけの値が一致するかは測っていない。
+                    return unsupported(f"Web {key} with only * is unconfirmed")
         idx = node.attrs.get("idx")
         if idx is not None:
             if index == 0 or not re.fullmatch(r"[1-9][0-9]*", idx):
@@ -391,7 +411,7 @@ def selector_text_to_playwright(
             # class は属性値全体の完全一致(大文字小文字を区別、トークン単位ではない。知見304)。
             # aaname は知見305 で測った要素の種類だけエンジンで計算し、それ以外は実行時に例外にする。
             allowed = {"tag", "id", "name", "class", "css-selector", "aria-label", "parentid", "type", "idx", "aaname",
-                       "tableRow", "tableCol", *_WEB_ENGINE_ATTRIBUTES}
+                       "tableRow", "tableCol", "matching:innertext", *_WEB_ENGINE_ATTRIBUTES}
             conditions: list[tuple[str, str, str]] = []
             css = tag
             if "css-selector" in node.attrs:
@@ -413,7 +433,9 @@ def selector_text_to_playwright(
                         return unsupported("unconfirmed Web isleaf value")
                     if not value and key != "isleaf":
                         return unsupported(f"empty Web {key} value is unconfirmed")
-                    if kind == "attr":
+                    if key == "innertext" and "matching:innertext" in node.attrs:
+                        conditions.append(("regex", name, value))
+                    elif kind == "attr":
                         # 属性の完全一致は CSS で書ける(エンジンを通すと shadow root で失敗する)。
                         css += _css_web_attribute(name, value)
                     else:
