@@ -2747,3 +2747,77 @@ def test_matching_modifier_on_html_node_or_with_bound_value_is_todo():
     rendered = selector_text_to_playwright(
         "<html title='t' /><webctrl tag='B' innertext='M0' matching:innertext='regex' />", bindings={"M0": "_web_values[0]"})
     assert not rendered.expr
+
+
+CSS_PAGE = Path(__file__).parent.parent.joinpath(
+    "design/evidence/uipath_web_selector_probe/p32.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("selector, expected", [
+    # 知見327(実機 run 32): ページ全体の CSS の一致を tag で絞り、文書順に数える。
+    ("<webctrl css-selector='div.focused.pending' tag='DIV' />", "A1"),
+    ("<webctrl css-selector='div.focused.running' tag='DIV' />", "A2"),
+    ("<webctrl css-selector='.pending' tag='P' />", "P1"),
+    ("<webctrl css-selector='div.focused span' tag='SPAN' />", "S1"),
+    ("<webctrl css-selector='#a2' tag='DIV' />", "A2"),
+    ("<webctrl css-selector='.cell &gt; div' tag='DIV' />", "S1"),
+    ("<webctrl css-selector='span' tag='SPAN' idx='2' />", "S2"),
+    ("<webctrl css-selector=' body div.other span ' tag='SPAN' />", "S2"),
+    ("<webctrl css-selector='div.focused span' tag='SPAN' idx='1' />", "S1"),
+    ("<webctrl css-selector='BODY&gt;DIV&gt;SPAN' tag='SPAN' />", "S2"),
+])
+def test_general_css_selector_matches_uipath(tmp_path, monkeypatch, selector, expected):
+    page = tmp_path / "c.html"
+    page.write_text(CSS_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    assert "TODO" not in code and "WARNING: Web selector" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("<webctrl css-selector='div.focused iframe' tag='IFRAME' />", "True"),
+    ("<webctrl css-selector='DIV.FOCUSED.PENDING' tag='DIV' />", "False"),
+    ("<webctrl css-selector='DIV.focused.pending' tag='DIV' />", "True"),
+    ("<webctrl css-selector='div.focused.pending' tag='SPAN' />", "False"),
+])
+def test_general_css_selector_element_exists_like_uipath(tmp_path, monkeypatch, selector, expected):
+    page = tmp_path / "c.html"
+    page.write_text(CSS_PAGE, encoding="utf-8")
+    target = _classic_target("UiElementExists", selector, timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(),
+        f'<ui:UiElementExists Exists="[found]">{target}</ui:UiElementExists><WriteLine Text="[found]"/>'))
+    assert "TODO" not in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == expected
+
+
+@pytest.mark.parametrize("suffix, reason", [
+    ("<webctrl css-selector='div:not(.a)' tag='DIV' />", "css-selector syntax"),
+    ("<webctrl css-selector='div, span' tag='DIV' />", "css-selector syntax"),
+    ("<webctrl css-selector='div[x]' tag='DIV' />", "css-selector syntax"),
+    ("<webctrl css-selector='div + span' tag='SPAN' />", "css-selector syntax"),
+    ("<webctrl css-selector='&gt; div' tag='DIV' />", "css-selector syntax"),
+    ("<webctrl css-selector='div.focused iframe span' tag='SPAN' />", "iframe"),
+    ("<webctrl css-selector='body&gt;iframe' /><webctrl tag='SPAN' />", "iframe"),
+    ("<webctrl css-selector='div.focused iframe' tag='IFRAME' /><webctrl tag='SPAN' />", "iframe"),
+    ("<webctrl css-selector='div.focused #f1' tag='IFRAME' /><webctrl tag='SPAN' />", "iframe"),
+])
+def test_unmeasured_css_selector_is_todo(suffix, reason):
+    rendered = selector_text_to_playwright("<html title='t' />" + suffix)
+    assert not rendered.expr
+    assert any(reason in warning for warning in rendered.warnings)
+
+
+def test_general_css_selector_with_several_matches_fails(tmp_path, monkeypatch):
+    """実機 run 32 の c-multi は最初の A1 を返したが、変換は複数一致を曖昧として失敗させる。"""
+    page = tmp_path / "c.html"
+    page.write_text(CSS_PAGE, encoding="utf-8")
+    target = _classic_target("GetText", "<webctrl css-selector='div.focused' tag='DIV' />", timeout=500)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode != 0
+    assert "strict mode violation" in run.stderr

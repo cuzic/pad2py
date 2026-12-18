@@ -1,0 +1,21 @@
+import sys
+src = open("gen30.py").read()
+pre, post = src.split("# innertext のワイルドカード")[0], src[src.index("base = open"):]
+exec(pre)
+C = lambda css, tag, extra="": f"<webctrl css-selector='{css}' tag='{tag}'{extra} />"
+T("c-chain", C("div.focused.pending", "DIV"))
+T("c-chain2", C("div.focused.running", "DIV"))
+T("c-first-filter", C(".pending", "P"))
+T("c-desc", C("div.focused span", "SPAN"))
+E("c-iframe-ex", C("div.focused iframe", "IFRAME"))
+E("c-case-ex", C("DIV.FOCUSED.PENDING", "DIV"))
+E("c-tagcase-ex", C("DIV.focused.pending", "DIV"))
+E("c-and-ex", C("div.focused.pending", "SPAN"))
+T("c-not", C("div.focused:not(.pending)", "DIV"))
+T("c-id", C("#a2", "DIV"))
+T("c-child", C(".cell > div", "DIV"))
+T("c-idx2", C("span", "SPAN", " idx='2'"))
+T("c-multi", C("div.focused", "DIV"))
+T("c-notag", "<webctrl css-selector='div.focused.running' />")
+T("c-body-space", C("body div.other span", "SPAN"))
+exec(post)

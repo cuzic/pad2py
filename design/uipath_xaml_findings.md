@@ -15480,3 +15480,27 @@ AutomateWebapp)と同じ形のセレクタを書いて測った(`gen30.py`・`p3
   値が `*` だけの parentid・innertext・visibleinnertext は、id の無い親・空のテキストに一致するかを
   測っていないので TODO にする。UiPath は複数の一致から最初の要素を選ぶが、変換は従来どおり複数の一致を曖昧として失敗させる。
   これで Web の TODO 行は 124 → 118 になった(MalikaRPA の `idx='*'` と空白を含む innertext は残る)。
+
+## 327. body から始まらない css-selector(class の連結・子孫結合)を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text と Element Exists に、コーパス
+(lezwon の uipath_deoldify の `css-selector='div.focused.pending'`・`'div.focused iframe'`)と同じ形の
+セレクタを書いて測った(`gen32.py`・`p32.html`、結果は `results.txt` の run 32)。
+
+- `css-selector` はページ全体に CSS を当てた一致を、同じノードの `tag` などで絞り、文書順の最初の要素を選ぶ。
+  `.pending` + `tag='P'` は、先に現れる DIV(`class="focused pending"`)ではなく P に一致した
+  (最初の一致を絞るのではない)。`span` + `idx='2'` は 2 番目の SPAN。
+- class の連結(`div.focused.pending`・`div.focused.running` は `class="focused running x"` に一致)、id(`#a2`)、
+  子孫結合(`div.focused span`、`body div.other span`)、子結合(`.cell > div`)、`:not(.pending)` が効いた。
+- 標準モード(doctype のあるページ)で、class 名は大文字小文字を区別し(`DIV.FOCUSED.PENDING` は False)、タグ名は区別しない(`DIV.focused.pending` は True)。
+  CSS の一致と `tag` は AND(`div.focused.pending` + `tag='SPAN'` は False)。
+- `div.focused iframe` + `tag='IFRAME'` は iframe 自体に一致した(Element Exists が True)。
+- tag の無いノード(`css-selector='div.focused.running'` だけ)でも Get Text は一致した要素の文字を返した。
+- 変換: タグ名・class・id の複合と、子孫・子の結合子だけからなる css-selector を、既存の body からの CSS パスと
+  同じく Playwright の CSS(末尾に `:is(tag)`)に写す(class・id の大文字小文字は書かれたとおり)。
+  `:not` などの擬似クラス、属性セレクタ、`,`・`+`・`~` は測った範囲が狭いか未測定なので TODO のまま。
+  iframe・frame は最後の複合だけに許し、css-selector で選んだ iframe の後にノードが続く形(枠の中を探すか)は
+  測っていないので TODO にする(知見298 で測ったのは css-selector の無い IFRAME ノード)。
+  idx の無いときは Playwright の CSS で探すので open shadow root の中にも一致するが、UiPath が shadow root を
+  貫くかは測っていない(body からのパスの変換も同じ)。
+  これで Web の TODO 行は 118 → 114 になった。

@@ -1340,3 +1340,36 @@ it-sp-glob|OK
 EX it-star-only-ex True
 it-star-only-ex|OK
 DONE
+
+## run 32
+TX c-chain [A1]
+c-chain|OK
+TX c-chain2 [A2]
+c-chain2|OK
+TX c-first-filter [P1]
+c-first-filter|OK
+TX c-desc [S1]
+c-desc|OK
+EX c-iframe-ex True
+c-iframe-ex|OK
+EX c-case-ex False
+c-case-ex|OK
+EX c-tagcase-ex True
+c-tagcase-ex|OK
+EX c-and-ex False
+c-and-ex|OK
+TX c-not [A2]
+c-not|OK
+TX c-id [A2]
+c-id|OK
+TX c-child [S1]
+c-child|OK
+TX c-idx2 [S2]
+c-idx2|OK
+TX c-multi [A1]
+c-multi|OK
+TX c-notag [A2]
+c-notag|OK
+TX c-body-space [S2]
+c-body-space|OK
+DONE

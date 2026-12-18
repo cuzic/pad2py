@@ -417,12 +417,19 @@ def selector_text_to_playwright(
             if "css-selector" in node.attrs:
                 if index != 1:
                     return unsupported("absolute Web css-selector after the first webctrl")
-                # 知見297: 実例で確認した body からの子結合 CSS パス。
-                path = node.attrs["css-selector"].lower()
-                if not re.fullmatch(r"body(?:\s*>\s*[a-z][a-z0-9-]*)+", path):
+                # 知見297・327: ページ全体の CSS の一致を文書順に並べ、tag などで絞る。測った構文
+                # (タグ名・class・id の複合と、子孫・子の結合子)だけを通す。class・id は大文字小文字を区別する。
+                path = node.attrs["css-selector"].strip()
+                compounds = re.split(r"\s*>\s*|\s+", path)
+                if not all(re.fullmatch(r"(?:[a-zA-Z][a-zA-Z0-9-]*)?(?:[.#][a-zA-Z_][a-zA-Z0-9_-]*)*", part)
+                           and part for part in compounds):
                     return unsupported("unconfirmed Web css-selector syntax")
-                if re.search(r">\s*(?:iframe|frame)(?=\s|>|$)", path):
+                frames = [bool(re.match(r"(?i)i?frame(?![a-z0-9-])", part)) for part in compounds]
+                # css-selector で選んだ iframe の中へ後続のノードで進む形は測っていない(知見298 は css-selector の無い IFRAME)。
+                if any(frames[:-1]) or (index < len(nodes) - 1 and (frames[-1] or tag == "iframe")):
                     return unsupported("iframe Web selector")
+                # shortcut: idx の無いときは Playwright の CSS で、open shadow root の中にも一致する。
+                # UiPath が shadow root を貫くかは測っていない(body からのパスも同じ)。測ったら揃える。
                 css = path + (f":is({tag})" if tag else "")
             for key, value in node.attrs.items():
                 if key == "aaname":
