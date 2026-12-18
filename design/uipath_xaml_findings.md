@@ -15533,3 +15533,67 @@ upenbendre Lesson 4 web.xaml(`parentid='prices' tag='TABLE'` の下の `idx='1' 
   iframe のノード(`frame_locator`)は複数一致で失敗する Playwright の動作のままにし、iframe の中の
   文書で数える `idx` も測っていないので TODO のまま。
   これで Web の TODO 行は 114 → 112 になった。
+
+## 329. 残る Web の TODO 112 行の内訳と、変換しない理由
+
+知見328 の後(コミット 7894aa5)に、Web の TODO 行を数えるスクリプトが拾う 112 行を 1 行ずつ、
+生成コードと元の XAML(セレクタ・BrowserType・project.json)で確かめて分類した。このスクリプトは
+1 ファイルずつ `generate_python` で変換し、TODO の文に `web`・`browser`・`navigat`・`url`・`chrome`・
+`extract data` などの語があれば数える。そのため、ブラウザーの操作ではない TODO が 66 行入っている。
+変換は変えない。
+
+ブラウザーの操作ではないもの(66 行):
+
+- Invoke Workflow File の未解決(20 行): 呼び出し先のパス(ファイル名かフォルダ名)に `Browser`・`Web`・`Navigat` を含むだけ。
+  `generate_python` は 1 ファイルだけを変換するので、Invoke Workflow File はいつも未解決の TODO になる
+  (呼び出し先を解決するのはプロジェクト単位の変換)。
+- Extract Structured Data の外側が Acrobat Reader・SAP GUI(16 行): 知見325。
+- Out/InOut 引数の書き戻し(10 行): 引数名に `Web`・`Browser`・`ExtractData` などを含む。
+- VB 式(5 行): `in_strProfileURL.Split(...)`(2)、`New System.Net.WebException(...)`(2)、
+  `ExtractDataTable.Rows(0)(0).ToString`(1)。
+- Form の活動(6 行。属性に `Url` を含む)、Get Asset(2 行、アセット名 `URL_DCS_VH`)、
+  Log Message(`in_strUrl`)・Add to Dictionary(値に `website`)・Delay(注釈に `website`)各 1 行、
+  HTTP Request(2 行。UiPath.Web.Activities の NetHttpRequest)、
+  Start Process の Arguments(2 行。chrome.exe をプロファイル付きで起動する。コマンドラインの分割規則の TODO)。
+
+画像の照合(8 行): ClickImage 6 行(GSA 3、PacktPublishing 2、MahmoudKhaled007 1)、Image Exists(ImageFound)1 行、
+Wait Image Vanish 1 行。表示名に `chrome.exe` を含むので数に入る。画面の画像を Accuracy(コーパスの画像の活動はすべて 0.8)で
+照合する活動で、知見264 のとおりセレクタで要素を探す変換とは方式が違うので扱わない。GSA の Chrome Extension.xaml の
+ClickImage 3 行は Chrome のウィンドウ(`<wnd app='chrome.exe' cls='Chrome_WidgetWin_1' .../>`)で、拡張機能のストアや
+新しいタブの画面を画像で操作している。ほかの GSA の 2 行は `<html app='chrome.exe' />` の中と、Open Browser で開いたページの中。
+
+ブラウザーの操作で、TODO のままにするもの(38 行):
+
+- C# の式のプロジェクト(Aledev21、`expressionLanguage` が CSharp、Studio 25.0、4 行): Modern の Use Browser の
+  `TargetApp.Url`、Navigate To の `Url`、Attach Browser のセレクタ(`string.Format("<html app='chrome.exe' url='{0}*' />", ...)`)が
+  CSharpValue で、Modern の Extract Table Data(`uix:NExtractData`)は出力の DataTable が CSharpReference、
+  NextLink・ContinueOnError="True" もある。C# の式は変換しておらず、Modern の Extract Table Data も測っていない
+  (測ったのは Classic の Extract Structured Data)。
+- Internet Explorer(upenbendre、`BrowserType="IE"`、7 行): htmlwindowname 4 行(知見325)、Open Browser の
+  `Hidden="True"` 2 行と `NewSession="False"` 1 行。IE は提供が終わっていて測れない。
+- Modern の測っていない設定(8 行): marcelocruzrpa の Use Browser 3 行(OutUiElement・InUiElement・IsIncognito。
+  未測定)、同じリポジトリの Modern の Use Application/Browser(`NApplicationCard`、OutUiElement)1 行と
+  Modern の Extract Data(`NExtractDataGeneric`)2 行。marcelocruzrpa のこれらは lint ツールの
+  テスト用・サンプルの XAML(`lint-test-cases/bad_*`、`generator-snapshots`、`samples`、`simple-sequence`)。rpapub CloseTabs の
+  Use Browser の ContinueOnError 1 行と、bogdanripa の Modern の Click の ContinueOnError 1 行。
+- ページではないものを対象にしたセレクタと、ウィンドウのスコープの中の部分セレクタ(5 行): GSA の Click は `<html app='chrome.exe'/><ctrl .../>`
+  (Chrome の拡張機能の削除ダイアログ)で、Close Window は `<html app='chrome.exe' />` だけ。
+  MahmoudKhaled007 の Element Exists は、`<html app='chrome.exe' />` だけ(「Chrome Window Exists?」)のものと、
+  Attach Window(`<wnd app='chrome.exe' title='* / X - Google Chrome' />`)の中の部分セレクタ
+  `<webctrl isleaf='1' parentid='layers' tag='SPAN' aaname='...' />`(ページの要素だが、外側が Attach Browser ではない)の 2 行。spritlesoftware の
+  Extract Structured Data の NextLinkSelector は `<ctrl name='Booking.com : ...' role='document' />`(文書全体)。
+- セレクタの値が測っていない形(8 行): HarshadRanganathan の Get Text(TR の aaname に `*` と変数、未測定の
+  `colName` 属性)、MalikaRPA の Get Text 2 行(tag が無く長い空白を含む innertext と `idx='*'` の行と、aaname が `'   *   '` の行)、
+  PacktPublishing の Attach Browser の `title='{{strBrowserTitle}}'`(セレクタの中の変数の記法)、
+  SuneetPatil の Click・Hover 4 行(VB 式の値。`quota.ToUpper`、`"(" + in_Config("trainNo").ToString + ") "`、
+  `idx='" + (row_index + 1) + "'`)。知見322・324 の動的なセレクタは差し込む値が単純な変数 1 つ(String.Format の引数や連結の項)の場合だけで、
+  メソッド呼び出し・辞書の参照・算術の式と、動的な idx は扱っていない(row_index はその前の VB 式が未解決)。
+- UiElement の変数(5 行): Find Children 4 行(Uipathtutorials 1、bogdanripa 1、lezwon 2。結果の要素の一覧を
+  後の活動が `Element="[...]"` で使う)と、lezwon の Close Window の `UseWindow`(`[browser.Element]`)1 行。
+- Chrome の htmlwindowname(Aledev21、1 行): 知見325。
+
+まとめ: 112 行のうちブラウザーの操作は 38 行で、C# の式・IE・Modern の測っていない設定・ページ以外の対象・
+UiElement の変数で 29 行、値の形が測っていないものが 8 行、Chrome の htmlwindowname(知見325)が 1 行。
+実機で測れて変換が進むものは、どれも形ごとに 1〜2 行ずつ(Modern の Click の ContinueOnError、`{{変数}}` の title、
+html ノードだけの Element Exists、Chrome の htmlwindowname、VB 式の値)で、ループの題材としては優先度が低い。
+今後の指標は、上の 66 行(と画像の 8 行)を除いた「ブラウザーの操作の TODO」(38 行)で見る。
