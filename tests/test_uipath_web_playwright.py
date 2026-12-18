@@ -10,6 +10,7 @@ from xml.sax.saxutils import quoteattr
 import pytest
 
 from dump_daemon.uipath_codegen import generate_python
+from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
 from dump_daemon.uipath_dsl import parse_workflow_file
 from dump_daemon.uipath_selector import selector_text_to_playwright
 
@@ -2497,3 +2498,50 @@ def test_extract_data_paging_matches_run23_loading_pages(tmp_path, monkeypatch, 
     run = _run_chromium(tmp_path, monkeypatch, code, entry=entry)
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout.strip().splitlines()[-1]) == [{"Name": name} for name in names]
+
+
+def test_window_state_of_ui_browser(tmp_path, monkeypatch):
+    """知見323(実機 run 28): Window=[browser.Element] はタブのブラウザーのウィンドウ。最小化から
+    Restore すると最小化する前の状態に戻る。"""
+    page = tmp_path / "win.html"
+    page.write_text("<title>win</title>", encoding="utf-8")
+    states = "".join(
+        f'<ui:{activity}Window Window="[browser.Element{suffix}]"/><WriteLine Text="{activity}"/>'
+        for activity, suffix in (("Restore", ""), ("Maximize", ".getTopLevelWindow()"), ("Minimize", ""),
+                                 ("Restore", ""), ("Restore", ""))
+    )
+    code = _workflow(tmp_path, (
+        f'<ui:OpenBrowser Url={quoteattr(page.as_uri())} UiBrowser="[browser]"><ui:OpenBrowser.Body>'
+        f'<ActivityAction><Sequence>{states}</Sequence></ActivityAction></ui:OpenBrowser.Body></ui:OpenBrowser>'
+    ))
+    assert "# TODO" not in code.split("def Web")[1]
+    assert code.count("_web_window_state(browser, ") == 5
+    # 各操作の後のウィンドウの状態を CDP で読んで出力する。
+    probe = (
+        "_original = _web_window_state\n"
+        "def _web_window_state(page, state):\n"
+        "    _original(page, state)\n"
+        "    session = page.context.new_cdp_session(page)\n"
+        "    window = session.send('Browser.getWindowForTarget')['windowId']\n"
+        "    print(session.send('Browser.getWindowBounds', {'windowId': window})['bounds']['windowState'])\n"
+        "    session.detach()\n"
+    )
+    run = _run_chromium(tmp_path, monkeypatch, code + "\n" + probe)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == [
+        "normal", "Restore", "maximized", "Maximize", "minimized", "Minimize",
+        "maximized", "Restore", "normal", "Restore",
+    ]
+
+
+def test_window_state_with_other_window_values_stays_todo(tmp_path):
+    code = _workflow(tmp_path, '<ui:MaximizeWindow Window="[window]"/>'
+                               '<ui:MaximizeWindow Window="[browser.Element]" ContinueOnError="True"/>')
+    assert code.count("# TODO: MaximizeWindow") == 2
+
+
+def test_window_state_refuses_values_that_are_not_tabs():
+    namespace = {}
+    exec(compile(WEB_HELPER_SOURCE, "web", "exec"), namespace)
+    with pytest.raises(NotImplementedError, match="not a UiBrowser tab"):
+        namespace["_web_window_state"](None, "maximized")

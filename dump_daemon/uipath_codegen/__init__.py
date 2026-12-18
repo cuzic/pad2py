@@ -899,7 +899,7 @@ def _collect_imports(body: list[str]) -> list[str]:
 def _uses_web_page(lines: list[str]) -> bool:
     return any(
         not line.lstrip().startswith("#")
-        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "_web_close_tab(", "with _web_scope("))
+        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "_web_close_tab(", "with _web_scope(", "_web_window_state("))
         for line in lines
     )
 
@@ -3665,6 +3665,18 @@ def _generate_window_state(node: WindowStateNode, indent: int) -> list[str]:
 
 def _generate_window_state_body(node: WindowStateNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    browser = re.fullmatch(r"\s*([A-Za-z_]\w*)\.Element(?:\.GetTopLevelWindow(?:\(\s*\))?)?\s*", node.window.text, re.I) if (
+        isinstance(node.window, VbExpr) and node.continue_on_error is None
+    ) else None
+    if browser:
+        # 知見323(実機 run 28): UiBrowser 変数の Element・GetTopLevelWindow はブラウザーのウィンドウ。
+        todo: list[str] = []
+        page = _render_value_or_todo(VbExpr(browser[1]), prefix, todo)
+        state = {"maximize": "maximized", "minimize": "minimized", "restore": "restore"}[node.method]
+        return todo or [
+            f"{prefix}# WARNING: only the browser window changes; the page viewport keeps its fixed size",
+            f"{prefix}_web_window_state({page}, {state!r})",
+        ]
     if node.window is not None:
         return [
             f"{prefix}# TODO: {node.method.capitalize()}Window with Window set "

@@ -15381,3 +15381,28 @@ Selector に VB 式を書いて測った(`gen27.py`・`p27.html`、結果は `re
   動的な aaname は Modern の活動にも効く(測ったのは Classic だけだが、値を差し込む仕組みは共通)。
   Classic の Send Hotkey・Type Secure Text は、静的なセレクタと同じく TimeoutMS を読まない(既存の制約)。
   これで Web の TODO 行は 137 → 129 になった。
+
+## 323. Window にブラウザーを渡した Maximize / Minimize / Restore Window を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser(`UiBrowser="[browser]"`)の中で
+`ui:RestoreWindow`・`ui:MaximizeWindow`・`ui:MinimizeWindow` の `Window` に
+`[browser.Element]` と `[browser.Element.GetTopLevelWindow]` を渡し、操作の後に
+ページの `outerWidth x outerHeight / screen.availWidth x availHeight` と `document.hidden` を
+読んだ(`gen28.py`・`p28.html`、結果は `results.txt` の run 28)。
+
+- 開いた直後は最大化(1920x1040、画面の作業領域と同じ)。Restore で 841x722 になり、
+  Maximize で 1920x1040 に戻った。`browser.Element` と `GetTopLevelWindow` のどちらも同じ
+  ブラウザーのウィンドウを操作した。
+- Minimize で 160x28・`document.hidden=true`。続く Restore は最小化する前の最大化に戻った
+  (通常の大きさではない)。最大化済みのウィンドウへの Maximize も例外にならなかった。
+- 変換: `Window` が `変数.Element` か `変数.Element.GetTopLevelWindow` なら、その変数(UiBrowser
+  のタブ)のウィンドウを Chromium の CDP(`Browser.setWindowBounds` の `windowState`)で変える。
+  Restore は、最小化を自分でした場合は最小化する前の状態に戻し、それ以外は通常の大きさにする。
+  ほかで最小化されたウィンドウの Restore、タブでない値、CDP の無いブラウザー(Firefox)は
+  実行時に NotImplementedError。ContinueOnError があれば従来どおり TODO。
+  変換後は Playwright がページの表示領域(viewport)を 1280x720 に固定しているので、変わるのは
+  ウィンドウだけで、ページのレイアウトは実機と違って変わらない(CDP 接続モードを除く。生成コードに
+  WARNING を出す)。headless では最小化しても `document.hidden` は false のまま(独立レビューで確認)。
+- 測るときに、VM のユーザー領域にあった UiPath 21.4.4 の Robot サービスが立ち上がっていて、
+  27.0 の `UiRobot.exe execute` が `Too many parameters for GetFeeds()` で失敗した。
+  そのプロセスを止めて実行した。

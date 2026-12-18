@@ -576,6 +576,42 @@ def _web_browser_page(page):
     return page
 
 
+_web_window_before_minimize = {}
+
+
+def _web_window_state(page, state):
+    # Maximize/Minimize/Restore Window with Window=[browser.Element] (finding 323, UiPath on a real
+    # machine): the browser window of the tab. Restore of a minimized window returns to the state
+    # it had before minimizing, as UiPath did; a window minimized elsewhere is unconfirmed.
+    if type(page).__name__ != "Page":
+        raise NotImplementedError("Window state: the Window is not a UiBrowser tab")
+    page = _web_browser_page(page)
+    try:
+        session = page.context.new_cdp_session(page)
+    except Exception as error:
+        raise NotImplementedError("Window state needs a Chromium browser (CDP)") from error
+    try:
+        window = session.send("Browser.getWindowForTarget")["windowId"]
+        current = session.send("Browser.getWindowBounds", {"windowId": window})["bounds"]["windowState"]
+        if state == "restore":
+            if current == "minimized":
+                if window not in _web_window_before_minimize:
+                    raise NotImplementedError("Restore Window: state before minimizing is unknown")
+                state = _web_window_before_minimize.pop(window)
+            else:
+                state = "normal"
+        elif state == "minimized" and current != "minimized":
+            _web_window_before_minimize[window] = current
+        if state != "minimized":
+            _web_window_before_minimize.pop(window, None)
+        session.send("Browser.setWindowBounds", {"windowId": window, "bounds": {"windowState": state}})
+    finally:
+        try:
+            session.detach()
+        except Exception:
+            pass  # A closed tab already ended the session; keep the original error.
+
+
 def _web_close_tab():
     _web_close_page(_web_current())
 

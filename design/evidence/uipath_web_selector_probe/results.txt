@@ -1217,3 +1217,33 @@ fmt-full|OK
 EX fmt-apos False
 fmt-apos|OK
 DONE
+
+
+## run 28
+S initial 1920x1040/1920x1040 hidden=false
+read-initial|OK
+restore1|OK
+S after-restore1 841x722/1920x1040 hidden=false
+read-after-restore1|OK
+max1|OK
+S after-max1 1920x1040/1920x1040 hidden=false
+read-after-max1|OK
+restore2|OK
+S after-restore2 841x722/1920x1040 hidden=false
+read-after-restore2|OK
+max2|OK
+S after-max2 1920x1040/1920x1040 hidden=false
+read-after-max2|OK
+min1|OK
+S after-min1 160x28/1920x1040 hidden=true
+read-after-min1|OK
+restore3|OK
+S after-restore3 1920x1040/1920x1040 hidden=false
+read-after-restore3|OK
+max3|OK
+S after-max3 1920x1040/1920x1040 hidden=false
+read-after-max3|OK
+max4-again|OK
+S after-max4 1920x1040/1920x1040 hidden=false
+read-after-max4|OK
+DONE
