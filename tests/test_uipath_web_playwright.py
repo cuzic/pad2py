@@ -694,16 +694,50 @@ def test_w2_wait_multiple_elements_and_visibility_modes(tmp_path, monkeypatch):
     ]
 
 
-def test_w2_unconfirmed_innertext_and_visibility_are_todo(tmp_path):
+def test_w2_unconfirmed_attribute_and_visibility_are_todo(tmp_path):
     attribute = _classic_target("GetAttribute", "<html/><webctrl tag='B'/>")
     code = _workflow(tmp_path,
-        f'<ui:GetAttribute Attribute="innertext">{attribute}'
+        f'<ui:GetAttribute Attribute="htmlwindowname">{attribute}'
         '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
         + _w2_state("Visibility", "<webctrl tag='P'/>", "full", visibility="FullyVisible")
     )
-    assert "Web attribute 'innertext' mapping unconfirmed" in code
+    assert "Web attribute 'htmlwindowname' mapping unconfirmed" in code
+    # 実機で使っていない綴り(innerText は DOM の innerText と紛らわしい)は変換しない。
+    other = _workflow(tmp_path, f'<ui:GetAttribute Attribute="innerText">{attribute}'
+                      '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>')
+    assert "Web attribute 'innerText' mapping unconfirmed" in other
     assert "unsupported Modern options (Visibility)" in code
     assert code.count("if False:") == 2
+
+
+def test_w2_get_attribute_reads_measured_values(tmp_path, monkeypatch):
+    # 知見305〜310 の値(実機との一致は tests/test_uipath_probe_runs.py)。測っていない形は実行時の例外:
+    # 空の class の祖先で値が変わる parentclass、セルでない表の要素、タブを含む innertext。
+    page = tmp_path / "attrs.html"
+    page.write_text('<title>A</title><div class="p1"><div class=""><button id="b">Go <b>x</b></button></div></div>'
+                    '<div class="p2"><span id="s">s</span></div><table><tr id="r"><td>a</td><td id="c">v</td></tr></table>'
+                    '<p id="t">a\tb</p>', encoding="utf-8")
+
+    def run(*reads):
+        body = ""
+        for selector, attribute in reads:
+            target = _classic_target("GetAttribute", "<html/>" + selector)
+            body += (f'<ui:GetAttribute Attribute="{attribute}">{target}'
+                     '<ui:GetAttribute.Result><OutArgument>[value]</OutArgument></ui:GetAttribute.Result></ui:GetAttribute>'
+                     '<WriteLine Text="[value]"/>')
+        code = _workflow(tmp_path, _open(page.as_uri(), body))
+        assert "value = _web_get_attribute(" in code
+        return _run_chromium(tmp_path, monkeypatch, code)
+
+    ok = run(("<webctrl tag='BUTTON' id='b'/>", "aaname"), ("<webctrl tag='SPAN' id='s'/>", "parentclass"),
+             ("<webctrl tag='TD' id='c'/>", "tableCol"), ("<webctrl tag='BUTTON' id='b'/>", "isleaf"))
+    assert ok.returncode == 0, ok.stderr
+    assert ok.stdout.splitlines() == ["Go x", "p2", "2", "0"]
+    for read, message in ((("<webctrl tag='BUTTON' id='b'/>", "parentclass"), "an ancestor with an empty class"),
+                          (("<webctrl tag='TR' id='r'/>", "tableRow"), "a table element that is not in a cell"),
+                          (("<webctrl tag='P' id='t'/>", "innertext"), "text with a tab or carriage return")):
+        failed = run(read)
+        assert failed.returncode != 0 and message in failed.stderr, failed.stderr[-500:]
 
 
 def test_w2_existence_does_not_treat_ambiguous_page_as_not_found(tmp_path, monkeypatch):

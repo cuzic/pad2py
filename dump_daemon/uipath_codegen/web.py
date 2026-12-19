@@ -113,14 +113,14 @@ _web_parent_engine = """
     // isleaf, parentclass, innertext and visibleinnertext as measured in finding 310.
     // parentclass: the class of the nearest ancestor with a class attribute. Whether an empty
     // class="" ancestor counts was not measured, so both readings must agree on the match.
+    function nearestClass(element, skipEmpty) {
+        let parent = element.parentElement;
+        while (parent && !(parent.hasAttribute('class') && (!skipEmpty || parent.getAttribute('class'))))
+            parent = parent.parentElement;
+        return parent ? parent.getAttribute('class') : '';
+    }
     function parentClassMatches(element, pattern) {
-        const nearest = skipEmpty => {
-            let parent = element.parentElement;
-            while (parent && !(parent.hasAttribute('class') && (!skipEmpty || parent.getAttribute('class'))))
-                parent = parent.parentElement;
-            return parent ? parent.getAttribute('class') : '';
-        };
-        const matches = [glob(pattern, nearest(false)), glob(pattern, nearest(true))];
+        const matches = [glob(pattern, nearestClass(element, false)), glob(pattern, nearestClass(element, true))];
         if (matches[0] !== matches[1]) {
             throw new Error('Web selector parentclass: an ancestor with an empty class is unconfirmed');
         }
@@ -176,7 +176,26 @@ _web_parent_engine = """
         return matches;
     }
 
-    return { queryAll, query(root, encoded) { return queryAll(root, encoded)[0]; } };
+    // Get Attribute reads the same values that were measured in findings 305-310.
+    function attributeValue(element, kind, key) {
+        if (kind === 'parentclass') {
+            const value = nearestClass(element, false);
+            if (value !== nearestClass(element, true)) {
+                throw new Error('Get Attribute parentclass: an ancestor with an empty class is unconfirmed');
+            }
+            return value;
+        }
+        // Only text with LF was measured (finding 310); cells were measured, other table elements were not.
+        if (kind === 'text' && [9, 13].some(char => element.textContent.includes(String.fromCharCode(char)))) {
+            throw new Error('Get Attribute innertext: text with a tab or carriage return is unconfirmed');
+        }
+        if (kind === 'table' && !element.closest('td, th') && element.closest('table')) {
+            throw new Error('Get Attribute ' + key + ': a table element that is not in a cell is unconfirmed');
+        }
+        return conditionValue(element, kind, key);
+    }
+
+    return { queryAll, query(root, encoded) { return queryAll(root, encoded)[0]; }, attributeValue };
 })()
 """
 
@@ -423,6 +442,14 @@ def _web_action(find, method, *, timeout=None, **options):
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
+
+
+def _web_get_attribute(find, kind, key, *, timeout=None):
+    deadline = _web_deadline(timeout)
+    locator = find(deadline)
+    deadline = _web_first_action_deadline(deadline)
+    return locator.evaluate("(element, [kind, key]) => (" + _web_parent_engine + ").attributeValue(element, kind, key)",
+                            [kind, key], timeout=_web_remaining(deadline))
 
 
 def _web_click(find, method, *, timeout=None, cursor=None, events=("mousemove", "mousedown", "mouseup", "click"), **options):

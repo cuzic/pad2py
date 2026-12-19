@@ -289,6 +289,7 @@ import lxml.etree
 from lxml.etree import XMLSyntaxError
 
 from ..uipath_selector import (
+    _WEB_ENGINE_ATTRIBUTES,
     RenderedSelector,
     is_full_web_selector,
     is_web_selector,
@@ -3925,6 +3926,13 @@ def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:
 
 # 知見298: UiPath v22.4 は visibleInnerText を DOM の innerText と定義する。
 _WEB_ATTRIBUTE_METHODS = {"visibleinnertext": "inner_text"}
+# Get Attribute の値を実機で測った属性(知見305・306・309 の aaname、307・308 の tableRow・tableCol、
+# 310 のその他。実機 probe の run 3・5・8・10)。セレクタの照合と同じエンジンの計算で読む。
+# 綴りは実機で使ったものとの完全一致だけ(`innerText` は DOM の innerText と紛らわしく、測っていない)。
+_WEB_ATTRIBUTE_VALUES = {
+    "aaname": ("aaname", "aaname"), "tableRow": ("table", "tableRow"), "tableCol": ("table", "tableCol"),
+    **{key: value for key, value in _WEB_ENGINE_ATTRIBUTES.items() if key != "visibleinnertext"},
+}
 
 
 def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[str]:
@@ -3939,12 +3947,15 @@ def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[st
     if node.continue_on_error is not None:
         return [_unconfirmed_attr_todo(prefix, "GetAttribute", "ContinueOnError", node.continue_on_error)]
     if is_web_selector(node.selector):
-        # innertext と visibleinnertext の意味の違いを推測しない。
         method = _WEB_ATTRIBUTE_METHODS.get((node.attribute or "").lower())
-        if method is None:
+        value = _WEB_ATTRIBUTE_VALUES.get(node.attribute or "")
+        if method is None and value is None:
             return [f"{prefix}# TODO: GetAttribute Web attribute {node.attribute!r} mapping unconfirmed"]
         todo: list[str] = []
         target = _render_value_or_todo(node.result, prefix, todo)
+        if value is not None:
+            return todo or _generate_web_w2(node, indent, "GetAttribute", "_web_get_attribute",
+                                            arguments=tuple(map(repr, value)), target=f"{target} = ")
         return todo or _generate_web_w2(node, indent, "GetAttribute", "_web_action",
                                         arguments=(repr(method),), target=f"{target} = ")
     attribute_desc = f"Attribute={node.attribute!r}" if node.attribute else "no Attribute set"

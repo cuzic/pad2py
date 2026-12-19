@@ -15621,3 +15621,28 @@ html ノードだけの Element Exists、Chrome の htmlwindowname、VB 式の�
 1〜2 行のために実機(共用の VM)で新しい意味を測るのは価値が低いので、これらは変換せず、理由をここに記録して
 ブラウザー変換の作業を終える。
 終了時の指標は「ブラウザー操作の TODO 行」38(知見329 の内訳のまま)。
+
+## 331. Web の Get Attribute を、実機で値を測った属性だけ変換する
+
+知見305〜310 の probe(run 3・5・7〜10)は、Get Attribute で読んだ値を `results.txt` に残している
+(aaname のエンジンの計算は、もともとこの値から作った)。セレクタの照合のために同じ値をエンジン
+(`dump_daemon/uipath_codegen/web.py` の `_web_parent_engine`)で計算していたが、Get Attribute 自体は
+`visibleinnertext` 以外を TODO にしていた。
+
+- 変換: 実機で使った綴り(`aaname`・`innertext`・`isleaf`・`parentclass`・`aria-role`(role 属性)・`tabindex`・
+  `placeholder`・`data-testid`・`tableRow`・`tableCol`)との完全一致だけを、照合と同じ計算で読む
+  (`_web_get_attribute`)。`innerText`・`TabIndex` などの別の綴りは、DOM のプロパティと紛らわしく測っていないので TODO。
+- 実行時の例外にする未測定の形: 照合と同じもの(aaname の未測定の要素・タブ・CR・NBSP、表の入れ子など)に加え、
+  空の class の祖先を数えるかで値が変わる parentclass、タブ・CR を含む innertext(測ったのは LF を空白にする変換だけ)、
+  表の中のセルでない要素(TR・TBODY など)の tableRow・tableCol(測ったのはセル・セルの中・表の外)。
+- 値はどれも文字列で返す。probe は `o.ToString` を出力したので、UiPath が String 以外の型で返すかは測っていない。
+- 実機との比較(tests/test_uipath_probe_runs.py、出力した文字列での比較): match は run 3 65→114、5 6→26、
+  7 19→23、8 2→4、9 4→9、10 21→129。値のずれは 0(下の a21 を除く)。増えた refuse は、セレクタの aaname が
+  測っていない要素(run 8 の入れ子の表を含む TD、run 7 の子に DIV を持つ TD)に当たったものと、run 3 の a30
+  (Get Attribute の aaname の値に NBSP がある。実機では読めたが、変換は保守的に拒否する)。
+- run 3 の a21(`<div><span>only child</span></div>`、section の中、SPAN に id なし)の innertext だけ、ロボットが
+  SelectorNotFound(最も近い一致 100%)で失敗した。同じセレクタの aaname・visibleinnertext は直前・直後に成功し、
+  よく似た形の run 10 の l2(SPAN に id あり)は innertext を読めた。一時的な失敗と見て、比較から外した
+  (`ROBOT_ANOMALIES`。生成コードの値 `only child` は固定して比べる)。暫定の扱いで、VM が空いたら a21 と
+  id の無い SPAN の形を何度か測り直す。
+- コーパスには Web の Get Attribute が無く、指標(変換し終えた単位の数)は変わらない。

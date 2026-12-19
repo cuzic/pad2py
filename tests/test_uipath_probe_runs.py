@@ -39,12 +39,16 @@ CATCH = 'ex.GetType().Name + ": " + ex.Message.Replace(vbCr, " ").Replace(vbLf, 
 # 生成コードが「失敗する側」に倒すときの例外(Playwright の strict mode・時間切れ、ヘルパーの明示的な拒否)。
 # NameError・AttributeError・TypeError などは変換しそこねた式なので、ロボットの ERR とも一致させない。
 REFUSALS = {"Error", "TimeoutError", "RuntimeError", "ValueError", "NotImplementedError"}
+# ロボット側の説明できない失敗(比べない)。run 3 の a21 の innertext は SelectorNotFound(最も近い一致 100%)だったが、
+# 同じセレクタの aaname・visibleinnertext は直前・直後に成功し、同じ形の run 10 の l2(<div><span>…</span></div>)は読めた。
+# 暫定: VM が空いたら a21 を測り直す。生成コードの値は固定して比べる。
+ROBOT_ANOMALIES = {3: {"attr-a21-innertext#1": ["attr-a21-innertext|OK|[only child]"]}}
 
 # run: (match, todo, refuse, crash)。変換を広げて数が変わったら、wrong が 0 のままであることを見て更新する。
 # run 19 の todo は DataTable の .Rows(表現が活動ごとに違うので変換しない)。
 EXPECTED = {
-    1: (15, 4, 3, 0), 2: (9, 3, 0, 0), 3: (65, 54, 1, 0), 4: (18, 13, 0, 0), 5: (6, 29, 0, 0),
-    6: (24, 1, 0, 0), 7: (19, 11, 1, 0), 8: (2, 21, 0, 0), 9: (4, 9, 1, 0), 10: (21, 120, 0, 0),
+    1: (15, 4, 3, 0), 2: (9, 3, 0, 0), 3: (114, 3, 2, 0), 4: (18, 13, 0, 0), 5: (26, 9, 0, 0),
+    6: (24, 1, 0, 0), 7: (23, 5, 3, 0), 8: (4, 1, 18, 0), 9: (9, 4, 1, 0), 10: (129, 12, 0, 0),
     11: (23, 5, 0, 0), 12: (3, 10, 0, 0), 13: (10, 8, 0, 0), 14: (0, 12, 0, 0), 15: (15, 6, 0, 0),
     16: (3, 22, 0, 0), 17: (6, 7, 0, 0), 18: (7, 5, 0, 0), 19: (0, 15, 0, 0), 20: (1, 13, 0, 0),
     21: (3, 8, 0, 0), 22: (0, 6, 0, 0), 23: (4, 8, 0, 0), 24: (4, 16, 0, 0), 25: (9, 11, 0, 0),
@@ -227,6 +231,10 @@ def test_every_robot_run_has_an_expectation():
 def test_probe_run_matches_robot_output(probe_runs, n):
     run, generated, code = probe_runs[n]
     assert run.returncode == 0, run.stderr[-2000:]
-    result = _classify(_records(_normalize(_robot_sections()[n])), generated, _todo_labels(code))
+    robot = _records(_normalize(_robot_sections()[n]))
+    for label, value in ROBOT_ANOMALIES.get(n, {}).items():
+        expected, actual = robot.pop(label), generated.pop(label)
+        assert expected[-1].endswith("|ERR") and actual == value, (expected, actual)
+    result = _classify(robot, generated, _todo_labels(code))
     assert result["wrong"] == []
     assert tuple(len(result[key]) for key in ("match", "todo", "refuse", "crash")) == EXPECTED[n], result
