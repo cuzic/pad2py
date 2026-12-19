@@ -46,6 +46,7 @@ from dump_daemon.uipath_dsl import (
     AttachWindowNode,
     BreakNode,
     ContinueNode,
+    ExtractDataNode,
     ReturnNode,
     StartTimerNode,
     StopTimerNode,
@@ -1145,32 +1146,58 @@ def test_assign_unconfirmed_static_member_is_todo():
 
 
 def test_data_table_member_without_confirmed_translation_is_todo():
-    """宣言型が DataTable の変数・引数の `.Rows`・`.Columns`(`.Count` の連鎖も)は、表現が活動ごとに違うので
-    素通しせず TODO にする(素通しすると AttributeError)。System.Data の接頭辞は sd とは限らない。
-    条件式では変換全体の拒否になる。`.Copy` は既存の変換のまま(この変更では扱わない)。"""
+    """宣言型が DataTable の変数・引数の `.Rows`・`.Columns` は、表現が活動ごとに違うので素通しせず TODO にする
+    (素通しすると AttributeError)。`.Rows.Count`・`.Columns.Count` だけは辞書行のリストを数える実行時ヘルパーに
+    する(知見 332)。System.Data の接頭辞は sd とは限らない。`.Copy` は既存の変換のまま。"""
     def gen(value, type_arguments="sd:DataTable"):
         return generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
             variables=[VariableDecl(name="dtData", type_arguments=type_arguments)],
             body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text=value))],
         ))).splitlines()
-    cases = [("dtData.Rows", "sd:DataTable", "Rows"), ("DTDATA.Rows.Count", "sd1:DataTable", "Rows"),
-             ("dtData.Columns.Count.ToString", "sd:DataTable", "Columns")]
-    for value, type_arguments, member in cases:
-        lines = [line.strip() for line in gen(value, type_arguments)]
+    for value, member in [("dtData.Rows", "Rows"), ("dtData.Columns", "Columns"), ("dtData.Rows.Item", "Rows")]:
+        lines = [line.strip() for line in gen(value)]
         assert f"# TODO: unresolved VB expression: unsupported chained member access: .{member}" in lines, value
         assert not any(line.startswith("x =") and "dtdata" in line.lower() for line in lines), value
+    assert "x = _vb_dt_count(dtData, 'Rows')" in [line.strip() for line in gen("DTDATA.Rows.Count", "sd1:DataTable")]
+    # 列数は Extract Structured Data の出力だけ(ほかの活動の辞書行はキーが列と一致するか確かめていない)。
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .Columns" in [
+        line.strip() for line in gen("dtData.Columns.Count")]
+    extracted = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+        variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
+        body=[ExtractDataNode(data_table=VbExpr(text="dtData")),
+              AssignNode(target=VbExpr(text="x"), value=VbExpr(text="dtData.Columns.Count.ToString"))],
+    )))
+    assert "x = _vb_cstr(_vb_dt_count(dtData, 'Columns'))" in [line.strip() for line in extracted.splitlines()]
     assert any(line.strip().startswith("x = ") and "dtData" in line for line in gen("dtData.Copy"))
     with_argument = generate_python(WorkflowFile(
         class_name="Test", arguments={"in_dt": "InArgument(sd:DataTable)"},
-        root=SequenceNode(body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="in_dt.Rows.Count"))]),
+        root=SequenceNode(body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="in_dt.Rows"))]),
     ))
     assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows" in [
         line.strip() for line in with_argument.splitlines()]
     with pytest.raises(NotImplementedError):
         generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
             variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
-            body=[IfNode(condition=VbExpr(text="dtData.Rows.Count > 0"), then_body=[])],
+            body=[IfNode(condition=VbExpr(text="dtData.Rows(0) Is Nothing"), then_body=[])],
         )))
+    namespace: dict = {}
+    exec("\n".join(gen("dtData.Rows.Count")), namespace)
+    count = namespace["_vb_dt_count"]
+    assert count([{"a": "1", "b": "2"}] * 3, "Rows") == 3 and count([{"a": "1", "b": "2"}], "Columns") == 2
+    assert count([], "Rows") == 0
+    for table, member in [([], "Columns"), ([["1"]], "Rows"), (None, "Rows")]:
+        with pytest.raises(NotImplementedError):
+            count(table, member)
+
+
+def test_chrw_of_an_integer_literal_is_the_character():
+    """Microsoft Learn「Strings.ChrW」: 文字コードの文字。負の値・範囲外・式の引数は変換しない。"""
+    def assign(value):
+        return [line.strip() for line in generate_python(_wrap([AssignNode(
+            target=VbExpr(text="x"), value=VbExpr(text=value))])).splitlines()]
+    assert "x = '\\xa0'" in assign("ChrW(160)") and "x = 'A'" in assign("ChrW(65)")
+    for value in ("ChrW(-1)", "ChrW(n)", "ChrW(65536)"):
+        assert any(line.startswith("# TODO: unresolved VB expression") for line in assign(value)), value
 
 
 def test_vb_char_constants_are_converted_unless_shadowed():
@@ -3026,7 +3053,7 @@ def test_generate_data_table_csv_parsing_false_uses_plain_split():
     )
     code = generate_python(wf)
     assert "_l.split(';') for _l in Out_Text.splitlines()" in code
-    assert "Out_DT = [dict(zip(_gdt_header, _row)) for _row in _gdt_rows]" in code
+    assert "Out_DT = [dict(zip(_gdt_header, _row, strict=True)) for _row in _gdt_rows]" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -4230,7 +4257,7 @@ def test_add_data_row_uses_dict_row_when_build_data_table_columns_are_known():
         ]
     )
     code = generate_python(wf)
-    assert "dt.append(dict(zip(['Name', 'Age'], ['Alice', 30])))" in code
+    assert "dt.append(dict(zip(['Name', 'Age'], ['Alice', 30], strict=True)))" in code
     assert "# TODO" not in code
     _compiles(code)
     namespace: dict[str, object] = {}
@@ -5267,39 +5294,24 @@ def test_clear_data_table_with_no_data_table_is_todo():
     _compiles(code)
 
 
-def test_output_data_table_generates_csv_via_isinstance_dispatch():
-    """知見184: `ui:OutputDataTable`(GitHub code searchで894件ヒット)。
-    `GetRowItem`(知見183)と同じ`isinstance(row, dict)`の実行時分岐で
-    `DataTable`の両表現(dict行/list行)に対応するCSVを生成する。"""
-    wf = _wrap(
-        [OutputDataTableNode(data_table=VbExpr(text="dt"), text=VbExpr(text="s"))]
-    )
-    code = generate_python(wf)
-    assert "import csv" in code
-    assert "import io" in code
-    assert "isinstance(dt[0], dict)" in code
-    assert "s = _buf.getvalue()" in code
-    assert "WARNING" in code
-    assert "# TODO" not in code
+def test_output_data_table_writes_the_measured_csv_form():
+    """知見 332: 実機は見出し行と各行を `,` でつなぎ、行末を CRLF にし、LF を含むセルも引用符で囲まなかった。
+    辞書行が 1 行以上あり、セルがカンマ・引用符・CR を含まない文字列のときだけ書き、ほかは実行時の例外。"""
+    code = generate_python(_wrap(
+        [OutputDataTableNode(data_table=VbExpr(text="dt"), text=VbExpr(text="s"), display_name="Output Data Table")]
+    ))
+    lines = [line.strip() for line in code.splitlines()]
+    assert "# Output Data Table" in lines and "s = _vb_output_data_table(dt)" in lines
+    assert "# TODO" not in code and "import csv" not in code
     _compiles(code)
     namespace: dict = {}
     exec(code, namespace)
-
-
-def test_output_data_table_display_name_becomes_a_comment():
-    wf = _wrap(
-        [
-            OutputDataTableNode(
-                data_table=VbExpr(text="dt"),
-                text=VbExpr(text="s"),
-                display_name="Output Data Table",
-            )
-        ]
-    )
-    code = generate_python(wf)
-    assert "# Output Data Table" in code
-    assert "csv.writer(" in code
-    _compiles(code)
+    output = namespace["_vb_output_data_table"]
+    assert output([{"T": "One ", "U": "Dan\nLee"}, {"T": "", "U": "x"}]) == "T,U\r\nOne ,Dan\nLee\r\n,x\r\n"
+    for table in ([], [["a"]], [{"T": "a,b"}], [{"T": '"'}], [{"T": "a\rb"}], [{"T": 1}], [{"T": "a"}, {"U": "b"}],
+                  [{"T,U": "a"}]):
+        with pytest.raises(NotImplementedError):
+            output(table)
 
 
 def test_output_data_table_with_no_data_table_is_todo():
@@ -11762,6 +11774,13 @@ def test_build_data_table_display_name_becomes_a_comment_even_when_falling_back_
     assert "# Build Data Table" in code
     assert "# TODO: Build Data Table with no output DataTable captured" in code
     _compiles(code)
+
+
+def test_build_data_table_with_rows_in_table_info_is_todo():
+    """TableInfo にデータ行がある表を空のリストにすると、行数などが黙って違う。行は作らないので TODO。"""
+    code = generate_python(_wrap([BuildDataTableNode(data_table=VbExpr(text="dt"), columns=["A"], has_rows=True)]))
+    assert "# TODO: Build Data Table with data rows in TableInfo (rows are not generated)" in code
+    assert "dt = []" not in code
 
 
 def test_build_data_table_with_no_output_is_todo():

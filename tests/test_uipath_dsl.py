@@ -5562,6 +5562,10 @@ def test_build_data_table_extracts_column_names_from_embedded_schema():
     assert isinstance(node, BuildDataTableNode)
     assert node.data_table == VbExpr(text="checklogTable")
     assert node.columns == ["Column1", "Column2"]
+    assert node.has_rows is False
+    with_rows = table_info.replace("</NewDataSet>", "<TableName><Column1>a</Column1></TableName></NewDataSet>")
+    node = parse_activity(etree.fromstring(xml.replace(html.escape(table_info), html.escape(with_rows))))
+    assert node.columns == ["Column1", "Column2"] and node.has_rows is True
 
 
 def test_build_data_table_with_unparseable_table_info_returns_empty_columns():

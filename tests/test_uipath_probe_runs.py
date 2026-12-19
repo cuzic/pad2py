@@ -6,7 +6,7 @@ UiPath Robot が pN.html で動かし、AppendLine の出力を results.txt の�
 
 XAML は実行環境に合わせて次だけ差し替える: URL のホスト、出力ファイルの場所、BrowserType="Edge"
 (Chromium で動かす)、Catch の `ex.GetType().Name + ": " + ex.Message...`(変換後に Python の例外の型名へ)。
-比べないもの: 例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、NBSP と置換文字の違い。ロボットの例外は ERR かどうかだけ、
+比べないもの: 例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、NBSP と置換文字の違い、URL のポート。ロボットの例外は ERR かどうかだけ、
 生成コードの例外は型が REFUSALS なら ERR、他は crash。REFUSALS の Error は Playwright の例外の基底なので、
 strict mode 以外(ページの読み込み失敗など)も refuse に入りうる(今の refuse はすべて意図した拒否)。
 
@@ -45,12 +45,12 @@ REFUSALS = {"Error", "TimeoutError", "RuntimeError", "ValueError", "NotImplement
 ROBOT_ANOMALIES = {3: {"attr-a21-innertext#1": ["attr-a21-innertext|OK|[only child]"]}}
 
 # run: (match, todo, refuse, crash)。変換を広げて数が変わったら、wrong が 0 のままであることを見て更新する。
-# run 19 の todo は DataTable の .Rows(表現が活動ごとに違うので変換しない)。
+# run 19・20 の refuse は行の無い表の Output Data Table(列が分からない)、run 16 は入れ子の表の Extract Data。
 EXPECTED = {
     1: (15, 4, 3, 0), 2: (9, 3, 0, 0), 3: (114, 3, 2, 0), 4: (18, 13, 0, 0), 5: (26, 9, 0, 0),
     6: (24, 1, 0, 0), 7: (23, 5, 3, 0), 8: (4, 1, 18, 0), 9: (9, 4, 1, 0), 10: (129, 12, 0, 0),
-    11: (23, 5, 0, 0), 12: (3, 10, 0, 0), 13: (10, 8, 0, 0), 14: (0, 12, 0, 0), 15: (15, 6, 0, 0),
-    16: (3, 22, 0, 0), 17: (6, 7, 0, 0), 18: (7, 5, 0, 0), 19: (0, 15, 0, 0), 20: (1, 13, 0, 0),
+    11: (23, 5, 0, 0), 12: (3, 10, 0, 0), 13: (10, 8, 0, 0), 14: (11, 1, 0, 0), 15: (15, 6, 0, 0),
+    16: (23, 1, 1, 0), 17: (6, 7, 0, 0), 18: (7, 5, 0, 0), 19: (14, 0, 1, 0), 20: (11, 2, 1, 0),
     21: (3, 8, 0, 0), 22: (0, 6, 0, 0), 23: (4, 8, 0, 0), 24: (4, 16, 0, 0), 25: (9, 11, 0, 0),
     26: (5, 7, 0, 0), 27: (8, 0, 3, 0), 28: (8, 9, 0, 0), 29: (11, 1, 1, 0), 30: (20, 3, 1, 0),
     31: (7, 1, 0, 0), 32: (12, 2, 1, 0), 33: (11, 0, 0, 0),
@@ -77,6 +77,8 @@ def _normalize(lines, refusals=None):
         if (match := STATUS.match(line)) and match[2] == "ERR" and (refusals is None or (match[3] or "|")[1:] in refusals):
             line = f"{match[1]}|ERR"
         # results.txt は run 3 の NBSP(a30 の &nbsp;)を置換文字で残している(記録したときの文字コード)。
+        # 生成コードはローカルの HTTP の空きポートで動くので、ページの URL を実機の 8765 に揃える。
+        line = re.sub(r"http://127\.0\.0\.1:\d+/", "http://127.0.0.1:8765/", line)
         out.append(re.sub(r"\bms=\d+", "ms=N", line).replace("\xa0", "\ufffd"))
     return out
 

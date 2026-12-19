@@ -322,6 +322,10 @@ from .render import (
     VB_CMP_HELPER_SOURCE,
     VB_CSTR_HELPER_NAME,
     VB_CSTR_HELPER_SOURCE,
+    VB_DT_COUNT_HELPER_NAME,
+    VB_DT_COUNT_HELPER_SOURCE,
+    VB_OUTPUT_DATA_TABLE_HELPER_NAME,
+    VB_OUTPUT_DATA_TABLE_HELPER_SOURCE,
     VB_DIV_HELPER_NAME,
     VB_DIV_HELPER_SOURCE,
     VB_MOD_HELPER_NAME,
@@ -787,6 +791,8 @@ def _collect_imports(body: list[str]) -> list[str]:
     helper_triggers: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
         # `_vb_cstr`(CStr/`&`の変換先、知見46)。
         ((f"{VB_CSTR_HELPER_NAME}(",), (VB_CSTR_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_DT_COUNT_HELPER_NAME}(",), (VB_DT_COUNT_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_OUTPUT_DATA_TABLE_HELPER_NAME}(",), (VB_OUTPUT_DATA_TABLE_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_cmp`(比較演算子の型変換先、知見47)。
         ((f"{VB_CMP_HELPER_NAME}(",), (VB_CMP_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_add`(`+`演算子の型混在ディスパッチ先、知見48)。
@@ -3751,7 +3757,7 @@ def _generate_generate_data_table_body(
     return [
         f"{prefix}_gdt_header, *_gdt_rows = "
         f"[_l.split({sep}) for _l in {input_text}.splitlines() if _l]",
-        f"{prefix}{target} = [dict(zip(_gdt_header, _row)) for _row in _gdt_rows]",
+        f"{prefix}{target} = [dict(zip(_gdt_header, _row, strict=True)) for _row in _gdt_rows]",
     ]
 
 
@@ -5009,7 +5015,8 @@ def _generate_add_data_row_body(node: AddDataRowNode, indent: int) -> list[str]:
     if scope is not None and isinstance(node.data_table, VbExpr):
         columns = scope.data_table_columns.get(node.data_table.text.lower())
     if columns:
-        return [f"{prefix}{data_table}.append(dict(zip({columns!r}, {array_row})))"]
+        # 値の数が列と違う行の扱いは確かめていない(zip で切り詰めると列が減る)ので ValueError にする。
+        return [f"{prefix}{data_table}.append(dict(zip({columns!r}, {array_row}, strict=True)))"]
     return [f"{prefix}{data_table}.append({array_row})"]
 
 
@@ -5204,23 +5211,7 @@ def _generate_output_data_table_body(node: OutputDataTableNode, indent: int) -> 
     target = _render_value_or_todo(node.text, prefix, todo)
     if todo:
         return todo
-    inner = INDENT * (indent + 1)
-    return [
-        f"{prefix}# WARNING: exact CSV formatting (delimiter/quoting/line "
-        "endings) of UiPath's real OutputDataTable not independently "
-        "confirmed — using Python's csv module as a confirmed-standard "
-        "approximation",
-        f"{prefix}_buf = io.StringIO()",
-        f"{prefix}_writer = csv.writer(_buf)",
-        f"{prefix}if {data_table} and isinstance({data_table}[0], dict):",
-        f"{inner}_writer.writerow({data_table}[0].keys())",
-        f"{inner}for _row in {data_table}:",
-        f"{INDENT * (indent + 2)}_writer.writerow(_row.values())",
-        f"{prefix}else:",
-        f"{inner}for _row in {data_table}:",
-        f"{INDENT * (indent + 2)}_writer.writerow(_row)",
-        f"{prefix}{target} = _buf.getvalue()",
-    ]
+    return [f"{prefix}{target} = {VB_OUTPUT_DATA_TABLE_HELPER_NAME}({data_table})"]
 
 
 # 知見198: `ui:AddDataColumn`/`ui:RemoveDataColumn`。知見183の
@@ -8945,6 +8936,8 @@ def _generate_build_data_table_body(node: BuildDataTableNode, indent: int) -> li
     prefix = INDENT * indent
     if node.data_table is None:
         return [f"{prefix}# TODO: Build Data Table with no output DataTable captured"]
+    if node.has_rows:
+        return [f"{prefix}# TODO: Build Data Table with data rows in TableInfo (rows are not generated)"]
     todo: list[str] = []
     target = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:

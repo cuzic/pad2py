@@ -3979,6 +3979,8 @@ class BuildDataTableNode:
     data_table: Expr = None
     columns: list[str] = field(default_factory=list)
     display_name: str | None = None
+    # TableInfo がスキーマのほかにデータ行(`<TableName>…`)を持つ。生成器は行を作らないので TODO にする。
+    has_rows: bool = False
 
 
 @dataclass

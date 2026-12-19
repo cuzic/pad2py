@@ -264,6 +264,41 @@ def _vb_cstr(x):
     return str(x)
 """
 
+# DataTable の `.Rows.Count`・`.Columns.Count`(.NET の DataTable の行数・列数、Microsoft Learn の
+# DataRowCollection.Count・DataColumnCollection.Count)。数え方が分かるのは辞書行のリスト(Extract
+# Structured Data などの表現)だけ。行の無い表の列数はこの表現から分からない(実機でも未測定)ので例外。
+VB_DT_COUNT_HELPER_NAME = "_vb_dt_count"
+VB_DT_COUNT_HELPER_SOURCE = """\
+def _vb_dt_count(table, member):
+    if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
+        raise NotImplementedError("DataTable." + member + ".Count of a DataTable that is not a list of dict rows")
+    if member == "Rows":
+        return len(table)
+    if not table:
+        raise NotImplementedError("DataTable.Columns.Count of a DataTable without rows is unmeasured")
+    return len(table[0])
+"""
+
+# Output Data Table(知見 332): 実機は見出し行と各行を `,` でつなぎ、行末を CRLF にした。LF を含むセルも
+# 引用符で囲まなかった。カンマ・引用符・CR を含むセル、文字列でない値、行の無い表(列が分からない)は測って
+# いないので例外。
+VB_OUTPUT_DATA_TABLE_HELPER_NAME = "_vb_output_data_table"
+VB_OUTPUT_DATA_TABLE_HELPER_SOURCE = """\
+def _vb_output_data_table(table):
+    if not (isinstance(table, list) and table and all(isinstance(row, dict) for row in table)):
+        raise NotImplementedError("Output Data Table of a DataTable that is not a non-empty list of dict rows")
+    lines = [list(table[0])]
+    for row in table:
+        if list(row) != lines[0]:
+            raise NotImplementedError("Output Data Table of rows with different columns")
+        lines.append(list(row.values()))
+    for line in lines:
+        for field in line:
+            if not isinstance(field, str) or any(c in field for c in ',"\\r'):
+                raise NotImplementedError("Output Data Table of a cell that is not a string without , \\" or CR")
+    return "".join(",".join(line) + "\\r\\n" for line in lines)
+"""
+
 # `=`/`<>`/`</`<=`/`>`/`>=`(比較演算子)がOption Strict Off下でObject型
 # オペランドに適用する型変換規則(Microsoft Learn「Comparison Operators」
 # の「Typeless Programming with Relational Comparison Operators」節、
@@ -631,6 +666,18 @@ def _render_node(node: ExprNode) -> str:
             static_prop = _STATIC_PROPERTY_TRANSLATIONS.get(node.name.lower())
             if static_prop is not None:
                 return static_prop
+            parts = node.name.split(".")
+            scope = _ACTIVE_SCOPE.get()
+            # 列数を確かめたのは Extract Structured Data の出力(辞書のキーが列)だけ(知見 332)。
+            if (
+                scope is not None
+                and parts[0].lower() in scope.data_table_vars
+                and len(parts) == 3
+                and parts[2].lower() == "count"
+                and (parts[1].lower() == "rows"
+                     or (parts[1].lower() == "columns" and parts[0].lower() in scope.extract_data_tables))
+            ):
+                return f"{VB_DT_COUNT_HELPER_NAME}({_canonical_name(parts[0])}, {parts[1].capitalize()!r})"
             prefix, _, last = node.name.rpartition(".")
             # 知見130: `Copy`(`DataTable.Copy`、括弧省略形)、知見133:
             # `Length`(配列/文字列、括弧省略形)も同じ安全なメンバ名の
@@ -1293,6 +1340,11 @@ def _render_func_call(node: FuncCall) -> str:
             break
     # CType の第 2 引数は型名で、値としては描かない(知見255、下の ctype の分岐で捨てる)。
     args = ["" if key == "ctype" and index == 1 else _render_node(a) for index, a in enumerate(node.args)]
+    if key == "chrw" and len(node.args) == 1 and isinstance(node.args[0], NumberLiteral):
+        # Microsoft Learn「Strings.ChrW」: 文字コード(0〜65535)の文字。負の値・式の引数は変換しない。
+        code = node.args[0].value
+        if isinstance(code, int) and 0 <= code <= 0xFFFF:
+            return repr(chr(code))
     if key == "convert.toint32" and len(args) == 1:
         return f"{NET_TO_INT32_HELPER_NAME}({args[0]})"
     if key == "convert.toboolean" and len(args) == 1:

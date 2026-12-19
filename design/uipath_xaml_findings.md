@@ -15646,3 +15646,36 @@ html ノードだけの Element Exists、Chrome の htmlwindowname、VB 式の�
   (`ROBOT_ANOMALIES`。生成コードの値 `only child` は固定して比べる)。暫定の扱いで、VM が空いたら a21 と
   id の無い SPAN の形を何度か測り直す。
 - コーパスには Web の Get Attribute が無く、指標(変換し終えた単位の数)は変わらない。
+
+## 332. DataTable の行数・列数と Output Data Table を、probe の実機出力で確かめた形だけ変換する
+
+Extract Structured Data の probe(run 14・16・19・20)は、`dt.Columns.Count.ToString`・`dt.Rows.Count.ToString` と
+Output Data Table の文字列(`t.Replace(vbCr, "\r").Replace(vbLf, "\n")...Replace(ChrW(160), "~")`)を
+`results.txt` に残している。変換器は `.Rows`・`.Columns`(ラウンド 3 で TODO にした)と `ChrW` で止まっていたので、
+この行はずっと比べられていなかった。
+
+- `dt.Rows.Count`・`dt.Columns.Count`(宣言型が DataTable の変数・引数、Microsoft Learn の DataRowCollection.Count・
+  DataColumnCollection.Count): 実行時ヘルパー `_vb_dt_count`。数えるのは辞書行のリストだけで、リスト行の表現は
+  例外。列数(辞書のキーの数)は、実機で確かめた Extract Structured Data の出力先の変数だけで変換し、ほかは TODO
+  (ほかの活動の辞書行は、キーが列と一致するか確かめていない)。行の無い表の列数はこの表現から分からないので例外。
+  `.Rows`・`.Columns` のほかの使い方(`dt.Rows(0)` など)と、括弧付きの形(`dt.Rows.Count()`・
+  `dt.Rows.Count.ToString()`)は今までどおり TODO。
+- `ChrW(n)`(Microsoft Learn「Strings.ChrW」): 整数のリテラル 0〜65535 だけを文字にする。
+- Output Data Table: 実機の出力は、見出し行(列名)と各行のセルを `,` でつなぎ、行末を CRLF にした。LF を含む
+  セル(`Dan\nLee`・`Three\n3b`)も引用符で囲まなかった(Python の csv モジュールは囲むので、今までの近似は値が
+  違った)。前後の空白は残る(`One `)。列の無い表(行の無いリストの抽出、知見 317)は `\r\n` だけだった。
+  変換は実行時ヘルパー `_vb_output_data_table`: 辞書行が 1 行以上あり、どのセル・列名もカンマ・引用符・CR を
+  含まない文字列のときだけ書く。行の無い表(列があるかが表現から分からない)、文字列でない値、カンマ・引用符・
+  CR を含むセル、リスト行は測っていないので例外。今までの `csv.writer` の近似(`# WARNING` 付き)はやめた。
+  形を確かめたのは Extract Structured Data の表だけで、ほかの活動の表は「辞書のキーが列」という表現に頼る。
+  そのため、表現が列とずれる変換を直した: Add Data Row・Generate Data Table(CSV 解析なし)は、値の数が列と
+  違う行を `zip` で切り詰めていた(列が減る)ので `strict=True`(ValueError)にした。Build Data Table は
+  TableInfo のデータ行を捨てて空の表にしていた(行数が黙って違う)ので、データ行があれば TODO にした。
+- 実機との比較(tests/test_uipath_probe_runs.py): match は run 14 0→11、16 3→23、19 0→14、20 1→11。値のずれは 0。
+  refuse は run 19 の r1-b2・run 20 の class-star(行の無い表の Output Data Table)と、run 16 の t7(入れ子の表の
+  Extract Data、もとからの拒否が TODO に隠れていた)。比べるときは URL のポート(生成コードはローカルの空きポート)を
+  実機の 8765 に揃えた。
+- コーパス: 変換し終えた単位 124→123、拒否 120→109、TODO 756→768(拒否が減った単位の多くは別の TODO が残る。
+  変換し終えた単位は `.Rows.Count` で 1 増え、データ行のある Build Data Table で 2 減った)。
+  1 ファイル変換で例外になるファイル 118→107。Output Data Table を使う単位の生成コードは、カンマなどを含むセルで
+  実行時の例外になるようになった(今までは引用符の付け方が実機と違いうる CSV を黙って返していた)。

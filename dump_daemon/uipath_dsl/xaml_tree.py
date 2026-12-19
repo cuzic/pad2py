@@ -3386,10 +3386,22 @@ def _build_data_table_columns(table_info: str | None) -> list[str]:
     return [name for el in elements if (name := el.get("name")) is not None]
 
 
+def _build_data_table_has_rows(table_info: str | None) -> bool:
+    try:
+        root = etree.fromstring(table_info.encode()) if table_info else None
+    except etree.XMLSyntaxError:
+        return False
+    return root is not None and any(
+        isinstance(child.tag, str) and child.tag != f"{{{_XS_NS['xs']}}}schema" for child in root
+    )
+
+
 def _parse_build_data_table(elem: etree._Element) -> BuildDataTableNode:
+    table_info = _attr(elem, "TableInfo")
     return BuildDataTableNode(
         data_table=_attr_expr(elem, "DataTable"),
-        columns=_build_data_table_columns(_attr(elem, "TableInfo")),
+        columns=_build_data_table_columns(table_info),
+        has_rows=_build_data_table_has_rows(table_info),
         display_name=_attr(elem, "DisplayName"),
     )
 
