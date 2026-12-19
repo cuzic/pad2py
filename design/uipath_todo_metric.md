@@ -110,3 +110,18 @@ CloseWindow の ContinueOnError）。ほかの 17 は 1〜13 種類の別の TOD
   innertext・idx・tableRow/Col・parentid など）で実機の測定どおりに実装している。残りの障害は、未測定の形・
   動的なセレクタの組み立て・実機でもエラーになる形で、照合器を新しく書いても変わらない。
 - 見直す条件: コーパスが増えて、セレクタ由来の種類が「それだけが残る」単位の上位（10 以上）に入ったとき。
+
+## A の残り（共通の包みと確認済みの組み合わせの表）の見送り（2026-12-19、ラウンド 6、cd8b4c5 の生成器）
+
+結論: **入れない**。重複は A の第一歩（719b981、`_unconfirmed_attr_todo`）で文の重複を除いた分で止める。
+
+- 規模: 生成器で `node.continue_on_error` 67 か所・`delay_before` 21・`delay_after` 8・`timeout_ms` 20・`delay_ms` 12。
+  確認していない属性の TODO は 34 か所（`_unconfirmed_attr_todo`）で、どれも活動ごとの別の検査（CursorPosition・
+  AlterIfDisabled・Output など）と交互に並ぶ。共通の包みで先に検査すると、1 単位に TODO が複数ある活動で
+  出る TODO の文が変わり、「生成コードが変わらないことをコーパスの差分で確かめる」原則で検証できない。
+- DelayBefore の `time.sleep` は活動ごとに WARNING の行との順序・Web 経路（`_web_action_options`）と
+  デスクトップ経路で書く位置が違い、包みにまとめると個別の例外が増えるだけで行は減らない。
+- 指標への効果: 共通の属性の TODO を含む単位 18、それだけが残る単位 1（上の節）。表で値ごとに許可しても、
+  確かめた（活動・属性・値）が無いので TODO は減らない。
+- 見直す条件: VM で ContinueOnError・DelayMS の意味を測り、許可できる組み合わせができたとき。そのときは
+  表 `_UNCONFIRMED_ATTR_REASON` を（活動・属性）→ 根拠の知見番号の表に広げる。
