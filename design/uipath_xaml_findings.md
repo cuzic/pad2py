@@ -15824,3 +15824,20 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
 - コーパス: NetworkCredential の TODO が 6 か所(代入 4・IMAP の受信・SMTP の送信の Password)で `_vb_cstr(x)` に
   変わり、IMAP・SMTP は活動全体が変換されるようになった。ほかの 9 か所(引数の既定値・Excel Application Scope の
   Password・不明な活動の中など)の生成コードは変わらない。変換し終えた単位は 125 のまま(同じ単位にほかの TODO が残る)。
+
+## 339. `Environment.NewLine` を `os.linesep` に変換し、テキストファイルの活動は改行を変えずに書き読みする
+
+- .NET の文書(Environment.NewLine Property): Unix 以外のプラットフォームでは "\r\n"、Unix では "\n" を返す。
+- Python の文書(os.linesep): 今のプラットフォームで行を区切る文字列で、POSIX では '\n'、Windows では '\r\n'。
+  どちらも動いているプラットフォームで決まるので、Portable(クロスプラットフォーム)のプロジェクトも同じ意味になる。
+  完全な名前の一致(大文字小文字は区別しない。コーパスには `Environment.Newline` もある)だけを変換する。
+  `System.Environment.NewLine` は TODO のまま(`System.Environment.CurrentDirectory` と同じ扱い)。実機では測っていない。
+- Python の文書は、テキストモードで開いたファイルに os.linesep を書かないよう注意している(Windows で "\r\n" が "\r\r\n" になる)。
+  .NET の File・StreamWriter・ReadAllText は文字列の改行を変えないので、Append Line・Write Text File・Read Text File を
+  `newline=""` で開くようにした。Append Line の行末は、以前のテキストモードの "\n" が書いていたのと同じ os.linesep。
+  これで以前からあった vbCrLf・vbLf の書き込みの変換(Windows で "\r\n" → "\r\r\n"、"\n" → "\r\n")と、Read Text File の
+  "\r\n" → "\n"(`content.Split(vbCrLf)` が分かれない)も直る。Append Line の行末が UiPath で何かは測っていない(以前と同じ)。
+- コーパス: TODO の行が 102 行減った(`Environment.NewLine` 104・`Environment.Newline` 2 の TODO の行が消え、そのうち 4 行は
+  同じ式の次の `StringSplitOptions` の TODO に変わった)。変換し終えた単位は 125 → 127、TODO 766 → 764。拒否していた 3 単位は
+  次の `StringSplitOptions.RemoveEmptyEntries` で拒否するようになり、拒否の単位は 109 のまま。テキストファイルの活動の
+  `newline=""` は生成コードの開く行だけを変え、指標は変わらない。

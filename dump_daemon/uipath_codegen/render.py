@@ -912,6 +912,8 @@ _SAFE_BARE_MEMBERS = ("tostring", "copy", "length", "fullname", "name", "count")
 # 持ち、任意の変数の同名メンバだと誤認するリスクがあるため。
 _STATIC_PROPERTY_TRANSLATIONS = {
     "environment.currentdirectory": "os.getcwd()",
+    # 知見339: .NET の文書で Unix 以外は "\r\n"・Unix は "\n"。Python の os.linesep も文書で同じ定義。
+    "environment.newline": "os.linesep",
     # 知見273: `DateAndTime.Now`/`DateTime.Now`(同じ.NET挙動を指す
     # 2つの修飾名——`Microsoft.VisualBasic.DateAndTime`モジュールと
     # `System.DateTime`構造体の静的プロパティ、両方実機で確認済みの

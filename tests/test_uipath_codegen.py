@@ -1157,6 +1157,15 @@ def test_string_empty_is_empty_string():
     assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty" for line in code.splitlines())
 
 
+def test_environment_newline_is_os_linesep():
+    wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="\"a\" + Environment.Newline"))])
+    code = generate_python(wf)
+    lines = [line.strip() for line in code.splitlines()]
+    assert "x = _vb_add('a', os.linesep)" in lines
+    assert "import os" in lines
+    _compiles(code)
+
+
 def test_network_credential_password_is_the_password_string():
     def assigned(expr):
         code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text=expr))]))
@@ -15200,7 +15209,7 @@ def test_append_line_encoding_resolution(kwargs, expected_kwarg):
     wf = _wrap([AppendLineNode(file_name=Literal(value="out.txt"), text=Literal(value="x"), **kwargs)])
     code = generate_python(wf)
     assert "# TODO" not in code
-    assert f'with open(\'out.txt\', "a"{expected_kwarg}) as _f:' in code
+    assert f'with open(\'out.txt\', "a"{expected_kwarg}, newline="") as _f:' in code
     _compiles(code)
 
 
@@ -15267,13 +15276,32 @@ def test_write_text_file_writes_utf8_text_to_the_given_path():
         ]
     )
     code = generate_python(wf)
-    assert f'open({out_path!r}, "w", encoding="utf-8").write(' in code
+    assert f'open({out_path!r}, "w", encoding="utf-8", newline="").write(' in code
     assert "# TODO" not in code
     _compiles(code)
     namespace: dict[str, object] = {}
     exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     namespace["Test"]()
     assert open(out_path, encoding="utf-8").read() == "hello world こんにちは"
+
+
+def test_text_file_activities_do_not_translate_newlines(tmp_path):
+    """.NET は文字列の改行を変えずに書き読みする。Append Line の行末は従来どおり os.linesep。"""
+    out_path, copy_path = str(tmp_path / "out.txt"), str(tmp_path / "copy.txt")
+    wf = _wrap([
+        WriteTextFileNode(file_name=Literal(value=out_path), text=VbExpr(text='"a" & vbCrLf & "b"')),
+        AppendLineNode(file_name=Literal(value=out_path), text=VbExpr(text='"c" & vbLf')),
+        ReadTextFileNode(file_name=Literal(value=out_path), content=VbExpr(text="content")),
+        WriteTextFileNode(file_name=Literal(value=copy_path), text=VbExpr(text="content")),
+    ])
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    namespace["Test"]()
+    assert open(out_path, "rb").read() == ("a\r\nbc\n" + os.linesep).encode()
+    # 読んだ値も "\r\n" を保つ(テキストモードの読み込みなら Linux でも "\n" になる)。
+    assert open(copy_path, "rb").read() == open(out_path, "rb").read()
 
 
 def test_write_text_file_declines_file_and_output_object_references():

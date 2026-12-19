@@ -745,7 +745,7 @@ def _collect_imports(body: list[str]) -> list[str]:
             (
                 "os.path.", "os.getcwd(", "os.remove(", "os.rmdir(", "os.scandir(",
                 "os.walk(", "os.rename(", "os.environ.", "os.environ[",
-                "os.listdir(", "os.makedirs(",
+                "os.listdir(", "os.makedirs(", "os.linesep",
             ),
             "import os",
         ),
@@ -2219,8 +2219,10 @@ def _generate_append_line(node: AppendLineNode, indent: int) -> list[str]:
     encoding_kwarg = f", encoding={encoding!r}" if encoding else ""
     return [
         *todo,
-        f'{prefix}with open({file_name}, "a"{encoding_kwarg}) as _f:',
-        f'{INDENT * (indent + 1)}_f.write({VB_CSTR_HELPER_NAME}({text}) + "\\n")',
+        # .NET は文字列の改行を変えずに書くので newline="" で開く(Text の vbCrLf・Environment.NewLine が
+        # Windows で \r\r\n にならない)。行末は従来のテキストモードの "\n" と同じ os.linesep。
+        f'{prefix}with open({file_name}, "a"{encoding_kwarg}, newline="") as _f:',
+        f'{INDENT * (indent + 1)}_f.write({VB_CSTR_HELPER_NAME}({text}) + os.linesep)',
     ]
 
 
@@ -2253,7 +2255,7 @@ def _generate_read_text_file(node: ReadTextFileNode, indent: int) -> list[str]:
     # 関数だけが従っていなかった(抜け漏れ)。
     if todo:
         return todo
-    return [f'{prefix}{target} = open({file_name}, encoding="utf-8").read()']
+    return [f'{prefix}{target} = open({file_name}, encoding="utf-8", newline="").read()']
 
 
 def _generate_write_text_file(node: WriteTextFileNode, indent: int) -> list[str]:
@@ -2286,7 +2288,7 @@ def _generate_write_text_file_body(node: WriteTextFileNode, indent: int) -> list
     if todo:
         return todo
     return [
-        f'{prefix}open({file_name}, "w", encoding="utf-8").write('
+        f'{prefix}open({file_name}, "w", encoding="utf-8", newline="").write('
         f"{VB_CSTR_HELPER_NAME}({text}))"
     ]
 
