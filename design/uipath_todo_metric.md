@@ -142,3 +142,13 @@ probe の生成コードの TODO の行で残りが多い(run 24・25 の 8 行)
 opacity:0、下端・右端の 1px のはみ出し、overflow で切られた要素などの境界は測っていないので、Playwright の
 可視の判定や画面内の判定で近似すると推測の規則になる。見直す条件: VM でこれらの境界を測ったとき。コーパスでは
 WaitVisible="True" の Find Element は 1 ファイル 2 か所だけで、効果も小さい。
+
+## Web の Get Attribute の outerHTML を変換するか(2026-12-19、ラウンド 10、見送り)
+
+probe の生成コードの TODO は run 12 の 3 行だけ(引継書の「4」は数え違い)。ロボットの値(results.txt の `## run 12` の
+`SEL placeholder`・`isleaf0`・`isleaf1`)は p12.html の元の文字列と一字一句同じだった。ただし p12.html はもともと
+ブラウザの直列化と同じ形(小文字のタグ・二重引用符・属性は書いた順・スクリプトで変えていない要素)なので、
+「DOM の outerHTML を返す」のか「元の HTML の文字列を返す」のかを区別できない。区別する測定(単引用符や引用符の無い属性、
+`&amp;` などの実体参照、スクリプトで変えた属性、入力後の INPUT、ブール属性)が無いので入れない。コーパスでは
+1 ファイル(Uipathtutorials__Usecases/Beginners/FindChildren.xaml)の綴り `outerHtml` だけで、この綴りも測っていない
+(属性名は綴りの完全一致で照合する)。見直す条件: VM で上の区別する測定をしたとき。
