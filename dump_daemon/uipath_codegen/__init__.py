@@ -6817,7 +6817,7 @@ def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
     if node.modern_target is None:
         # 知見306・310: Classic の Get Text と Get Full Text は textContent をそのまま返す
         # (非表示の要素も、Get Full Text は IgnoreHidden に関係なく)。
-        args += ", content=True"
+        args += ", content=True" if node.full_text else ", content=True, input_value=True"
     else:
         # 知見312: Modern の Get Text は textContent の前後の空白を除いた値(非表示も読む)。
         args += ", content=True, trim=True"

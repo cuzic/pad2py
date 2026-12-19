@@ -503,6 +503,10 @@ def _web_special_key_parts(text):
             key = _web_special_keys.get(match[2].lower()) if match else None
             if key is None:
                 raise ValueError(f"UiPath special keys syntax error at text position {i}")
+            if key in ("Alt", "F1", "F4", "F12"):
+                # 知見334: 実機では Alt・F1・F4・F12 の後のキーがページに届かなかった(ブラウザーの画面が
+                # 受け取ったとみられる)。Playwright はページにだけ送るので、結果が違う。
+                raise ValueError(f"Typing {key} acts on the browser window in UiPath and is unsupported")
             if chars:
                 parts.append(("t", "".join(chars)))
                 chars = []
@@ -613,13 +617,24 @@ def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, t
     locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
-def _web_get_text(find, *, timeout=None, content=False, trim=False):
+def _web_get_text(find, *, timeout=None, content=False, trim=False, input_value=False):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     if content:
         # Classic Get Text returns textContent as is, also for hidden elements (finding 306).
         locator.wait_for(state="attached", timeout=_web_remaining(deadline))
+        tag, kind, attribute, value = locator.evaluate(
+            "e => [e.tagName.toUpperCase(), e.getAttribute('type'), e.getAttribute('value'), e.value]",
+            timeout=_web_remaining(deadline))
+        if tag in ("INPUT", "TEXTAREA", "SELECT"):
+            # 知見334: Classic Get Text は text 型の INPUT の value を返した(属性と値が同じものだけ測った)。
+            # value 属性の無い空の INPUT(型なし・text・number)は空文字(value・textContent のどちらの読み方でも同じ)。
+            if input_value and tag == "INPUT" and (
+                    kind in (None, "", "text") and attribute == value
+                    or kind in (None, "text", "number") and attribute is None and value == ""):
+                return value
+            raise NotImplementedError(f"Get Text of a {tag} element is unconfirmed")
         text = locator.text_content(timeout=_web_remaining(deadline))
         return text.strip() if trim else text
     locator.wait_for(state="visible", timeout=_web_remaining(deadline))

@@ -6,7 +6,8 @@ UiPath Robot が pN.html で動かし、AppendLine の出力を results.txt の�
 
 XAML は実行環境に合わせて次だけ差し替える: URL のホスト、出力ファイルの場所、BrowserType="Edge"
 (Chromium で動かす)、Catch の `ex.GetType().Name + ": " + ex.Message...`(変換後に Python の例外の型名へ)。
-比べないもの: 例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、NBSP と置換文字の違い、URL のポート。ロボットの例外は ERR かどうかだけ、
+比べないもの: ページのイベントの記録(LOG の行。前の活動の TODO・拒否、イベントの trusted・focus の順、時刻で変わり、
+読んだ Get Text の正しさを表さない。知見334)、例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、NBSP と置換文字の違い、URL のポート。ロボットの例外は ERR かどうかだけ、
 生成コードの例外は型が REFUSALS なら ERR、他は crash。REFUSALS の Error は Playwright の例外の基底なので、
 strict mode 以外(ページの読み込み失敗など)も refuse に入りうる(今の refuse はすべて意図した拒否)。
 
@@ -47,13 +48,13 @@ ROBOT_ANOMALIES = {3: {"attr-a21-innertext#1": ["attr-a21-innertext|OK|[only chi
 # run: (match, todo, refuse, crash)。変換を広げて数が変わったら、wrong が 0 のままであることを見て更新する。
 # run 17・19・20 の refuse は行の無い表の Output Data Table(列が分からない)、run 16 は入れ子の表の Extract Data。
 EXPECTED = {
-    1: (15, 4, 3, 0), 2: (9, 3, 0, 0), 3: (114, 3, 2, 0), 4: (18, 13, 0, 0), 5: (26, 9, 0, 0),
-    6: (24, 1, 0, 0), 7: (23, 5, 3, 0), 8: (4, 1, 18, 0), 9: (9, 4, 1, 0), 10: (129, 12, 0, 0),
-    11: (23, 5, 0, 0), 12: (3, 10, 0, 0), 13: (10, 8, 0, 0), 14: (11, 1, 0, 0), 15: (15, 6, 0, 0),
-    16: (23, 1, 1, 0), 17: (8, 4, 1, 0), 18: (11, 1, 0, 0), 19: (14, 0, 1, 0), 20: (11, 2, 1, 0),
-    21: (6, 5, 0, 0), 22: (5, 1, 0, 0), 23: (8, 4, 0, 0), 24: (16, 4, 0, 0), 25: (14, 6, 0, 0),
-    26: (10, 2, 0, 0), 27: (8, 0, 3, 0), 28: (8, 9, 0, 0), 29: (11, 1, 1, 0), 30: (20, 3, 1, 0),
-    31: (7, 1, 0, 0), 32: (12, 2, 1, 0), 33: (11, 0, 0, 0),
+    1: (17, 2, 3, 0), 2: (12, 0, 0, 0), 3: (116, 1, 2, 0), 4: (18, 12, 0, 0), 5: (33, 0, 1, 0),
+    6: (21, 0, 3, 0), 7: (23, 4, 3, 0), 8: (4, 0, 18, 0), 9: (9, 3, 1, 0), 10: (138, 3, 0, 0),
+    11: (23, 1, 0, 0), 12: (8, 3, 0, 0), 13: (14, 1, 0, 0), 14: (11, 1, 0, 0), 15: (15, 3, 0, 0),
+    16: (23, 0, 1, 0), 17: (12, 0, 1, 0), 18: (12, 0, 0, 0), 19: (14, 0, 1, 0), 20: (11, 2, 1, 0),
+    21: (6, 1, 0, 0), 22: (6, 0, 0, 0), 23: (8, 0, 0, 0), 24: (16, 4, 0, 0), 25: (14, 2, 0, 0),
+    26: (10, 0, 0, 0), 27: (8, 0, 3, 0), 28: (8, 9, 0, 0), 29: (12, 0, 1, 0), 30: (21, 1, 2, 0),
+    31: (7, 1, 0, 0), 32: (13, 1, 1, 0), 33: (11, 0, 0, 0),
 }
 
 
@@ -84,14 +85,15 @@ def _normalize(lines, refusals=None):
 
 
 def _records(lines):
-    """状態行(label|OK・label|ERR)で区切り、その前の値の行と合わせる。同じラベルは出現順に #1, #2…。"""
-    records, pending = {}, []
+    """状態行(label|OK・label|ERR)で区切り、その前の値の行と合わせる。同じラベルは出現順に #1, #2…。
+    ページのイベントの記録(`LOG ` の行)のラベルは除く(番号は数える)。"""
+    records, pending, counts = {}, [], {}
     for line in lines:
         if match := STATUS.match(line):
-            index = 1
-            while f"{match[1]}#{index}" in records:
-                index += 1
-            records[f"{match[1]}#{index}"], pending = [*pending, line], []
+            counts[match[1]] = index = counts.get(match[1], 0) + 1
+            if not any(value.startswith("LOG ") for value in pending):
+                records[f"{match[1]}#{index}"] = [*pending, line]
+            pending = []
         else:
             pending.append(line)
     if pending:
@@ -148,6 +150,7 @@ def _classify(robot, generated, todo):
 def test_records_and_classification():
     robot = _records(_normalize(["v=[1]", "a|OK", "b|ERR|Timeout: x", "c|OK", "c|OK", "d|OK", "e|ERR|X", "f|OK",
                                  "MS a 12"]))
+    assert "g#1" not in _records(["LOG x", "g|OK"]) and _records(["LOG x", "g|OK", "g|OK"]) == {"g#2": ["g|OK"]}
     assert robot["a#1"] == ["v=[1]", "a|OK"] and robot["b#1"] == ["b|ERR"] and robot["c#2"] == ["c|OK"]
     generated = _records(_normalize(["v=[2]", "a|OK", "b|OK", "c|OK", "c|ERR|Error", "d|ERR|NameError",
                                      "e|ERR|NameError", "f|ERR|AttributeError"], REFUSALS))

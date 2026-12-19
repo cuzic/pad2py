@@ -381,6 +381,9 @@ def selector_text_to_playwright(
                     "id", "name", "aria-label", "class", "aaname", "parentid", "innertext", "visibleinnertext"}
                 if key not in supported or "\\" in value:
                     return unsupported("unsupported Web wildcard or matching modifier")
+                if key == "aaname" and value != value.strip():
+                    # 前後の空白を UiPath が詰めて照合するかは測っていない(詰めると一致が広がる)。
+                    return unsupported("Web aaname wildcard with surrounding spaces is unconfirmed")
                 if key in {"parentid", "innertext", "visibleinnertext"} and not value.strip("*"):
                     # 値の無い親・空のテキストに `*` だけの値が一致するかは測っていない。
                     return unsupported(f"Web {key} with only * is unconfirmed")
@@ -407,8 +410,9 @@ def selector_text_to_playwright(
                 return unsupported("legacy frame Web selector")
             if "tag" in node.attrs and not re.fullmatch(r"[a-z][a-z0-9-]*", tag):
                 return unsupported("invalid Web element tag")
-            if require_text_tag and index == len(nodes) - 1 and tag in {"", "input", "textarea", "select"}:
-                return unsupported("Get Text needs an explicit non-form HTML tag")
+            if require_text_tag and index == len(nodes) - 1 and tag in {"textarea", "select"}:
+                # 知見334: タグ未指定と INPUT は実行時に要素を見て決める(_web_get_text)。
+                return unsupported("Get Text of a TEXTAREA or SELECT is unconfirmed")
             unconfirmed = sorted(node.attrs.keys() & {"href"})
             if unconfirmed:
                 return unsupported(f"unconfirmed Web attribute semantics: {', '.join(unconfirmed)}")

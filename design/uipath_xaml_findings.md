@@ -15700,3 +15700,52 @@ probe の run 17・18・21〜26 は、待ち時間を `CInt((DateTime.Now - st).
   25 9→14、26 5→10、wrong 0。run 17 の coe-missing-fresh は行の無い表の Output Data Table(知見 332)で refuse。`ms=` の値は実行ごとに
   違うので比べていない(比べたのは待ちの結果の行)。
 - コーパスの生成コードと指標は変わらない(`(now-StartTime).TotalSeconds` の 5 か所は、別の理由で変換しないファイルにある)。
+
+## 334. Web の Get Text を、タグ未指定と INPUT でも実行時に要素を見て変換する
+
+W1(知見の「W1 レビュー後の修正」6)から、Get Text の最終ノードのタグが未指定・`input`・`textarea`・`select` なら
+TODO にしていた(フォームの値の取り方が未確認だったため)。probe の run の多くは `<webctrl id='…' />` だけで
+Get Text していて、この規則が probe の残りの TODO の最大の種類だった(run 5・10・12・13・28 などで 1〜11 か所)。
+
+- 実機の結果(results.txt、Classic Get Text):
+  - タグ未指定のノードでも、一致した要素の textContent を返した(run 5 の g1〜g8、知見327 の css-selector だけのノード)。
+  - INPUT は value を返した: run 1 `type-text`(`type="text" value="v-attr"` → `v-attr`)、run 2 `empty-input-noattr`・
+    `empty-input-emptyattr`(type なし・`type=""`、`value` 属性あり → その値)。どれも value 属性と value(プロパティ)が同じ。
+  - value 属性の無い空の INPUT は空文字: run 3 `an-label-input`(`type="number"`)・`an-empty-input-idx1`(`type="text"`)、
+    run 10 `S placeholder`(type なし)。textContent・value 属性・value のどの読み方でも空文字になる形。
+- 変換: タグ未指定と `INPUT` のノードは静的に拒否せず、`_web_get_text` が実行時に要素を見る。
+  INPUT・TEXTAREA・SELECT 以外は今までどおり textContent。Classic の Get Text(Get Full Text・Modern は除く)だけ
+  `input_value=True` を渡し、type が無い・空・`text` で value 属性と value が同じ INPUT は value、type が無い・`text`・
+  `number` で value 属性が無く value が空の INPUT は空文字を返す。それ以外のフォーム要素(入力後に値が属性と違う
+  INPUT、checkbox など、TEXTAREA・SELECT、Get Full Text・Modern の Get Text の INPUT)は NotImplementedError。
+  タグが `textarea`・`select` と書かれたノードは今までどおり生成時に TODO。
+- 入力した後の値(属性と value が違う INPUT)を UiPath がどちらで返すかは測っていない。VM で測れば広げられる。
+- これで probe の各 run の最後にあるイベントの記録の読み取り(`<webctrl id='log' />` の Get Text、`LOG …` の行)も
+  変換されるようになった。ログは前の活動の TODO・拒否、イベントの trusted・focus/blur の有無と順序、時刻で変わり、
+  読んだ Get Text の正しさを表さないので、tests/test_uipath_probe_runs.py では LOG の行のラベルを比べない。
+  ログで見えた差(未対応。イベントの細部で、値の比較では見えない):
+  - Simulate の Type Into(run 7・8・11)で、focus の trusted が実機は false、変換は true。変換は blur(trusted)も出す。
+  - run 11 の default・chromium・hardware で、i1 の change と i2 の mousedown の順序が逆。
+  - run 4 の i6(`[d(ctrl)]a[u(ctrl)]X`)で、実機は大文字の X を Shift の keydown と Shift 付きの X で送り、
+    変換は Shift 無しの X だけ。表記の誤りで失敗する i7(`a[b]c`)・i8(`[k(nosuchkey)]`)で、実機は失敗の前に
+    要素へ focus し、変換は focus しない。
+  - run 9・13・15・16・21 は、片方が TODO・拒否・例外にした活動の分だけログが違う。
+  - run 5・6 は TODO・拒否が無いのに違った(独立レビューで指摘)。run 5 は k1(`[k(alt)][k(up)]…[k(pgup)]`)の Alt の後、
+    k3・k4 も含めてキーがページに届かず(状態は OK)、run 6 は up〜enter(F1・F4・F12 を含む q0〜q12)の記録が消えて
+    q13 から始まった(F4 のアドレスバーと Enter で再読み込みしたとみられる。実機では確かめていない)。知見306 の
+    「測ったキー名」はエラーにならなかったことで、効果は測れていなかった。Alt・F1・F4・F12 はブラウザーの画面が
+    受け取りうるキーで、Playwright はページにだけ送るため、Type Into の `[k(alt)]`・`[k(f1)]`・`[k(f4)]`・`[k(f12)]` を
+    TODO(式の値なら実行時の ValueError)にした。ほかの up・left・right・esc・pgup・ins の効果も run 5・6 では
+    見えていないが、ブラウザーの画面には作用しないキーなので変換を残した。
+  - run 23・25・26 の時刻のログ(`LOG … L <時刻>`)は、時刻の個数は実機と一致していた(比べていない)。
+- 同じ変更で表に出た既存のセレクタ: aaname の値が空白で囲まれたワイルドカード(コーパスの `'   *   '`・`'Yes * '`)は、
+  UiPath が前後の空白を詰めて照合するか測っていない(詰めると一致が広がる)ので、生成時に TODO にした
+  (コーパスの Get Text 1 か所が新たに変換対象になりかけ、Click 2 か所は今まで変換していた)。指標は変わらない
+  (変換し終えた 123、拒否 109、TODO 768)。空白を含む完全一致の値(`'[ ]        '` など)は今までどおり
+  (実機は aaname の前後の空白を詰めずに照合した: run 3 `an-padded` は不一致、`an-padded-raw` は一致)。
+  innertext・class・id などのワイルドカードの前後の空白も同じく未測定だが、コーパスに無いので拒否していない。
+- 未測定のまま値を返す形: value 属性が空(`value=""`)の text 型 INPUT(どの読み方でも空文字)、非表示の INPUT。
+- probe(tests/test_uipath_probe_runs.py)の全 run の合計: match 636 → 674、todo 131 → 55、refuse 37 → 42、crash 0、wrong 0
+  (LOG のラベルを除いた分も含む)。増えた refuse は、run 5・6 の Alt・F1・F4・F12(上)と、タグ未指定のノードが複数に
+  一致した strict mode(run 30 `pid-star-any`)。コーパスの生成コードはヘルパー以外変わらず、1 ファイル変換で例外の
+  ファイルは 107 のまま。

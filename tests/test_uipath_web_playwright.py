@@ -207,13 +207,42 @@ def test_partial_desktop_selector_matches_pre_w1_output(tmp_path):
     assert "_web_" not in code
 
 
-@pytest.mark.parametrize("tag", ["", "input", "textarea", "select"])
-def test_get_text_unspecified_tag_or_form_controls_are_todo(tmp_path, tag):
-    element = f"<webctrl tag='{tag}' id='field'/>" if tag else "<webctrl id='field'/>"
-    target = _classic_target("GetText", "<html title='Demo'/>" + element)
+@pytest.mark.parametrize("tag", ["textarea", "select"])
+def test_get_text_of_textarea_or_select_is_todo(tmp_path, tag):
+    target = _classic_target("GetText", f"<html title='Demo'/><webctrl tag='{tag}' id='field'/>")
     code = _workflow(tmp_path, f'<ui:GetText Text="[value]">{target}</ui:GetText>')
-    assert "Get Text needs an explicit non-form HTML tag" in code
+    assert "Get Text of a TEXTAREA or SELECT is unconfirmed" in code
     assert "_web_get_text(" not in code
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("<webctrl id='d' />", "div text"),
+    ("<webctrl id='t1' />", "v-noattr"),
+    ("<webctrl tag='INPUT' type='text' id='t2' />", "v-attr"),
+    ("<webctrl id='typed' />", "NotImplementedError: Get Text of a INPUT element is unconfirmed"),
+    ("<webctrl id='novalue' />", ""),
+    ("<webctrl id='num' />", ""),
+    ("<webctrl id='textempty' />", ""),
+    ("<webctrl id='numtyped' />", "NotImplementedError: Get Text of a INPUT element is unconfirmed"),
+    ("<webctrl id='cb' />", "NotImplementedError: Get Text of a INPUT element is unconfirmed"),
+    ("<webctrl id='ta' />", "NotImplementedError: Get Text of a TEXTAREA element is unconfirmed"),
+])
+def test_classic_get_text_reads_text_input_values_and_refuses_other_form_controls(tmp_path, monkeypatch, selector, expected):
+    """知見334: Classic Get Text は text 型の INPUT の value を返した(run 1・2)。タグ未指定のノードは
+    実行時に要素を見て、値と属性が食い違う INPUT・ほかの型・TEXTAREA・SELECT は例外にする。"""
+    page = tmp_path / "form.html"
+    page.write_text('<title>f</title><div id="d">div text</div><input id="t1" value="v-noattr">'
+                    '<input id="t2" type="text" value="v-attr"><input id="typed" value="a">'
+                    '<input id="novalue"><input id="num" type="number"><input id="textempty" type="text"><input id="numtyped" type="number"><input id="cb" type="checkbox" value="on"><textarea id="ta">x</textarea>'
+                    '<script>document.getElementById("typed").value = "b"; document.getElementById("numtyped").value = "3"</script>', encoding="utf-8")
+    target = _classic_target("GetText", selector, timeout=1000)
+    code = _workflow(tmp_path, _open(page.as_uri(), f'<ui:GetText Text="[value]">{target}</ui:GetText><WriteLine Text="[value]"/>'))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    if expected.startswith("NotImplementedError"):
+        assert run.returncode != 0 and expected in run.stderr
+    else:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == expected
 
 
 @pytest.mark.parametrize("suffix, reason", [
@@ -1770,7 +1799,8 @@ def test_selector_values_with_newline_or_tab_are_refused(value):
     assert not rendered.expr
 
 
-@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]", "%[d(alt)]f[u(alt)]", "%[d(shift)]ab"])
+@pytest.mark.parametrize("text", ["a[b]c", "%[k(space)]", "%[d(ctrl)]a1[u(ctrl)]", "%[k(f2)]", "%[d(alt)]f[u(alt)]", "%[d(shift)]ab",
+                                  "%[k(alt)]", "%[k(F1)]", "%[k(f4)]", "a[k(f12)]"])
 def test_classic_type_into_literal_with_unsupported_special_keys_is_todo(tmp_path, text):
     """リテラルなら UiPath でも失敗する入力・未測定の入力は生成時に TODO にする(知見306)。"""
     page = tmp_path / "keys.html"
@@ -2900,3 +2930,9 @@ def test_node_with_ignored_attributes_keeps_strict_mode_for_its_descendants(tmp_
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode != 0
     assert "strict mode violation" in run.stderr
+
+
+def test_aaname_wildcard_with_surrounding_spaces_is_todo():
+    result = selector_text_to_playwright("<html title='Demo'/><webctrl tableRow='1' aaname='   *   '/>")
+    assert not result.expr
+    assert "surrounding spaces" in result.warnings[-1]
