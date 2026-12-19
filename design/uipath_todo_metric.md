@@ -125,3 +125,11 @@ CloseWindow の ContinueOnError）。ほかの 17 は 1〜13 種類の別の TOD
   確かめた（活動・属性・値）が無いので TODO は減らない。
 - 見直す条件: VM で ContinueOnError・DelayMS の意味を測り、許可できる組み合わせができたとき。そのときは
   表 `_UNCONFIRMED_ATTR_REASON` を（活動・属性）→ 根拠の知見番号の表に広げる。
+
+## Scope の無い Modern の部分セレクタを囲む Card から補うか(2026-12-19、見送り)
+
+`ScopeSelectorArgument` が無く `FullSelectorArgument` が部分セレクタ(`<webctrl …/>`)の TargetAnchorable は、
+コーパス全体で marcelocruzrpa__uipath-ai-skills の 3 ファイル 5 か所だけだった(生成器のスナップショットと lint 用の例で、
+Studio が保存したものではない)。囲む Use Application/Browser があるのは ui_automation_login.xaml の 1 ファイルだけ。
+効果が高々 1 単位で、Studio の出力でない形の意味を決める根拠も無いので入れない。「no selector captured」の
+残りは、セレクタが変数・式・Classic の活動のもの。
