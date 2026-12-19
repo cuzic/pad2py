@@ -86,6 +86,8 @@ class ScopeInfo:
     exception_vars: frozenset[str] = frozenset()
     # Extract Structured Data の出力先(既定値 New DataTable を空の辞書行リストにしてよい変数)。
     extract_data_tables: frozenset[str] = frozenset()
+    # 宣言型が DataTable の変数・引数(小文字)。確かめた変換の無いメンバーを TODO にする。
+    data_table_vars: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 
@@ -681,6 +683,12 @@ def _render_node(node: ExprNode) -> str:
             # 変換の無い .NET の型の静的メンバー(`String.Empty`・`DateTimeOffset.UtcNow` など)は、
             # 素通しすると NameError になる(実機 probe の run 15・21・25・26)。
             raise NotImplementedError(f"unsupported static member: {node.name}")
+        scope = _ACTIVE_SCOPE.get()
+        if scope is not None and head.lower() in scope.data_table_vars:
+            # DataTable の表現は活動ごとに揃っていない(辞書行のリストなど)ので、`.Rows`・`.Columns` などを
+            # 素通しすると実行時に AttributeError になる(実機 probe の run 19)。
+            # 呼び出しを伴う `dt.Rows(0)` などと同じ TODO の種類にまとめる(D の道具で数えるため)。
+            raise NotImplementedError(f"unsupported chained member access: .{node.name.split('.')[1]}")
         return node.name
     if isinstance(node, StringLiteral):
         return repr(node.value)

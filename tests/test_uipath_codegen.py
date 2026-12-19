@@ -1144,6 +1144,35 @@ def test_assign_unconfirmed_static_member_is_todo():
     assert not any(line.strip().startswith("x = DateTime") for line in code.splitlines())
 
 
+def test_data_table_member_without_confirmed_translation_is_todo():
+    """宣言型が DataTable の変数・引数の `.Rows`・`.Columns`(`.Count` の連鎖も)は、表現が活動ごとに違うので
+    素通しせず TODO にする(素通しすると AttributeError)。System.Data の接頭辞は sd とは限らない。
+    条件式では変換全体の拒否になる。`.Copy` は既存の変換のまま(この変更では扱わない)。"""
+    def gen(value, type_arguments="sd:DataTable"):
+        return generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+            variables=[VariableDecl(name="dtData", type_arguments=type_arguments)],
+            body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text=value))],
+        ))).splitlines()
+    cases = [("dtData.Rows", "sd:DataTable", "Rows"), ("DTDATA.Rows.Count", "sd1:DataTable", "Rows"),
+             ("dtData.Columns.Count.ToString", "sd:DataTable", "Columns")]
+    for value, type_arguments, member in cases:
+        lines = [line.strip() for line in gen(value, type_arguments)]
+        assert f"# TODO: unresolved VB expression: unsupported chained member access: .{member}" in lines, value
+        assert not any(line.startswith("x =") and "dtdata" in line.lower() for line in lines), value
+    assert any(line.strip().startswith("x = ") and "dtData" in line for line in gen("dtData.Copy"))
+    with_argument = generate_python(WorkflowFile(
+        class_name="Test", arguments={"in_dt": "InArgument(sd:DataTable)"},
+        root=SequenceNode(body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="in_dt.Rows.Count"))]),
+    ))
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows" in [
+        line.strip() for line in with_argument.splitlines()]
+    with pytest.raises(NotImplementedError):
+        generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+            variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
+            body=[IfNode(condition=VbExpr(text="dtData.Rows.Count > 0"), then_body=[])],
+        )))
+
+
 def test_vb_char_constants_are_converted_unless_shadowed():
     """Microsoft.VisualBasic.Constants の vbCr・vbLf・vbCrLf・vbTab は文字に。同名の変数があれば変数のまま。"""
     code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="vbCr & vbLF & VbCrLf & vbTab"))]))

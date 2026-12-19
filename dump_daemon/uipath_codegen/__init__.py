@@ -417,12 +417,15 @@ def _walk_scope_sources(obj, visited: set[int], on_node) -> None:
 def _declared_index_kind(type_text: str) -> str | None:
     """宣言型(`InArgument(sd:DataRow)`・`scg:Dictionary(x:String, x:Object)`等)から
     `name(key)` を添字として読めるかを返す: DataRow は "row"、Dictionary/List/配列は
-    "index"、それ以外(関数呼び出しと区別できない)は None。"""
+    "index"、DataTable は "table"(添字ではなくメンバーの扱いに使う)、それ以外(関数呼び出しと区別できない)は None。"""
     t = type_text.strip()
     m = re.fullmatch(r"(?:In|Out|InOut)Argument\((.*)\)", t)
     t = (m.group(1) if m else t).strip().lower()
     if t == "sd:datarow":
         return "row"
+    # 接頭辞は System.Data に付いた名前(sd・sd1 など、ファイルごとに違う)。
+    if re.fullmatch(r"(?:\w+:)?datatable", t):
+        return "table"
     if t.startswith(("scg:dictionary(", "scg:idictionary(", "scg:list(")) or t.endswith("[]"):
         return "index"
     return None
@@ -456,6 +459,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     indexable_vars: set[str] = set()
     exception_vars: set[str] = set()
     extract_data_tables: set[str] = set()
+    data_table_vars: set[str] = set()
 
     def register_declared_type(name: str, type_text: str) -> None:
         if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
@@ -465,6 +469,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
             data_row_vars.add(name.lower())
         elif kind == "index":
             indexable_vars.add(name.lower())
+        elif kind == "table":
+            data_table_vars.add(name.lower())
 
     for arg_name, arg_type in workflow.arguments.items():
         register_declared_type(arg_name, arg_type)
@@ -525,6 +531,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         indexable_vars=frozenset(indexable_vars),
         exception_vars=frozenset(exception_vars),
         extract_data_tables=frozenset(extract_data_tables),
+        data_table_vars=frozenset(data_table_vars),
     )
 
 
