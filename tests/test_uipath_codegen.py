@@ -1157,6 +1157,20 @@ def test_string_empty_is_empty_string():
     assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty" for line in code.splitlines())
 
 
+def test_unix_time_milliseconds_is_epoch_ms():
+    wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds.ToString"))])
+    code = generate_python(wf)
+    assert any(line.strip() == "x = _vb_cstr((time.time_ns() // 1000000))" for line in code.splitlines())
+    assert any(line.strip() == "import time" for line in code.splitlines())
+    _compiles(code)
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds"))]))
+    assert any(line.strip() == "x = (time.time_ns() // 1000000)" for line in code.splitlines())
+    # 確かめていない表記は変換しない。
+    for text in ("DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()", "System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds"):
+        code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text=text))]))
+        assert "time_ns" not in code and not any(line.strip() == "import time" for line in code.splitlines()), text
+
+
 def test_data_table_member_without_confirmed_translation_is_todo():
     """宣言型が DataTable の変数・引数の `.Rows`・`.Columns` は、表現が活動ごとに違うので素通しせず TODO にする
     (素通しすると AttributeError)。`.Rows.Count`・`.Columns.Count` だけは辞書行のリストを数える実行時ヘルパーに

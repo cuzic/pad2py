@@ -15793,3 +15793,15 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
   `UiPath-Services__OrchestratorManager/Entities/Users/CreateUserRequest.xaml` の
   `in_UserName.Replace("@"+in_UserDetails("Domain").ToString,String.Empty)` は式全体が既存の変換で変換されるように
   なり、同じファイルに `_vb_add` のヘルパーが入った。`System.String.Empty` など変換していない表記は TODO のまま。
+
+## 337. `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds` をエポックからのミリ秒に変換する
+
+- .NET の文書(DateTimeOffset.ToUnixTimeMilliseconds)では、1970-01-01T00:00:00Z から経過したミリ秒の数(Int64)。
+  変換は `(time.time_ns() // 1000000)`(整数。UtcNow は 1970 年より後なので切り捨てと床は同じ)。
+  変換するのは VB で括弧を省いた呼び出しの形(`…ToUnixTimeMilliseconds`、probe で使った形)だけで、括弧付きの
+  `…ToUnixTimeMilliseconds()` や `ToUnixTimeSeconds`、`DateTimeOffset.Now` などは TODO のまま。
+- 実機 probe の run 25・26(`gen25.py`・`gen26.py`)の `T0` の行: ロボットの値(例 `1797463293267`)は、同じ run の
+  ページの `Date.now()`(LOG の行)より 1〜2 秒前の同じ桁の値だった。変換後の生成コードも同じ関係
+  (手元で probe を流した結果で `T0 imm-None 1797665439296` の後に LOG `1797665440658`)。`T0` の行は時刻なので probe の比較からは外している
+  (状態の行 `t0-…|OK` は以前から一致)ため、probe の分類の数は変わらない(run 25: match 14・todo 2、run 26: match 10)。
+- コーパスには `DateTimeOffset` を使う XAML が無い。

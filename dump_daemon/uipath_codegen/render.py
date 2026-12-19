@@ -904,6 +904,9 @@ _STATIC_PROPERTY_TRANSLATIONS = {
     "datetime.today": "datetime.date.today()",
     # .NET の文書(String.Empty Field)で値は空文字列 ""。probe の run 15 の b2・b5、run 21 の classic-type で確認(知見 336)。
     "string.empty": "''",
+    # .NET の文書(DateTimeOffset.ToUnixTimeMilliseconds)で 1970-01-01T00:00:00Z からのミリ秒の Int64。
+    # 括弧を省いた呼び出しの形だけ。probe の run 25・26 の T0 の行と同じ桁の値(知見 337)。
+    "datetimeoffset.utcnow.tounixtimemilliseconds": "(time.time_ns() // 1000000)",
 }
 
 

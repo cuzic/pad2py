@@ -704,7 +704,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         ),
         ((f"{_WIN32_CRED_READ_HELPER_NAME}(",), "import pywintypes"),
         # `time`(`Click`の`DelayBefore`→`time.sleep(...)`変換先、知見106)。
-        (("time.sleep(",), "import time"),
+        (("time.sleep(", "time.time_ns("), "import time"),
         # `sqlite3`(`DatabaseConnect`の`ProviderName="System.Data.SQLite"`
         # →`sqlite3.connect(...)`変換先、知見114)。標準ライブラリだが
         # 他のヘルパー同様、使用時のみ注入する。
