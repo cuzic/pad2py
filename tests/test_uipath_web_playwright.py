@@ -64,7 +64,7 @@ def _run_chromium(tmp_path, monkeypatch, code, *, entry="Web()"):
     ("<webctrl tag='BUTTON' autocapitalize='off' idx='2'/>", "idx with ignored attributes"),
     ("<webctrl tag='BUTTON' id='*' idx='2'/>", "idx with a bare *"),
     ("<webctrl tag='FRAME'/><webctrl tag='BUTTON'/>", "legacy frame"),
-    ("<webctrl tag='BUTTON' id='sa*ve'/>", "wildcard"),
+    ("<webctrl tag='BUTTON' id='**'/>", "wildcard"),
     ("<webctrl autocapitalize='off'/>", "no mappable"),
 ])
 def test_unconfirmed_selector_clauses_are_todo(suffix, reason):
@@ -871,7 +871,7 @@ def test_w3_unconfirmed_extraction_generic_and_patterns_are_todo(tmp_path):
     assert "TypeArguments='x:Int32'" in code
     assert "NextLink, extraction limit" in code
     assert "_web_extract_table(" not in code
-    assert not selector_text_to_playwright("<html title='A*'/><webctrl id='a?b'/>").expr
+    assert not selector_text_to_playwright("<html title='A*'/><webctrl id='**'/>").expr
     assert not selector_text_to_playwright(r"<html title='A\*'/><webctrl id='a'/>").expr
 
 
@@ -1650,6 +1650,7 @@ def test_measured_aaname_class_wildcards_and_css_path_idx(tmp_path, monkeypatch)
         '<input type="submit" value="Next" onclick="document.title=&quot;next&quot;; return false">'
         '<div id="d">x <span>y</span> z</div><div id="ws">  a   b\n   c  </div>'
         '<p id="w1" class="ab-12">A</p><p id="w2" class="ab-3">B</p><p id="w3">C</p><p id="w4" class="">D</p>'
+        '<span>s0</span><span aria-label="s1">S1</span><span aria-label="s2">S2</span>'
         '</section>',
         encoding="utf-8",
     )
@@ -1665,6 +1666,10 @@ def test_measured_aaname_class_wildcards_and_css_path_idx(tmp_path, monkeypatch)
         "<webctrl tag='P' class='a*2' />",
         "<webctrl tag='P' class='*' idx='3' />",
         "<webctrl tag='P' class='' idx='2' />",
+        # id などの `?`・途中の `*`(run 1 の id-wild)。属性の無い要素は母集団に入らない。
+        "<webctrl tag='P' id='w?' idx='2' />",
+        "<webctrl tag='SPAN' aria-label='s?' idx='2' />",
+        "<webctrl tag='P' id='w*3' />",
     ]
     body = ""
     for selector in probes:
@@ -1684,7 +1689,7 @@ print(page.locator('#age').input_value(), page.locator('#t').input_value(), page
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip().splitlines() == [
         # Classic の Get Text は textContent(知見306)。
-        "R2aR2deep", "Save All now", "x y z", "  a   b", "   c  ", "B", "A", "C", "D", "!v-age !v-title next",
+        "R2aR2deep", "Save All now", "x y z", "  a   b", "   c  ", "B", "A", "C", "D", "B", "S2", "C", "!v-age !v-title next",
     ]
 
 

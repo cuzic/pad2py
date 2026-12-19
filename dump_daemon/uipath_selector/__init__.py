@@ -468,9 +468,13 @@ def selector_text_to_playwright(
                     conditions.append(("attr", key, value))
                 elif key in {"id", "name", "class", "aria-label"}:
                     condition = _css_web_attribute(key, value)
-                    if condition is None:
+                    if condition is None and value.strip("*"):
+                        # `?`・途中の `*` は CSS で表せない。空でない文字を含むので属性の無い要素には一致しない(知見305)。
+                        conditions.append(("attr", key, value))
+                    elif condition is None:
                         return unsupported("unsupported Web wildcard inside DOM attribute")
-                    css += condition
+                    else:
+                        css += condition
             parent_id = node.attrs.get("parentid")
             type_value = node.attrs.get("type")
             if type_value is not None and any(char in type_value for char in "*?"):
