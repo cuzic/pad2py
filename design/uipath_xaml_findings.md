@@ -15779,3 +15779,17 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
   確かめていない。
 - コーパス: 変換し終えた単位 123 → 125、TODO の単位 768 → 766。probe: match 675 → 702(うち run 28 の 9 は
   状態の行だけの一致)、todo 54 → 27、wrong 0。
+
+## 336. `String.Empty` を空文字列に変換する
+
+- .NET の文書(String.Empty Field)では、値は空文字列 `""`。VB は大文字小文字を区別しないので `string.Empty` も同じ
+  (`String` は VB の予約語なので、同名の変数とは重ならない)。`_STATIC_PROPERTY_TRANSLATIONS` に 1 行足して `''` にする。
+- 実機 probe(`gen15.py`・`gen21.py`、結果は `results.txt`): run 15 の b2(`"a[[b" + String.Empty` を Type Into)は
+  3 つの入力方法とも `a[b` を入力し、b5(`"x[1] y" + String.Empty`)と run 21 の classic-type は `[` の特殊キーの
+  例外になった。どちらも `String.Empty` を足さない場合の Type Into の `[[`・`[` の扱いと同じで、変換後の生成コードも
+  一致した(probe の run 15: match 15 → 18・todo 3 → 0、run 21: match 6 → 7・todo 1 → 0、wrong 0)。
+- コーパス: `string.Empty`・`String.Empty` の TODO が 10 単位から消えた(変換し終えた単位は 125 のまま。ほかの TODO が残る)。
+  生成コードの差は 10 ファイルで、TODO のコメント 20 行と `= None` 20 行が `''` を使う代入に変わった。そのうち
+  `UiPath-Services__OrchestratorManager/Entities/Users/CreateUserRequest.xaml` の
+  `in_UserName.Replace("@"+in_UserDetails("Domain").ToString,String.Empty)` は式全体が既存の変換で変換されるように
+  なり、同じファイルに `_vb_add` のヘルパーが入った。`System.String.Empty` など変換していない表記は TODO のまま。

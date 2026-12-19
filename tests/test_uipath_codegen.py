@@ -1145,6 +1145,18 @@ def test_assign_unconfirmed_static_member_is_todo():
     assert not any(line.strip().startswith("x = DateTime") for line in code.splitlines())
 
 
+def test_string_empty_is_empty_string():
+    wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="\"a\" + string.Empty"))])
+    code = generate_python(wf)
+    assert any(line.strip() == "x = _vb_add('a', '')" for line in code.splitlines())
+    _compiles(code)
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="String.Empty.Length"))]))
+    assert any(line.strip() == "x = len('')" for line in code.splitlines())
+    # 確かめていない表記は変換しない。
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="System.String.Empty"))]))
+    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty" for line in code.splitlines())
+
+
 def test_data_table_member_without_confirmed_translation_is_todo():
     """宣言型が DataTable の変数・引数の `.Rows`・`.Columns` は、表現が活動ごとに違うので素通しせず TODO にする
     (素通しすると AttributeError)。`.Rows.Count`・`.Columns.Count` だけは辞書行のリストを数える実行時ヘルパーに

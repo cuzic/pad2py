@@ -742,8 +742,8 @@ def _render_node(node: ExprNode) -> str:
             return _canonical_name(node.name)
         head = node.name.partition(".")[0]
         if head.lower() in _DOTNET_STATIC_TYPES and not _is_declared(head):
-            # 変換の無い .NET の型の静的メンバー(`String.Empty`・`DateTimeOffset.UtcNow` など)は、
-            # 素通しすると NameError になる(実機 probe の run 15・21・25・26)。
+            # 変換の無い .NET の型の静的メンバー(`DateTime.UtcNow`・`System.String.Empty` など)は、
+            # 素通しすると NameError になる(実機 probe の run 25・26)。
             raise NotImplementedError(f"unsupported static member: {node.name}")
         scope = _ACTIVE_SCOPE.get()
         if scope is not None and head.lower() in scope.data_table_vars:
@@ -902,6 +902,8 @@ _STATIC_PROPERTY_TRANSLATIONS = {
     "dateandtime.today": "datetime.date.today()",
     "datetime.now": "datetime.datetime.now()",
     "datetime.today": "datetime.date.today()",
+    # .NET の文書(String.Empty Field)で値は空文字列 ""。probe の run 15 の b2・b5、run 21 の classic-type で確認(知見 336)。
+    "string.empty": "''",
 }
 
 
