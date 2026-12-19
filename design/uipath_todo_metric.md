@@ -74,3 +74,39 @@ TODO を含む単位は 18、「それだけが残る」単位は 1（KonduitAI�
 CloseWindow の ContinueOnError）。ほかの 17 は 1〜13 種類の別の TODO も残る。共通の属性の
 扱いを広げても、この指標はほとんど動かない。共通化（A-1）の価値は生成器の重複を減らす
 ことにある。
+
+## C の判断: UiPath の照合規則を JS の照合器で実装するか（2026-12-19、ラウンド 5、6f756fc の生成器）
+
+結論: **作らない**。セレクタに由来する TODO は少なく、残るものの多くは照合器を書いても直らない種類。
+直せる 1 種類（id などの `?`・途中の `*`）は、既存のカスタムエンジンの経路に回せば足りる。
+
+- 指標（`tools.uipath_todo_rank`、単位 1000）で、セレクタに由来する TODO の種類
+  （`… Web selector: …` と `… selector had no mappable attributes`）を含む単位は 14（種類ごとの延べ 24）。
+  セレクタ由来の種類だけが残る単位は 3（spritlesoftware…/datascraping.xaml、mehmetbesli…/ImdbTop250Movie/、
+  upenbendre…/System1_Update_Work_Items.xaml）。延べ 24 の内訳:
+  - Internet Explorer の htmlwindowname 5（単位 2）。Edge では UiPath 自体が iexplore.exe を探して失敗する（知見 310）。
+  - 空白で囲まれた aaname のワイルドカード 5（単位 4。知見 334）。照合の前後の空白の扱いが未測定。
+  - `selector had no mappable attributes` 7: Classic の `Selector="[…]"` が VB の式（連結・変数）の Web セレクタ 4
+    （`is_web_selector` が偽になり、デスクトップの経路に落ちる）、`<html app=…/>` だけの CloseWindow 1、
+    デスクトップの `<wnd ctrlid=…/>` 2。動的なセレクタの組み立ての問題で、照合器では直らない。
+  - 変数の記法（`{{…}}`）・動的な属性・未対応のノード・ワイルドカード・外側が Attach Browser でない部分セレクタ・
+    webctrl の無いセレクタ 各 1、Extract Structured Data の次ページのリンクが `html` で始まらない（UIA の
+    `<ctrl role='document'/>`）1。
+- 「selector が取れていない」（`… with no selector captured`、含む単位 42・だけ 6）は、XAML にセレクタが無い
+  （変数・Target の UiElement）ものと、Scope の無い Modern の部分セレクタ（`FullSelectorArgument` に
+  リテラルがあるのに、囲む Use Application/Browser から Scope を補っていない。grep の概算で 11 単位）。
+  どちらも照合器では直らない。後者は Scope を補う変換を足せば進む候補。
+- 実機 probe（tests/test_uipath_probe_runs.py、33 run）の生成コードの TODO の行（Catch の `.GetType` を除く 76 行）のうち、
+  セレクタ由来は 10 行。どれも results.txt に実機の結果がある:
+  - 実機でもエラーになった形（idx0、改行を含む値、htmlwindowname 2、`matching:innertext='exact'`）5 行。
+    照合器とは関係なく、「同じく例外にする変換」にできるかの問題。
+  - 実測が 1 点だけで、許可するには足りない形（TEXTAREA の Get Text、値が `*` だけの innertext、css-selector の
+    `:not`、webctrl の無い Extract Structured Data）4 行。照合の規則ではなく、値の読み方・構文の許可リストの問題。
+  - run 1 の `id-wild`（`id` の `?`）1 行: 知見 305 で `?` は 1 文字のワイルドカードと測ってあり、実機は一致した。
+    拒否しているのは `_css_web_attribute` が CSS で書けないとき None を返し、class だけをエンジンの条件
+    （`("attr", key, value)`）に回して id・name・aria-label は拒否しているため。新しい照合器は要らず、同じ経路に
+    回せば直る（コーパスへの影響 0、probe 1 行。shadow root・idx の母集団への影響は未検証）。
+- 照合の規則はすでに Playwright のカスタムエンジン（`_web_parent_selector`。ワイルドカード・regex・aaname・
+  innertext・idx・tableRow/Col・parentid など）で実機の測定どおりに実装している。残りの障害は、未測定の形・
+  動的なセレクタの組み立て・実機でもエラーになる形で、照合器を新しく書いても変わらない。
+- 見直す条件: コーパスが増えて、セレクタ由来の種類が「それだけが残る」単位の上位（10 以上）に入ったとき。
