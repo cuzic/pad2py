@@ -1134,19 +1134,26 @@ def test_assign_bare_variable_dot_toupper_renders_correctly():
     _compiles(code)
 
 
-def test_assign_bare_dotted_ident_without_known_suffix_is_unchanged():
-    """安全性の確認: 末尾が確認済みの安全なメンバ名(`ToString`/
-    `ToUpper`/`ToLower`/`Trim`)以外、かつ`_STATIC_PROPERTY_
-    TRANSLATIONS`にも無い場合は、既存の(無変換の)挙動を変えない——
-    任意の未確認静的クラス参照を誤って変換しない。`DateTime.Now`
-    自体は知見273で`_STATIC_PROPERTY_TRANSLATIONS`へ追加したため、
-    もはやこのテストの「無変換」の例としては使えない(別のテスト
-    `test_assign_date_static_property_translations_are_converted`で
-    別途確認する)——ここでは未確認のまま残る`DateTime.UtcNow`を例に
-    差し替えた。"""
+def test_assign_unconfirmed_static_member_is_todo():
+    """末尾が確認済みの安全なメンバ名でも `_STATIC_PROPERTY_TRANSLATIONS` でもない .NET の型の
+    静的メンバー(ここでは `DateTime.UtcNow`)は、推測で変換せず、素通しもしない(NameError になるため)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTime.UtcNow"))])
     code = generate_python(wf)
-    assert "x = DateTime.UtcNow" in code
+    # 変換の無い .NET の型の静的メンバーは、素通しすると NameError になるので TODO にする。
+    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: DateTime.UtcNow" for line in code.splitlines())
+    assert not any(line.strip().startswith("x = DateTime") for line in code.splitlines())
+
+
+def test_vb_char_constants_are_converted_unless_shadowed():
+    """Microsoft.VisualBasic.Constants の vbCr・vbLf・vbCrLf・vbTab は文字に。同名の変数があれば変数のまま。"""
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="vbCr & vbLF & VbCrLf & vbTab"))]))
+    [line] = [line.strip() for line in code.splitlines() if line.strip().startswith("x =")]
+    assert eval(line[len("x = "):], {"_vb_cstr": str}) == "\r\n\r\n\t"
+    shadowed = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+        variables=[VariableDecl(name="vbTab", type_arguments="x:String")],
+        body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="vbTab"))],
+    )))
+    assert any(line.strip() == "x = vbTab" for line in shadowed.splitlines())
 
 
 def test_assign_date_static_property_translations_are_converted():

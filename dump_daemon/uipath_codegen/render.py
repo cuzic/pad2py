@@ -110,6 +110,23 @@ def get_active_scope() -> ScopeInfo | None:
     return _ACTIVE_SCOPE.get()
 
 
+# Microsoft.VisualBasic.Constants の文書の値(vbCr = Chr(13)、vbLf = Chr(10)、vbCrLf = Chr(13) & Chr(10)、vbTab = Chr(9))。
+_VB_CHAR_CONSTANTS = {"vbcr": repr("\r"), "vblf": repr("\n"), "vbcrlf": repr("\r\n"), "vbtab": repr("\t")}
+# 先頭がこれで、同名の変数・引数が無い点付きの名前は .NET の型の静的メンバー。
+# now・today・date・integer・string は VB の予約語なので変数名と重ならない。
+_DOTNET_STATIC_TYPES = frozenset({
+    "string", "environment", "datetime", "datetimeoffset", "dateandtime", "timespan", "path", "file",
+    "directory", "math", "convert", "int32", "int64", "double", "decimal", "char", "guid", "system",
+    "now", "today", "date", "integer", "microsoft", "controlchars", "constants", "encoding",
+    "stringcomparison", "stringsplitoptions", "erroraction",
+})
+
+
+def _is_declared(name: str) -> bool:
+    scope = _ACTIVE_SCOPE.get()
+    return scope is not None and name.lower() in scope.canonical_names
+
+
 def _canonical_name(name: str) -> str:
     scope = _ACTIVE_SCOPE.get()
     if scope is None:
@@ -598,7 +615,8 @@ def _render_node(node: ExprNode) -> str:
         # メンバ名(`_CHAINED_PROPERTY_TRANSLATIONS`+`ToString`)の場合
         # のみ、ドットで分割して同じ変換を適用する——それ以外(`DateTime.
         # Now`等の静的クラス参照を含む)は末尾が対象メンバ名に一致しない
-        # ため従来通り(無変換でそのまま)の挙動を変えない、安全な追加。
+        # ため従来通り(無変換でそのまま)の挙動を変えない、安全な追加
+        # (ただし先頭が .NET の型名の静的メンバーは、下の _DOTNET_STATIC_TYPES で TODO にする)。
         if "." in node.name:
             # 知見140: `Environment.CurrentDirectory`(`E5Prasanth/Acme`
             # の実機XAMLで発見)のような、呼び出しを伴わない**静的クラス
@@ -654,7 +672,15 @@ def _render_node(node: ExprNode) -> str:
                 return "datetime.date.today()"
             if name_lower == "now":
                 return "datetime.datetime.now()"
+            vb_constant = _VB_CHAR_CONSTANTS.get(name_lower)
+            if vb_constant is not None and not _is_declared(node.name):
+                return vb_constant
             return _canonical_name(node.name)
+        head = node.name.partition(".")[0]
+        if head.lower() in _DOTNET_STATIC_TYPES and not _is_declared(head):
+            # 変換の無い .NET の型の静的メンバー(`String.Empty`・`DateTimeOffset.UtcNow` など)は、
+            # 素通しすると NameError になる(実機 probe の run 15・21・25・26)。
+            raise NotImplementedError(f"unsupported static member: {node.name}")
         return node.name
     if isinstance(node, StringLiteral):
         return repr(node.value)
@@ -1257,7 +1283,8 @@ def _render_func_call(node: FuncCall) -> str:
         ):
             key = key[len(qualifier):]
             break
-    args = [_render_node(a) for a in node.args]
+    # CType の第 2 引数は型名で、値としては描かない(知見255、下の ctype の分岐で捨てる)。
+    args = ["" if key == "ctype" and index == 1 else _render_node(a) for index, a in enumerate(node.args)]
     if key == "convert.toint32" and len(args) == 1:
         return f"{NET_TO_INT32_HELPER_NAME}({args[0]})"
     if key == "convert.toboolean" and len(args) == 1:
