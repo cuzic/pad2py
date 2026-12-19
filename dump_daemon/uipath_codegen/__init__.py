@@ -326,6 +326,8 @@ from .render import (
     VB_DT_COUNT_HELPER_SOURCE,
     VB_OUTPUT_DATA_TABLE_HELPER_NAME,
     VB_OUTPUT_DATA_TABLE_HELPER_SOURCE,
+    VB_TIMESPAN_TOTAL_HELPER_NAME,
+    VB_TIMESPAN_TOTAL_HELPER_SOURCE,
     VB_DIV_HELPER_NAME,
     VB_DIV_HELPER_SOURCE,
     VB_MOD_HELPER_NAME,
@@ -793,6 +795,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_CSTR_HELPER_NAME}(",), (VB_CSTR_HELPER_SOURCE.rstrip("\n"),)),
         ((f"{VB_DT_COUNT_HELPER_NAME}(",), (VB_DT_COUNT_HELPER_SOURCE.rstrip("\n"),)),
         ((f"{VB_OUTPUT_DATA_TABLE_HELPER_NAME}(",), (VB_OUTPUT_DATA_TABLE_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_TIMESPAN_TOTAL_HELPER_NAME}(",), (VB_TIMESPAN_TOTAL_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_cmp`(比較演算子の型変換先、知見47)。
         ((f"{VB_CMP_HELPER_NAME}(",), (VB_CMP_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_add`(`+`演算子の型混在ディスパッチ先、知見48)。

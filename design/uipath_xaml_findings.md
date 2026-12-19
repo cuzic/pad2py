@@ -15679,3 +15679,24 @@ Output Data Table の文字列(`t.Replace(vbCr, "\r").Replace(vbLf, "\n")...Repl
   変換し終えた単位は `.Rows.Count` で 1 増え、データ行のある Build Data Table で 2 減った)。
   1 ファイル変換で例外になるファイル 118→107。Output Data Table を使う単位の生成コードは、カンマなどを含むセルで
   実行時の例外になるようになった(今までは引用符の付け方が実機と違いうる CSV を黙って返していた)。
+
+## 333. TimeSpan の `.TotalMilliseconds` などを、日時の差(timedelta)のときだけ読む
+
+probe の run 17・18・21〜26 は、待ち時間を `CInt((DateTime.Now - st).TotalMilliseconds).ToString` で出力している。
+変換器は `.TotalMilliseconds` を TODO にしていたので、その try ブロック全体(待ちの結果の OK・ERR)が比べられていなかった。
+
+- 文書: `DateTime - DateTime` は TimeSpan(Microsoft Learn「DateTime.Subtraction 演算子」)、
+  `TimeSpan.TotalMilliseconds` などは小数部を含む Double(「TimeSpan.TotalMilliseconds」)。
+- 生成コードの日時の差は、今までどおり `_vb_num(a) - _vb_num(b)`(`_vb_num` は日時を素通し)で timedelta になる。
+  `.TotalMilliseconds`・`.TotalSeconds`・`.TotalMinutes`・`.TotalHours`・`.TotalDays` を実行時ヘルパー
+  `_vb_timespan_total` にし、timedelta のときだけ値を返す(ほかは例外)。裸の名前の形は点の無い変数
+  (`span.TotalSeconds`)だけ。`sw.Elapsed.TotalSeconds` のように前に点がある形は、前の部分を変換できず素通しに
+  なる(今までも実行時の AttributeError だった)ので TODO にした。
+- 値は Python の timedelta の割り算(マイクロ秒の整数を正しく丸めた値)。.NET Framework の計算方法とは最後の 1 桁
+  (1 ulp)ずれうる(文書では未確認)。`CInt`・文字列にすると見えないが、`=` で比べると違いうる。
+- 日時の差の片方が `Today`(生成コードでは date)や初期値の無い変数(None)だと、引き算が TypeError になる
+  (VB では値が出る)。黙って違う値にはならない。
+- probe(tests/test_uipath_probe_runs.py): match は run 17 6→8、18 7→11、21 3→6、22 0→5、23 4→8、24 4→16、
+  25 9→14、26 5→10、wrong 0。run 17 の coe-missing-fresh は行の無い表の Output Data Table(知見 332)で refuse。`ms=` の値は実行ごとに
+  違うので比べていない(比べたのは待ちの結果の行)。
+- コーパスの生成コードと指標は変わらない(`(now-StartTime).TotalSeconds` の 5 か所は、別の理由で変換しないファイルにある)。

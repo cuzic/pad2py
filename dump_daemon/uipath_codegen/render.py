@@ -279,6 +279,17 @@ def _vb_dt_count(table, member):
     return len(table[0])
 """
 
+# TimeSpan の `.TotalMilliseconds` など(Microsoft Learn「TimeSpan.TotalMilliseconds」: 小数部を含む Double)。
+# `DateTime - DateTime` は TimeSpan(DateTime.Subtraction 演算子)で、生成コードでは timedelta になる。
+VB_TIMESPAN_TOTAL_HELPER_NAME = "_vb_timespan_total"
+VB_TIMESPAN_TOTAL_HELPER_SOURCE = """\
+def _vb_timespan_total(span, unit):
+    import datetime
+    if not isinstance(span, datetime.timedelta):
+        raise NotImplementedError("Total" + unit + " of a value that is not a TimeSpan")
+    return span / datetime.timedelta(**{unit.lower(): 1})
+"""
+
 # Output Data Table(知見 332): 実機は見出し行と各行を `,` でつなぎ、行末を CRLF にした。LF を含むセルも
 # 引用符で囲まなかった。カンマ・引用符・CR を含むセル、文字列でない値、行の無い表(列が分からない)は測って
 # いないので例外。
@@ -688,10 +699,14 @@ def _render_node(node: ExprNode) -> str:
             is_exception_message = (
                 last_lower == "message" and scope is not None and prefix.lower() in scope.exception_vars
             )
+            if last_lower in _TIMESPAN_TOTALS and "." in prefix:
+                # `sw.Elapsed.TotalSeconds` の `sw.Elapsed` は変換できず、素通しすると実行時の AttributeError になる。
+                raise NotImplementedError(f"unsupported chained member access: .{last}")
             if (
                 last_lower in _SAFE_BARE_MEMBERS
                 or last_lower in _CHAINED_PROPERTY_TRANSLATIONS
                 or is_exception_message
+                or last_lower in _TIMESPAN_TOTALS
             ):
                 # 知見244: `prefix`を`_canonical_name()`(大文字小文字正規化
                 # のみ)でそのまま使うと、`prefix`自身がさらに翻訳が必要な
@@ -855,6 +870,10 @@ _CHAINED_PROPERTY_TRANSLATIONS = {
     # APIを使用済み、1:1対応)。
     "processname": "name",
 }
+
+# TimeSpan の Total*(知見 333)。小文字 → `_vb_timespan_total` の単位。
+_TIMESPAN_TOTALS = {"totalmilliseconds": "Milliseconds", "totalseconds": "Seconds", "totalminutes": "Minutes",
+                    "totalhours": "Hours", "totaldays": "Days"}
 
 # 知見119/130/133/146/190: 括弧省略形の素の変数へのメンバアクセス連鎖
 # (`_render_node`のIdent分岐)で、`_apply_chained_property`へそのまま
@@ -1079,6 +1098,8 @@ def _apply_chained_property(base: str, member: str) -> str:
         # shortcut: 呼び出し結果への連鎖(`x.Split(...).Last`)だけで使う。Dictionary へ
         # 適用すると KeyValuePair でなく KeyError になるため、裸の変数には広げない。
         return f"({base})[{0 if member_lower == 'first' else -1}]"
+    if member_lower in _TIMESPAN_TOTALS:
+        return f"{VB_TIMESPAN_TOTAL_HELPER_NAME}({base}, {_TIMESPAN_TOTALS[member_lower]!r})"
     if member_lower in _CHAINED_PROPERTY_TRANSLATIONS:
         return f"{base}.{_CHAINED_PROPERTY_TRANSLATIONS[member_lower]}()"
     raise NotImplementedError(f"unsupported chained member access: .{member}")

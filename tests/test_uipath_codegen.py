@@ -1190,6 +1190,32 @@ def test_data_table_member_without_confirmed_translation_is_todo():
             count(table, member)
 
 
+def test_timespan_totals_read_a_timedelta():
+    """Microsoft Learn: DateTime - DateTime は TimeSpan、TotalMilliseconds などは小数部を含む Double。
+    生成コードでは日時の差が timedelta になるので、timedelta のときだけ値を返す。"""
+    code = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+        variables=[VariableDecl(name="st", type_arguments="s:DateTime")],
+        body=[AssignNode(target=VbExpr(text="ms"), value=VbExpr(text="CInt((DateTime.Now - st).TotalMilliseconds)")),
+              AssignNode(target=VbExpr(text="s"), value=VbExpr(text="(DateTime.Now - st).totalseconds.ToString")),
+              AssignNode(target=VbExpr(text="x"), value=VbExpr(text="sw.Elapsed.TotalSeconds"))],
+    )))
+    lines = [line.strip() for line in code.splitlines()]
+    assert "ms = round(_vb_cdbl(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Milliseconds')))" in lines
+    assert "s = _vb_cstr(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Seconds'))" in lines
+    # sw.Elapsed は変換できないので、素通しせず TODO(点付きの前置きの Total* は TODO)。
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .TotalSeconds" in lines
+    assert [line for line in lines if line.startswith("x =")] == ["x = None"]
+    import datetime
+    namespace: dict = {}
+    exec(code.split("def Test")[0], namespace)
+    total = namespace["_vb_timespan_total"]
+    span = datetime.timedelta(seconds=90, microseconds=1500)
+    assert total(span, "Milliseconds") == 90001.5 and total(span, "Minutes") == 1.500025
+    for value in (None, 5, datetime.datetime(2026, 1, 1)):
+        with pytest.raises(NotImplementedError):
+            total(value, "Seconds")
+
+
 def test_chrw_of_an_integer_literal_is_the_character():
     """Microsoft Learn「Strings.ChrW」: 文字コードの文字。負の値・範囲外・式の引数は変換しない。"""
     def assign(value):
