@@ -3290,11 +3290,7 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
             "real capture, refusing to guess"
         ]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Click with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented by "
-            "UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Click", "DelayMS", node.delay_ms)]
     if is_web_selector(node.selector):
         return _generate_web_click(node, indent, click_type, mouse_button)
     rendered = selector_text_to_pywinauto(node.selector)
@@ -3380,11 +3376,7 @@ def _generate_hover_body(node: HoverNode, indent: int) -> list[str]:
             "real capture, refusing to guess"
         ]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Hover with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented by "
-            "UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Hover", "DelayMS", node.delay_ms)]
     if _literal_str(node.send_window_messages) not in (None, "False"):
         return [
             f"{prefix}# TODO: Hover with non-default SendWindowMessages "
@@ -3439,18 +3431,9 @@ def _generate_activate_body(node: ActivateNode, indent: int) -> list[str]:
     if not node.selector:
         return [f"{prefix}# TODO: Activate with no selector captured"]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Activate with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Activate", "DelayMS", node.delay_ms)]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Activate with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Activate", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3524,11 +3507,7 @@ def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
             "confirmed, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Check with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Check", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3595,11 +3574,7 @@ def _generate_close_application_body(node: CloseApplicationNode, indent: int) ->
     if not node.selector:
         return [f"{prefix}# TODO: CloseApplication with no selector captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CloseApplication with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CloseApplication", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3633,11 +3608,7 @@ def _generate_close_window_body(node: CloseWindowNode, indent: int) -> list[str]
     if not node.selector:
         return [f"{prefix}# TODO: CloseWindow with no selector captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CloseWindow with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CloseWindow", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3684,11 +3655,7 @@ def _generate_window_state_body(node: WindowStateNode, indent: int) -> list[str]
             "reference not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {node.method.capitalize()}Window with "
-            f"ContinueOnError set ({_describe_expr_for_comment(node.continue_on_error)}) "
-            "— error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, f"{node.method.capitalize()}Window", "ContinueOnError", node.continue_on_error)]
     return [f'{prefix}Desktop(backend="uia").window(active_only=True).{node.method}()']
 
 
@@ -3963,11 +3930,7 @@ def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[st
     if node.result is None:
         return [f"{prefix}# TODO: GetAttribute with no output Result captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: GetAttribute with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "GetAttribute", "ContinueOnError", node.continue_on_error)]
     if is_web_selector(node.selector):
         # innertext と visibleinnertext の意味の違いを推測しない。
         method = _WEB_ATTRIBUTE_METHODS.get((node.attribute or "").lower())
@@ -4056,11 +4019,7 @@ def _generate_get_secure_credential_body(
             "value is implemented, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: GetSecureCredential with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "GetSecureCredential", "ContinueOnError", node.continue_on_error)]
     try:
         target = render_expr(node.target)
     except NotImplementedError as e:
@@ -4134,11 +4093,7 @@ def _generate_add_credential_body(node: AddCredentialNode, indent: int) -> list[
             "value is implemented, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: AddCredential with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "AddCredential", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     target = _render_value_or_todo(node.target, prefix, todo)
     username = _render_value_or_todo(node.username, prefix, todo)
@@ -4175,11 +4130,7 @@ def _generate_request_credential_body(node: RequestCredentialNode, indent: int) 
             "Password output binding"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: RequestCredential with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "RequestCredential", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     username_target = _render_target_or_todo(node.username, prefix, todo)
     password_target = _render_target_or_todo(node.password, prefix, todo)
@@ -6026,11 +5977,7 @@ def _generate_invoke_powershell_body(node: InvokePowerShellNode, indent: int) ->
             "pipeline output capture not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: InvokePowerShell with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "InvokePowerShell", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     command_text = _render_value_or_todo(node.command_text, prefix, todo)
     if todo:
@@ -6167,11 +6114,7 @@ def _generate_get_processes_body(node: GetProcessesNode, indent: int) -> list[st
     if node.processes is None:
         return [f"{prefix}# TODO: GetProcesses with no Processes output captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: GetProcesses with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "GetProcesses", "ContinueOnError", node.continue_on_error)]
     try:
         target = render_expr(node.processes)
     except NotImplementedError as e:
@@ -6209,11 +6152,7 @@ def _generate_kill_process_body(node: KillProcessNode, indent: int) -> list[str]
             "guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: KillProcess with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "KillProcess", "ContinueOnError", node.continue_on_error)]
     if node.process is not None:
         try:
             process = render_expr(node.process)
@@ -6533,12 +6472,7 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             "confirmed, refusing to guess"
         ]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Type Into with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Type Into", "DelayMS", node.delay_ms)]
     if node.alter_if_disabled is not None:
         return [
             f"{prefix}# TODO: Type Into with AlterIfDisabled set "
@@ -6546,11 +6480,7 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             "default not documented by UiPath, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Type Into with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Type Into", "ContinueOnError", node.continue_on_error)]
     activate_literal = _literal_str(node.activate_before)
     if node.activate_before is not None and activate_literal not in ("True", "False"):
         return [
@@ -6781,12 +6711,7 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
             "confirmed, refusing to guess"
         ]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: SendHotkey with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "SendHotkey", "DelayMS", node.delay_ms)]
     if node.delay_between_keys is not None:
         return [
             f"{prefix}# TODO: SendHotkey with DelayBetweenKeys set "
@@ -6906,18 +6831,9 @@ def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
     if node.text is None:
         return [f"{prefix}# TODO: {label} with no output Text captured"]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: {label} with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, label, "DelayMS", node.delay_ms)]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {label} with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, label, "ContinueOnError", node.continue_on_error)]
     # 知見310: Web の Get Full Text は IgnoreHidden に関係なく textContent を返した。
     if _literal_str(node.ignore_hidden) not in (None, "False") and not (
         node.modern_target is None and is_web_selector(node.selector) and _literal_str(node.ignore_hidden) == "True"
@@ -7039,11 +6955,7 @@ def _generate_select_item_body(node: SelectItemNode, indent: int) -> list[str]:
     if node.item is None:
         return [f"{prefix}# TODO: Select Item with no Item captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Select Item with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Select Item", "ContinueOnError", node.continue_on_error)]
     if _literal_str(node.alter_if_disabled) not in (None, "True"):
         return [
             f"{prefix}# TODO: Select Item with AlterIfDisabled set "
@@ -7117,11 +7029,7 @@ def _generate_select_multiple_items_body(
     if node.multiple_items is None:
         return [f"{prefix}# TODO: Select Multiple Items with no MultipleItems captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Select Multiple Items with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Select Multiple Items", "ContinueOnError", node.continue_on_error)]
     if _literal_str(node.alter_if_disabled) not in (None, "True"):
         return [
             f"{prefix}# TODO: Select Multiple Items with AlterIfDisabled set "
@@ -7550,11 +7458,7 @@ def _execute_query_family_todo(
             "guess"
         ]
     if continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {activity_label} with ContinueOnError set "
-            f"({_describe_expr_for_comment(continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, activity_label, "ContinueOnError", continue_on_error)]
     if timeout_ms is not None:
         return [
             f"{prefix}# TODO: {activity_label} with TimeoutMS set "
@@ -7655,11 +7559,7 @@ def _insert_data_table_family_body(
     if node.data_table is None or node.table_name is None:
         return [f"{prefix}# TODO: {activity_label} with missing DataTable/TableName"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {activity_label} with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, activity_label, "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     conn = _render_value_or_todo(node.existing_db_connection, prefix, todo)
     data_table = _render_value_or_todo(node.data_table, prefix, todo)
@@ -8329,11 +8229,7 @@ def _generate_create_directory_body(
             "refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CreateDirectory with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CreateDirectory", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     path = _render_value_or_todo(node.path, prefix, todo)
     if todo:
@@ -8530,11 +8426,7 @@ def _generate_copy_file_body(node: CopyFileNode, indent: int) -> list[str]:
             "to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Copy File with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Copy File", "ContinueOnError", node.continue_on_error)]
     if node.overwrite not in ("True", "False"):
         return [
             f"{prefix}# TODO: Copy File with unrecognized/unset Overwrite "
@@ -8581,11 +8473,7 @@ def _generate_move_file_body(node: MoveFileNode, indent: int) -> list[str]:
             "refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: MoveFile with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "MoveFile", "ContinueOnError", node.continue_on_error)]
     if node.overwrite not in ("True", "False"):
         return [
             f"{prefix}# TODO: MoveFile with unrecognized/unset Overwrite "
@@ -8636,11 +8524,7 @@ def _generate_copy_folder_x_body(node: CopyFolderXNode, indent: int) -> list[str
             "to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CopyFolderX with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CopyFolderX", "ContinueOnError", node.continue_on_error)]
     if node.include_subfolders != "True":
         return [
             f"{prefix}# TODO: CopyFolderX with IncludeSubfolders "
@@ -8689,11 +8573,7 @@ def _generate_move_folder_x_body(node: MoveFolderXNode, indent: int) -> list[str
     if node.from_ is None or node.to is None:
         return [f"{prefix}# TODO: MoveFolderX with missing From/To"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: MoveFolderX with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "MoveFolderX", "ContinueOnError", node.continue_on_error)]
     if node.overwrite not in ("True", "False"):
         return [
             f"{prefix}# TODO: MoveFolderX with unrecognized/unset Overwrite "
@@ -9012,11 +8892,7 @@ def _generate_create_file_body(node: CreateFileNode, indent: int) -> list[str]:
             "refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CreateFile with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CreateFile", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     path = _render_value_or_todo(node.path, prefix, todo)
     name = _render_value_or_todo(node.name, prefix, todo)
@@ -9285,11 +9161,7 @@ def _generate_attach_window_body(
             "output variable not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: BrowserScope with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "BrowserScope", "ContinueOnError", node.continue_on_error)]
     lines: list[str] = []
     if node.selector:
         lines.append(f"{prefix}# Attach window: {node.selector}")
@@ -9586,11 +9458,7 @@ def _generate_open_application_body(
             "window-ready polling behavior not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: OpenApplication with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "OpenApplication", "ContinueOnError", node.continue_on_error)]
     try:
         file_name = render_expr(node.file_name)
     except NotImplementedError as e:
@@ -9626,11 +9494,7 @@ def _generate_start_process_body(node: StartProcessNode, indent: int) -> list[st
             "command-line splitting semantics not confirmed, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: StartProcess with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "StartProcess", "ContinueOnError", node.continue_on_error)]
     if node.execution_type not in (None, "Asynchronous"):
         return [
             f"{prefix}# TODO: StartProcess with ExecutionType "
@@ -11138,11 +11002,7 @@ def _generate_send_mail_body(node: SendMailNode, indent: int) -> list[str]:
             "customization not confirmed via real capture, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Send Mail with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Send Mail", "ContinueOnError", node.continue_on_error)]
     if node.is_body_html not in (None, "True", "False"):
         return [
             f"{prefix}# TODO: Send Mail with unrecognized IsBodyHtml "
@@ -12034,6 +11894,20 @@ def _generate_download_file_from_url_body(
         ]
     )
     return lines
+
+
+# どの活動にも付く属性のうち、活動ごとの意味を確かめていないもの（値を問わず TODO にする）。
+_UNCONFIRMED_ATTR_REASON = {
+    "ContinueOnError": "error-continuation mapping not confirmed, refusing to guess",
+    "DelayMS": "not documented by UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess",
+}
+
+
+def _unconfirmed_attr_todo(prefix: str, activity: str, attr: str, value: Expr) -> str:
+    return (
+        f"{prefix}# TODO: {activity} with {attr} set ({_describe_expr_for_comment(value)}) — "
+        + _UNCONFIRMED_ATTR_REASON[attr]
+    )
 
 
 def _describe_expr_for_comment(expr: Expr) -> str:
