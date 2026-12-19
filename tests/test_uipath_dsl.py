@@ -1870,6 +1870,17 @@ def test_target_selector_normalizes_x_null_to_none():
     assert node.selector is None
 
 
+@pytest.mark.parametrize("selector, expected", [
+    ("[&quot;&lt;webctrl id='a' title=&quot;&quot;q&quot;&quot; /&gt;&quot;]", "<webctrl id='a' title=\"q\" />"),
+    ("[&quot;&lt;webctrl id='&quot; + v + &quot;' /&gt;&quot;]", "[\"<webctrl id='\" + v + \"' />\"]"),
+])
+def test_constant_vb_string_selector_reads_as_static(selector, expected):
+    """定数の VB 文字列だけを静的セレクタにする(連結などの式はそのまま)。"""
+    xml = (f"<ui:Activate {_UI_XMLNS}><ui:Activate.Target><ui:Target Selector=\"{selector}\" />"
+           "</ui:Activate.Target></ui:Activate>")
+    assert parse_activity(etree.fromstring(xml)).selector == expected
+
+
 def test_set_focus_reuses_activate_node():
     """知見164: `ui:SetFocus`(GitHub code searchで68件ヒット)は
     `DisplayName`が`"Set Focus '...'"`になる`Activate`の同義の別活動

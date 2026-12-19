@@ -1002,6 +1002,11 @@ def _target_selector(elem: etree._Element) -> str | None:
             selector = _attr(child, "Selector")
     if selector == "{x:Null}":
         return None
+    if selector and selector.startswith("[") and selector.endswith("]"):
+        # 定数の VB 文字列(`["<webctrl .../>"]`)は値が同じ静的セレクタとして読む(実機 run 29〜33 の形)。
+        constant, _ = parse_vb_expr(selector[1:-1])
+        if isinstance(constant, StringLiteral):
+            return constant.value
     return selector
 
 
