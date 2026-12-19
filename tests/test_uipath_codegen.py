@@ -14249,6 +14249,9 @@ def test_delay_with_unconfirmed_timespan_format_is_todo_not_guessed():
     assert "# TODO: Delay Duration" in code
     assert "time.sleep" not in code
     _compiles(code)
+    # .NET の TimeSpan.Parse が例外にするか日数として読む値も変換しない。
+    for value in ("00:00:75", "00:60:00", "24:00:00", "00:00:01.12345678"):
+        assert "time.sleep" not in generate_python(_wrap([DelayNode(duration=Literal(value=value))])), value
 
 
 def test_log_message_with_info_level_generates_logging_info_call():
@@ -14603,6 +14606,18 @@ def test_parallel_runs_sequentially_with_note():
     assert "x = 'branch1'" in code
     _compiles(code)
 
+
+
+def test_parallel_with_delay_in_a_branch_is_todo():
+    """知見335: Delay で止まった枝の間に他の枝が進むので、順に実行すると出力の順序が変わる。"""
+    delayed = SequenceNode(body=[DelayNode(duration=Literal(value="00:00:02")), WriteLineNode(text=Literal(value="A"))])
+    code = generate_python(_wrap([ParallelNode(branches=[delayed, WriteLineNode(text=Literal(value="B"))])]))
+    assert "# TODO: Parallel with a Delay in a branch" in code
+    assert "time.sleep" not in code
+    code = generate_python(_wrap([ParallelForEachNode(item_var="i", values=VbExpr(text="{1,2}"), body=[delayed])]))
+    assert "# TODO: ParallelForEach with a Delay in the body" in code
+    assert "time.sleep" not in code
+    _compiles(code)
 
 def test_parallel_for_each_runs_sequentially_with_note_exec():
     """知見270: `ParallelForEach`——`ParallelNode`と同じ誠実な簡略化

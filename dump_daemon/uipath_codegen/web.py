@@ -189,6 +189,10 @@ _web_parent_engine = """
         if (kind === 'text' && [9, 13].some(char => element.textContent.includes(String.fromCharCode(char)))) {
             throw new Error('Get Attribute innertext: text with a tab or carriage return is unconfirmed');
         }
+        // value was measured only on INPUT without a type attribute (finding 335).
+        if (kind === 'attr' && key === 'value' && (element.tagName !== 'INPUT' || element.hasAttribute('type'))) {
+            throw new Error('Get Attribute value: an element other than INPUT without a type attribute is unconfirmed');
+        }
         if (kind === 'table' && !element.closest('td, th') && element.closest('table')) {
             throw new Error('Get Attribute ' + key + ': a table element that is not in a cell is unconfirmed');
         }

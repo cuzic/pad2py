@@ -7,7 +7,8 @@ UiPath Robot が pN.html で動かし、AppendLine の出力を results.txt の�
 XAML は実行環境に合わせて次だけ差し替える: URL のホスト、出力ファイルの場所、BrowserType="Edge"
 (Chromium で動かす)、Catch の `ex.GetType().Name + ": " + ex.Message...`(変換後に Python の例外の型名へ)。
 比べないもの: ページのイベントの記録(LOG の行。前の活動の TODO・拒否、イベントの trusted・focus の順、時刻で変わり、
-読んだ Get Text の正しさを表さない。知見334)、例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、NBSP と置換文字の違い、URL のポート。ロボットの例外は ERR かどうかだけ、
+読んだ Get Text の正しさを表さない。知見334)、例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、ウィンドウの大きさ(run 28 の S の行。画面の大きさと Playwright の固定の
+viewport・headless の document.hidden で変わる。知見323)、NBSP と置換文字の違い、URL のポート。ロボットの例外は ERR かどうかだけ、
 生成コードの例外は型が REFUSALS なら ERR、他は crash。REFUSALS の Error は Playwright の例外の基底なので、
 strict mode 以外(ページの読み込み失敗など)も refuse に入りうる(今の refuse はすべて意図した拒否)。
 
@@ -36,6 +37,9 @@ PROBE = Path(__file__).resolve().parents[1] / "design/evidence/uipath_web_select
 # 他の run N は pN.html(知見の各 run の記述)。run 26 は p26.html が無いが、最初の活動で p24.html へ移る。
 PAGES = {1: "idx.html", 17: "p17a.html", 18: "p17a.html", 21: "p21j.html"}
 STATUS = re.compile(r"^(.+?)\|(OK|ERR)(\|.*)?$")
+# run 28 がページから読むウィンドウの大きさ(知見323・335)。headless では Maximize が 800x600、Minimize で hidden に
+# ならず、ウィンドウの操作の効果はここでは確かめられない(読みは状態の行だけを比べる)。
+WINDOW_SIZE = re.compile(r"^S \S+ \d+x\d+/\d+x\d+ hidden=(?:true|false)$")
 CATCH = 'ex.GetType().Name + ": " + ex.Message.Replace(vbCr, " ").Replace(vbLf, " ")'
 # 生成コードが「失敗する側」に倒すときの例外(Playwright の strict mode・時間切れ、ヘルパーの明示的な拒否)。
 # NameError・AttributeError・TypeError などは変換しそこねた式なので、ロボットの ERR とも一致させない。
@@ -48,12 +52,12 @@ ROBOT_ANOMALIES = {3: {"attr-a21-innertext#1": ["attr-a21-innertext|OK|[only chi
 # run: (match, todo, refuse, crash)。変換を広げて数が変わったら、wrong が 0 のままであることを見て更新する。
 # run 17・19・20 の refuse は行の無い表の Output Data Table(列が分からない)、run 16 は入れ子の表の Extract Data。
 EXPECTED = {
-    1: (18, 1, 3, 0), 2: (12, 0, 0, 0), 3: (116, 1, 2, 0), 4: (18, 12, 0, 0), 5: (33, 0, 1, 0),
-    6: (21, 0, 3, 0), 7: (23, 4, 3, 0), 8: (4, 0, 18, 0), 9: (9, 3, 1, 0), 10: (138, 3, 0, 0),
+    1: (18, 1, 3, 0), 2: (12, 0, 0, 0), 3: (116, 1, 2, 0), 4: (30, 0, 0, 0), 5: (33, 0, 1, 0),
+    6: (21, 0, 3, 0), 7: (27, 0, 3, 0), 8: (4, 0, 18, 0), 9: (11, 1, 1, 0), 10: (138, 3, 0, 0),
     11: (23, 1, 0, 0), 12: (8, 3, 0, 0), 13: (14, 1, 0, 0), 14: (11, 1, 0, 0), 15: (15, 3, 0, 0),
     16: (23, 0, 1, 0), 17: (12, 0, 1, 0), 18: (12, 0, 0, 0), 19: (14, 0, 1, 0), 20: (11, 2, 1, 0),
     21: (6, 1, 0, 0), 22: (6, 0, 0, 0), 23: (8, 0, 0, 0), 24: (16, 4, 0, 0), 25: (14, 2, 0, 0),
-    26: (10, 0, 0, 0), 27: (8, 0, 3, 0), 28: (8, 9, 0, 0), 29: (12, 0, 1, 0), 30: (21, 1, 2, 0),
+    26: (10, 0, 0, 0), 27: (8, 0, 3, 0), 28: (17, 0, 0, 0), 29: (12, 0, 1, 0), 30: (21, 1, 2, 0),
     31: (7, 1, 0, 0), 32: (13, 1, 1, 0), 33: (11, 0, 0, 0),
 }
 
@@ -73,7 +77,7 @@ def _normalize(lines, refusals=None):
     out = []
     for line in lines:
         line = line.rstrip("\r")
-        if line in ("", "DONE") or line.startswith(("free=", "MS ", "T0 ")):
+        if line in ("", "DONE") or line.startswith(("free=", "MS ", "T0 ")) or WINDOW_SIZE.match(line):
             continue
         if (match := STATUS.match(line)) and match[2] == "ERR" and (refusals is None or (match[3] or "|")[1:] in refusals):
             line = f"{match[1]}|ERR"

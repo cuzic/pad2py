@@ -1770,6 +1770,15 @@ def test_delay_properties():
     assert node.display_name == "Wait"
 
 
+def test_system_activities_delay_is_parsed_like_ui_delay():
+    """既定の名前空間の `Delay`(System.Activities.Statements.Delay)も `Duration` が
+    TimeSpan の同じ活動として読む(probe run 28 の `Delay Duration="00:00:01.5"`)。"""
+    xml = f'<Delay {_UI_XMLNS} Duration="00:00:01.5" />'
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, DelayNode)
+    assert node.duration == Literal(value="00:00:01.5")
+
+
 def test_send_hotkey_properties():
     """知見152: `ui:SendHotkey`(GitHub code searchで1936件ヒットする
     `Click`/`TypeInto`と同じ基本UI Automation活動)。`KeyModifiers`は

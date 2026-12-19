@@ -4738,6 +4738,8 @@ _DISPATCH = {
     (WF_NS, "Rethrow"): _parse_rethrow,
     (WF_NS, "TerminateWorkflow"): _parse_terminate_workflow,
     (UI_NS, "Delay"): _parse_delay,
+    # System.Activities.Statements.Delay: Duration is InArgument<TimeSpan>, same as ui:Delay (Microsoft Learn).
+    (WF_NS, "Delay"): _parse_delay,
     (UI_NS, "MessageBox"): _parse_message_box,
     (UI_NS, "InputDialog"): _parse_input_dialog,
     (UI_NS, "MultipleAssign"): _parse_multiple_assign,

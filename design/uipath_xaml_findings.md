@@ -15753,3 +15753,29 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
   (LOG のラベルを除いた分も含む)。増えた refuse は、run 5・6 の Alt・F1・F4・F12(上)と、タグ未指定のノードが複数に
   一致した strict mode(run 30 `pid-star-any`)。コーパスの生成コードはヘルパー以外変わらず、1 ファイル変換で例外の
   ファイルは 107 のまま。
+
+## 335. Web の Get Attribute `value` と、System.Activities の Delay を変換する
+
+- Get Attribute の `value`: 実機 probe の run 4・7・9(`gen4.py`・`gen7.py`・`gen9.py`、結果は `results.txt`)で、
+  type 属性の無い INPUT に Type Into で入力した後に読んだ。値は入力後の値ではなく HTML の `value` 属性だった:
+  run 4 の i1(`change=abcd` の後に `""`)・i10(`zzorig` の後に `orig`)・i11(`new` の後に `orig`)、
+  run 7 の s1〜s4(SimulateType で値が `new` になった後に `orig`。スクリプトの入力に近い信頼されないイベント)。
+  i3(`value="hello"` に Backspace 2 回、change が出ていない)は値が変わっていないので区別の根拠にならない。
+  属性の無い INPUT は空文字(`Nothing` ではない)。変換は `getAttribute('value') ?? ''`。測っていない要素
+  (type 属性のある INPUT、TEXTAREA・SELECT など)は実行時に例外にする。セレクタの照合には使わない
+  (`value` を条件に書いた照合は測っていない)。測っていないもの: スクリプトの `setAttribute('value', …)`、
+  属性の値に改行・タブ・前後の空白を含む場合(placeholder などほかの属性の読みと同じく、そのまま返す)。
+- 既定の名前空間の `Delay`(System.Activities.Statements.Delay、`Duration` は `InArgument<TimeSpan>`)を
+  `ui:Delay`(知見151)と同じ活動として読む。リテラルの TimeSpan は `time.sleep`、式は従来どおり TODO。
+  TimeSpan のリテラルは .NET の `TimeSpan.Parse` が受け付ける範囲(時 0〜23・分秒 0〜59・小数 7 桁まで)だけを
+  変換する(`00:00:75` は例外、`24:00:00` は 24 日になるので TODO。`ui:Delay` も同じ。独立レビューの指摘)。
+- Parallel・ParallelForEach は枝を順に実行する変換なので、枝の中に Delay(どちらの名前空間も)があると、
+  Delay の間に他の枝が進む元の順序と変わる。枝・本体のどこかに Delay があれば全体を TODO にする
+  (独立レビューの指摘。コーパスに該当は無い)。
+- run 28 の `Delay Duration="00:00:01.5"` の後の読みは状態の行(`|OK`)だけを比べる。読む値はページの
+  ウィンドウの大きさと `document.hidden` で、変換では一致しない(知見323: Playwright は viewport を 1280x720 に
+  固定、headless では最小化しても hidden にならない)。さらに headless では Maximize の後が 800x600 で、
+  Restore の後の 1280x720 より小さかった(独立レビューで確認)。ウィンドウの操作の効果は probe のテストでは
+  確かめていない。
+- コーパス: 変換し終えた単位 123 → 125、TODO の単位 768 → 766。probe: match 675 → 702(うち run 28 の 9 は
+  状態の行だけの一致)、todo 54 → 27、wrong 0。

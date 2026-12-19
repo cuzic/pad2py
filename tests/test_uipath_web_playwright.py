@@ -745,7 +745,8 @@ def test_w2_get_attribute_reads_measured_values(tmp_path, monkeypatch):
     page = tmp_path / "attrs.html"
     page.write_text('<title>A</title><div class="p1"><div class=""><button id="b">Go <b>x</b></button></div></div>'
                     '<div class="p2"><span id="s">s</span></div><table><tr id="r"><td>a</td><td id="c">v</td></tr></table>'
-                    '<p id="t">a\tb</p>', encoding="utf-8")
+                    '<p id="t">a\tb</p><input id="v1" value="orig"><input id="v2"><input id="v3" type="text" value="t">'
+                    '<script>document.getElementById("v1").value = "typed"</script>', encoding="utf-8")
 
     def run(*reads):
         body = ""
@@ -762,9 +763,14 @@ def test_w2_get_attribute_reads_measured_values(tmp_path, monkeypatch):
              ("<webctrl tag='TD' id='c'/>", "tableCol"), ("<webctrl tag='BUTTON' id='b'/>", "isleaf"))
     assert ok.returncode == 0, ok.stderr
     assert ok.stdout.splitlines() == ["Go x", "p2", "2", "0"]
+    # 知見335: value は入力後の値ではなく属性の値、属性が無ければ空。
+    value = run(("<webctrl tag='INPUT' id='v1'/>", "value"), ("<webctrl tag='INPUT' id='v2'/>", "value"))
+    assert value.returncode == 0, value.stderr
+    assert value.stdout.splitlines() == ["orig", ""]
     for read, message in ((("<webctrl tag='BUTTON' id='b'/>", "parentclass"), "an ancestor with an empty class"),
                           (("<webctrl tag='TR' id='r'/>", "tableRow"), "a table element that is not in a cell"),
-                          (("<webctrl tag='P' id='t'/>", "innertext"), "text with a tab or carriage return")):
+                          (("<webctrl tag='P' id='t'/>", "innertext"), "text with a tab or carriage return"),
+                          (("<webctrl tag='INPUT' id='v3'/>", "value"), "other than INPUT without a type attribute")):
         failed = run(read)
         assert failed.returncode != 0 and message in failed.stderr, failed.stderr[-500:]
 

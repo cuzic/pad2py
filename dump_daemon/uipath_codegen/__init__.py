@@ -1770,6 +1770,8 @@ def _generate_parallel_for_each(
     values:`ループへ変換するが、先頭に`ParallelNode`と同じ形式の
     `# NOTE`コメントを追加する。"""
     prefix = INDENT * indent
+    if _contains_node(node.body, lambda obj: isinstance(obj, DelayNode)):  # Parallel と同じ(知見335)
+        return [f"{prefix}# TODO: ParallelForEach with a Delay in the body — iterations run sequentially here, order would change"]
     values = render_expr(node.values)
     lines = [
         f"{prefix}# NOTE: source used ParallelForEach; iterations run "
@@ -2148,6 +2150,9 @@ def _generate_parallel(
     軽量な代替は無いため、v1では**ブランチを単純に順次実行**する
     (でっち上げた並行実行を装わない、明示的なコメント付きの簡略化)。"""
     prefix = INDENT * indent
+    # Delay で枝が止まると他の枝が先に進むので、順に実行すると順序が変わる(知見335)。
+    if _contains_node(node.branches, lambda obj: isinstance(obj, DelayNode)):
+        return [f"{prefix}# TODO: Parallel with a Delay in a branch — branches run sequentially here, order would change"]
     lines = [f"{prefix}# NOTE: source used Parallel; branches run sequentially here"]
     for branch in node.branches:
         lines.extend(_generate_node(branch, indent, invoke_resolver, out_arg_resolver))
@@ -3941,6 +3946,8 @@ _WEB_ATTRIBUTE_METHODS = {"visibleinnertext": "inner_text"}
 _WEB_ATTRIBUTE_VALUES = {
     "aaname": ("aaname", "aaname"), "tableRow": ("table", "tableRow"), "tableCol": ("table", "tableCol"),
     **{key: value for key, value in _WEB_ENGINE_ATTRIBUTES.items() if key != "visibleinnertext"},
+    # 知見335: 入力後も HTML の value 属性(無ければ "")を返した(run 4・7・9)。セレクタの照合には使わない。
+    "value": ("attr", "value"),
 }
 
 
@@ -10393,7 +10400,8 @@ def _generate_comment_out(node: CommentOutNode, indent: int) -> list[str]:
 # (`"HH:MM:SS"`/`"HH:MM:SS.fffffff"`)のみを秒数に変換する——それ以外の
 # 書式(日数プレフィックス等、未確認)は`None`を返し呼び出し側で`# TODO`
 # へ倒す。
-_TIMESPAN_LITERAL_RE = re.compile(r"^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$")
+# .NET の TimeSpan.Parse は時 0〜23・分秒 0〜59・小数 7 桁まで(それ以外は例外か、"24:00:00" のように日数になる)。
+_TIMESPAN_LITERAL_RE = re.compile(r"^([0-9]{1,2}):([0-9]{2}):([0-9]{2}(?:\.[0-9]{1,7})?)$")
 
 
 def _parse_timespan_literal_seconds(text: str) -> float | None:
@@ -10401,6 +10409,8 @@ def _parse_timespan_literal_seconds(text: str) -> float | None:
     if match is None:
         return None
     hours, minutes, seconds = match.groups()
+    if int(hours) > 23 or int(minutes) > 59 or float(seconds) >= 60:
+        return None
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
@@ -12071,7 +12081,12 @@ def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
     でたどり、入れ物の種類によらず見落とさないようにする(コードレビューの指摘、
     2026-12-01)。Flowchart のグラフは循環しうるので、たどった物の id を記録する。
     """
+    return _contains_node(nodes, lambda obj: isinstance(obj, UnknownActivityNode)
+                          and "UiPath.Excel.Activities" in obj.tag)
 
+
+def _contains_node(nodes: list[Node], predicate) -> bool:
+    """子孫(dataclass のフィールドの総当たり。未知の活動の中はたどらない)に predicate を満たす物があるか。"""
     seen: set[int] = set()
     stack: list[object] = list(nodes)
     while stack:
@@ -12079,9 +12094,9 @@ def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
         if id(obj) in seen:
             continue
         seen.add(id(obj))
+        if predicate(obj):
+            return True
         if isinstance(obj, UnknownActivityNode):
-            if "UiPath.Excel.Activities" in obj.tag:
-                return True
             continue
         if isinstance(obj, (list, tuple)):
             stack.extend(obj)
