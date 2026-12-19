@@ -1157,6 +1157,23 @@ def test_string_empty_is_empty_string():
     assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty" for line in code.splitlines())
 
 
+def test_network_credential_password_is_the_password_string():
+    def assigned(expr):
+        code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text=expr))]))
+        return [line.strip() for line in code.splitlines() if line.strip().startswith(("x =", "# TODO"))], code
+
+    lines, code = assigned("new System.Net.NetworkCredential(String.Empty, s).Password")
+    assert lines == ["x = _vb_cstr(s)"]
+    assert "def _vb_cstr(" in code
+    _compiles(code)
+    assert assigned('New NetworkCredential("", "a[[b").SecurePassword')[0] == ["x = _vb_cstr('a[[b')"]
+    # 利用者名が空でない・別のメンバー・ドメイン付きは確かめていないので変換しない。
+    for expr in ('New NetworkCredential("u", s).Password', 'New NetworkCredential("", s).UserName',
+                 'New NetworkCredential("", s, "d").Password'):
+        lines, _ = assigned(expr)
+        assert lines[0].startswith("# TODO") and not any("_vb_cstr" in line for line in lines), expr
+
+
 def test_unix_time_milliseconds_is_epoch_ms():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds.ToString"))])
     code = generate_python(wf)

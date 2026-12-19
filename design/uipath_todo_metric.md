@@ -133,3 +133,12 @@ CloseWindow の ContinueOnError）。ほかの 17 は 1〜13 種類の別の TOD
 Studio が保存したものではない)。囲む Use Application/Browser があるのは ui_automation_login.xaml の 1 ファイルだけ。
 効果が高々 1 単位で、Studio の出力でない形の意味を決める根拠も無いので入れない。「no selector captured」の
 残りは、セレクタが変数・式・Classic の活動のもの。
+
+## Web の Find Element の WaitVisible="True" を変換するか(2026-12-19、ラウンド 9、見送り)
+
+probe の生成コードの TODO の行で残りが多い(run 24・25 の 8 行)が、入れない。知見321 で測ったのは、
+全体が画面に見える要素はすぐ通り、display:none・visibility:hidden・空の div・画面外・一部だけ画面外(左に 50px)・
+スクロールが要る要素は時間切れ、後から表示される要素は表示された時点で通る、まで。ほかの要素に覆われた要素、
+opacity:0、下端・右端の 1px のはみ出し、overflow で切られた要素などの境界は測っていないので、Playwright の
+可視の判定や画面内の判定で近似すると推測の規則になる。見直す条件: VM でこれらの境界を測ったとき。コーパスでは
+WaitVisible="True" の Find Element は 1 ファイル 2 か所だけで、効果も小さい。

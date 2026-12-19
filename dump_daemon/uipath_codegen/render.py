@@ -827,6 +827,25 @@ def _render_node(node: ExprNode) -> str:
     raise NotImplementedError(f"unsupported expression node: {node!r}")
 
 
+def _render_network_credential_password(node: ChainedAccess) -> str | None:
+    """知見338: 利用者名が空の `New NetworkCredential(空, x).Password`・`.SecurePassword` は x の文字列。
+    生成コードは SecureString を str で持つので、どちらも `_vb_cstr(x)`(null は空文字列)。"""
+    target = node.target
+    if not (
+        isinstance(target, NewObject)
+        and target.class_name.lower() in ("networkcredential", "system.net.networkcredential")
+        and not target.type_args
+        and len(target.args) == 2
+        and node.args is None
+        and len(node.members) == 1
+        and node.members[0].lower() in ("password", "securepassword")
+    ):
+        return None
+    if _render_node(target.args[0]) != "''":
+        return None
+    return f"{VB_CSTR_HELPER_NAME}({_render_node(target.args[1])})"
+
+
 # 知見118: `ChainedAccess`(関数呼び出し結果へのメンバ/メソッドアクセスの
 # 連鎖、例: `in_Config("x").ToString.ToLower.Equals("yes")`)。確認済みの
 # 安全な.NETメンバのみ対応し、未知のメンバは`# TODO`(呼び出し側の
@@ -943,6 +962,9 @@ def _render_chained_access(node: ChainedAccess) -> str:
             "result has a statically-unknown runtime type (JSON container "
             "vs. scalar) — refusing to guess between json.dumps() and str()"
         )
+    credential = _render_network_credential_password(node)
+    if credential is not None:
+        return credential
     base = _render_node(node.target)
     members = list(node.members)
     if node.args is None:

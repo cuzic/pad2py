@@ -15805,3 +15805,22 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
   (手元で probe を流した結果で `T0 imm-None 1797665439296` の後に LOG `1797665440658`)。`T0` の行は時刻なので probe の比較からは外している
   (状態の行 `t0-…|OK` は以前から一致)ため、probe の分類の数は変わらない(run 25: match 14・todo 2、run 26: match 10)。
 - コーパスには `DateTimeOffset` を使う XAML が無い。
+
+## 338. 利用者名が空の `New NetworkCredential(空, x).Password`・`.SecurePassword` を x の文字列に変換する
+
+- .NET の文書(NetworkCredential の構築子・Password・SecurePassword): 構築子には (String, String) と
+  (String, SecureString) があり、どちらも渡したパスワードを Password に設定する。Password は資格情報に結び付いた
+  パスワードの文字列で、password に null を渡して構築すると空文字列を返す。String のパスワードで構築したときの
+  SecurePassword の中身は文書に書かれていない。
+- 実機 probe(知見314・315、`gen15.py`・`gen16.py`): `New System.Net.NetworkCredential("", "a[[b").SecurePassword` などを
+  Modern の SecureText・Classic の TypeSecureText に渡すと、渡した文字どおりに入力された。
+- 生成コードは SecureString を str で持つ(GetSecureCredential の出力、IMAP の SecurePassword など)。そこで
+  利用者名が `""`・`String.Empty`(描画すると `''`)、引数が 2 つ、メンバーが `.Password` か `.SecurePassword` だけの形を
+  `_vb_cstr(x)` にする(null は空文字列)。利用者名が空でないもの、ドメイン付きの 3 引数、`.UserName` などは TODO のまま。
+  String のパスワードが null のときの `.SecurePassword` を空文字列にするのは、Password の文書からの類推(未測定)。
+- probe: run 15・16 の TODO の行が無くなった。状態の行(`…|OK`)は TODO のときも書かれていたので分類の数は変わらない
+  (run 15 match 18、run 16 match 23・refuse 1、wrong 0)。比較から外している LOG の行(入力イベントの列)は、
+  変換後の生成コードの出力がロボットの出力と run 15 の 3 行・run 16 の 1 行とも完全に一致した。
+- コーパス: NetworkCredential の TODO が 6 か所(代入 4・IMAP の受信・SMTP の送信の Password)で `_vb_cstr(x)` に
+  変わり、IMAP・SMTP は活動全体が変換されるようになった。ほかの 9 か所(引数の既定値・Excel Application Scope の
+  Password・不明な活動の中など)の生成コードは変わらない。変換し終えた単位は 125 のまま(同じ単位にほかの TODO が残る)。
