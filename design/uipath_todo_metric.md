@@ -215,3 +215,10 @@ TODO が数えられるようになり、「だけ」の数は下がった(例: 
 コーパスの生成コードに構文エラーは無い。測り直した上位(だけ/含む、~/tmp/rank-r3.txt): State Machine 57/57、
 GetRobotAsset 33/78、unresolved Invoke 18/119、AnchorBase 9/18、`.ToString(…)` 7/55、Log Message の Message 無し 6/88、
 InvokeCode 6/34、GetQueueItem 6/14、Extract Structured Data(Web 以外)6/12。
+
+## `Now`・`Today` の `.ToString(書式)`(2026-12-20、知見345)
+
+カルチャに依らない指定子だけ変換した。変換し終えた 183→185、TODO 735→733(拒否 58 は同じ)。
+「unsupported chained method call: .ToString(…)」は 含む 55・だけ 7 → 含む 9・だけ 1(受け手の型が分からないもの)。
+新しい種類「DateTime.ToString specifier … depends on the culture」は 含む 19・だけ 4(`/`・`:`・`tt` など)。
+コーパスの生成コードに構文エラーは無い。

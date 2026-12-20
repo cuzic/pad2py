@@ -18324,3 +18324,32 @@ def test_invoke_workflow_file_inside_comment_out_is_not_discovered(tmp_path):
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
     assert "def Dead(" not in code
+
+
+def test_now_and_today_to_string_with_culture_invariant_format():
+    """知見345: `Now`・`Today` の `.ToString(書式)` は、カルチャで変わらない指定子だけ変換する。
+    期待値は Microsoft Learn の例(2008-08-29 19:27:15.018 など)。"""
+    import datetime
+
+    def run(text: str, when: datetime.datetime) -> str:
+        rendered = render_expr(VbExpr(text=text))
+        rendered = rendered.replace("datetime.datetime.now()", "_when").replace(
+            "datetime.datetime.combine(datetime.date.today(), datetime.time())", "_today")
+        today = datetime.datetime.combine(when.date(), datetime.time())
+        return eval(rendered, {"_when": when, "_today": today, "datetime": datetime})  # noqa: S307
+
+    t = datetime.datetime(2008, 8, 29, 19, 27, 15, 18000)
+    assert run('Now.ToString("yyyyMMdd_HHmmss")', t) == "20080829_192715"
+    assert run('Now.ToString("h hh H HH m s fff f ff M d y yy yyy")', t) == "7 07 19 19 27 15 018 0 01 8 29 8 08 2008"
+    assert run('DateTime.Now.ToString("s")', t) == "2008-08-29T19:27:15"
+    assert run("Now.ToString(\"'T'yyyy\\xd\")", t) == "T2008x29"
+    assert run('Today.ToString("yyyy-MM-dd HHmm")', t) == "2008-08-29 0000"
+    assert run('Now.ToString("y")'.replace('"y"', '"%y"'), datetime.datetime(1900, 1, 1)) == "0"
+    assert run('Now.ToString("yy{}")', datetime.datetime(9, 1, 1)) == "09{}"
+    assert run('Now.ToString("%d")', t) == "29"
+    for fmt in ["dd/MM/yyyy", "HH:mm", "hh tt", "MMM", "dddd", "d", "zz", "fffffff", "yyyy'x", "", "%yy", "yyyy%",
+                "%%y", "'a\\b'yyyy"]:
+        with pytest.raises(NotImplementedError):
+            render_expr(VbExpr(text=f'Now.ToString("{fmt}")'))
+    with pytest.raises(NotImplementedError):  # 受け手が日時か分からない
+        render_expr(VbExpr(text='x.ToString("yyyy")'))

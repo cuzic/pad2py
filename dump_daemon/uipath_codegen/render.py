@@ -1668,6 +1668,16 @@ def _render_func_call(node: FuncCall) -> str:
         )
     ):
         return f"{_canonical_name(node.name)}[{args[0]}]"
+    if (
+        "." in node.name
+        and node.name.rsplit(".", 1)[1].lower() == "tostring"
+        and len(node.args) == 1
+        and isinstance(node.args[0], StringLiteral)
+    ):
+        # 知見345: `Now.ToString("yyyyMMdd")` など、受け手が現在の日時と式から分かるときだけ。
+        base = _render_node(Ident(name=node.name.rsplit(".", 1)[0]))
+        if base in ("datetime.datetime.now()", "datetime.date.today()"):
+            return _render_datetime_format(base, node.args[0].value)
     if "." in node.name:
         # 知見127: `mail_Category.Equals("x")`のような、関数呼び出しを
         # 介さない素の変数へのメンバ**メソッド**呼び出し連鎖
@@ -1695,6 +1705,71 @@ def _render_func_call(node: FuncCall) -> str:
     raise NotImplementedError(
         f"unsupported function call (not in the confirmed Tier1 set): {node.name}(...)"
     )
+
+
+# 知見345: .NET の日付と時刻の書式(Microsoft Learn「Custom date and time format strings」・「Standard date and
+# time format strings」)のうち、カルチャで変わらない指定子だけ。`/`・`:`(区切り記号)・`tt`・`MMM`・`ddd` などの
+# 名前・`z`/`K`・`g`・`F` はロボットのカルチャ・タイムゾーンで変わるので変換しない。
+_DATETIME_FIELDS: dict[str, dict[int, str]] = {
+    "y": {1: "{_d.year % 100}", 2: "{_d.year % 100:02d}", 3: "{_d.year:03d}", 4: "{_d.year:04d}", 5: "{_d.year:05d}"},
+    "M": {1: "{_d.month}", 2: "{_d.month:02d}"},
+    "d": {1: "{_d.day}", 2: "{_d.day:02d}"},
+    "H": {1: "{_d.hour}", 2: "{_d.hour:02d}"},
+    "h": {1: "{(_d.hour % 12 or 12)}", 2: "{(_d.hour % 12 or 12):02d}"},
+    "m": {1: "{_d.minute}", 2: "{_d.minute:02d}"},
+    "s": {1: "{_d.second}", 2: "{_d.second:02d}"},
+    **{"f": {n: f"{{_d.microsecond // {10 ** (6 - n)}:0{n}d}}" for n in range(1, 7)}},
+}
+_DATETIME_CULTURE_SPECIFIERS = set("tzKgF:/")
+# 標準の書式のうち、カルチャに依らないと文書にあるもの("s": 並べ替え可能な日時)。
+_DATETIME_STANDARD_FORMATS = {"s": "yyyy'-'MM'-'dd'T'HH':'mm':'ss"}
+
+
+def _render_datetime_format(base: str, fmt: str) -> str:
+    """`DateTime.ToString(fmt)` を f-string にする。確かめていない指定子は NotImplementedError。"""
+    if fmt.startswith("%") and len(fmt) == 2:
+        fmt = fmt[1]  # `%d` は `d` を(標準の書式ではなく)1 文字の指定子として読む印
+    elif "%" in fmt or not fmt:  # ほかの位置の `%`・空の書式(カルチャで変わる "G")は確かめていない
+        raise NotImplementedError(f"DateTime.ToString format {fmt!r} is unconfirmed")
+    elif len(fmt) == 1:
+        if fmt not in _DATETIME_STANDARD_FORMATS:
+            raise NotImplementedError(f"DateTime.ToString standard format {fmt!r} depends on the culture or is unconfirmed")
+        fmt = _DATETIME_STANDARD_FORMATS[fmt]
+    parts: list[str] = []
+
+    def literal(c: str) -> None:
+        parts.append({"{": "{{", "}": "}}", '"': '\\"'}.get(c, repr(c)[1:-1] if c != "'" else c))
+
+    i = 0
+    while i < len(fmt):
+        c = fmt[i]
+        if c in "\"'":
+            end = fmt.find(c, i + 1)
+            if end < 0 or "\\" in fmt[i + 1:end]:  # 引用の中の `\` の扱いは確かめていない
+                raise NotImplementedError(f"DateTime.ToString format {fmt!r} has an unconfirmed quoted literal")
+            for q in fmt[i + 1:end]:
+                literal(q)
+            i = end + 1
+        elif c == "\\":
+            if i + 1 >= len(fmt):
+                raise NotImplementedError(f"DateTime.ToString format {fmt!r} ends with an escape")
+            literal(fmt[i + 1])
+            i += 2
+        elif c in _DATETIME_FIELDS:
+            n = len(fmt[i:]) - len(fmt[i:].lstrip(c))
+            field = _DATETIME_FIELDS[c].get(n)
+            if field is None:
+                raise NotImplementedError(f"DateTime.ToString specifier {c * n!r} depends on the culture or is unconfirmed")
+            parts.append(field)
+            i += n
+        elif c in _DATETIME_CULTURE_SPECIFIERS:
+            raise NotImplementedError(f"DateTime.ToString specifier {c!r} depends on the culture or is unconfirmed")
+        else:
+            literal(c)
+            i += 1
+    if base == "datetime.date.today()":  # VB の Today は 0 時の DateTime
+        base = "datetime.datetime.combine(datetime.date.today(), datetime.time())"
+    return f'(lambda _d: f"{"".join(parts)}")({base})'
 
 
 def _render_bin_op(node: BinOp) -> str:

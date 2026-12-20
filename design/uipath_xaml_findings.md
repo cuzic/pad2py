@@ -15952,3 +15952,22 @@ If・ElseIf・While・Do While・For Each・Parallel For Each・Switch・Flowcha
 の Catch は `except Exception`）や RetryScope に捕まり、Catch を通って先へ進んでしまう（レビューで実行して確認）。
 For Each File・For Each Folder の Folder も同じ扱い。Switch・FlowSwitch は既定の分岐しか無くても先に式を評価して止める。
 ElseIf の条件の TODO は `elif` の前に文を置けないので、その `elif` の本体の先頭に置く。
+
+## 345. `Now`・`Today` の `.ToString(書式)`（文書で確認、カルチャに依らない指定子だけ）
+
+Microsoft Learn「Custom date and time format strings」「Standard date and time format strings」による。受け手が
+`Now`・`Today`・`DateTime.Now` など（生成器が `datetime.datetime.now()`・`datetime.date.today()` にするもの）で、
+書式が文字列リテラルのときだけ変換する。`Today` は 0 時の DateTime なので `datetime.combine(today, time())` にする。
+
+- 変換する: `y`（0〜99、0 埋め無し）・`yy`・`yyy`（3 桁以上）・`yyyy`・`yyyyy`、`M`・`MM`、`d`・`dd`、`H`・`HH`、
+  `h`・`hh`（1〜12）、`m`・`mm`、`s`・`ss`、`f`〜`ffffff`（切り捨て）、`"…"`・`'…'`・`\c` の文字、`%`（単独指定子の印）、
+  ほかの文字はそのまま。1 文字の書式は標準の書式で、カルチャに依らない `"s"`（`yyyy-MM-ddTHH:mm:ss`）だけ。
+- 変換しない（TODO）: `/`（日付の区切り）・`:`（時刻の区切り）・`t`/`tt`・`MMM`/`MMMM`・`ddd`/`dddd`（名前）は
+  カルチャで変わる。`z`・`K`（タイムゾーン）・`g`（年号）・`F`・`fffffff`（Python の時刻は 6 桁）、`"s"` 以外の標準の書式。
+  受け手の型が式から分からない `x.ToString("…")`（数値の `"D2"` など）。
+- `%` は書式全体が `%` と 1 文字（`"%d"` など）のときだけ。ほかの位置の `%`・空の書式・引用の中の `\` は確かめて
+  いないので TODO（レビューで、.NET はそれぞれ 1 文字だけを指定子にする・"G" 扱い・エスケープすると指摘）。
+- 前提: 年・月・日はグレゴリオ暦（ja-JP・en-US などの既定）。th-TH（仏暦）などの暦では値が変わる。
+- 既存の問題: `now`・`today` という名前のユーザー変数があっても `Now`・`Today` として扱う（知見273 の Ident の処理から）。
+- コーパスでは `/`・`:`・`tt` を含む書式が多く（`"hh:mm:ss tt"`・`"dd/MM/yyyy"` など）、それらは TODO のまま
+  （ロボットのカルチャが分かれば変換できる）。
