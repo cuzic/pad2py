@@ -69,6 +69,8 @@ class VariableDecl:
     default: str | None = None
     # 既定値の要素があるが読めない(C# の CSharpValue など)。コード生成は TODO にする
     default_unreadable: bool = False
+    # 既定値が要素形の `<Literal Value="…">`(式ではなく、そのままの文字列)
+    default_literal: bool = False
 
 
 @dataclass

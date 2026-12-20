@@ -16167,3 +16167,12 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
 - 前からのバグ（知見130 の続き）: 別のスコープに大文字小文字だけ違う同名の変数（`today` と `Today`）があると、参照は
   最初の宣言の表記にそろえるのに、初期化の行は宣言の表記のままで、別の Python 変数になっていた。初期化の行も
   そろえる。
+- a4dd07f の独立レビューの指摘で直したもの: 補間文字列の判定が `$"…"` の閉じ引用符から照合をずらし、後ろの変数の
+  参照を見落としていた（`$"{a}" & vb & "x"` の vb）。文字列リテラルを左から読み、`$"…"` は `{…}` の中だけ残す。
+  要素形の `<Literal Value="…">` は式として読まず、そのままの文字列にする（`VariableDecl.default_literal`。前は
+  `Value=" [abc]"` を式として読んだ）。`&`・CStr で TimeSpan を文字列にすると TypeError（.NET の Conversions.ToString(Object)
+  は IConvertible でない値で InvalidCastException。`.ToString`・補間・Log Message は "c" 形式のまま）。Double・Single の
+  範囲外のリテラルの既定値は TODO（前は桁の多い整数を int にし、Single の 1e39 をそのまま入れた）。
+- 残したもの（前から）: DateTime と文字列、TimeSpan と数値の比較は Python の TypeError（.NET は CDate で変換して比べる）。
+- 0533fa6 の全テストで Web の待ち時間のテスト（`test_short_element_timeout_attempts_click`、0〜2 ms）が 2 件落ちたが、
+  単独では 3 回とも通った（同時に別のテストを流していた負荷による揺れ）。

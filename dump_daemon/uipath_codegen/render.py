@@ -284,6 +284,8 @@ def _vb_cstr(x, g=False):
             return date
         return date + " " + time
     if isinstance(x, _dt.timedelta):  # TimeSpan.ToString() の "c" 形式 [-][d.]hh:mm:ss[.fffffff]
+        if not g:  # & と CStr(Conversions.ToString)は IConvertible でない TimeSpan で InvalidCastException
+            raise TypeError("CStr/& of a TimeSpan (InvalidCastException in VB)")
         ticks = (x.days * 86400 + x.seconds) * 10**7 + x.microseconds * 10
         sign, ticks = ("-", -ticks) if ticks < 0 else ("", ticks)
         secs, frac = divmod(ticks, 10**7)

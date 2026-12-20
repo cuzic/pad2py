@@ -2134,10 +2134,11 @@ def _render_default_value(type_arguments: str, default, name: str, prefix: str, 
             return "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
         return _render_value_or_todo(default, prefix, todo)
     text = default.value.strip()
-    if type_tag in {"x:double", "x:single", "x:decimal"} and re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I):
-        if abs(float(text)) != float("inf"):
+    if type_tag in {"x:double", "x:single", "x:decimal"}:
+        limit = 3.4028234663852886e38 if type_tag == "x:single" else 1.7976931348623157e308
+        if re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I) and abs(float(text)) <= limit:
             return repr(float(text))
-    if type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text):
+    elif type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text):
         return str(int(text))
     if type_tag in _BOOLEAN_TYPES and text.lower() in ("true", "false"):
         return "True" if text.lower() == "true" else "False"
@@ -2157,10 +2158,14 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
     既定値」節参照)。知見350: 既定値の `[式]` は式として変換する(前は `[1+2]` がリストになった)。"""
     prefix = INDENT * indent
     lines: list[str] = []
-    defaults = [None if v.default is None else _parse_expr(v.default) for v in variables]
+    # 要素形の <Literal Value="…"> は式として読まない(レビュー)
+    defaults = [None if v.default is None else Literal(value=v.default) if v.default_literal else _parse_expr(v.default)
+                for v in variables]
     names = {v.name.lower() for v in variables}
     def idents(text: str) -> set[str]:  # 文字列リテラルと `.名前`・`Of 型` を除いた名前(再レビューの誤検出 50 件)
-        text = re.sub(r'(?<!\$)"(?:[^"]|"")*"', '""', text)  # 補間文字列 $"…{x}…" の中は残す
+        # 文字列リテラルを左から読んで消す。補間文字列 $"…{x}…" は {…} の中だけ残す
+        text = re.sub(r'\$?"(?:[^"]|"")*"', lambda m: " ".join(re.findall(r"\{([^}]*)\}", m.group()))
+                      if m.group().startswith("$") else '""', text)
         return {w.lower() for w in re.findall(r"(?<![.\w])(?<!\bOf )[A-Za-z_]\w*", text, re.IGNORECASE)}
 
     if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):

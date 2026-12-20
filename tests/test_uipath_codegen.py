@@ -18672,8 +18672,11 @@ def test_variable_default_reference_check_ignores_strings_and_members(tmp_path):
     (tmp_path / "V.xaml").write_text(
         f'<Activity {_OUT_PROBE_NS} x:Class="V"><Sequence><Sequence.Variables>'
         '<Variable x:TypeArguments="x:String" Name="s"><Variable.Default><Literal x:TypeArguments="x:String" Value="[abc]" />'
-        "</Variable.Default></Variable></Sequence.Variables></Sequence></Activity>", encoding="utf-8")
-    assert "    s = '[abc]'" in generate_python(parse_workflow_file(tmp_path / "V.xaml"))
+        '</Variable.Default></Variable><Variable x:TypeArguments="x:String" Name="w"><Variable.Default>'
+        '<Literal x:TypeArguments="x:String" Value=" [abc] " /></Variable.Default></Variable>'
+        "</Sequence.Variables></Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "V.xaml"))
+    assert "    s = '[abc]'" in code and "    w = ' [abc] '" in code
 
 
 def test_do_while_without_condition_stops():
@@ -18690,7 +18693,9 @@ def test_timespan_and_today_follow_dotnet_in_cstr_and_compare():
     exec(VB_CSTR_HELPER_SOURCE + VB_CMP_HELPER_SOURCE, namespace)  # noqa: S102
     cstr, cmp = namespace["_vb_cstr"], namespace[VB_CMP_HELPER_NAME]
     td = datetime.timedelta
-    assert [cstr(v) for v in (td(0), td(minutes=5), td(days=1, hours=2, seconds=3, microseconds=500), -td(seconds=1))] == [
+    with pytest.raises(TypeError):  # & と CStr は InvalidCastException(TimeSpan は IConvertible でない)
+        cstr(td(0))
+    assert [cstr(v, g=True) for v in (td(0), td(minutes=5), td(days=1, hours=2, seconds=3, microseconds=500), -td(seconds=1))] == [
         "00:00:00", "00:05:00", "1.02:00:03.0005000", "-00:00:01"]
     assert cmp(td(0), None) == (td(0), td(0))
     a, b = cmp(datetime.datetime(1, 1, 1), datetime.date(2026, 12, 20))
@@ -18702,10 +18707,18 @@ def test_variable_default_reference_inside_interpolation_and_infinite_double():
         VariableDecl(name="va", type_arguments="x:String", default='[$"{vb}x"]'),
         VariableDecl(name="vb", type_arguments="x:String", default="B"),
         VariableDecl(name="d", type_arguments="x:Double", default="1e400"),
+        VariableDecl(name="d2", type_arguments="x:Double", default="1" + "0" * 400),
+        VariableDecl(name="f", type_arguments="x:Single", default="1e39"),
+        VariableDecl(name="vc", type_arguments="x:String", default='[$"{a}" & vb2 & "x"]'),
+        VariableDecl(name="vb2", type_arguments="x:String", default="C"),
+        VariableDecl(name="a", type_arguments="x:String", default="A"),
     ], body=[]))
     code = generate_python(wf)
     assert code.index("    vb = None") < code.index("    va = _vb_cstr(vb") < code.index("    vb = 'B'")
     assert "inf" not in code.split("def T")[1] and "# TODO: literal default '1e400'" in code
+    assert "    d2 = 0.0" in code and "    f = 0.0" in code  # 範囲外は TODO(巨大な int や Single の範囲外にしない)
+    # 補間文字列の後ろの変数も参照として見る(レビュー)
+    assert code.index("    vb2 = None") < code.index("    vc = _vb") < code.index("    vb2 = 'C'")
 
 
 def test_now_today_follow_variable_scope_like_run45(tmp_path):
