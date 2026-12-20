@@ -255,3 +255,5 @@ Exception より前に出す変更は数に表れない(前から TODO の無い
 「default value of argument … is not a VB expression」11 種、含む 23)。前は既定値を捨てて変換し終えた扱いだった。
 変数の既定値の式を変換するようになり「VB expression failed to parse: New List(…)」など 20 種ほどが増えた(前は式を
 文字列やリストにして黙って進んでいた。だけ はほぼ 0)。コーパスの生成コードに構文エラーは無い。
+レビュー対応の後も同じ数(変換し終えた 183・TODO 735)。新しい種類「default value of variable … refers to a variable
+declared at or after it」47 種、含む 52・だけ 0。

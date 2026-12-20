@@ -95,7 +95,7 @@
 - 日付の書式はグレゴリオ暦が前提。Log Message の Message（Object 型）・Caption の無い Message Box・Format Value の
   月や曜日の名前は、日時を ja-JP の形にしていない（知見349）。
 - Invoke Workflow File: 呼び出し先の引数名の大文字小文字の違いは TypeError。DateTime の Out の既定値が None。
-  Int32 など値型の In 引数に XAML の既定値があり、呼ぶ側が Nothing や空の値を束ねると、UiPath は 0、Python は既定値
-  （知見350）。
+  Int32 など値型の In 引数に XAML の既定値があり、呼ぶ側が実行時に Nothing になる式を束ねると、UiPath は 0、Python は
+  既定値（空とリテラルの Nothing は 0 を渡す、知見350）。
 - Web の操作の後の既定の待ち（300ms）は再現していない（知見340）。Python のほうが速く進む。
 - Send Hotkey の `Key=" "` を type_keys が捨てる。

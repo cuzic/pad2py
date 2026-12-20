@@ -16093,8 +16093,16 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
 - 変換: In・InOut の仮引数はすべて `=None`。関数の先頭で `if x is None:` に XAML の既定値を入れ、既定値が無ければ
   値型だけ型の既定値（0・False）を入れる。Invoke は値を束ねていない In・InOut を渡さない（前は TODO）。前は In 引数が
   必須で、渡さないと TypeError、既定値は捨てていた。C# の既定値は `# TODO` にして None。
-- 再現しないもの: 値型の引数に既定値があり、呼ぶ側が Nothing・空を束ねたとき（UiPath は 0、Python は既定値。None で
-  「渡さない」と「Nothing」を区別しないため）。既定値の式は呼ばれるたびに評価する（.NET も引数ごとに評価するはず、未測定）。
+- 再現しないもの: 値型の引数に既定値があり、呼ぶ側が実行時に Nothing になる式を束ねたとき（UiPath は 0、Python は
+  既定値。空とリテラルの `Nothing` は呼ぶ側が型の既定値を渡すので一致する）。既定値の式は呼ばれるたびに評価する
+  （.NET も引数ごとに評価するはず、未測定）。TimeSpan・Double の引数のリテラルの既定値は文字列・int のまま（変数と同じ）。
+  引数の既定値がほかの引数を参照する場合と、InOut のリテラルの既定値は未測定。
 - 同じ描き方で直した前からのバグ: 変数の既定値 `Default="[式]"` を式として読まず、Int32 なら `k = [1+2]`（Python の
   リスト）、String なら `'[…]'` の文字列にしていた（コーパスに 478 件）。`%[abc]`（知見306）・`{x:Null}` も解釈して
   いなかった。式が変換できないもの（`New List(Of String)` など）は TODO として表に出た。
+- 独立レビューの指摘で直したもの: 同じスコープの後ろ（か自分）の変数を参照する変数の既定値は TODO にする（式を
+  変換したら `distroDir` より前に参照して UnboundLocalError になった。UiPath の評価は未測定）。引数の既定値もスコープの
+  中で変換する（Dictionary の引数の索引など）。値型の In に空かリテラルの `Nothing` を束ねた Invoke は 0 を渡す。
+  要素形の `<Literal Value="10" />`・`<mva:VisualBasicValue ExpressionText="…" />` を変数・引数の既定値で読む（前は変数で
+  型の既定値になった。コーパスに Value の例 4・VisualBasicValue 18）。`this:Cls.arg` の Cls を x:Class と照合する。
+- 残したもの: C# の変数の既定値（`<CSharpValue>`）は本文を VB のリテラルとして読む（前から）。
