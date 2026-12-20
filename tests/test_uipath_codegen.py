@@ -1182,7 +1182,7 @@ def test_assign_unconfirmed_static_member_is_todo():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTime.UtcNow"))])
     code = generate_python(wf)
     # 変換の無い .NET の型の静的メンバーは、素通しすると NameError になるので TODO にする。
-    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: DateTime.UtcNow" for line in code.splitlines())
+    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: DateTime.UtcNow — in VB: DateTime.UtcNow" for line in code.splitlines())
     assert not any(line.strip().startswith("x = DateTime") for line in code.splitlines())
 
 
@@ -1195,7 +1195,7 @@ def test_string_empty_is_empty_string():
     assert any(line.strip() == "x = len('')" for line in code.splitlines())
     # 確かめていない表記は変換しない。
     code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="System.String.Empty"))]))
-    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty" for line in code.splitlines())
+    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty — in VB: System.String.Empty" for line in code.splitlines())
 
 
 def test_environment_newline_is_os_linesep():
@@ -1249,11 +1249,11 @@ def test_data_table_member_without_confirmed_translation_is_todo():
         ))).splitlines()
     for value, member in [("dtData.Rows", "Rows"), ("dtData.Columns", "Columns"), ("dtData.Rows.Item", "Rows")]:
         lines = [line.strip() for line in gen(value)]
-        assert f"# TODO: unresolved VB expression: unsupported chained member access: .{member}" in lines, value
+        assert f"# TODO: unresolved VB expression: unsupported chained member access: .{member} — in VB: {value}" in lines, value
         assert not any(line.startswith("x =") and "dtdata" in line.lower() for line in lines), value
     assert "x = _vb_dt_count(dtData, 'Rows')" in [line.strip() for line in gen("DTDATA.Rows.Count", "sd1:DataTable")]
     # 列数は Extract Structured Data の出力だけ(ほかの活動の辞書行はキーが列と一致するか確かめていない)。
-    assert "# TODO: unresolved VB expression: unsupported chained member access: .Columns" in [
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .Columns — in VB: dtData.Columns.Count" in [
         line.strip() for line in gen("dtData.Columns.Count")]
     extracted = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
         variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
@@ -1266,9 +1266,9 @@ def test_data_table_member_without_confirmed_translation_is_todo():
         class_name="Test", arguments={"in_dt": "InArgument(sd:DataTable)"},
         root=SequenceNode(body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="in_dt.Rows"))]),
     ))
-    assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows" in [
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows — in VB: in_dt.Rows" in [
         line.strip() for line in with_argument.splitlines()]
-    assert "# TODO: unresolved VB expression: unsupported chained method call: .Rows(...)" in [
+    assert "# TODO: unresolved VB expression: unsupported chained method call: .Rows(...) — in VB: dtData.Rows(0) Is Nothing" in [
         line.strip() for line in generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
             variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
             body=[IfNode(condition=VbExpr(text="dtData.Rows(0) Is Nothing"), then_body=[])],
@@ -1296,7 +1296,7 @@ def test_timespan_totals_read_a_timedelta():
     assert "ms = round(_vb_cdbl(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Milliseconds')))" in lines
     assert "s = _vb_cstr(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Seconds'))" in lines
     # sw.Elapsed は変換できないので、素通しせず TODO(点付きの前置きの Total* は TODO)。
-    assert "# TODO: unresolved VB expression: unsupported chained member access: .TotalSeconds" in lines
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .TotalSeconds — in VB: sw.Elapsed.TotalSeconds" in lines
     assert [line for line in lines if line.startswith("x =")] == ["x = None"]
     import datetime
     namespace: dict = {}
@@ -11952,13 +11952,21 @@ def test_unknown_activity_todo_includes_captured_attrs():
     node = UnknownActivityNode(
         tag="{http://schemas.lib}NewActivity",
         display_name="New Activity",
-        attrs={"DisplayName": "New Activity", "in_greeting": "hellofromlib"},
+        attrs={
+            "DisplayName": "New Activity", "in_greeting": "hellofromlib",
+            # デザイナーの配置は実行に関係しないので出さない。
+            "{http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation}VirtualizedContainerService.HintSize": "1,2",
+            "{http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation}WorkflowViewState.IdRef": "X_1",
+            # 人が書いた注記は残す。
+            "{http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation}Annotation.AnnotationText": "n",
+        },
     )
     wf = _wrap([node])
     code = generate_python(wf)
     assert (
         "# TODO: unknown activity (New Activity): {http://schemas.lib}NewActivity "
-        "attrs={'in_greeting': 'hellofromlib'}"
+        "attrs={'in_greeting': 'hellofromlib', '{http://schemas.microsoft.com/netfx/2010/xaml/activities/"
+        "presentation}Annotation.AnnotationText': 'n'}"
     ) in code
     _compiles(code)
 
@@ -16907,7 +16915,10 @@ def test_invoke_workflow_file_without_resolver_falls_back_to_todo():
     呼び出し先の存在を仮定した架空のコードをでっち上げず`# TODO`に倒す。"""
     wf = _wrap([InvokeWorkflowFileNode(workflow_file="Sub1.xaml", arguments={})])
     code = generate_python(wf)
-    assert "# TODO: unresolved Invoke Workflow File: Sub1.xaml" in code
+    assert "# TODO: unresolved Invoke Workflow File: Sub1.xaml — generated as a single file" in code
+    # 呼び出し先が実行時の式なら、そう書く。
+    code = generate_python(_wrap([InvokeWorkflowFileNode(workflow_file='[row("F").ToString]', arguments={})]))
+    assert "— the file name is a VB expression computed at run time" in code
     _compiles(code)
 
 
@@ -17159,6 +17170,27 @@ def test_try_catch_variables_initialized_before_try_block():
     _compiles(code)
 
 
+def test_csharp_workflow_says_why_values_are_missing(tmp_path):
+    """知見129・346: C# 式のワークフローでは、値が「無い」と出る TODO の理由(C# は読まない)を先頭に書く。"""
+    xaml = (
+        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Cs">'
+        '<Sequence><ui:LogMessage><ui:LogMessage.Message><InArgument x:TypeArguments="x:Object">'
+        '<CSharpValue x:TypeArguments="x:Object">"hi"</CSharpValue></InArgument></ui:LogMessage.Message>'
+        "</ui:LogMessage></Sequence></Activity>"
+    )
+    (tmp_path / "Cs.xaml").write_text(xaml, encoding="utf-8")
+    code = generate_project_python(tmp_path / "Cs.xaml")
+    assert "# TODO: this workflow writes expressions in C#" in code
+    # 条件が読めない If は黙って偽にせず、実行時に止める。
+    code = generate_python(_wrap([IfNode(condition=None, then_body=[])]))
+    assert "if _vb_bool(_unresolved_vb_expr('expression not captured" in code
+    _compiles(code)
+    (tmp_path / "Vb.xaml").write_text(xaml.replace("CSharpValue", "VisualBasicValue"), encoding="utf-8")
+    assert "C#" not in generate_project_python(tmp_path / "Vb.xaml")
+
+
 def test_generate_project_python_missing_reference_falls_back_to_todo(tmp_path):
     """参照先ファイルが存在しない場合、`generate_project_python()`は
     でっち上げた解決済み関数呼び出しを生成せず`# TODO`に倒す(探索自体は
@@ -17175,7 +17207,7 @@ def test_generate_project_python_missing_reference_falls_back_to_todo(tmp_path):
     )
     code = generate_project_python(entry)
     assert "def Entry():" in code
-    assert "# TODO: unresolved Invoke Workflow File: DoesNotExist.xaml" in code
+    assert "# TODO: unresolved Invoke Workflow File: DoesNotExist.xaml — not found from the project root" in code
     _compiles(code)
 
 

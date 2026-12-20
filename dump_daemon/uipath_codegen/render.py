@@ -1864,6 +1864,9 @@ def _render_bin_op(node: BinOp) -> str:
     raise NotImplementedError(f"unsupported binary operator: {node.op!r}")
 
 
+VB_SOURCE_MARK = "— in VB: "
+
+
 def render_expr(expr: Expr) -> str:
     """`Expr`(`VbExpr`/`Literal`/`None`)をPython式のソース文字列に変換する。
 
@@ -1886,5 +1889,8 @@ def render_expr(expr: Expr) -> str:
         tree, _ = parse_vb_expr(expr.text)
         if tree is None:
             raise NotImplementedError(f"VB expression failed to parse: {expr.text}")
-        return _render_node(tree)
+        try:
+            return _render_node(tree)
+        except NotImplementedError as e:  # 部分式だけの理由では、どの式か人に分からない
+            raise NotImplementedError(f"{e} {VB_SOURCE_MARK}{expr.text}") from None
     raise TypeError(f"Unsupported Expr type: {type(expr)!r}")

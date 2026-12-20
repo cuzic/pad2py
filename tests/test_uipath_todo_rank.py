@@ -14,11 +14,14 @@ def test_todo_kind_drops_values_but_keeps_what_to_fix():
     assert todo_kind("Type Into with DelayMS set (Literal(value=200)) — x") == "Type Into with DelayMS set (…) — x"
     assert todo_kind("argument(s) a, b are Out/InOutArgument") == "argument(…) … are Out/InOutArgument"
     assert todo_kind("unresolved Invoke Workflow File: Framework\\Init.xaml") == "unresolved Invoke Workflow File"
+    assert todo_kind("unresolved VB expression: unsupported static member: A.B — in VB: (x).A.B") == (
+        "unresolved VB expression: unsupported static member: A.B")
 
 
 def test_todo_kinds_reads_only_todo_comment_lines():
     code = "x = '# TODO: not a comment'\n    # TODO: Click with no selector captured\n# TODO: Click with no selector captured\n"
     assert todo_kinds(code) == {"Click with no selector captured"}
+    assert todo_kinds("# TODO: this workflow writes expressions in C# (x)\n") == set()
 
 
 def test_rank_counts_units_where_the_kind_is_the_only_blocker():

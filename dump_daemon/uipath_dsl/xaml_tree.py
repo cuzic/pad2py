@@ -5202,4 +5202,8 @@ def _parse_workflow_file(path: str | Path) -> WorkflowFile:
         root=root_node,
         arguments=arguments,
         variables=variables,
+        # 知見129: C# 式のプロジェクト。生成器は VB しか読まないので、TODO の理由を添えるのに使う。
+        extra={"csharp_expressions": True} if any(
+            _split_tag(e.tag)[1] in ("CSharpValue", "CSharpReference") for e in root.iter()
+        ) else {},
     )

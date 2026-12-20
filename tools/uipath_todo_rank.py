@@ -18,6 +18,7 @@ import re
 import sys
 from pathlib import Path
 
+from dump_daemon.uipath_codegen.render import VB_SOURCE_MARK
 from dump_daemon.uipath_codegen import (
     ObjectRepository,
     _discover_workflow_files,
@@ -26,6 +27,7 @@ from dump_daemon.uipath_codegen import (
 )
 
 _TODO = "# TODO:"
+_CSHARP_NOTE = "this workflow writes expressions in C#"
 # (ContinueOnError) や [DelayBefore, Timeout] のような属性名だけの並び
 _KEEP = re.compile(r"[(\[][A-Z]\w*(?:, [A-Z]\w*)*[)\]]")
 _HIDE = str.maketrans("()[]", "\x03\x04\x05\x06")  # 潰す対象から外す印
@@ -34,7 +36,7 @@ _SHOW = str.maketrans("\x03\x04\x05\x06", "()[]")
 
 def todo_kind(text: str) -> str:
     """TODO の文から、値の違い（引用・数・括弧の中身・名前空間）を除いた種類を作る。"""
-    text = text.split(" attrs=", 1)[0]
+    text = text.split(" attrs=", 1)[0].split(" " + VB_SOURCE_MARK, 1)[0]  # 元の式で割らない
     if text.startswith("unresolved Invoke Workflow File:"):  # 呼び出し先の名前で割らない
         return "unresolved Invoke Workflow File"
     text = re.sub(r"^unknown activity \(.*?\): (?=\{)", "unknown activity: ", text)  # 表示名
@@ -58,7 +60,7 @@ def todo_kinds(code: str) -> set[str]:
     return {
         todo_kind(line.strip()[len(_TODO):].strip())
         for line in code.splitlines()
-        if line.strip().startswith(_TODO)
+        if line.strip().startswith(_TODO) and _CSHARP_NOTE not in line  # 理由の説明で、足りないものではない
     }
 
 

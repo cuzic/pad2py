@@ -222,3 +222,10 @@ InvokeCode 6/34、GetQueueItem 6/14、Extract Structured Data(Web 以外)6/12。
 「unsupported chained method call: .ToString(…)」は 含む 55・だけ 7 → 含む 9・だけ 1(受け手の型が分からないもの)。
 新しい種類「DateTime.ToString specifier … depends on the culture」は 含む 19・だけ 4(`/`・`:`・`tt` など)。
 コーパスの生成コードに構文エラーは無い。
+
+## `# TODO:` の文面の見直し(2026-12-20、知見346)
+
+単位 976、変換し終えた 185→184、拒否 58、TODO 733→734。減った 1 は If の条件をパーサーが読めず、黙って偽に
+進んでいた単位(条件が無いときは止めるようにした)。C# の説明の行は種類に数えない。新しい種類「expression not
+captured」含む 40・だけ 1(C# 以外は合成サンプル 3 単位)。TODO 行の長さの 90 パーセンタイル 483→260 字、
+デザイナーの配置の属性を含む行 942→0。コーパスの生成コードに構文エラーは無い。

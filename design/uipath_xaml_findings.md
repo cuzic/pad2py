@@ -15971,3 +15971,27 @@ Microsoft Learn「Custom date and time format strings」「Standard date and tim
 - 既存の問題: `now`・`today` という名前のユーザー変数があっても `Now`・`Today` として扱う（知見273 の Ident の処理から）。
 - コーパスでは `/`・`:`・`tt` を含む書式が多く（`"hh:mm:ss tt"`・`"dd/MM/yyyy"` など）、それらは TODO のまま
   （ロボットのカルチャが分かれば変換できる）。
+
+## 346. `# TODO:` の文面に、何が足りないか・どうすれば進むかを書く（コーパスの TODO 行 5072 件を読んで）
+
+- 変換できない VB 式の TODO は、部分式の理由（`unsupported chained member access: .Text` など）だけで、どの式か
+  分からなかった。`render_expr` が `NotImplementedError` に元の式を ` — in VB: <式>` として足す（構文解析の失敗は前から
+  式を含むので足さない）。実行時に止める `_unresolved_vb_expr("…")` のメッセージにも入る。
+- 未知の活動・SendOutlookMail・HttpClient の TODO の属性から、デザイナーの配置（`VirtualizedContainerService.HintSize`・
+  `WorkflowViewState.IdRef`。実行に関係しない）を外した。TODO 行 942 件に入っていた。同じ名前空間でも
+  `Annotation.AnnotationText` は人が書いた注記（「キューを使わないならこの活動を置き換える」など）なので残す（レビューで指摘）。
+- 解決できない Invoke Workflow File に理由を書く: 呼び出し先が実行時の式（`[…]`）、単体のファイルとして生成した、
+  プロジェクトの直下から知見341 の規則で見つからない（project.json が無いときも含む）、の 3 つ。
+- C# 式のワークフロー（`CSharpValue`・`CSharpReference` を含む、知見129）は、生成器が C# を読まないので値が
+  「captured されていない」と出る（例: Log Message の Message 無し 88 単位はこれ）。関数の先頭に、その理由の TODO を 1 行置く
+  （コーパスで 97 単位。どれも前から TODO を含む単位で、変換し終えた数は変わらない）。この行は理由の説明なので
+  `tools.uipath_todo_rank` の種類には数えない（数えると、ほかの種類の「だけ」の数が下がる）。
+- 条件・反復対象の式が無い（`None`）ときも、知見344 と同じく `# TODO` と `_unresolved_vb_expr(…)` にする。前は
+  `if _vb_bool(None):` で黙って偽に進み、`for x in None:` は TypeError だった（C# の 97 単位で 60・64 か所、レビューで指摘）。
+  .NET の `If.Condition` は RequiredArgument（空では検証エラーで動かない、と理解している。実機では未確認）。
+  どちらにしても、読めない条件を黙って偽にするより止めるほうが安全側。
+  これで変換し終えた単位が 1 減った（185→184）: `marcelocruzrpa__uipath-ai-skills/…/if_else_control_flow.xaml` は
+  `<If.Condition><InArgument x:TypeArguments="x:Boolean">[式]</InArgument></If.Condition>` の形で、パーサーが条件を
+  読めず、前は黙って偽に進んでいた。この形を読めないのは未対応（コーパスでは同じリポジトリの合成サンプル 3 単位だけ）。
+- TODO 行の長さ: 中央値 104→144 字、90 パーセンタイル 483→260 字。`tools.uipath_todo_rank` の種類分けは
+  ` — in VB: ` 以降を見ない。

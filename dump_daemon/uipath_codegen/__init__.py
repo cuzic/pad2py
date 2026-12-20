@@ -618,6 +618,13 @@ def generate_python(
     # 知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行の
     # セレクタ等)の改行が生のコード行として漏れると`compile()`できない。
     body = [line.replace("\r", "\\r").replace("\n", "\\n") if line.lstrip().startswith("#") else line for line in body]
+    if workflow.extra.get("csharp_expressions"):
+        body = [
+            f"{INDENT}# TODO: this workflow writes expressions in C# (CSharpValue/CSharpReference), which the "
+            "converter does not read: every expression below is missing (reported as not captured, missing, not set, "
+            "or left as None); port them by hand from the XAML",
+            *body,
+        ]
     body = _ensure_nonempty_suite(body, indent=1)
     imports = _collect_imports(body)
     lines = [*imports, ""] if imports else []
@@ -999,7 +1006,13 @@ def _unresolved_vb_expr(message):
 def _render_control_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     """条件・反復対象・Switch の式用(知見344)。変換できなければ `# TODO` を足し、式の位置には
     評価すると例外を出す呼び出しを置く(値の `None` と違い、分岐やループを黙って進めない)。
-    例外は `except Exception` で捕まらない `BaseException` の子(TryCatch の中でも止まる)。"""
+    例外は `except Exception` で捕まらない `BaseException` の子(TryCatch の中でも止まる)。
+    知見346: 式が無い(`None`)ときも同じ。C# の式(知見129)は読まないので `None` になる。If・ForEach などの
+    条件・反復対象は必須の引数で、空のままではロボットも動かない。"""
+    if expr is None:
+        message = "expression not captured (empty, or a C# expression, which the converter does not read)"
+        todo_lines.append(f"{prefix}# TODO: {message}")
+        return f"{_UNRESOLVED_EXPR_HELPER_NAME}({message!r})"
     try:
         return render_expr(expr)
     except NotImplementedError as e:
@@ -9072,7 +9085,14 @@ def _generate_invoke_workflow_file(
         ]
     func_name = (invoke_resolver or {}).get(node.workflow_file)
     if func_name is None:
-        return [f"{prefix}# TODO: unresolved Invoke Workflow File: {node.workflow_file}"]
+        if node.workflow_file.startswith("["):
+            why = "the file name is a VB expression computed at run time; port the call by hand"
+        elif invoke_resolver is None:
+            why = "generated as a single file; generate the whole project to resolve it"
+        else:
+            why = ("not found from the project root under the rules of finding 341 (needs project.json, "
+                   "exact case, no ./..); add the missing project.json or file, or fix the path")
+        return [f"{prefix}# TODO: unresolved Invoke Workflow File: {node.workflow_file} — {why}"]
     todo: list[str] = []
     kwargs = []
     out_args_here = (out_arg_resolver or {}).get(node.workflow_file, {})
@@ -12097,7 +12117,7 @@ def _generate_unresolved_activity(node, indent: int) -> list[str]:
         # だけを追記した際に見落としていた捕捉済みフィールド。
         # 知見98: `Cc`/`Bcc`/`Importance`等も専用フィールドへ昇格した
         # ため、このTODOフォールバックに分岐した理由が分かるよう表示する。
-        extra = {k: v for k, v in sorted(node.extra_attrs.items()) if k != "DisplayName"}
+        extra = _comment_attrs(node.extra_attrs)
         detail = (
             f" (To={_describe_expr_for_comment(node.to)}, "
             f"Subject={_describe_expr_for_comment(node.subject)}, "
@@ -12116,13 +12136,22 @@ def _generate_unresolved_activity(node, indent: int) -> list[str]:
         # 知見96: `Body`も`EndPoint`/`Method`と同じ専用フィールドへ昇格した
         # ため、このTODOフォールバックに分岐した理由(Body設定済み、または
         # Headers等のコレクションが空でない)が分かるよう表示する。
-        extra = {k: v for k, v in sorted(node.extra_attrs.items()) if k != "DisplayName"}
+        extra = _comment_attrs(node.extra_attrs)
         detail = (
             f" (EndPoint={_describe_expr_for_comment(node.endpoint)}, "
             f"Method={node.method!r}, Body={_describe_expr_for_comment(node.body)}"
             f"{f', ExtraAttrs={extra!r}' if extra else ''})"
         )
     return [f"{prefix}# TODO: unsupported in v1 codegen: {type(node).__name__}{detail}"]
+
+
+def _comment_attrs(attrs: dict[str, str]) -> dict[str, str]:
+    """TODO に出す属性。`DisplayName` は別に出すので、デザイナーの配置(HintSize・IdRef、実行に関係しない)は
+    読む人の邪魔なので外す。同じ名前空間の Annotation.AnnotationText は人が書いた注記なので残す。"""
+    return {
+        k: v for k, v in sorted(attrs.items())
+        if k != "DisplayName" and not k.endswith(("}VirtualizedContainerService.HintSize", "}WorkflowViewState.IdRef"))
+    }
 
 
 def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
@@ -12136,7 +12165,7 @@ def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
     避け、捕捉済みの生データをそのまま表示する)。"""
     prefix = INDENT * indent
     display = f" ({node.display_name})" if node.display_name else ""
-    extra_attrs = {k: v for k, v in sorted(node.attrs.items()) if k != "DisplayName"}
+    extra_attrs = _comment_attrs(node.attrs)
     detail = f" attrs={extra_attrs!r}" if extra_attrs else ""
     return [f"{prefix}# TODO: unknown activity{display}: {node.tag}{detail}"]
 
