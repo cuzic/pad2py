@@ -201,3 +201,9 @@ Trace は INFO 以上を記録する設定では出ない debug にした。
 含む 275・だけ 39 → 0。コーパスの生成コードに構文エラー・新しい例外は無い。書き戻す呼び出しは 155 か所。
 `Return` が Finally のある TryCatch の中(または Finally の中)にあると、Python では Finally での Out への代入が
 戻らない・例外を握りつぶすので TODO にした(コーパスに `ui:Return` は 0 か所)。
+
+## Type Into で空白・タブ・改行を落とさない(2026-12-20、知見343)
+
+pywinauto の `type_keys()` は既定で空白・タブ・`\n` を捨てていた。実機の Type Into(run 38)と同じく、空白→Space、
+タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter を送る(`_pywinauto_type_keys_escape` で `{SPACE}`・`{TAB}`・`{ENTER}`・
+`^{ENTER}` に変える)。TODO の数は変わらないので指標は同じ(変換し終えた 183・拒否 147・TODO 646)。

@@ -8138,7 +8138,17 @@ def test_type_into_escapes_pywinauto_special_characters_in_literal_text():
     namespace: dict[str, object] = {}
     exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, namespace)  # noqa: S102
     escape = namespace["_pywinauto_type_keys_escape"]
-    assert escape("100% {a+b}") == "100{%} {{}a{+}b{}}"
+    assert escape("100% {a+b}") == "100{%}{SPACE}{{}a{+}b{}}"
+
+
+def test_type_into_escape_sends_whitespace_as_uipath_keys():
+    """知見343(run 38): `type_keys()` は既定で空白・タブ・`\\n` を捨てる。UiPath の Type Into は
+    空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter を送る(vbCrLf は Enter・Ctrl+Enter)。"""
+    namespace: dict[str, object] = {}
+    exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, namespace)  # noqa: S102
+    escape = namespace["_pywinauto_type_keys_escape"]
+    assert escape("a b\tc\nd\re\r\nf") == "a{SPACE}b{TAB}c^{ENTER}d{ENTER}e{ENTER}^{ENTER}f"
+    assert escape("+\n~") == "{+}^{ENTER}{~}"  # 特殊文字と隣り合っても崩れない
 
 
 _SEND_HOTKEY_SELECTOR = "<wnd cls='Notepad' /><ctrl name='x' />"

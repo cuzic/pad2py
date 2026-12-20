@@ -15921,3 +15921,19 @@ design/evidence/uipath_invoke_probe/gen37.py（proj37/ を作る。発行と実�
 - 生成器（Out は仮引数にせず型の既定値で始め、正常に終わったら Out・InOut を辞書で返し、呼ぶ側が代入する）の
   コードを Linux で動かすと、run 36（o1・o2）・run 37 とも実機と同じ出力になった。
 - 未確認: 呼び出し先で Out 引数に既定値（`this:X.o` 属性）があるとき。Legacy のプロジェクト。
+
+## 343. 実機 run 38: Type Into（Classic・デスクトップ・既定の入力方式）が空白・タブ・改行で送るキー
+
+環境は知見341 と同じ。道具と結果は design/evidence/uipath_typekeys_probe/（results.txt に生の記録）。
+WinForms の複数行 TextBox（AcceptsReturn・AcceptsTab）に `"a b" & vbTab & "c" & vbLf & "d" & vbCr & "e" & vbCrLf & "f"`
+を Type Into で入れ、KeyDown・KeyPress と最後の内容を記録した。
+
+- UiPath: 空白→Space、vbTab→Tab、**vbLf→Ctrl+Enter**、vbCr→Enter、vbCrLf→Enter・Ctrl+Enter。
+  TextBox の内容は `a b<TAB>c<CRLF>d<CRLF>e<CRLF><CRLF>f`。
+- pywinauto の `type_keys(text)`（既定）: 空白・タブ・`\n` を**捨てる**（内容は `abcd<CRLF>e<CRLF>f`）。`\r` は
+  文字（VK_PACKET）として送る。`with_spaces`・`with_tabs`・`with_newlines=True` にすると内容は UiPath と同じだが、
+  `\n` を Enter、`\r`・空白・タブを文字として送り、キーは UiPath と違う。
+- エスケープで 空白→`{SPACE}`、タブ→`{TAB}`、`\r`→`{ENTER}`、`\n`→`^{ENTER}` にすると、内容も、
+  空白・タブ・改行のキーも UiPath と同じになった。生成器はこの形にした。
+- 残る違い: 英字は UiPath が仮想キー（`D A`）、pywinauto は VK_PACKET（Unicode）で送る（前から）。
+  Modern の NTypeInto（デスクトップ）・SimulateType・SendWindowMessages は測っていない（後の 2 つは前から TODO）。

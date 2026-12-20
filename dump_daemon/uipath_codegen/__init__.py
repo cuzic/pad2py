@@ -6317,6 +6317,8 @@ def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
 # 含まれる可能性を否定できない)ため、コード生成側で常にこのヘルパーを
 # 経由させてエスケープする——各特殊文字を`{c}`で囲む(`{`/`}`自身は
 # `{{}`/`{}}}`、`pad_ui_helpers.py`のドキュメント記載と同じ規則)。
+# 知見343: `type_keys()` は既定で空白・タブ・`\n` を捨てる。UiPath の Type Into(既定の入力方式)は
+# 空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter のキーを送るので、同じキーにする。
 _TYPE_KEYS_ESCAPE_HELPER_NAME = "_pywinauto_type_keys_escape"
 _TYPE_KEYS_ESCAPE_HELPER_SOURCE = '''\
 def _pywinauto_type_keys_escape(s):
@@ -6325,7 +6327,7 @@ def _pywinauto_type_keys_escape(s):
         if ch in "~^%+(){}":
             out.append("{" + ch + "}")
         else:
-            out.append(ch)
+            out.append({" ": "{SPACE}", "\\t": "{TAB}", "\\r": "{ENTER}", "\\n": "^{ENTER}"}.get(ch, ch))
     return "".join(out)
 '''
 

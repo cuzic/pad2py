@@ -2916,7 +2916,8 @@ class NavigateToNode:
     (知見110)と同じ`_pywinauto_type_keys_escape()`(`~^%+(){}`の
     pywinauto特殊構文エスケープ)を再利用する——URLのクエリ文字列に
     `+`/`(`/`)`等が現れる実例が確認済みのため、エスケープ無しでは
-    `type_keys`相当の誤動作リスクがある。"""
+    `type_keys`相当の誤動作リスクがある。(現在の生成コードは Playwright の
+    `page.goto` を使い、このエスケープは使っていない。)"""
 
     browser: Expr = None
     url: Expr = None

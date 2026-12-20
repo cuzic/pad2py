@@ -21,7 +21,8 @@
       Error→error、Fatal→critical。変換し終えた単位 126→144。実機の記録（知見341）: Warn→Warning、Fatal→Fatal、
       Trace は既定では記録されない。Python の logging への対応（Warn→warning、Fatal→critical、Trace→debug
       など）を決めて変換する。コーパスの Level は Info 636・Trace 149・Error 129・Warn 104・Fatal 97 か所。
-- [ ] type_keys が改行・空白を落とす既存の問題 (b) を直す。
+- [x] type_keys が改行・空白を落とす既存の問題 (b) を直す。済み（2026-12-20、知見343）: UiPath の Type Into と同じく
+      空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter のキーを送る（エスケープの関数で変換）。指標は変わらない。
 - [ ] 上記の後に指標を測り直し、次の上位を選ぶ（`tools.uipath_todo_rank`）。
 
 ## 2. TODO が残る単位を「人が仕上げる下書き」として使える形にする
@@ -57,6 +58,7 @@ unknown activity（Get Robot Asset は含む 29・だけ 1）。どれも単独�
    Legacy プロジェクトで同じか（大文字小文字・`.\`）。
 4. 小さいもの: Type Into の EmptyField（含む 8・だけ 5）、Check App State の Exists（5 / 3）、
    Web ページ以外の Extract Structured Data（12 / 6）、Target の無い Send Hotkey（25 / 2）。
+   Modern の NTypeInto（デスクトップ）が空白・改行で送るキー（Classic の知見343 をそのまま当てている）。
 5. 前のループから残っているもの（効果は小さい）: WaitVisible の境界、ContinueOnError の要素が無い場合
    以外の失敗、Append Line の既定の文字コード（Legacy 時代のプロジェクトは測っていない）。
 
