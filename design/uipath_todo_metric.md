@@ -257,3 +257,10 @@ Exception より前に出す変更は数に表れない(前から TODO の無い
 文字列やリストにして黙って進んでいた。だけ はほぼ 0)。コーパスの生成コードに構文エラーは無い。
 レビュー対応の後も同じ数(変換し終えた 183・TODO 735)。新しい種類「default value of variable … refers to a variable
 declared at or after it」47 種、含む 52・だけ 0。
+
+## 残りのずれと再レビュー(2026-12-20、知見351)
+
+単位 976、変換し終えた 183、拒否 58、TODO 735(変わらない)。新しい種類はどれも、ほかの TODO もある単位にだけ出た:
+「default value of variable … not read」(C# の既定値)16 種・含む 48、「Invoke Workflow File passes argument …, which …
+does not declare」6 種・含む 12。「… refers to a variable declared at or after it」は消えた(先に型の既定値で初期化する)。
+Catch の TODO の文面が「any exception in the Try stops the run instead」に変わった。コーパスの生成コードに構文エラーは無い。

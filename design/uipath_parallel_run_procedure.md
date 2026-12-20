@@ -84,18 +84,13 @@
 
 ## 既知の違い（変換し終えた単位にも残る。並行稼働で注意して見るところ）
 
-- Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（引数名の大文字小文字の違いの TypeError など）も
-  捕まえて先へ進む。ほかの型の Catch は変換せず TODO にする（知見348）。どの Catch にも合わない例外のとき、
+- Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（Python の型の違いで起きる TypeError など）も
+  捕まえて先へ進む。ほかの型の Catch は変換せず TODO にし、その Try の中で例外が起きたら止める（知見348・351）。どの Catch にも合わない例外のとき、
   .NET は Finally を実行しない（ソースの読み、実機未確認）が、Python は実行する。
 - 日時の文字列化: ロボットのカルチャを ja-JP として変換する（`&`・`CStr`・`.ToString`・補間・`.ToString(書式)` の
   `/`・`:`・`tt`・標準の書式 d・T・G、知見349）。UiPath 側の Robot の `CultureInfo.CurrentCulture.Name` を一度 Log Message
   で記録し、ja-JP でなければ日時の文字列はすべて違うと見る（検証用の VM の Robot は Invariant だった）。Windows の
-  地域設定で書式を変えていても違う。DateTime 型の変数の初期値（.NET は 0001/01/01 0:00:00）は Python では None で、
-  文字列にすると空になる。月や曜日の名前（`MMM`・`ddd`）などは TODO のまま。
-- 日付の書式はグレゴリオ暦が前提。Log Message の Message（Object 型）・Caption の無い Message Box・Format Value の
-  月や曜日の名前は、日時を ja-JP の形にしていない（知見349）。
-- Invoke Workflow File: 呼び出し先の引数名の大文字小文字の違いは TypeError。DateTime の Out の既定値が None。
-  Int32 など値型の In 引数に XAML の既定値があり、呼ぶ側が実行時に Nothing になる式を束ねると、UiPath は 0、Python は
-  既定値（空とリテラルの Nothing は 0 を渡す、知見350）。
+  地域設定で書式を変えていても違う。月や曜日の名前（`MMM`・`ddd`）などは TODO のまま。
+- 日付の書式はグレゴリオ暦が前提。Caption の無い Message Box・Format Value の月や曜日の名前は、日時を ja-JP の形に
+  していない（知見349）。
 - Web の操作の後の既定の待ち（300ms）は再現していない（知見340）。Python のほうが速く進む。
-- Send Hotkey の `Key=" "` を type_keys が捨てる。

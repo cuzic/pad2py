@@ -16106,3 +16106,40 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   要素形の `<Literal Value="10" />`・`<mva:VisualBasicValue ExpressionText="…" />` を変数・引数の既定値で読む（前は変数で
   型の既定値になった。コーパスに Value の例 4・VisualBasicValue 18）。`this:Cls.arg` の Cls を x:Class と照合する。
 - 残したもの: C# の変数の既定値（`<CSharpValue>`）は本文を VB のリテラルとして読む（前から）。
+
+## 知見351: 既定値・Invoke・Log Message の残りのずれ（2026-12-20、実機 run 43・44）
+
+- 実機 run 43（~/tmp/r41、gen43.py・run43.txt）:
+  - 同じ Sequence の変数の既定値で、後ろの変数を参照すると、その変数はまだ型の既定値として評価される（`va=[vb & "x"]`・
+    `vb="B"` → `va="x"`。`vc=[vd + 1]`・`vd=5` → `vc=1`）。前の変数を参照すると、その既定値が見える（`vf="Ef"`）。
+  - 引数の既定値で、ほかの引数を参照すると発行できない（BC30451 'q' is not declared）。参照の順序は気にしなくてよい。
+  - Log Message の Message（Object）は、0 時の日時も時刻付きで出す（Invariant で `12/20/2026 00:00:00`）。つまり
+    CStr の規則ではなく ToString()（"G"）。Robot の CurrentCulture は Invariant（Name 空）のまま。
+- 実機 run 44（gen44.py・run44.txt）: Invoke の引数名が、呼ばれる側の宣言と大文字小文字だけ違う（`INNAME`・`outval`）と、
+  Studio の発行が「argument … that does not exists」で失敗する。UiPath は名前を大文字小文字まで区別する。
+- 変換:
+  - 変数の既定値の式が同じスコープの変数名を含むときは、先にスコープの全変数を型の既定値で初期化し、それから宣言順に
+    既定値を入れる。名前を探すときは、文字列リテラル・`.名前`・`Of 型` を除く（再レビューで、判定がこれらを拾っていた）。
+  - Log Message は `_vb_cstr(x, g=True)`。
+  - 呼ばれる側に無い名前の引数を渡す Invoke は `# TODO`（前は実行時の TypeError）。コーパスで 6 種・12 単位あり、どれも
+    呼ばれる側の引数の変更に追いついていない古いテスト用のワークフロー。
+  - DateTime の型の既定値は `datetime.datetime(1, 1, 1)`（.NET の default、前は None）。TimeSpan は `timedelta(0)`。
+    `_vb_cmp` は Date と Nothing の比較で Nothing を 0001/01/01 として比べる（`dt = Nothing` が真のまま）。
+  - リテラルの既定値は型に合わせる。Double・Single・Decimal は float、整数は int、Boolean は True・False、String・Object は
+    文字列、TimeSpan の `HH:MM:SS` は timedelta。ほか（DateTime の文字列など、XAML の型変換器のカルチャ次第）は TODO。
+  - C# の変数の既定値（`<CSharpValue>`）は TODO（前は本文を VB のリテラルとして読んだ）。
+  - Send Hotkey の `Key=" "` は `{SPACE}`（type_keys は裸の空白を捨てる）。
+- 値型の引数に、実行時に Nothing になる式を束ねる場合: VB では式の型が値型なので、Nothing にはならない（リテラルの
+  `Nothing` は 0 になり、知見350 で扱った）。Python で None が来るのは、別の変換のずれの結果だけなので、ここでは扱わない。
+- 再レビュー（690efc7・3a2e372・9048064・cd8b6d4）の指摘で直したもの:
+  - `Now`・`Today` は、同じ名前の変数がワークフローのどこかで宣言されていれば TODO（変数のスコープは追わないので、
+    隣の Sequence の変数を指して UnboundLocalError か誤った値になっていた）。引数なら変数として扱う（どこからも見える）。
+  - TryCatch 全体を TODO にしたとき（型の衝突・System.Exception との混在）と、Do While の条件が無いときは、その位置で
+    止める（前は本体ごと落として黙って先へ進んだ。知見344・346 と同じ方針）。
+  - 変換しない Catch があるとき、その Try の中の例外は `except Exception` で受けて止める（前は外側の
+    `except Exception` に捕まって先へ進んだ。.NET ではその Catch が受けたかもしれない）。
+  - 実行時ヘルパー（`_vb_dt_count`・`_vb_timespan_total`・`_vb_output_data_table`）の例外を BaseException の子にする
+    （生成した `except Exception` に捕まって進まないように）。
+  - 要素形の変数の既定値 `<Literal Value="[abc]" />` は文字列 `[abc]`（前は式として読んだ）。
+- 残したもの: `Now` と同じ名前の引数が DateAndTime.Now より優先されるかは実機で確かめていない（コーパスの例は
+  どちらの解釈でも TODO）。DateTime の In 引数を空で束ねたときの値（Int32 と同じく型の既定値になると推測）。
