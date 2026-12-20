@@ -264,3 +264,4 @@ declared at or after it」47 種、含む 52・だけ 0。
 「default value of variable … not read」(C# の既定値)16 種・含む 48、「Invoke Workflow File passes argument …, which …
 does not declare」6 種・含む 12。「… refers to a variable declared at or after it」は消えた(先に型の既定値で初期化する)。
 Catch の TODO の文面が「any exception in the Try stops the run instead」に変わった。コーパスの生成コードに構文エラーは無い。
+レビュー対応の後も同じ数(変換し終えた 183・TODO 735)。

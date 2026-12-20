@@ -1279,9 +1279,8 @@ def test_data_table_member_without_confirmed_translation_is_todo():
     assert count([{"a": "1", "b": "2"}] * 3, "Rows") == 3 and count([{"a": "1", "b": "2"}], "Columns") == 2
     assert count([], "Rows") == 0
     for table, member in [([], "Columns"), ([["1"]], "Rows"), (None, "Rows")]:
-        with pytest.raises(namespace["_VbValueNotConverted"]):
+        with pytest.raises(NotImplementedError):
             count(table, member)
-    assert not issubclass(namespace["_VbValueNotConverted"], Exception)  # except Exception に捕まって進まない
 
 
 def test_timespan_totals_read_a_timedelta():
@@ -1306,9 +1305,8 @@ def test_timespan_totals_read_a_timedelta():
     span = datetime.timedelta(seconds=90, microseconds=1500)
     assert total(span, "Milliseconds") == 90001.5 and total(span, "Minutes") == 1.500025
     for value in (None, 5, datetime.datetime(2026, 1, 1)):
-        with pytest.raises(namespace["_VbValueNotConverted"]):
+        with pytest.raises(NotImplementedError):
             total(value, "Seconds")
-    assert not issubclass(namespace["_VbValueNotConverted"], Exception)  # except Exception に捕まって進まない
 
 
 def test_chrw_of_an_integer_literal_is_the_character():
@@ -5516,9 +5514,8 @@ def test_output_data_table_writes_the_measured_csv_form():
     assert output([{"T": "One ", "U": "Dan\nLee"}, {"T": "", "U": "x"}]) == "T,U\r\nOne ,Dan\nLee\r\n,x\r\n"
     for table in ([], [["a"]], [{"T": "a,b"}], [{"T": '"'}], [{"T": "a\rb"}], [{"T": 1}], [{"T": "a"}, {"U": "b"}],
                   [{"T,U": "a"}]):
-        with pytest.raises(namespace["_VbValueNotConverted"]):
+        with pytest.raises(NotImplementedError):
             output(table)
-    assert not issubclass(namespace["_VbValueNotConverted"], Exception)  # except Exception に捕まって進まない
 
 
 def test_output_data_table_with_no_data_table_is_todo():
@@ -18634,7 +18631,7 @@ def test_invoke_argument_not_declared_by_callee_is_todo(tmp_path):
     (tmp_path / "project.json").write_text("{}", encoding="utf-8")
     code = generate_project_python(tmp_path / "Main.xaml")
     assert "# TODO: Invoke Workflow File passes argument 'INNAME', which Sub does not declare" in code
-    assert "    Sub()" in code
+    assert "_unresolved_vb_expr('Invoke of Sub with undeclared argument INNAME')" in code and "    Sub(" not in code
 
 
 def test_literal_defaults_follow_the_type_and_csharp_variable_default_is_todo():
@@ -18683,3 +18680,29 @@ def test_do_while_without_condition_stops():
     code = generate_python(_wrap([DoWhileNode(condition=None, body=[])]))
     assert "_unresolved_vb_expr('Do While with no Condition')" in code
     _compiles(code)
+
+
+def test_timespan_and_today_follow_dotnet_in_cstr_and_compare():
+    """レビュー: TimeSpan.ToString() は "c" 形式、TimeSpan と Nothing は Zero と比べる、Today は 0 時の DateTime。"""
+    import datetime
+    from dump_daemon.uipath_codegen.render import VB_CMP_HELPER_SOURCE, VB_CSTR_HELPER_SOURCE
+    namespace: dict = {}
+    exec(VB_CSTR_HELPER_SOURCE + VB_CMP_HELPER_SOURCE, namespace)  # noqa: S102
+    cstr, cmp = namespace["_vb_cstr"], namespace[VB_CMP_HELPER_NAME]
+    td = datetime.timedelta
+    assert [cstr(v) for v in (td(0), td(minutes=5), td(days=1, hours=2, seconds=3, microseconds=500), -td(seconds=1))] == [
+        "00:00:00", "00:05:00", "1.02:00:03.0005000", "-00:00:01"]
+    assert cmp(td(0), None) == (td(0), td(0))
+    a, b = cmp(datetime.datetime(1, 1, 1), datetime.date(2026, 12, 20))
+    assert a < b and b == datetime.datetime(2026, 12, 20)
+
+
+def test_variable_default_reference_inside_interpolation_and_infinite_double():
+    wf = WorkflowFile(class_name="T", root=SequenceNode(variables=[
+        VariableDecl(name="va", type_arguments="x:String", default='[$"{vb}x"]'),
+        VariableDecl(name="vb", type_arguments="x:String", default="B"),
+        VariableDecl(name="d", type_arguments="x:Double", default="1e400"),
+    ], body=[]))
+    code = generate_python(wf)
+    assert code.index("    vb = None") < code.index("    va = _vb_cstr(vb") < code.index("    vb = 'B'")
+    assert "inf" not in code.split("def T")[1] and "# TODO: literal default '1e400'" in code

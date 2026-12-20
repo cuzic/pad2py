@@ -269,6 +269,13 @@ def _vb_cstr(x, g=False):
         if not g and t == _dt.time():
             return date
         return date + " " + time
+    if isinstance(x, _dt.timedelta):  # TimeSpan.ToString() の "c" 形式 [-][d.]hh:mm:ss[.fffffff]
+        ticks = (x.days * 86400 + x.seconds) * 10**7 + x.microseconds * 10
+        sign, ticks = ("-", -ticks) if ticks < 0 else ("", ticks)
+        secs, frac = divmod(ticks, 10**7)
+        days, secs = divmod(secs, 86400)
+        s = "%s%s%02d:%02d:%02d" % (sign, "%d." % days if days else "", secs // 3600, secs // 60 % 60, secs % 60)
+        return s + (".%07d" % frac if frac else "")
     if isinstance(x, float):
         if x != x:
             return "NaN"
@@ -285,17 +292,13 @@ def _vb_cstr(x, g=False):
 # Structured Data などの表現)だけ。行の無い表の列数はこの表現から分からない(実機でも未測定)ので例外。
 VB_DT_COUNT_HELPER_NAME = "_vb_dt_count"
 VB_DT_COUNT_HELPER_SOURCE = """\
-class _VbValueNotConverted(BaseException):  # except Exception に捕まって進まないように
-    pass
-
-
 def _vb_dt_count(table, member):
     if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
-        raise _VbValueNotConverted("DataTable." + member + ".Count of a DataTable that is not a list of dict rows")
+        raise NotImplementedError("DataTable." + member + ".Count of a DataTable that is not a list of dict rows")
     if member == "Rows":
         return len(table)
     if not table:
-        raise _VbValueNotConverted("DataTable.Columns.Count of a DataTable without rows is unmeasured")
+        raise NotImplementedError("DataTable.Columns.Count of a DataTable without rows is unmeasured")
     return len(table[0])
 """
 
@@ -303,14 +306,10 @@ def _vb_dt_count(table, member):
 # `DateTime - DateTime` は TimeSpan(DateTime.Subtraction 演算子)で、生成コードでは timedelta になる。
 VB_TIMESPAN_TOTAL_HELPER_NAME = "_vb_timespan_total"
 VB_TIMESPAN_TOTAL_HELPER_SOURCE = """\
-class _VbValueNotConverted(BaseException):  # except Exception に捕まって進まないように
-    pass
-
-
 def _vb_timespan_total(span, unit):
     import datetime
     if not isinstance(span, datetime.timedelta):
-        raise _VbValueNotConverted("Total" + unit + " of a value that is not a TimeSpan")
+        raise NotImplementedError("Total" + unit + " of a value that is not a TimeSpan")
     return span / datetime.timedelta(**{unit.lower(): 1})
 """
 
@@ -319,22 +318,18 @@ def _vb_timespan_total(span, unit):
 # いないので例外。
 VB_OUTPUT_DATA_TABLE_HELPER_NAME = "_vb_output_data_table"
 VB_OUTPUT_DATA_TABLE_HELPER_SOURCE = """\
-class _VbValueNotConverted(BaseException):  # except Exception に捕まって進まないように
-    pass
-
-
 def _vb_output_data_table(table):
     if not (isinstance(table, list) and table and all(isinstance(row, dict) for row in table)):
-        raise _VbValueNotConverted("Output Data Table of a DataTable that is not a non-empty list of dict rows")
+        raise NotImplementedError("Output Data Table of a DataTable that is not a non-empty list of dict rows")
     lines = [list(table[0])]
     for row in table:
         if list(row) != lines[0]:
-            raise _VbValueNotConverted("Output Data Table of rows with different columns")
+            raise NotImplementedError("Output Data Table of rows with different columns")
         lines.append(list(row.values()))
     for line in lines:
         for field in line:
             if not isinstance(field, str) or any(c in field for c in ',"\\r'):
-                raise _VbValueNotConverted("Output Data Table of a cell that is not a string without , \\" or CR")
+                raise NotImplementedError("Output Data Table of a cell that is not a string without , \\" or CR")
     return "".join(",".join(line) + "\\r\\n" for line in lines)
 """
 
@@ -397,6 +392,15 @@ def _vb_cmp(a, b):
         a = _dt.datetime(1, 1, 1)
     elif b is None and isinstance(a, _dt.date):
         b = _dt.datetime(1, 1, 1)
+    elif a is None and isinstance(b, _dt.timedelta):  # TimeSpan と Nothing は TimeSpan.Zero と比べる
+        a = _dt.timedelta(0)
+    elif b is None and isinstance(a, _dt.timedelta):
+        b = _dt.timedelta(0)
+    # Today は date(.NET では 0 時の DateTime)。DateTime と比べるときは 0 時の datetime にする
+    if isinstance(a, _dt.datetime) and type(b) is _dt.date:
+        b = _dt.datetime(b.year, b.month, b.day)
+    elif isinstance(b, _dt.datetime) and type(a) is _dt.date:
+        a = _dt.datetime(a.year, a.month, a.day)
     if _vb_is_num(a) and isinstance(b, str):
         b = _s2f(b)
     elif isinstance(a, str) and _vb_is_num(b):

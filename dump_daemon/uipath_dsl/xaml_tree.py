@@ -469,7 +469,7 @@ def _parse_variable_default(var_elem: etree._Element) -> str | None:
     local = _split_tag(children[0].tag)[1]
     if local == "Literal" and _attr(children[0], "Value") is not None:
         value = _attr(children[0], "Value")
-        return "%" + value if value.strip().startswith("[") else value  # `%[…]` は文字列(知見306)のまま _parse_expr を通す
+        return "%" + value if value.startswith("[") and value.endswith("]") else value  # `%[…]` は文字列(知見306)のまま _parse_expr を通す
     if local == "VisualBasicValue" and _attr(children[0], "ExpressionText") is not None:
         return f"[{_attr(children[0], 'ExpressionText')}]"
     return children[0].text

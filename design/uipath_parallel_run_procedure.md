@@ -87,6 +87,8 @@
 - Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（Python の型の違いで起きる TypeError など）も
   捕まえて先へ進む。ほかの型の Catch は変換せず TODO にし、その Try の中で例外が起きたら止める（知見348・351）。どの Catch にも合わない例外のとき、
   .NET は Finally を実行しない（ソースの読み、実機未確認）が、Python は実行する。
+  変換できない値で実行時ヘルパーが出す NotImplementedError（行の無い表の Output Data Table など）も、System.Exception の
+  Catch が捕まえて先へ進む（知見351）。
 - 日時の文字列化: ロボットのカルチャを ja-JP として変換する（`&`・`CStr`・`.ToString`・補間・`.ToString(書式)` の
   `/`・`:`・`tt`・標準の書式 d・T・G、知見349）。UiPath 側の Robot の `CultureInfo.CurrentCulture.Name` を一度 Log Message
   で記録し、ja-JP でなければ日時の文字列はすべて違うと見る（検証用の VM の Robot は Invariant だった）。Windows の

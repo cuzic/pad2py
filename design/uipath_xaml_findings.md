@@ -16138,8 +16138,16 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
     止める（前は本体ごと落として黙って先へ進んだ。知見344・346 と同じ方針）。
   - 変換しない Catch があるとき、その Try の中の例外は `except Exception` で受けて止める（前は外側の
     `except Exception` に捕まって先へ進んだ。.NET ではその Catch が受けたかもしれない）。
-  - 実行時ヘルパー（`_vb_dt_count`・`_vb_timespan_total`・`_vb_output_data_table`）の例外を BaseException の子にする
-    （生成した `except Exception` に捕まって進まないように）。
   - 要素形の変数の既定値 `<Literal Value="[abc]" />` は文字列 `[abc]`（前は式として読んだ）。
-- 残したもの: `Now` と同じ名前の引数が DateAndTime.Now より優先されるかは実機で確かめていない（コーパスの例は
+- 3504954 の独立レビューの指摘で直したもの: 補間文字列 `$"{vb}x"` の中の変数も、後ろの変数の参照として見る（前は
+  文字列として消して UnboundLocalError）。`<Literal Value="[abc]x" />` に `%` が残った退行（`[` で始まり `]` で終わる
+  ときだけ `%` を付ける）。TimeSpan と Nothing の比較は TimeSpan.Zero と比べ、`_vb_cstr` は timedelta を TimeSpan の "c"
+  形式（`00:05:00`・`1.02:00:03.0005000`、Microsoft Learn「TimeSpan.ToString」）にする。`Today`（date）と DateTime の
+  比較は 0 時の datetime にして比べる（前は TypeError）。呼ばれる側に無い引数名の Invoke は、呼ばずにその位置で止める
+  （前は書き戻しを落として進んだ）。Double の既定値が範囲外（`1e400`）なら TODO（前は `inf` で NameError）。
+  Log Message の測定結果を ~/tmp/r41/run43-log.txt に保存した（Robot の Execution.log の行。0 時は `12/20/2026 00:00:00`）。
+- 戻したもの: 実行時ヘルパーの例外を BaseException の子にする変更（再レビューの指摘）。Web の probe（実機の run 17・19・20
+  と比べるテスト）は活動ごとに XAML の Catch で失敗を受けて記録し、次へ進む作りなので、1 件目でラン全体が止まり比べ
+  られなくなった。ヘルパーは NotImplementedError のまま（XAML の System.Exception の Catch に捕まる。既知の違い）。
+- 残したもの: 要素形の変数の既定値 `<Literal Value=" [abc]" />`（先頭が空白）は式として読む（前から）。`Now` と同じ名前の引数が DateAndTime.Now より優先されるかは実機で確かめていない（コーパスの例は
   どちらの解釈でも TODO）。DateTime の In 引数を空で束ねたときの値（Int32 と同じく型の既定値になると推測）。

@@ -2112,7 +2112,8 @@ def _render_default_value(type_arguments: str, default, name: str, prefix: str, 
         return _render_value_or_todo(default, prefix, todo)
     text = default.value.strip()
     if type_tag in {"x:double", "x:single", "x:decimal"} and re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I):
-        return repr(float(text))
+        if abs(float(text)) != float("inf"):
+            return repr(float(text))
     if type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text):
         return str(int(text))
     if type_tag in _BOOLEAN_TYPES and text.lower() in ("true", "false"):
@@ -2136,7 +2137,7 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
     defaults = [None if v.default is None else _parse_expr(v.default) for v in variables]
     names = {v.name.lower() for v in variables}
     def idents(text: str) -> set[str]:  # 文字列リテラルと `.名前`・`Of 型` を除いた名前(再レビューの誤検出 50 件)
-        text = re.sub(r'"(?:[^"]|"")*"', '""', text)
+        text = re.sub(r'(?<!\$)"(?:[^"]|"")*"', '""', text)  # 補間文字列 $"…{x}…" の中は残す
         return {w.lower() for w in re.findall(r"(?<![.\w])(?<!\bOf )[A-Za-z_]\w*", text, re.IGNORECASE)}
 
     if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):
@@ -9191,9 +9192,10 @@ def _generate_invoke_workflow_file(
         unbound = expr is None or (isinstance(expr, Literal) and isinstance(expr.value, str) and not expr.value.strip())
         if node.workflow_file in (out_arg_resolver or {}) and key not in out_args_here:
             # 実機 run 44: 呼ばれる側に無い名前(大文字小文字の違いも)を渡す Invoke は、UiPath が発行を拒む
-            todo.append(f"{prefix}# TODO: Invoke Workflow File passes argument {key!r}, which {func_name} does not "
-                        "declare (exact case); UiPath refuses to publish this")
-            continue
+            # 黙って呼ばず止める(書き戻しを落として進まない。知見344・346 と同じ方針、レビュー)
+            return [f"{prefix}# TODO: Invoke Workflow File passes argument {key!r}, which {func_name} does not "
+                    "declare (exact case); UiPath refuses to publish this",
+                    f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}({f'Invoke of {func_name} with undeclared argument {key}'!r})"]
         value_default = _in_value_type_default(out_args_here.get(key, ""))
         if value_default is not None and (unbound or (isinstance(expr, VbExpr) and expr.text.strip().lower() == "nothing")):
             kwargs.append(f"{key}={value_default}")  # 知見350(run 41): 値型に空・Nothing を束ねると 0
