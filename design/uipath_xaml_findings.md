@@ -15995,3 +15995,28 @@ Microsoft Learn「Custom date and time format strings」「Standard date and tim
   読めず、前は黙って偽に進んでいた。この形を読めないのは未対応（コーパスでは同じリポジトリの合成サンプル 3 単位だけ）。
 - TODO 行の長さ: 中央値 104→144 字、90 パーセンタイル 483→260 字。`tools.uipath_todo_rank` の種類分けは
   ` — in VB: ` 以降を見ない。
+
+## 347. 実機 run 39: UiBrowser 変数を入力に取る Classic の Web 活動（Attach Browser・Navigate To・Go Back・Refresh・Close Tab）
+
+環境: 知見304 と同じ（Robot 27.0.207・UIAutomation 26.10.11・Edge）。道具は design/evidence/uipath_web_selector_probe/
+gen39.py・p39.html・p39b.html・p39c.html、出力は results.txt の run 39。tests/test_uipath_probe_runs.py で生成コードの
+headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）。
+
+- 72faead で「UiPath の説明どおり」に入れた変換（UiBrowser 変数 = 1 つのタブ = Playwright の Page）を、ロボットで確かめた。
+- 別のタブ c を開いて c が前面にある間に、`Browser=[b]` の Navigate To・Go Back・Refresh は b のタブに効き、c は変わらない
+  （b と c の両方を読んだ。Refresh はクリックで変えた文字が元に戻ることで見た）。Attach Browser `Browser=[b]` の出力
+  `UiBrowser`（b3）も、c が前面でも b と同じタブ（b3 で移動すると b で読め、c は変わらない）。
+- Open Browser の出力は、スコープを出た後も同じタブを指す。2 つ目の Open Browser の後も b は最初のタブのまま。
+  `Close Tab Browser=[b]` の後も c は使える。
+- Browser の無い Close Tab を Attach Browser `Browser=[d]` の中に置くと、d のタブを閉じる（その後 d は使えず、b・c は使える）。
+- 閉じたタブを指す変数の Attach Browser・Navigate To・Refresh・Close Tab・Go Back は
+  `BrowserOperationException: Uninitialized UI node.`。代入していない変数の Attach Browser は同じ例外、Navigate To・
+  Close Tab・Go Back・Refresh は `BrowserNotSetException`。閉じたタブの Close Tab も何もせず通るのではなく失敗する。
+  生成コードはどれも `_web_browser_page` の RuntimeError で止まる（例外の型は比べない。失敗するかどうかは一致）。
+- この比較の限界: 閉じたタブへの Navigate To・Refresh は、`_web_browser_page` の検査が無くても Playwright の Error
+  （REFUSALS）で ERR になるので、検査の退行はこの probe では見つからない（代入していない変数の行は見つかる）。
+- これで、実コーパスの生成コードが呼ぶ Web ヘルパー 21 種は、どれも probe のどれかの run で、ラベルを書く try の中で
+  一度は動いた（`tools.uipath_web_probe_coverage`。前は `_web_browser_page`（5 単位）・`_web_close_page`（3 単位）・
+  `_web_close_tab`（8 単位。run 1〜3 の Close Tab はラベルの外で、どのタブを閉じたかを比べていなかった）が未比較）。
+  引数の組み合わせ（入力方式・クリックの種類など）や、そのラベルで効果を読んだかまでは数えていない。
+  `_web_browser_page`・`_web_close_page` を使うコーパスの単位（5・3）は、どれもほかに TODO が残り、変換し終えた単位は無い。

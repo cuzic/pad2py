@@ -56,8 +56,13 @@ unknown activity（Get Robot Asset は含む 29・だけ 1）。どれも単独�
 
 ## 4. Windows なしで挙動を確かめる
 
-- [ ] Web の活動は、ロボットの出力と生成コードを Linux の headless Chromium で比べる
+- [x] Web の活動は、ロボットの出力と生成コードを Linux の headless Chromium で比べる
       仕組み（tests/test_uipath_probe_runs.py）を引き続き使う。
+      済みの基準: 実コーパスの生成コードが呼ぶ Web ヘルパー（`_web_*`）がどれも、probe のどれかの run で、
+      ロボットの出力とラベルごとに比べる try の中で一度は動いている（`uv run python -W ignore -m
+      tools.uipath_web_probe_coverage ~/flowir-corpus/uipath` が 0 で終わる）。引数の組み合わせまでは見ない。
+      2026-12-20、残っていた 3 種（UiBrowser 変数の経路と、スコープの中の Close Tab）を run 39 で測り、0 にした（知見347）。
+      変換で新しい Web ヘルパーを足したら、このツールで確かめ、出たら run を足す。
 - [ ] 実業務で切り替えるときは、UiPath と Python を同じ入力で並行して動かし、結果を比べる
       （手順書だけ。道具はまだ作らない）。
 

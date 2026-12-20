@@ -1491,3 +1491,64 @@ AL0 [r]
 ALK [k\r\nm]
 appendline|OK
 DONE
+## run 39
+# gen39.py -> p39.html (p39b/p39c): UiBrowser 変数を入力に取る Attach Browser・Navigate To・Go Back・Refresh・Close Tab, 2026-12-20
+M open-b A
+open-b|OK
+M attach-b A
+attach-b|OK
+M nav-b B
+nav-b|OK
+M back-b A
+back-b|OK
+M click-b clicked
+click-b|OK
+M refresh-b A
+refresh-b|OK
+M attach-out A
+attach-out|OK
+M nav-b2-via-b B
+nav-b2|OK
+M open-c C
+open-c|OK
+M b-after-c B
+b-after-c|OK
+M c-after-c C
+c-after-c|OK
+M nav-b-with-c-b A
+M nav-b-with-c-c C
+nav-b-with-c|OK
+M back-b-with-c-b B
+M back-b-with-c-c C
+back-b-with-c|OK
+M click-b-with-c clicked
+M refresh-b-with-c-b A
+M refresh-b-with-c-c C
+refresh-b-with-c|OK
+M attach-out-with-c A
+M nav-b3-b B
+M nav-b3-c C
+attach-out-with-c|OK
+M open-d A
+open-d|OK
+close-in-scope|OK
+d-after-close|ERR|BrowserOperationException: Uninitialized UI node.
+M b-after-close-d B
+b-after-close-d|OK
+M c-after-close-d C
+c-after-close-d|OK
+close-b|OK
+M c-after-close C
+c-after-close|OK
+attach-closed|ERR|BrowserOperationException: Uninitialized UI node.
+nav-closed|ERR|BrowserOperationException: Uninitialized UI node.
+refresh-closed|ERR|BrowserOperationException: Uninitialized UI node.
+attach-null|ERR|BrowserOperationException: Uninitialized UI node.
+nav-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+close-closed|ERR|BrowserOperationException: Uninitialized UI node.
+back-closed|ERR|BrowserOperationException: Uninitialized UI node.
+close-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+back-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+refresh-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+close-c|OK
+DONE
