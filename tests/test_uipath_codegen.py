@@ -1061,7 +1061,7 @@ def test_bare_variable_dotted_tolower_contains_chain_renders_as_in_operator():
         ]
     )
     code = generate_python(wf)
-    assert "x = ('done') in (_vb_cstr(strStatus).lower())" in code
+    assert "x = ('done') in (_vb_cstr(strStatus, g=True).lower())" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -1150,7 +1150,7 @@ def test_assign_chained_property_access_without_trailing_call_renders():
 def test_assign_chained_to_string_then_trim_renders():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="CStr(y).ToString.Trim()"))])
     code = generate_python(wf)
-    assert "x = _vb_cstr(_vb_cstr(y)).strip()" in code
+    assert "x = _vb_cstr(_vb_cstr(y), g=True).strip()" in code
     _compiles(code)
 
 
@@ -1165,7 +1165,7 @@ def test_assign_bare_variable_dot_tostring_renders_correctly():
     Pythonの`int`に`.ToString`属性は存在せず実行時に`AttributeError`)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="intCounter.ToString"))])
     code = generate_python(wf)
-    assert "x = _vb_cstr(intCounter)" in code
+    assert "x = _vb_cstr(intCounter, g=True)" in code
     _compiles(code)
 
 
@@ -1227,7 +1227,7 @@ def test_network_credential_password_is_the_password_string():
 def test_unix_time_milliseconds_is_epoch_ms():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds.ToString"))])
     code = generate_python(wf)
-    assert any(line.strip() == "x = _vb_cstr((time.time_ns() // 1000000))" for line in code.splitlines())
+    assert any(line.strip() == "x = _vb_cstr((time.time_ns() // 1000000), g=True)" for line in code.splitlines())
     assert any(line.strip() == "import time" for line in code.splitlines())
     _compiles(code)
     code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds"))]))
@@ -1260,7 +1260,7 @@ def test_data_table_member_without_confirmed_translation_is_todo():
         body=[ExtractDataNode(data_table=VbExpr(text="dtData")),
               AssignNode(target=VbExpr(text="x"), value=VbExpr(text="dtData.Columns.Count.ToString"))],
     )))
-    assert "x = _vb_cstr(_vb_dt_count(dtData, 'Columns'))" in [line.strip() for line in extracted.splitlines()]
+    assert "x = _vb_cstr(_vb_dt_count(dtData, 'Columns'), g=True)" in [line.strip() for line in extracted.splitlines()]
     assert any(line.strip().startswith("x = ") and "dtData" in line for line in gen("dtData.Copy"))
     with_argument = generate_python(WorkflowFile(
         class_name="Test", arguments={"in_dt": "InArgument(sd:DataTable)"},
@@ -1294,7 +1294,7 @@ def test_timespan_totals_read_a_timedelta():
     )))
     lines = [line.strip() for line in code.splitlines()]
     assert "ms = round(_vb_cdbl(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Milliseconds')))" in lines
-    assert "s = _vb_cstr(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Seconds'))" in lines
+    assert "s = _vb_cstr(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Seconds'), g=True)" in lines
     # sw.Elapsed は変換できないので、素通しせず TODO(点付きの前置きの Total* は TODO)。
     assert "# TODO: unresolved VB expression: unsupported chained member access: .TotalSeconds — in VB: sw.Elapsed.TotalSeconds" in lines
     assert [line for line in lines if line.startswith("x =")] == ["x = None"]
@@ -1413,7 +1413,7 @@ def test_assign_interpolated_string_renders_to_vb_cstr_concatenation():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='$"v={x}"'))])
     code = generate_python(wf)
     assert "# TODO" not in code
-    assert "x = 'v=' + _vb_cstr(x)" in code
+    assert "x = 'v=' + _vb_cstr(x, g=True)" in code
     _compiles(code)
 
 
@@ -12200,7 +12200,7 @@ def test_power_point_application_scope_full_round_trip_exec(tmp_path):
     import datetime
 
     assert prs_out.slides[0].shapes.title.text == (
-        f"Hello {datetime.date.today().isoformat()} world"
+        f"Hello {datetime.date.today():%Y/%m/%d} world"  # CStr(Today) は ja-JP の短い日付(知見349)
     )
     assert prs_out.slides[2].shapes.title.text == "New Title Three"
 
@@ -13952,7 +13952,7 @@ def test_excel_write_cell_with_dynamic_cell_expression_generates_real_code():
         ]
     )
     code = generate_python(wf)
-    assert "ExcelWorkbookScope['Sheet1'][_vb_add('B', _vb_cstr(intCounter))] = _vb_cstr('hi')" in code
+    assert "ExcelWorkbookScope['Sheet1'][_vb_add('B', _vb_cstr(intCounter, g=True))] = _vb_cstr('hi')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14015,7 +14015,7 @@ def test_excel_read_cell_with_dynamic_cell_expression_generates_real_code():
     )
     code = generate_python(wf)
     assert "# Read Cell" in code
-    assert "strVal = ExcelWorkbookScope['Sheet1'][_vb_add('A', _vb_cstr(intCounter))].value" in code
+    assert "strVal = ExcelWorkbookScope['Sheet1'][_vb_add('A', _vb_cstr(intCounter, g=True))].value" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14578,7 +14578,7 @@ def test_deserialize_json_jobject_exec():
     code = generate_python(wf)
     assert "import json" in code
     assert "formattedJson = json.loads(base64aiResponse)" in code
-    assert "result = _vb_cstr(len(formattedJson['matches']))" in code
+    assert "result = _vb_cstr(len(formattedJson['matches']), g=True)" in code
     assert "# TODO" not in code
     _compiles(code)
     import json as _json
@@ -14740,7 +14740,7 @@ def test_json_object_vars_count_chain_on_bare_identifier():
         ]
     )
     code = generate_python(wf)
-    assert "result = _vb_cstr(len(formattedJson))" in code
+    assert "result = _vb_cstr(len(formattedJson), g=True)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -17782,7 +17782,7 @@ def test_modern_acme_login_fixture_can_attach_with_unresolved_open_url():
     assert ".press_sequentially(" in code
     assert (
         "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge', "
-        "open_url=lambda: _vb_cstr(_vb_cstr(in_Config['ACME_URL'])))):"
+        "open_url=lambda: _vb_cstr(_vb_cstr(in_Config['ACME_URL'], g=True)))):"
     ) in code
     assert "open_url_unresolved=True" not in code
     assert "with _web_scope(None):" not in code
@@ -18428,7 +18428,14 @@ def test_now_and_today_to_string_with_culture_invariant_format():
     assert run('Now.ToString("y")'.replace('"y"', '"%y"'), datetime.datetime(1900, 1, 1)) == "0"
     assert run('Now.ToString("yy{}")', datetime.datetime(9, 1, 1)) == "09{}"
     assert run('Now.ToString("%d")', t) == "29"
-    for fmt in ["dd/MM/yyyy", "HH:mm", "hh tt", "MMM", "dddd", "d", "zz", "fffffff", "yyyy'x", "", "%yy", "yyyy%",
+    # 知見349: ja-JP(VM の .NET で測った区切り記号・午前/午後・標準の書式 d・T・G)
+    assert run('Now.ToString("dd/MM/yyyy HH:mm")', t) == "29/08/2008 19:27"
+    assert run('Now.ToString("hh tt t")', t) == "07 午後 午"
+    assert run('Now.ToString("tt")', t.replace(hour=11)) == "午前"
+    assert run('Now.ToString("d")', t) == "2008/08/29"
+    assert run('Now.ToString("T")', t.replace(hour=7)) == "7:27:15"
+    assert run('Now.ToString("G")', t) == run('Now.ToString("")', t) == "2008/08/29 19:27:15"
+    for fmt in ["MMM", "dddd", "zz", "fffffff", "yyyy'x", "%yy", "yyyy%", "g", "ttt", "//",
                 "%%y", "'a\\b'yyyy"]:
         with pytest.raises(NotImplementedError):
             render_expr(VbExpr(text=f'Now.ToString("{fmt}")'))
@@ -18441,3 +18448,26 @@ def test_now_to_string_with_parentheses_renders_receiver():
     for text in ["Now.ToString()", "Today.ToString()"]:
         rendered = render_expr(VbExpr(text=text))
         assert rendered == render_expr(VbExpr(text=text[:-2])), text
+
+
+def test_vb_cstr_of_datetime_follows_ja_jp_and_vb_conversion_rules():
+    """知見349: VB の CStr・`&`・引数の暗黙の変換は、0 時なら短い日付だけ、0001/01/01 なら長い時刻だけ。
+    `.ToString`・補間(g=True)はいつも "G"。期待値は VM の実機 run 40(ja-JP のパターンを当てはめたもの)。"""
+    import datetime
+
+    from dump_daemon.uipath_codegen.render import VB_CSTR_HELPER_SOURCE
+
+    ns: dict = {}
+    exec(VB_CSTR_HELPER_SOURCE, ns)  # noqa: S102
+    f = ns["_vb_cstr"]
+    d = datetime.datetime(2026, 12, 20, 7, 8, 9, 123000)
+    m = datetime.datetime(2026, 12, 20)
+    y1 = datetime.datetime(1, 1, 1, 7, 8, 9)
+    assert (f(d), f(d, g=True)) == ("2026/12/20 7:08:09", "2026/12/20 7:08:09")
+    assert f(d.replace(hour=19)) == "2026/12/20 19:08:09"
+    assert (f(m), f(m, g=True)) == ("2026/12/20", "2026/12/20 0:00:00")
+    assert (f(datetime.date(2026, 12, 20)), f(datetime.date(2026, 12, 20), g=True)) == ("2026/12/20", "2026/12/20 0:00:00")
+    assert (f(y1), f(y1, g=True)) == ("7:08:09", "0001/01/01 7:08:09")
+    assert f(m.replace(microsecond=1)) == "2026/12/20 0:00:00"  # 0 時ちょうどでなければ日付と時刻
+    assert render_expr(VbExpr(text='"a" & Now')) == "_vb_cstr('a') + _vb_cstr(datetime.datetime.now())"
+    assert render_expr(VbExpr(text="Now.ToString")) == "_vb_cstr(datetime.datetime.now(), g=True)"

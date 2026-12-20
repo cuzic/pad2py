@@ -250,9 +250,19 @@ def _net_to_boolean(x):
 # 文字列以外の文脈でどう扱われるかまでは追跡しない、既知の限界)。
 VB_CSTR_HELPER_NAME = "_vb_cstr"
 VB_CSTR_HELPER_SOURCE = """\
-def _vb_cstr(x):
+def _vb_cstr(x, g=False):
     if x is None:
         return ""
+    import datetime as _dt
+    if isinstance(x, _dt.date):  # ja-JP の短い日付 yyyy/MM/dd・長い時刻 H:mm:ss(知見349)
+        t = x.time() if isinstance(x, _dt.datetime) else _dt.time()
+        date = "%04d/%02d/%02d" % (x.year, x.month, x.day)
+        time = "%d:%02d:%02d" % (t.hour, t.minute, t.second)
+        if not g and (x.year, x.month, x.day) == (1, 1, 1):
+            return time
+        if not g and t == _dt.time():
+            return date
+        return date + " " + time
     if isinstance(x, float):
         if x != x:
             return "NaN"
@@ -1071,7 +1081,7 @@ def _apply_chained_property(base: str, member: str) -> str:
     length]`という小文字表記で発見)。"""
     member_lower = member.lower()
     if member_lower == "tostring":
-        return f"{VB_CSTR_HELPER_NAME}({base})"
+        return f"{VB_CSTR_HELPER_NAME}({base}, g=True)"  # DateTime.ToString() は 0 時でも時刻を付ける("G")
     if member_lower == "fullname":
         # 知見190: `ForEachFileX`/`ForEachFolderX`の`CurrentFile`/
         # `CurrentFolder`(実機`marcelocruzrpa/uipath-ai-skills`の
@@ -1251,7 +1261,7 @@ def _render_interpolated_string(raw: str) -> str:
                 f"could not parse interpolated expression {value!r} in: {raw!r}"
             )
         rendered = _render_node(inner_node)
-        parts.append(f"{VB_CSTR_HELPER_NAME}({rendered})")
+        parts.append(f"{VB_CSTR_HELPER_NAME}({rendered}, g=True)")  # 補間は ToString と同じ("G")
     if not parts:
         return repr("")
     return " + ".join(parts)
@@ -1708,8 +1718,8 @@ def _render_func_call(node: FuncCall) -> str:
 
 
 # 知見345: .NET の日付と時刻の書式(Microsoft Learn「Custom date and time format strings」・「Standard date and
-# time format strings」)のうち、カルチャで変わらない指定子だけ。`/`・`:`(区切り記号)・`tt`・`MMM`・`ddd` などの
-# 名前・`z`/`K`・`g`・`F` はロボットのカルチャ・タイムゾーンで変わるので変換しない。
+# time format strings」)のうち、カルチャで変わらない指定子と、ja-JP で測った `/`・`:`・`t`・`tt`(知見349)。
+# `MMM`・`ddd` などの名前・`z`/`K`・`g`・`F` は測っていない、またはタイムゾーンで変わるので変換しない。
 _DATETIME_FIELDS: dict[str, dict[int, str]] = {
     "y": {1: "{_d.year % 100}", 2: "{_d.year % 100:02d}", 3: "{_d.year:03d}", 4: "{_d.year:04d}", 5: "{_d.year:05d}"},
     "M": {1: "{_d.month}", 2: "{_d.month:02d}"},
@@ -1719,17 +1729,28 @@ _DATETIME_FIELDS: dict[str, dict[int, str]] = {
     "m": {1: "{_d.minute}", 2: "{_d.minute:02d}"},
     "s": {1: "{_d.second}", 2: "{_d.second:02d}"},
     **{"f": {n: f"{{_d.microsecond // {10 ** (6 - n)}:0{n}d}}" for n in range(1, 7)}},
+    # 知見349: ロボットのカルチャは ja-JP(ユーザーの決定)。午前/午後・区切り記号は VM の .NET で測った値。
+    "t": {1: "午", 2: "{'午前' if _d.hour < 12 else '午後'}"},
+    "/": {1: "/"},
+    ":": {1: ":"},
 }
-_DATETIME_CULTURE_SPECIFIERS = set("tzKgF:/")
-# 標準の書式のうち、カルチャに依らないと文書にあるもの("s": 並べ替え可能な日時)。
-_DATETIME_STANDARD_FORMATS = {"s": "yyyy'-'MM'-'dd'T'HH':'mm':'ss"}
+_DATETIME_CULTURE_SPECIFIERS = set("zKgF")
+# 標準の書式のうち、カルチャに依らないと文書にあるもの("s": 並べ替え可能な日時)と、ja-JP で測ったもの(知見349)。
+_DATETIME_STANDARD_FORMATS = {
+    "s": "yyyy'-'MM'-'dd'T'HH':'mm':'ss",
+    "d": "yyyy/MM/dd",
+    "T": "H:mm:ss",
+    "G": "yyyy/MM/dd H:mm:ss",
+}
 
 
 def _render_datetime_format(base: str, fmt: str) -> str:
     """`DateTime.ToString(fmt)` を f-string にする。確かめていない指定子は NotImplementedError。"""
     if fmt.startswith("%") and len(fmt) == 2:
         fmt = fmt[1]  # `%d` は `d` を(標準の書式ではなく)1 文字の指定子として読む印
-    elif "%" in fmt or not fmt:  # ほかの位置の `%`・空の書式(カルチャで変わる "G")は確かめていない
+    elif not fmt:  # 空の書式は "G"
+        fmt = _DATETIME_STANDARD_FORMATS["G"]
+    elif "%" in fmt:  # ほかの位置の `%` は確かめていない
         raise NotImplementedError(f"DateTime.ToString format {fmt!r} is unconfirmed")
     elif len(fmt) == 1:
         if fmt not in _DATETIME_STANDARD_FORMATS:

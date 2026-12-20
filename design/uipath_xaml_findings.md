@@ -16044,3 +16044,26 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   `System.Exception`、UiPath の活動の名前空間なら `ui:BusinessRuleException` の形にする。前は `s1:Exception` が
   未知の型扱いで、ほかの Catch と並ぶと知見76 の衝突の TODO になっていた（含む 18 単位 → 0）。
 - コーパスの Catch の型: System.Exception 460、BusinessRuleException 38、ほか 14 種 35 件。
+
+## 349. 日時の文字列化を ja-JP にし、VB の CStr と ToString の違いを再現する（実機 run 40）
+
+- 前は、`"a" & Now`・`CStr(Now)`・`Now.ToString`・DateTime 変数の `.ToString`・補間 `$"{Now}"`・String 型の引数への
+  暗黙の変換が、Python の `str(datetime)`（`2026-12-20 07:28:20.237872`）になっていた。TODO も付かなかった。
+  括弧の付いた `Now.ToString()` は受け手の `Now` を変換せず `_vb_cstr(Now)` になり、実行時に NameError だった
+  （呼び出しの形の連鎖で先頭の名前を `_render_node` に通していなかった）。
+- 実機 run 40（VM、Windows プロジェクト、Robot 27.0）で、`New DateTime(…)` を Append Line に書いて測った:
+  - `.ToString`・`.ToString()`・補間・`String.Format("{0}", …)` はいつも "G"（短い日付＋長い時刻。0 時でも `00:00:00` が付く）。
+  - `&`・`CStr` は、時刻が 0 時ちょうどなら短い日付だけ、日付が 0001/01/01 なら長い時刻だけ、ほかは "G"
+    （VB の `Conversions.ToString(Date)` の規則）。
+  - ja-JP（`CultureInfo.GetCultureInfo("ja-JP")`）: ShortDatePattern `yyyy/MM/dd`、LongTimePattern `H:mm:ss`、
+    午前/午後（U+5348 U+524D・U+5348 U+5F8C、文字コードで確認）。`ToString(ja)` は `2026/12/20 7:08:09`、
+    `"tt hh:mm:ss yyyy/MM/dd"` は `午後 07:08:09 2026/12/20`、`"d"` は `2026/12/20`、`"T"` は `7:08:09`。
+  - **この VM の Robot の CurrentCulture は Invariant（Name が空、`MM/dd/yyyy`・`HH:mm:ss`）だった**（CurrentUICulture は
+    en）。ロボットのカルチャは環境で変わる。変換はユーザーの決定どおり ja-JP を前提にする（並行稼働の手順書に、
+    Robot のカルチャを記録する手順を足した）。
+- 変換: `_vb_cstr(x, g=False)` が実行時に `datetime.date`/`datetime.datetime` を見て ja-JP の書式にする（変数の型を
+  推測しない。`datetime.date` は 0 時の DateTime として扱う）。`.ToString` と補間は `g=True`（いつも "G"）。
+  `.ToString(書式)` は `/`・`:`・`t`（午）・`tt`、標準の書式 `d`・`T`・`G`、空の書式（"G"）も変換する。
+  `MMM`・`ddd` などの名前、`g`（短い時刻のパターン `H:mm` は測っていない）は TODO のまま。
+- 再現しないもの: ユーザーが Windows の地域設定で書式を変えた ja-JP（上書きされたパターン）。DateTime 型の変数の
+  初期値（.NET は 0001/01/01 0:00:00、生成コードは None で空文字列）。タイムゾーン付きの datetime の扱い。

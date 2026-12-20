@@ -86,10 +86,11 @@
 - Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（引数の不足の TypeError など）も
   捕まえて先へ進む。ほかの型の Catch は変換せず TODO にする（知見348）。どの Catch にも合わない例外のとき、
   .NET は Finally を実行しない（ソースの読み、実機未確認）が、Python は実行する。
-- 日時の文字列化: `"a" & Now`・`CStr(Now)`・`Now.ToString`・DateTime 変数の `.ToString` は Python の `str(datetime)`
-  （`2026-12-20 07:28:20.237872` の形）になり、UiPath のカルチャの形（ja-JP なら `2026/12/20 7:28:20`）とは必ず違う。
-  TODO は付かない。ファイル名に使っていれば出力先が変わる。括弧の付いた `Now.ToString()` は実行時に NameError
-  （変換器のバグ）。`.ToString(書式)` はカルチャに依らない指定子だけを変換している（知見345）。
+- 日時の文字列化: ロボットのカルチャを ja-JP として変換する（`&`・`CStr`・`.ToString`・補間・`.ToString(書式)` の
+  `/`・`:`・`tt`・標準の書式 d・T・G、知見349）。UiPath 側の Robot の `CultureInfo.CurrentCulture.Name` を一度 Log Message
+  で記録し、ja-JP でなければ日時の文字列はすべて違うと見る（検証用の VM の Robot は Invariant だった）。Windows の
+  地域設定で書式を変えていても違う。DateTime 型の変数の初期値（.NET は 0001/01/01 0:00:00）は Python では None で、
+  文字列にすると空になる。月や曜日の名前（`MMM`・`ddd`）などは TODO のまま。
 - `now`・`today` という名前のユーザー変数も VB の `Now`・`Today` として扱う。日付の書式はグレゴリオ暦が前提。
 - Invoke Workflow File: 呼び出し先の引数名の大文字小文字の違いと、呼ぶ側が渡さない In 引数は TypeError。束ねていない
   InOut は空白文字列、DateTime の Out の既定値が None。
