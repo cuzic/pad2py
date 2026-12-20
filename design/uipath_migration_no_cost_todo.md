@@ -63,8 +63,8 @@ unknown activity（Get Robot Asset は含む 29・だけ 1）。どれも単独�
       tools.uipath_web_probe_coverage ~/flowir-corpus/uipath` が 0 で終わる）。引数の組み合わせまでは見ない。
       2026-12-20、残っていた 3 種（UiBrowser 変数の経路と、スコープの中の Close Tab）を run 39 で測り、0 にした（知見347）。
       変換で新しい Web ヘルパーを足したら、このツールで確かめ、出たら run を足す。
-- [ ] 実業務で切り替えるときは、UiPath と Python を同じ入力で並行して動かし、結果を比べる
-      （手順書だけ。道具はまだ作らない）。
+- [x] 実業務で切り替えるときは、UiPath と Python を同じ入力で並行して動かし、結果を比べる
+      （手順書だけ。道具はまだ作らない）。済み（2026-12-20）: design/uipath_parallel_run_procedure.md。
 
 ## Windows VM で測ると進むもの（効果の大きい順）
 
