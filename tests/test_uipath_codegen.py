@@ -2452,6 +2452,23 @@ def test_click_with_delay_ms_is_todo_not_guessed():
     _compiles(code)
 
 
+def test_web_click_and_type_into_delay_ms_wait_after_the_action():
+    """知見340(run 34): Web の Click・Type Into の DelayMS は操作の後に待つ時間。デスクトップ(上)は TODO のまま。"""
+    sel = "<webctrl id='b' />"
+    for node, action in [(ClickNode(selector=sel, delay_ms=Literal(value="1500")), "_web_click("),
+                         (TypeIntoNode(selector=sel, text=Literal(value="ab"), delay_ms=Literal(value="1500")), "_web_type_into(")]:
+        wf = _wrap([OpenBrowserNode(url=Literal(value="https://example.com"), browser_type="Chrome", body=[node])])
+        lines = [line.strip() for line in generate_python(wf).splitlines()]
+        assert not any("TODO" in line for line in lines), lines
+        start = lines.index("def Test():")
+        acted = next(i for i, line in enumerate(lines) if i > start and line.startswith(action))
+        assert lines[acted + 1] == "time.sleep(_vb_num('1500') / 1000.0)"
+    # DelayAfter と両方あるものは測っていない。
+    both = ClickNode(selector=sel, delay_ms=Literal(value="1"), delay_after=Literal(value="2"))
+    code = generate_python(_wrap([OpenBrowserNode(url=Literal(value="https://example.com"), browser_type="Chrome", body=[both])]))
+    assert "# TODO: Click with DelayMS set" in code
+
+
 _HOVER_SELECTOR = "<wnd cls='Notepad' /><ctrl name='x' />"
 
 
@@ -15184,7 +15201,7 @@ def test_append_line_text_uses_vb_cstr_not_python_str(tmp_path) -> None:
     namespace: dict[str, object] = {}
     exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     namespace["Test"]()
-    assert out_file.read_text(encoding="utf-8") == "4\n"
+    assert out_file.read_text(encoding="utf-8") == "4"  # 知見340: 新しいファイルの最初の行に改行は付かない
 
 
 @pytest.mark.parametrize(
@@ -15196,7 +15213,7 @@ def test_append_line_text_uses_vb_cstr_not_python_str(tmp_path) -> None:
         ({"use_default_encoding": "False"}, ', encoding=\'utf-8\''),
         # `Encoding="UTF-8"`明示も同じ。
         ({"encoding": "UTF-8"}, ', encoding=\'utf-8\''),
-        # `UseDefaultEncoding=True`(または未設定)はOSの既定——`encoding=`
+        # `UseDefaultEncoding=True`はOSの既定——`encoding=`
         # kwarg自体を付けない(Pythonの`open()`も省略時はロケール既定)。
         ({"use_default_encoding": "True"}, ""),
         ({}, ""),
@@ -15286,7 +15303,7 @@ def test_write_text_file_writes_utf8_text_to_the_given_path():
 
 
 def test_text_file_activities_do_not_translate_newlines(tmp_path):
-    """.NET は文字列の改行を変えずに書き読みする。Append Line の行末は従来どおり os.linesep。"""
+    """.NET は文字列の改行を変えずに書き読みする。"""
     out_path, copy_path = str(tmp_path / "out.txt"), str(tmp_path / "copy.txt")
     wf = _wrap([
         WriteTextFileNode(file_name=Literal(value=out_path), text=VbExpr(text='"a" & vbCrLf & "b"')),
@@ -15299,9 +15316,36 @@ def test_text_file_activities_do_not_translate_newlines(tmp_path):
     namespace: dict[str, object] = {}
     exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     namespace["Test"]()
-    assert open(out_path, "rb").read() == ("a\r\nbc\n" + os.linesep).encode()
+    # 知見340: Append Line は空でないファイルには本文の前に "\r\n" を書き、末尾には書かない。
+    assert open(out_path, "rb").read() == b"a\r\nb\r\nc\n"
     # 読んだ値も "\r\n" を保つ(テキストモードの読み込みなら Linux でも "\n" になる)。
     assert open(copy_path, "rb").read() == open(out_path, "rb").read()
+
+
+def test_append_line_starts_a_new_file_without_a_newline(tmp_path):
+    """知見340(run 35): 空のファイル・無いファイルには改行を書かず、空でなければ本文の前に書く。"""
+    out_path = str(tmp_path / "out.txt")
+    wf = _wrap([AppendLineNode(file_name=Literal(value=out_path), text=Literal(value="x")),
+                AppendLineNode(file_name=Literal(value=out_path), text=Literal(value="y"))])
+    namespace: dict[str, object] = {}
+    exec(generate_python(wf), namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    namespace["Test"]()
+    assert open(out_path, "rb").read().removeprefix(b"\xef\xbb\xbf") == b"x\r\ny"
+    # 0 バイトのファイル・既存のファイル(run 35 の al0.txt・alk.txt。BOM は知見340 のとおり変換していない)。
+    for before, after in [(b"", b"r"), (b"k", b"k\r\nm")]:
+        open(out_path, "wb").write(before)
+        wf = _wrap([AppendLineNode(file_name=Literal(value=out_path), text=Literal(value=after[-1:].decode()))])
+        namespace = {}
+        exec(generate_python(wf), namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+        namespace["Test"]()
+        assert open(out_path, "rb").read() == after
+
+
+def test_append_line_with_unresolved_text_writes_nothing():
+    wf = _wrap([AppendLineNode(file_name=Literal(value="out.txt"), text=VbExpr(text="CurrentRow(0)"))])
+    lines = [line.strip() for line in generate_python(wf).splitlines()]
+    assert any(line.startswith("# TODO: unresolved VB expression") for line in lines)
+    assert not any("_f.write(" in line for line in lines)
 
 
 def test_write_text_file_declines_file_and_output_object_references():

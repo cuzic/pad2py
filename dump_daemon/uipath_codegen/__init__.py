@@ -2175,7 +2175,8 @@ def _resolve_append_line_encoding(node: AppendLineNode):
         return _UNCONFIRMED_ENCODING
     if node.use_default_encoding == "False":
         return "utf-8"
-    # True または未設定: OSの既定エンコーディング——Pythonの`open()`も
+    # True または未設定: OSの既定エンコーディング。知見340: 未設定は Windows プロジェクトで BOM 付きの UTF-8 だったが、
+    # コーパスの未設定は Legacy 時代のプロジェクトだけで測っていないので変えない。——Pythonの`open()`も
     # `encoding=`を省略すればロケールの既定エンコーディングを使うため、
     # kwarg自体を付けないことがそのまま正しいマッピングになる。
     return None
@@ -2216,13 +2217,14 @@ def _generate_append_line(node: AppendLineNode, indent: int) -> list[str]:
     todo: list[str] = []
     file_name = _render_value_or_todo(node.file_name, prefix, todo)
     text = _render_value_or_todo(node.text, prefix, todo)
+    if todo:
+        return todo
     encoding_kwarg = f", encoding={encoding!r}" if encoding else ""
     return [
-        *todo,
-        # .NET は文字列の改行を変えずに書くので newline="" で開く(Text の vbCrLf・Environment.NewLine が
-        # Windows で \r\r\n にならない)。行末は従来のテキストモードの "\n" と同じ os.linesep。
+        # .NET は文字列の改行を変えずに書くので newline="" で開く(Text の vbCrLf が Windows で \r\r\n にならない)。
+        # 知見340: 空でないファイルには本文の前に "\r\n" を書き、末尾には書かない(Windows の run 34・35)。
         f'{prefix}with open({file_name}, "a"{encoding_kwarg}, newline="") as _f:',
-        f'{INDENT * (indent + 1)}_f.write({VB_CSTR_HELPER_NAME}({text}) + os.linesep)',
+        f'{INDENT * (indent + 1)}_f.write(("\\r\\n" if _f.tell() else "") + {VB_CSTR_HELPER_NAME}({text}))',
     ]
 
 
@@ -2255,7 +2257,8 @@ def _generate_read_text_file(node: ReadTextFileNode, indent: int) -> list[str]:
     # 関数だけが従っていなかった(抜け漏れ)。
     if todo:
         return todo
-    return [f'{prefix}{target} = open({file_name}, encoding="utf-8", newline="").read()']
+    # 知見340: BOM 付きのファイルは BOM を外して読んだ(run 35)。utf-8-sig は BOM が無ければ utf-8 と同じ。
+    return [f'{prefix}{target} = open({file_name}, encoding="utf-8-sig", newline="").read()']
 
 
 def _generate_write_text_file(node: WriteTextFileNode, indent: int) -> list[str]:
@@ -3064,9 +3067,12 @@ def _modern_target_comment_lines(
 
 
 def _web_delay_after(node: ClickNode | TypeIntoNode | GetTextNode, prefix: str, todo: list[str]) -> list[str]:
-    if node.delay_after is None:
+    after = node.delay_after
+    if after is None and isinstance(node, (ClickNode, TypeIntoNode)):
+        after = node.delay_ms  # 知見340。Get Text などの DelayMS は測っていない
+    if after is None:
         return []
-    delay = _render_value_or_todo(node.delay_after, prefix, todo)
+    delay = _render_value_or_todo(after, prefix, todo)
     return [f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay}) / 1000.0)"]
 
 
@@ -3313,7 +3319,8 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
             f"OffsetY={node.cursor_offset_y!r}) — offset mapping not confirmed via "
             "real capture, refusing to guess"
         ]
-    if node.delay_ms is not None:
+    # 知見340: Web では操作の後に待つ時間(既定の約 300ms の代わり)。DelayAfter と両方あるものとデスクトップは測っていない。
+    if node.delay_ms is not None and not (is_web_selector(node.selector) and node.delay_after is None):
         return [_unconfirmed_attr_todo(prefix, "Click", "DelayMS", node.delay_ms)]
     if is_web_selector(node.selector):
         return _generate_web_click(node, indent, click_type, mouse_button)
@@ -3950,6 +3957,8 @@ _WEB_ATTRIBUTE_VALUES = {
     **{key: value for key, value in _WEB_ENGINE_ATTRIBUTES.items() if key != "visibleinnertext"},
     # 知見335: 入力後も HTML の value 属性(無ければ "")を返した(run 4・7・9)。セレクタの照合には使わない。
     "value": ("attr", "value"),
+    # 知見340: DOM の outerHTML(元の HTML の文字列ではなく直列化)。綴りは実機で使った 2 つだけ(run 34)。
+    "outerHTML": ("outerhtml", "outerHTML"), "outerHtml": ("outerhtml", "outerHTML"),
 }
 
 
@@ -6492,7 +6501,8 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             f"({node.empty_field!r}) — exact field-clearing mechanism not "
             "confirmed, refusing to guess"
         ]
-    if node.delay_ms is not None:
+    # 知見340: Web では操作の後に待つ時間(既定の約 300ms の代わり)。DelayAfter と両方あるものとデスクトップは測っていない。
+    if node.delay_ms is not None and not (is_web_selector(node.selector) and node.delay_after is None):
         return [_unconfirmed_attr_todo(prefix, "Type Into", "DelayMS", node.delay_ms)]
     if node.alter_if_disabled is not None:
         return [

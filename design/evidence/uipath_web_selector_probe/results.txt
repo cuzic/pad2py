@@ -1392,3 +1392,102 @@ n-idx5|ERR|SelectorNotFoundException: Could not find the UI element correspondin
 z-idx1|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='z' /> <webctrl tag='SPAN' idx='1' /> 
 z-noidx|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='z' /> <webctrl tag='SPAN' /> 
 DONE
+
+## run 34
+T0 1797728825130
+FIND v-w0 ms=1005
+v-w0|OK
+T0 1797728826230
+v-w1|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728829459
+FIND v-w2 ms=128
+v-w2|OK
+T0 1797728829613
+v-w3|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728832795
+v-w4|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728835821
+v-w5|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728839076
+v-w6|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728842368
+v-w8|ERR|ActivityTimeoutException: Activity timeout exceeded
+SEL oh-o1=[<div id="o1" class="a b" data-q="x&quot;y">A &amp; B&nbsp;C<br>D</div>]
+oh-o1|OK
+SEL oh-o2=[<input id="o2" disabled="" value="v">]
+oh-o2|OK
+SEL oh-o3=[<div id="o3" title="T">up</div>]
+oh-o3|OK
+SEL oh-o4=[<div id="o4" data-set="1" style="color: red;">s</div>]
+oh-o4|OK
+SEL oh-o5=[<p id="o5">a<!-- c -->b</p>]
+oh-o5|OK
+SEL oh-case-o1=[<div id="o1" class="a b" data-q="x&quot;y">A &amp; B&nbsp;C<br>D</div>]
+oh-case-o1|OK
+T0 1797728846018
+COE gettext ms=3169 t=[before]
+coe-gettext|OK
+T0 1797728849238
+COE getattr ms=3206 o=[before]
+coe-getattr|OK
+T0 1797728852464
+COE click ms=3375
+coe-click|OK
+T0 1797728855857
+COE type ms=3342
+coe-type|OK
+T0 1797728859216
+coe-false|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='nosuch' />   The closest matches found are:  [25%] <webctrl id='o1'/> [25%] <webctrl id='o2'/> [25%] <webctrl id='o3'/> [25%] <webctrl id='o4'/> [25%] <webctrl id='o5'/> [22%] <webctrl id='log'/> [18%] <webctrl id='cover'/> [ 0%] <webctrl id=''/> [ 0%] <webctrl id=''/> [ 0%] <webctrl id=''/>
+T0 1797728862556
+DMS dms-click ms=2116 end=1797728864673
+dms-click|OK
+T0 1797728864685
+DMS dms-click-base ms=814 end=1797728865499
+dms-click-base|OK
+T0 1797728865515
+DMS dms-simclick ms=1813 end=1797728867329
+dms-simclick|OK
+T0 1797728867342
+DMS dms-simclick-base ms=609 end=1797728867951
+dms-simclick-base|OK
+T0 1797728867964
+DMS dms-type ms=1409 end=1797728869374
+dms-type|OK
+T0 1797728869389
+DMS dms-type-base ms=704 end=1797728870093
+dms-type-base|OK
+T0 1797728870110
+DMS dms-simtype ms=1286 end=1797728871396
+dms-simtype|OK
+T0 1797728871429
+DMS dms-simtype-base ms=617 end=1797728872046
+dms-simtype-base|OK
+LOG d1:click t=1797728863164 trusted=true | d2:click t=1797728865196 trusted=true | d3:click t=1797728865820 trusted=false | d4:click t=1797728867638 trusted=false | k1:input t=1797728868312 v=a | k1:input t=1797728868322 v=ab | k1:input t=1797728868348 v=abc | k2:input t=1797728869719 v=a | k2:input t=1797728869743 v=ab | k2:input t=1797728869768 v=abc | k3:input t=1797728870390 v=a | k3:input t=1797728870391 v=ab | k3:input t=1797728870391 v=abc | k4:input t=1797728871725 v=a | k4:input t=1797728871725 v=ab | k4:input t=1797728871725 v=abc
+log|OK
+AL [x\r\ny\nz\r\np\r\n]
+appendline|OK
+DONE
+
+## run 35
+T0 1797729035709
+FIND v-w9 ms=677
+v-w9|OK
+T0 1797729036523
+v-w12|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797729039744
+FIND v-w13 ms=95
+v-w13|OK
+T0 1797729039851
+FIND v-w10 ms=152
+v-w10|OK
+T0 1797729040026
+FIND v-w11 ms=159
+v-w11|OK
+T0 1797729040207
+FIND v-w14 ms=147
+v-w14|OK
+AL [x\r\np\r\n\r\nq]
+AL0 [r]
+ALK [k\r\nm]
+appendline|OK
+DONE

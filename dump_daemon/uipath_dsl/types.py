@@ -757,8 +757,8 @@ class ClickNode:
     確認済み。未設定時は`{x:Null}`という文字列として直列化される(他の
     列挙型属性とは異なりnullable——`_attr_expr`経由で`Expr`として捕捉し、
     `{x:Null}`は正しく`None`になる)。`delay_ms`は同じ`DelayMS`属性だが
-    公式ドキュメントに記載が無く意味論が未確認のため、捕捉はするが
-    コード生成では確認済みの既定値(`None`)以外は`# TODO`へ倒す。
+    公式ドキュメントに記載が無く、捕捉はするがコード生成では`# TODO`へ倒す。
+    例外: Web の Click・Type Into は実機で「操作の後に待つ時間」と測った(知見340)。
 
     段階A(design/adr-uipath-modern-ui.md): Modern の `uix:NClick`
     (知見39)もこのノードへ正規化して再利用する——パーサーが

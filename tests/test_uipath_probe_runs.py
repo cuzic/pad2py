@@ -7,7 +7,7 @@ UiPath Robot が pN.html で動かし、AppendLine の出力を results.txt の�
 XAML は実行環境に合わせて次だけ差し替える: URL のホスト、出力ファイルの場所、BrowserType="Edge"
 (Chromium で動かす)、Catch の `ex.GetType().Name + ": " + ex.Message...`(変換後に Python の例外の型名へ)。
 比べないもの: ページのイベントの記録(LOG の行。前の活動の TODO・拒否、イベントの trusted・focus の順、時刻で変わり、
-読んだ Get Text の正しさを表さない。知見334)、例外の文言、時間の計測(ms=・MS・T0 の行)、空き容量(free=)、ウィンドウの大きさ(run 28 の S の行。画面の大きさと Playwright の固定の
+読んだ Get Text の正しさを表さない。知見334)、例外の文言、時間の計測(ms=・end=・MS・T0 の行)、空き容量(free=)、ウィンドウの大きさ(run 28 の S の行。画面の大きさと Playwright の固定の
 viewport・headless の document.hidden で変わる。知見323)、NBSP と置換文字の違い、URL のポート。ロボットの例外は ERR かどうかだけ、
 生成コードの例外は型が REFUSALS なら ERR、他は crash。REFUSALS の Error は Playwright の例外の基底なので、
 strict mode 以外(ページの読み込み失敗など)も refuse に入りうる(今の refuse はすべて意図した拒否)。
@@ -47,18 +47,22 @@ REFUSALS = {"Error", "TimeoutError", "RuntimeError", "ValueError", "NotImplement
 # ロボット側の説明できない失敗(比べない)。run 3 の a21 の innertext は SelectorNotFound(最も近い一致 100%)だったが、
 # 同じセレクタの aaname・visibleinnertext は直前・直後に成功し、同じ形の run 10 の l2(<div><span>…</span></div>)は読めた。
 # 暫定: VM が空いたら a21 を測り直す。生成コードの値は固定して比べる。
+# 実行の前に置いたファイル(run 35 の Append Line。実機では実行前に PowerShell で作った。知見340)。
+FILES = {35: {"al0.txt": b"", "alk.txt": b"k"}}
 ROBOT_ANOMALIES = {3: {"attr-a21-innertext#1": ["attr-a21-innertext|OK|[only child]"]}}
 
 # run: (match, todo, refuse, crash)。変換を広げて数が変わったら、wrong が 0 のままであることを見て更新する。
+# run 34 の DelayMS の行は時刻(DateTime.UtcNow)の TODO で todo になる(待つ時間は比べない)。ContinueOnError・WaitVisible の
+# 一部の行は、TODO で活動を飛ばした結果がたまたまロボットと同じになり match に数えられる(知見340)。
 # run 17・19・20 の refuse は行の無い表の Output Data Table(列が分からない)、run 16 は入れ子の表の Extract Data。
 EXPECTED = {
     1: (18, 1, 3, 0), 2: (12, 0, 0, 0), 3: (116, 1, 2, 0), 4: (30, 0, 0, 0), 5: (33, 0, 1, 0),
     6: (21, 0, 3, 0), 7: (27, 0, 3, 0), 8: (4, 0, 18, 0), 9: (11, 1, 1, 0), 10: (138, 3, 0, 0),
-    11: (23, 1, 0, 0), 12: (8, 3, 0, 0), 13: (14, 1, 0, 0), 14: (11, 1, 0, 0), 15: (18, 0, 0, 0),
+    11: (23, 1, 0, 0), 12: (11, 0, 0, 0), 13: (14, 1, 0, 0), 14: (11, 1, 0, 0), 15: (18, 0, 0, 0),
     16: (23, 0, 1, 0), 17: (12, 0, 1, 0), 18: (12, 0, 0, 0), 19: (14, 0, 1, 0), 20: (11, 2, 1, 0),
     21: (7, 0, 0, 0), 22: (6, 0, 0, 0), 23: (8, 0, 0, 0), 24: (16, 4, 0, 0), 25: (14, 2, 0, 0),
     26: (10, 0, 0, 0), 27: (8, 0, 3, 0), 28: (17, 0, 0, 0), 29: (12, 0, 1, 0), 30: (21, 1, 2, 0),
-    31: (7, 1, 0, 0), 32: (13, 1, 1, 0), 33: (11, 0, 0, 0),
+    31: (7, 1, 0, 0), 32: (13, 1, 1, 0), 33: (11, 0, 0, 0), 34: (14, 14, 0, 0), 35: (6, 1, 0, 0),
 }
 
 
@@ -84,7 +88,7 @@ def _normalize(lines, refusals=None):
         # results.txt は run 3 の NBSP(a30 の &nbsp;)を置換文字で残している(記録したときの文字コード)。
         # 生成コードはローカルの HTTP の空きポートで動くので、ページの URL を実機の 8765 に揃える。
         line = re.sub(r"http://127\.0\.0\.1:\d+/", "http://127.0.0.1:8765/", line)
-        out.append(re.sub(r"\bms=\d+", "ms=N", line).replace("\xa0", "\ufffd"))
+        out.append(re.sub(r"\b(ms|end)=\d+", r"\1=N", line).replace("\xa0", "\ufffd"))
     return out
 
 
@@ -187,9 +191,14 @@ def _convert(n, base, work):
     for page in re.findall(r"127\.0\.0\.1:8765/([^\"?]+)", text):
         assert (PROBE / page).is_file() or (n, page) == (26, "p26.html"), page
     catches = text.count(CATCH)
+    files = work / f"files{n}"
+    files.mkdir(exist_ok=True)
+    for name, data in FILES.get(n, {}).items():
+        (files / name).write_bytes(data)
     text = (text
             .replace("http://127.0.0.1:8765/", base)
             .replace("C:\\pad2py-verify\\out.txt", str(out))
+            .replace("C:\\pad2py-verify\\", str(files) + os.sep)
             .replace(' BrowserType="Edge"', "")
             .replace(CATCH, '""'))
     xaml.write_text(text, encoding="utf-8")

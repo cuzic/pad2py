@@ -178,6 +178,8 @@ _web_parent_engine = """
 
     // Get Attribute reads the same values that were measured in findings 305-310.
     function attributeValue(element, kind, key) {
+        // outerHTML is the DOM serialization, not the page source (finding 340, run 34).
+        if (kind === 'outerhtml') return element.outerHTML;
         if (kind === 'parentclass') {
             const value = nearestClass(element, false);
             if (value !== nearestClass(element, true)) {

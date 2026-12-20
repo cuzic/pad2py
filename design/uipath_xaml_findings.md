@@ -15835,9 +15835,52 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
 - Python の文書は、テキストモードで開いたファイルに os.linesep を書かないよう注意している(Windows で "\r\n" が "\r\r\n" になる)。
   .NET の File・StreamWriter・ReadAllText は文字列の改行を変えないので、Append Line・Write Text File・Read Text File を
   `newline=""` で開くようにした。Append Line の行末は、以前のテキストモードの "\n" が書いていたのと同じ os.linesep。
+  (Append Line の改行の位置は知見340 の実測で置き換えた。)
   これで以前からあった vbCrLf・vbLf の書き込みの変換(Windows で "\r\n" → "\r\r\n"、"\n" → "\r\n")と、Read Text File の
   "\r\n" → "\n"(`content.Split(vbCrLf)` が分かれない)も直る。Append Line の行末が UiPath で何かは測っていない(以前と同じ)。
 - コーパス: TODO の行が 102 行減った(`Environment.NewLine` 104・`Environment.Newline` 2 の TODO の行が消え、そのうち 4 行は
   同じ式の次の `StringSplitOptions` の TODO に変わった)。変換し終えた単位は 125 → 127、TODO 766 → 764。拒否していた 3 単位は
   次の `StringSplitOptions.RemoveEmptyEntries` で拒否するようになり、拒否の単位は 109 のまま。テキストファイルの活動の
   `newline=""` は生成コードの開く行だけを変え、指標は変わらない。
+
+## 340. 実機 run 34・35: outerHTML・Append Line の改行・DelayMS・ContinueOnError・WaitVisible の境界
+
+知見304 と同じ環境(pad2py-pad-host、Robot 27.0、Edge、Classic の活動)。`gen34.py`・`p34.html`、`gen35.py`・`p35.html`、
+結果は results.txt の run 34・35。時刻は T0(UTC のエポックからのミリ秒)とページの `Date.now()` で比べた。
+
+- **outerHTML は DOM の直列化**(run 34): 単引用符・引用符の無い属性は二重引用符に、値の `"` は `&quot;` に、
+  `disabled` は `disabled=""` に、大文字のタグ・属性名は小文字になり、スクリプトで足した属性・style
+  (`style="color: red;"`)も入り、注釈(`<!-- c -->`)と `&amp;`・`&nbsp;` はそのまま残った。
+  綴り `outerHtml` も同じ値を返した。変換: Get Attribute の `outerHTML`・`outerHtml` を `element.outerHTML` で読む
+  (run 12 の 3 か所と run 34 の 6 か所がロボットと一致)。ほかの綴りは測っていない。
+- **Append Line は空でないファイルに本文の前に "\r\n" を書き、末尾には書かない**(run 34・35)。ファイルのバイト列:
+  無いファイルに x、y\nz、p\r\n を足すと `EF BB BF` `x\r\ny\nz\r\np\r\n`。run 35 で、無いファイルに x、p\r\n、q を足すと `EF BB BF x\r\np\r\n\r\nq`(改行で
+  終わっていても前に書く)。0 バイトのファイルに r は `EF BB BF r`(改行なし)。BOM の無い `k` に m は `k\r\nm`
+  (BOM を足さない)。Text の中の vbLf・vbCrLf は変えずに書く。変換: `newline=""` で開き、`_f.tell()` が 0 でなければ
+  "\r\n" を前に書く。Linux のロボットの改行は測っていない("\r\n" をそのまま書く)。
+  - Encoding・UseDefaultEncoding のどちらも無い Append Line は、この「Windows」プロジェクト(project.json の
+    targetFramework)で、空・無いファイルにだけ BOM 付きの UTF-8 で書いた(Python の `utf-8-sig` の追記と同じ)。
+    ただしコーパスでどちらも無い Append Line は、targetFramework の無い Studio 18.3〜19.10 のプロジェクトと Legacy の
+    プロジェクト(8 リポジトリ)だけで、その形は測っていないので、知見108 の読み(OS の既定)のまま変えていない。
+  - Read Text File は BOM 付きのファイルから BOM を外して読んだ(run 35 の `AL0 [r]`)。UTF-8 で読むものを
+    `encoding="utf-8-sig"` にした(BOM が無ければ utf-8 と同じ)。
+- **DelayMS は操作の後に待つ時間**(run 34、Web): 既定は操作の後に約 300ms 待つ(Click 303・313ms、Type Into 325・321ms)。
+  DelayMS="1500" の Click は click の後 1509ms(本物のクリック・SimulateClick とも)、DelayMS="1000" の Type Into は
+  最後の input の後 1026・1005ms(本物の入力・SimulateType とも)で、キーの間隔は変わらなかった(10〜26ms)。
+  変換: Web の Click・Type Into で DelayAfter が無いとき、操作の後に `time.sleep(DelayMS / 1000)`。既定の 300ms は
+  従来どおり待たない。測ったのはリテラルの 1500・1000、左ボタンの単クリック、文字だけの Text。ダブルクリック・
+  右ボタン・特殊キー・DelayBefore との併用・300 未満の値も、同じ「操作の後の待ち」として変換している(測っていない)。デスクトップ・Get Text・Hover・Activate・Send Hotkey の DelayMS は測っていないので TODO のまま。
+- **ContinueOnError="True"** は、要素が見つからないとき時間切れ(TimeoutMS 3000 で 3169〜3375ms)の後に例外を出さずに
+  進み、出力の変数は前の値のまま(Get Text の t、Get Attribute の o とも "before")だった(Classic の Get Text・
+  Get Attribute・Click・Type Into)。False は SelectorNotFoundException。変換はしていない(ほかの種類の失敗を測っておらず、
+  コーパスでこれだけが残る単位は 1)。
+- **Find Element の WaitVisible="True" の境界**(知見321 の続き): 通った: opacity:0、4x4・10x10 の要素、左上の角・中央・
+  右下の角を 5〜10px 覆った要素。時間切れ: 全体を別の要素で覆った要素、右端・下端が 1px だけ画面の外、
+  overflow:hidden の親で全部・半分切られた要素、1x1・2x2 の要素。角・中央の当たり判定や面積の割合では説明できず、
+  規則を決められないので変換しない。
+- 比較: probe のテストに run 34・35 を足した。BOM のバイト列は probe では比べない(読み戻した文字列だけ)。run 34 の DelayMS・ContinueOnError・WaitVisible の行は、時刻の
+  `DateTime.UtcNow`(未変換)や WaitVisible の TODO で todo になる。ContinueOnError・WaitVisible の一部の行は、TODO で
+  活動を飛ばした結果がたまたまロボットと同じ行になり match に数えられる。
+- コーパス: Web の DelayMS の TODO が 38 行(Type Into 22・Click 16)消え、残りは 12 行。outerHTML は効果 0(知見の
+  判断の記録のとおり)。Append Line は、Text を解決できないとき TODO の行と一緒に空の行を書いていた 82 か所が書かなくなった。
+  Read Text File の UTF-8 の読み込み 42 か所が `utf-8-sig` になった。変換し終えた単位は 127 のまま。
