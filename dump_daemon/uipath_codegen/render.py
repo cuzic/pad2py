@@ -258,7 +258,7 @@ def _vb_cstr(x, g=False):
         t = x.time() if isinstance(x, _dt.datetime) else _dt.time()
         date = "%04d/%02d/%02d" % (x.year, x.month, x.day)
         time = "%d:%02d:%02d" % (t.hour, t.minute, t.second)
-        if not g and (x.year, x.month, x.day) == (1, 1, 1):
+        if not g and (x.year, x.month, x.day) in ((1, 1, 1), (1899, 12, 30)):  # VB の Conversions.ToString(Date)
             return time
         if not g and t == _dt.time():
             return date
@@ -732,9 +732,8 @@ def _render_node(node: ExprNode) -> str:
                 # 無くなった時点の既存の`_canonical_name()`分岐)。
                 return _apply_chained_property(_render_node(Ident(name=prefix)), last)
         else:
-            # 知見273: VB組み込みの裸の識別子`Today`/`Now`——いずれも
-            # VB.NET予約語のため実際の変数名と衝突する可能性が無い
-            # (`_canonical_name`より先に判定して安全)。`ui:ModifyDate`
+            # 知見273: VB組み込みの裸の識別子`Today`/`Now`(予約語ではないので、
+            # 宣言された変数を先に見る)。`ui:ModifyDate`
             # の実機確認済み`SourceDate="[Today]"`を正しく解決するために
             # 追加した一般修正——`ModifyDate`専用ではなく、他の任意の式で
             # これらを使っていた既存の(未発見の)バグも同時に解消する
@@ -742,9 +741,10 @@ def _render_node(node: ExprNode) -> str:
             # `Today`/`Now`という裸の名前への参照になり`NameError`に
             # なっていた)。
             name_lower = node.name.lower()
-            if name_lower == "today":
+            # `Now`・`Today` は予約語ではないので、同じ名前の変数が宣言されていれば変数(知見349 のレビュー)。
+            if name_lower == "today" and not _is_declared(node.name):
                 return "datetime.date.today()"
-            if name_lower == "now":
+            if name_lower == "now" and not _is_declared(node.name):
                 return "datetime.datetime.now()"
             vb_constant = _VB_CHAR_CONSTANTS.get(name_lower)
             if vb_constant is not None and not _is_declared(node.name):
@@ -1485,7 +1485,8 @@ def _render_func_call(node: FuncCall) -> str:
         # ため、同じヘルパーで各引数を文字列化してから`+`で連結する。
         if len(args) < 1:
             raise NotImplementedError("String.Concat expects at least 1 argument")
-        joined = " + ".join(f"{VB_CSTR_HELPER_NAME}({a})" for a in args)
+        # 引数は Object として渡り ToString() されるので、日時は 0 時でも "G"(知見349 のレビュー)。
+        joined = " + ".join(f"{VB_CSTR_HELPER_NAME}({a}, g=True)" for a in args)
         return joined
     if key == "string.isnullorwhitespace":
         # 知見134: `String.IsNullOrWhiteSpace(value)`(`Ray-Tel/CICDtest`
@@ -1720,6 +1721,7 @@ def _render_func_call(node: FuncCall) -> str:
 # 知見345: .NET の日付と時刻の書式(Microsoft Learn「Custom date and time format strings」・「Standard date and
 # time format strings」)のうち、カルチャで変わらない指定子と、ja-JP で測った `/`・`:`・`t`・`tt`(知見349)。
 # `MMM`・`ddd` などの名前・`z`/`K`・`g`・`F` は測っていない、またはタイムゾーンで変わるので変換しない。
+# ja-JP の区切り記号 `/`・`:` はその文字なので、下の literal() で 1 文字ずつ書く。
 _DATETIME_FIELDS: dict[str, dict[int, str]] = {
     "y": {1: "{_d.year % 100}", 2: "{_d.year % 100:02d}", 3: "{_d.year:03d}", 4: "{_d.year:04d}", 5: "{_d.year:05d}"},
     "M": {1: "{_d.month}", 2: "{_d.month:02d}"},
@@ -1731,8 +1733,6 @@ _DATETIME_FIELDS: dict[str, dict[int, str]] = {
     **{"f": {n: f"{{_d.microsecond // {10 ** (6 - n)}:0{n}d}}" for n in range(1, 7)}},
     # 知見349: ロボットのカルチャは ja-JP(ユーザーの決定)。午前/午後・区切り記号は VM の .NET で測った値。
     "t": {1: "午", 2: "{'午前' if _d.hour < 12 else '午後'}"},
-    "/": {1: "/"},
-    ":": {1: ":"},
 }
 _DATETIME_CULTURE_SPECIFIERS = set("zKgF")
 # 標準の書式のうち、カルチャに依らないと文書にあるもの("s": 並べ替え可能な日時)と、ja-JP で測ったもの(知見349)。

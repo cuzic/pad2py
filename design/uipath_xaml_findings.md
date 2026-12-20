@@ -16067,3 +16067,13 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   `MMM`・`ddd` などの名前、`g`（短い時刻のパターン `H:mm` は測っていない）は TODO のまま。
 - 再現しないもの: ユーザーが Windows の地域設定で書式を変えた ja-JP（上書きされたパターン）。DateTime 型の変数の
   初期値（.NET は 0001/01/01 0:00:00、生成コードは None で空文字列）。タイムゾーン付きの datetime の扱い。
+- 独立レビューの指摘で直したもの: `String.Concat` の引数は Object として ToString() されるので "G"（前は CStr の規則で
+  0 時の時刻が落ちた）。VB の `Conversions.ToString(Date)` は 1899/12/30（OA 日付の 0）も時刻だけにする（dotnet/runtime
+  `Conversions.vb`）。`Now`・`Today` は予約語ではない（Microsoft Learn「Keywords (Visual Basic)」）ので、同じ名前の
+  変数が宣言されていれば変数として扱う（前は変数を無視して現在の日時にしていた）。書式の `/`・`:` は 1 文字ずつの
+  指定子なので `//`・`::` も変換する（前は拒否）。
+- 残したもの（どれも前からある。未測定）: Log Message の Message は多くが Object 型（コーパスで 294 対 String 8）で、
+  活動が ToString() するなら 0 時の日時は "G" になるはずだが、生成コードは CStr の規則（測れば確かめられる）。
+  Caption の無い Message Box は `print` で文字列化しない（`2026-12-20` の形）。Format Value の `MMMM`・`dddd` は
+  strftime の英語の名前（ja-JP なら `3月`・`金曜日`）。`CType(Today, String)` は変換しない。`"a" + Today` は TypeError。
+  `ttt`・`hhh` は .NET では有効だが TODO のまま。openpyxl の時刻だけのセル（`datetime.time`）は `str` のまま。

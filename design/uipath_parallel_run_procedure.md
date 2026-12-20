@@ -91,7 +91,8 @@
   で記録し、ja-JP でなければ日時の文字列はすべて違うと見る（検証用の VM の Robot は Invariant だった）。Windows の
   地域設定で書式を変えていても違う。DateTime 型の変数の初期値（.NET は 0001/01/01 0:00:00）は Python では None で、
   文字列にすると空になる。月や曜日の名前（`MMM`・`ddd`）などは TODO のまま。
-- `now`・`today` という名前のユーザー変数も VB の `Now`・`Today` として扱う。日付の書式はグレゴリオ暦が前提。
+- 日付の書式はグレゴリオ暦が前提。Log Message の Message（Object 型）・Caption の無い Message Box・Format Value の
+  月や曜日の名前は、日時を ja-JP の形にしていない（知見349）。
 - Invoke Workflow File: 呼び出し先の引数名の大文字小文字の違いと、呼ぶ側が渡さない In 引数は TypeError。束ねていない
   InOut は空白文字列、DateTime の Out の既定値が None。
 - Web の操作の後の既定の待ち（300ms）は再現していない（知見340）。Python のほうが速く進む。

@@ -666,7 +666,7 @@ def test_string_concat_renders():
         [AssignNode(target=VbExpr(text="x"), value=VbExpr(text='String.Concat("1","B","3")'))]
     )
     code = generate_python(wf)
-    assert "x = _vb_cstr('1') + _vb_cstr('B') + _vb_cstr('3')" in code
+    assert "x = _vb_cstr('1', g=True) + _vb_cstr('B', g=True) + _vb_cstr('3', g=True)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -18435,7 +18435,9 @@ def test_now_and_today_to_string_with_culture_invariant_format():
     assert run('Now.ToString("d")', t) == "2008/08/29"
     assert run('Now.ToString("T")', t.replace(hour=7)) == "7:27:15"
     assert run('Now.ToString("G")', t) == run('Now.ToString("")', t) == "2008/08/29 19:27:15"
-    for fmt in ["MMM", "dddd", "zz", "fffffff", "yyyy'x", "%yy", "yyyy%", "g", "ttt", "//",
+    assert run('Now.ToString("yyyy//MM::dd")', t) == "2008//08::29"  # 区切り記号は 1 文字ずつ
+    assert run('Now.ToString("tt")', t.replace(hour=0)) == "午前"
+    for fmt in ["MMM", "dddd", "zz", "fffffff", "yyyy'x", "%yy", "yyyy%", "g", "ttt",
                 "%%y", "'a\\b'yyyy"]:
         with pytest.raises(NotImplementedError):
             render_expr(VbExpr(text=f'Now.ToString("{fmt}")'))
@@ -18469,5 +18471,18 @@ def test_vb_cstr_of_datetime_follows_ja_jp_and_vb_conversion_rules():
     assert (f(datetime.date(2026, 12, 20)), f(datetime.date(2026, 12, 20), g=True)) == ("2026/12/20", "2026/12/20 0:00:00")
     assert (f(y1), f(y1, g=True)) == ("7:08:09", "0001/01/01 7:08:09")
     assert f(m.replace(microsecond=1)) == "2026/12/20 0:00:00"  # 0 時ちょうどでなければ日付と時刻
+    assert (f(datetime.datetime(1899, 12, 30, 7, 8, 9)), f(datetime.datetime(1899, 12, 30))) == ("7:08:09", "0:00:00")
+    assert render_expr(VbExpr(text='String.Concat("r_", Today)')) == (
+        "_vb_cstr('r_', g=True) + _vb_cstr(datetime.date.today(), g=True)")
     assert render_expr(VbExpr(text='"a" & Now')) == "_vb_cstr('a') + _vb_cstr(datetime.datetime.now())"
     assert render_expr(VbExpr(text="Now.ToString")) == "_vb_cstr(datetime.datetime.now(), g=True)"
+
+
+def test_declared_variable_named_now_is_not_the_builtin():
+    """`Now`・`Today` は予約語ではない(Microsoft Learn「Keywords (Visual Basic)」)。宣言された変数ならその変数。"""
+    from dump_daemon.uipath_codegen.render import ScopeInfo, use_scope
+
+    with use_scope(ScopeInfo(canonical_names={"now": "now"})):
+        assert render_expr(VbExpr(text="now.ToString()")) == "_vb_cstr(now, g=True)"
+        assert render_expr(VbExpr(text="now")) == "now"
+    assert render_expr(VbExpr(text="Now")) == "datetime.datetime.now()"

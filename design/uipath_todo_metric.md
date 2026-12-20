@@ -242,3 +242,9 @@ captured」含む 40・だけ 1(C# 以外は合成サンプル 3 単位)。TODO 
 新しい種類「TryCatch mixes a catch of System.Exception with …」含む 13・だけ 2、「Catch of <型> not converted」は型ごとに
 分かれ WebException 含む 8、ExcelException 6、FileNotFoundException 4 など(だけ はどれも 0)。BusinessRuleException を
 Exception より前に出す変更は数に表れない(前から TODO の無い出力だった)。コーパスの生成コードに構文エラーは無い。
+
+## 日時の文字列化(2026-12-20、知見349)
+
+単位 976、変換し終えた 184→188、拒否 58、TODO 734→730。「DateTime.ToString specifier … depends on the culture」は
+含む 19・だけ 4 → 含む 2・だけ 0(ja-JP の `/`・`:`・`tt` を変換)。`"a" & Now`・`CStr`・`.ToString`・補間の日時は
+前から TODO が付かなかったので数に表れない(出力の値が ja-JP の形に変わった)。コーパスの生成コードに構文エラーは無い。
