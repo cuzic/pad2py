@@ -1279,8 +1279,9 @@ def test_data_table_member_without_confirmed_translation_is_todo():
     assert count([{"a": "1", "b": "2"}] * 3, "Rows") == 3 and count([{"a": "1", "b": "2"}], "Columns") == 2
     assert count([], "Rows") == 0
     for table, member in [([], "Columns"), ([["1"]], "Rows"), (None, "Rows")]:
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(namespace["_VbValueNotConverted"]):
             count(table, member)
+    assert not issubclass(namespace["_VbValueNotConverted"], Exception)  # except Exception に捕まって進まない
 
 
 def test_timespan_totals_read_a_timedelta():
@@ -1305,8 +1306,9 @@ def test_timespan_totals_read_a_timedelta():
     span = datetime.timedelta(seconds=90, microseconds=1500)
     assert total(span, "Milliseconds") == 90001.5 and total(span, "Minutes") == 1.500025
     for value in (None, 5, datetime.datetime(2026, 1, 1)):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(namespace["_VbValueNotConverted"]):
             total(value, "Seconds")
+    assert not issubclass(namespace["_VbValueNotConverted"], Exception)  # except Exception に捕まって進まない
 
 
 def test_chrw_of_an_integer_literal_is_the_character():
@@ -2164,11 +2166,23 @@ def test_try_catch_of_unmapped_exception_type_is_not_caught_by_except_exception(
         )])
     code = generate_python(wf("ui:SelectorNotFoundException"))
     assert "# TODO: Catch of ui:SelectorNotFoundException not converted" in code
-    assert "    try:" not in code and "except " not in code and "x = 'a'" in code
+    # 外側の except Exception にも渡さないよう、Try の中の例外は止める(再レビュー)
+    assert "except Exception:\n        _unresolved_vb_expr('Catch not converted: ui:SelectorNotFoundException')" in code
     _compiles(code)
+    failing = generate_python(_wrap([TryCatchNode(
+        try_body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="CInt(\"a\")"))],
+        catches=[CatchArm(exception_type="ui:SelectorNotFoundException", var_name="ex", body=[])])]))
+    namespace: dict = {}
+    exec(failing, namespace)  # noqa: S102
+    with pytest.raises(namespace["UnresolvedVbExpression"]):
+        try:
+            namespace["Test"]()
+        except Exception:  # 外側の Catch(System.Exception)に当たる
+            pytest.fail("caught by an outer except Exception")
     # .NET は順序でなく一番狭い型の Catch に入るので、System.Exception が先でも FormatException は自分の Catch に入る。
     code = generate_python(wf("System.Exception", "System.FormatException"))
     assert "# TODO: TryCatch mixes a catch of System.Exception" in code and "except " not in code
+    assert "_unresolved_vb_expr('TryCatch not converted: System.Exception, System.FormatException')" in code
     _compiles(code)
     # BusinessRuleException は Exception より狭いので、XAML で後ろに書かれていても先に出す。
     code = generate_python(wf("System.Exception", "ui:BusinessRuleException"))
@@ -2176,7 +2190,7 @@ def test_try_catch_of_unmapped_exception_type_is_not_caught_by_except_exception(
     _compiles(code)
     code = generate_python(wf("System.FormatException", finally_body=[
         AssignNode(target=VbExpr(text="z"), value=Literal(value="f"))]))
-    assert "except " not in code and "finally:" in code
+    assert "except Exception:" in code and "finally:" in code
     _compiles(code)
 
 
@@ -5502,8 +5516,9 @@ def test_output_data_table_writes_the_measured_csv_form():
     assert output([{"T": "One ", "U": "Dan\nLee"}, {"T": "", "U": "x"}]) == "T,U\r\nOne ,Dan\nLee\r\n,x\r\n"
     for table in ([], [["a"]], [{"T": "a,b"}], [{"T": '"'}], [{"T": "a\rb"}], [{"T": 1}], [{"T": "a"}, {"U": "b"}],
                   [{"T,U": "a"}]):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(namespace["_VbValueNotConverted"]):
             output(table)
+    assert not issubclass(namespace["_VbValueNotConverted"], Exception)  # except Exception に捕まって進まない
 
 
 def test_output_data_table_with_no_data_table_is_todo():
@@ -7513,7 +7528,7 @@ def test_for_each_file_current_file_full_name_returns_path_itself():
         ]
     )
     code = generate_python(wf)
-    assert "logging.info(_vb_cstr(CurrentFile))" in code
+    assert "logging.info(_vb_cstr(CurrentFile, g=True))" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14442,7 +14457,7 @@ def test_log_message_with_info_level_generates_logging_info_call():
     wf = _wrap([LogMessageNode(message=Literal(value="done"), level="Info")])
     code = generate_python(wf)
     assert "import logging" in code
-    assert "logging.info(_vb_cstr('done'))" in code
+    assert "logging.info(_vb_cstr('done', g=True))" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14450,7 +14465,7 @@ def test_log_message_with_info_level_generates_logging_info_call():
 def test_log_message_with_error_level_generates_logging_error_call():
     wf = _wrap([LogMessageNode(message=Literal(value="failed"), level="Error")])
     code = generate_python(wf)
-    assert "logging.error(_vb_cstr('failed'))" in code
+    assert "logging.error(_vb_cstr('failed', g=True))" in code
     _compiles(code)
 
 
@@ -14466,7 +14481,7 @@ def test_log_message_levels_measured_in_finding_341_map_to_logging():
     """知見341: Warn→warning、Fatal→critical(最も重い)、Trace→debug(既定では記録されない)。"""
     for level, method in (("Trace", "debug"), ("Warn", "warning"), ("Fatal", "critical")):
         code = generate_python(_wrap([LogMessageNode(message=Literal(value="x"), level=level)]))
-        assert f"logging.{method}(_vb_cstr('x'))" in code and "# TODO" not in code
+        assert f"logging.{method}(_vb_cstr('x', g=True))" in code and "# TODO" not in code
         assert "import logging" in code
         _compiles(code)
 
@@ -14486,7 +14501,7 @@ def test_log_message_unaffected_when_add_log_fields_not_used():
     wf = _wrap([LogMessageNode(message=Literal(value="hello"), level="Info")])
     code = generate_python(wf)
     assert "_log_fields" not in code
-    assert "logging.info(_vb_cstr('hello'))" in code
+    assert "logging.info(_vb_cstr('hello', g=True))" in code
     _compiles(code)
 
 
@@ -16190,6 +16205,7 @@ def test_modify_date_source_date_today_builtin_exec():
     exec(code + "\n    return lastday", namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     import datetime
 
+    import datetime
     today = datetime.date.today()
     expected_day = __import__("calendar").monthrange(today.year, today.month)[1]
     assert namespace["Test"]() == today.replace(day=expected_day)
@@ -17158,8 +17174,8 @@ def test_argument_default_in_csharp_is_todo_and_variable_default_expression_is_c
         argument_defaults={"a": None, "v": VbExpr(text='cfg("k").ToString')},
     )
     code = generate_python(wf)
-    # 同じスコープの後ろの変数を参照する既定値は TODO(Python では UnboundLocalError になる)
-    assert "# TODO: default value of variable f refers" in code and "f = None" in code
+    # 実機 run 43: 後ろの変数を参照する既定値は、その変数を型の既定値として評価する(先に全部を型の既定値にする)
+    assert code.index("    later = None") < code.index("    f = _vb_cstr(later) + _vb_cstr('x')") < code.index("    later = 'a'")
     # 引数の既定値もスコープの中で変換する(Dictionary の引数の索引)
     assert "v = _vb_cstr(cfg['k'], g=True)" in code
     assert "# TODO: default value of argument a" in code
@@ -18562,7 +18578,108 @@ def test_declared_variable_named_now_is_not_the_builtin():
     """`Now`・`Today` は予約語ではない(Microsoft Learn「Keywords (Visual Basic)」)。宣言された変数ならその変数。"""
     from dump_daemon.uipath_codegen.render import ScopeInfo, use_scope
 
-    with use_scope(ScopeInfo(canonical_names={"now": "now"})):
+    with use_scope(ScopeInfo(canonical_names={"now": "now"}, argument_names=frozenset({"now"}))):
         assert render_expr(VbExpr(text="now.ToString()")) == "_vb_cstr(now, g=True)"
         assert render_expr(VbExpr(text="now")) == "now"
+    # 変数はスコープを追わないので、どちらか決めず TODO(隣の Sequence の変数かもしれない、再レビュー)
+    with use_scope(ScopeInfo(canonical_names={"today": "today"})), pytest.raises(NotImplementedError, match="in scope"):
+        render_expr(VbExpr(text="Today"))
     assert render_expr(VbExpr(text="Now")) == "datetime.datetime.now()"
+
+
+def test_variable_defaults_and_log_message_like_run43(tmp_path, caplog):
+    """実機 run 43: 既定値の式から見た後ろの変数は型の既定値(va="x"、vc=1)、前の変数は既定値(vf="Ef")。
+    Log Message は 0 時の日時も時刻付き("G")で出す。DateTime の既定値は 0001/01/01(.NET の default)。"""
+    vars_ = (
+        '<Variable x:TypeArguments="x:String" Name="va" Default="[vb &amp; &quot;x&quot;]" />'
+        '<Variable x:TypeArguments="x:String" Name="vb" Default="B" />'
+        '<Variable x:TypeArguments="x:Int32" Name="vc" Default="[vd + 1]" />'
+        '<Variable x:TypeArguments="x:Int32" Name="vd" Default="5" />'
+        '<Variable x:TypeArguments="x:String" Name="ve" Default="E" />'
+        '<Variable x:TypeArguments="x:String" Name="vf" Default="[ve &amp; &quot;f&quot;]" />'
+        '<Variable x:TypeArguments="s:DateTime" Name="d0" Default="[Today]" />'
+        '<Variable x:TypeArguments="s:DateTime" Name="dz" />'
+    )
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main"><Sequence><Sequence.Variables>{vars_}</Sequence.Variables>'
+        '<ui:MessageBox Text="[va &amp; &quot; &quot; &amp; vc.ToString &amp; &quot; &quot; &amp; vf]" />'
+        '<ui:LogMessage Level="Info" Message="[d0]" />'
+        '<ui:LogMessage Level="Info" Message="[&quot;z=&quot; &amp; dz]" />'
+        '<If Condition="[dz = Nothing]"><If.Then><ui:MessageBox Text="dz is Nothing" /></If.Then></If>'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout), caplog.at_level(logging.INFO):
+        namespace["Main"]()
+    assert stdout.getvalue().splitlines() == ["x 1 Ef", "dz is Nothing"]
+    import datetime
+    today = datetime.date.today()
+    assert [r.getMessage() for r in caplog.records] == [f"{today:%Y/%m/%d} 0:00:00", "z=0:00:00"]
+
+
+def test_invoke_argument_not_declared_by_callee_is_todo(tmp_path):
+    """実機 run 44: 呼ばれる側に無い名前(大文字小文字だけの違いも)を渡す Invoke は、UiPath が発行を拒む。"""
+    (tmp_path / "Sub.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Sub"><x:Members><x:Property Name="inName" Type="InArgument(x:String)" />'
+        "</x:Members><Sequence /></Activity>", encoding="utf-8")
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main"><Sequence><ui:InvokeWorkflowFile WorkflowFileName="Sub.xaml">'
+        '<ui:InvokeWorkflowFile.Arguments><InArgument x:TypeArguments="x:String" x:Key="INNAME">["a"]</InArgument>'
+        "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile></Sequence></Activity>", encoding="utf-8")
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    assert "# TODO: Invoke Workflow File passes argument 'INNAME', which Sub does not declare" in code
+    assert "    Sub()" in code
+
+
+def test_literal_defaults_follow_the_type_and_csharp_variable_default_is_todo():
+    wf = WorkflowFile(
+        class_name="T",
+        root=SequenceNode(variables=[
+            VariableDecl(name="d", type_arguments="x:Double", default="1"),
+            VariableDecl(name="ts", type_arguments="s:TimeSpan", default="21:00:00"),
+            VariableDecl(name="tz", type_arguments="x:TimeSpan"),
+            VariableDecl(name="dt", type_arguments="s:DateTime", default="2026-12-20"),
+            VariableDecl(name="c", type_arguments="x:String", default="null", default_unreadable=True),
+        ], body=[]),
+    )
+    code = generate_python(wf)
+    assert "    d = 1.0" in code
+    assert "    ts = datetime.timedelta(seconds=75600.0)" in code and "    tz = datetime.timedelta(0)" in code
+    assert "import datetime" in code
+    # DateTime の文字列は XAML の型変換器のカルチャ次第なので変換しない
+    assert "# TODO: literal default '2026-12-20' of type s:DateTime not converted (dt)" in code
+    assert "# TODO: default value of variable c not read" in code and "    c = None" in code
+
+
+def test_send_hotkey_space_is_sent_as_space_key():
+    from dump_daemon.uipath_codegen import _send_hotkey_key_token
+    assert _send_hotkey_key_token(" ") == "{SPACE}"
+
+
+def test_variable_default_reference_check_ignores_strings_and_members(tmp_path):
+    """再レビュー: `in_Config("Status").ToString` を変数 Status に入れる形・`New List(Of String)` を変数 list に
+    入れる形は、後ろの変数の参照ではない(先に型の既定値で初期化する行を足さない)。"""
+    wf = WorkflowFile(class_name="T", arguments={"in_Config": "InArgument(scg:Dictionary(x:String, x:Object))"},
+                      root=SequenceNode(variables=[
+                          VariableDecl(name="Status", type_arguments="x:String", default='[in_Config("Status").ToString]'),
+                          VariableDecl(name="x", type_arguments="x:String", default='[in_Config("k").x]'),
+                      ], body=[]))
+    code = generate_python(wf)
+    assert code.count("Status = ") == 1 and code.count("    x = ") == 1
+    (tmp_path / "V.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="V"><Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="x:String" Name="s"><Variable.Default><Literal x:TypeArguments="x:String" Value="[abc]" />'
+        "</Variable.Default></Variable></Sequence.Variables></Sequence></Activity>", encoding="utf-8")
+    assert "    s = '[abc]'" in generate_python(parse_workflow_file(tmp_path / "V.xaml"))
+
+
+def test_do_while_without_condition_stops():
+    code = generate_python(_wrap([DoWhileNode(condition=None, body=[])]))
+    assert "_unresolved_vb_expr('Do While with no Condition')" in code
+    _compiles(code)

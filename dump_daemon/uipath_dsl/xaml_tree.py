@@ -468,10 +468,18 @@ def _parse_variable_default(var_elem: etree._Element) -> str | None:
     # 知見350: `<Literal Value="10" />` と `<mva:VisualBasicValue ExpressionText="…" />` も読む
     local = _split_tag(children[0].tag)[1]
     if local == "Literal" and _attr(children[0], "Value") is not None:
-        return _attr(children[0], "Value")
+        value = _attr(children[0], "Value")
+        return "%" + value if value.strip().startswith("[") else value  # `%[…]` は文字列(知見306)のまま _parse_expr を通す
     if local == "VisualBasicValue" and _attr(children[0], "ExpressionText") is not None:
         return f"[{_attr(children[0], 'ExpressionText')}]"
     return children[0].text
+
+
+def _variable_default_unreadable(var_elem: etree._Element) -> bool:
+    """`<Variable.Default>` の子が Literal・VisualBasicValue 以外(C# の CSharpValue など)。"""
+    default_elem = _find_property_element(var_elem, "Default") if _attr(var_elem, "Default") is None else None
+    children = _direct_children(default_elem) if default_elem is not None else []
+    return bool(children) and _split_tag(children[0].tag)[1] not in ("Literal", "VisualBasicValue")
 
 
 def _parse_variables(elem: etree._Element) -> list[VariableDecl]:
@@ -491,6 +499,7 @@ def _parse_variables(elem: etree._Element) -> list[VariableDecl]:
                 or _attr(var_elem, "TypeArguments")
                 or "x:Object",
                 default=_parse_variable_default(var_elem),
+                default_unreadable=_variable_default_unreadable(var_elem),
             )
         )
     return decls

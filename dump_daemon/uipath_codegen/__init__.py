@@ -576,6 +576,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
 
     return ScopeInfo(
         canonical_names=canonical_names,
+        argument_names=frozenset(n.lower() for n in workflow.arguments),
         data_row_vars=frozenset(data_row_vars),
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
@@ -801,7 +802,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         ),
         # `datetime`(VB組み込み識別子`Today`/`Now`・`DateAndTime.Now`等の
         # 変換先、知見273)。
-        (("datetime.date.today(", "datetime.datetime.now("), "import datetime"),
+        (("datetime.date.today(", "datetime.datetime.now(", "datetime.datetime(1, 1, 1)", "datetime.timedelta("), "import datetime"),
         # `calendar`(`FindStartEndDateModification`→`calendar.
         # monthrange(...)`変換先、知見273)。
         (("calendar.monthrange(",), "import calendar"),
@@ -1943,7 +1944,8 @@ def _generate_do_while(
     知見38相当)の場合は意図が不明なため変換せずTODOに倒す。"""
     prefix = INDENT * indent
     if node.condition is None:
-        return [f"{prefix}# TODO: Do While with no Condition set — intent unclear"]
+        return [f"{prefix}# TODO: Do While with no Condition set — intent unclear",
+                f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}('Do While with no Condition')"]
     # `DoWhile`の条件も`If`/`While`と同じBoolean変換規則に従う(知見61)。
     lines: list[str] = []
     cond = _render_control_or_todo(node.condition, prefix, lines)
@@ -1978,14 +1980,17 @@ def _generate_try_catch(
             f"{prefix}# TODO: TryCatch with ambiguous/colliding exception type "
             f"mapping among multiple catches ({exc_types}) — generating except "
             "clauses would silently shadow one handler with another, refusing "
-            "to guess"
+            "to guess",
+            # 本体ごと落とすので、黙って先へ進まず止める(知見344・346 と同じ方針、再レビュー)
+            f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}({'TryCatch not converted: ' + exc_types!r})",
         ]
     # .NET の TryCatch は順序ではなく型の一番狭い Catch に入る(CoreWF TryCatch.FindCatch)。変換しない Catch
     # (Python に対応する例外が無い型)を落とすと、その例外が順序に関係なく System.Exception のハンドラに入ってしまう。
     if "Exception" in resolved and None in resolved:
         return [
             f"{prefix}# TODO: TryCatch mixes a catch of System.Exception with a .NET exception that has no "
-            f"Python counterpart ({exc_types}) — the specific handler cannot be told apart"
+            f"Python counterpart ({exc_types}) — the specific handler cannot be told apart",
+            f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}({'TryCatch not converted: ' + exc_types!r})",
         ]
     token = _out_return.set("" if node.finally_body and _out_return.get() is not None else _out_return.get())
     try:
@@ -2003,12 +2008,13 @@ def _generate_try_catch_body(
     # 狭い型が先(.NET は順序でなく一番狭い型の Catch に入る。BusinessRuleException は Exception の派生)。
     catches = sorted((c for c in node.catches if c.exception_type.lower() in _EXCEPTION_TYPE_MAP),
                      key=lambda c: _EXCEPTION_TYPE_MAP[c.exception_type.lower()] == "Exception")
+    dropped = [c.exception_type for c in node.catches if c not in catches]
     lines.extend(
-        f"{prefix}# TODO: Catch of {c.exception_type} not converted (no Python counterpart for this "
-        ".NET exception) — it propagates instead of running the handler"
-        for c in node.catches if c not in catches
+        f"{prefix}# TODO: Catch of {c} not converted (no Python counterpart for this "
+        ".NET exception) — any exception in the Try stops the run instead"
+        for c in dropped
     )
-    if not catches and not node.finally_body:
+    if not catches and not dropped and not node.finally_body:
         lines.extend(_generate_body(node.try_body, indent, invoke_resolver, out_arg_resolver))
         return lines
     lines.append(f"{prefix}try:")
@@ -2024,6 +2030,10 @@ def _generate_try_catch_body(
             _generate_body(catch.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
         )
         lines.extend(body)
+    if dropped:
+        # 落とした Catch が受けるはずの例外を、外側の except Exception に渡さない(再レビュー)
+        lines += [f"{prefix}except Exception:",
+                  f"{prefix}{INDENT}{_UNRESOLVED_EXPR_HELPER_NAME}({'Catch not converted: ' + ', '.join(dropped)!r})"]
     if node.finally_body:
         lines.append(f"{prefix}finally:")
         body = _ensure_nonempty_suite(
@@ -2074,6 +2084,10 @@ def _default_value_literal(type_arguments: str) -> str:
         return "0.0" if type_tag in {"x:double", "x:single", "x:decimal"} else "0"
     if type_tag in _BOOLEAN_TYPES:
         return "False"
+    if type_tag.endswith(":datetime"):
+        return "datetime.datetime(1, 1, 1)"  # .NET の default(DateTime)(0001/01/01 0:00:00)
+    if type_tag.endswith(":timespan"):
+        return "datetime.timedelta(0)"  # .NET の default(TimeSpan)
     return "None"
 
 
@@ -2096,11 +2110,21 @@ def _render_default_value(type_arguments: str, default, name: str, prefix: str, 
         ):
             return "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
         return _render_value_or_todo(default, prefix, todo)
-    if type_tag in _SWITCH_NUMERIC_TYPES:
-        return default.value
-    if type_tag in _BOOLEAN_TYPES:
-        return "True" if default.value.strip().lower() == "true" else "False"
-    return repr(default.value)
+    text = default.value.strip()
+    if type_tag in {"x:double", "x:single", "x:decimal"} and re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I):
+        return repr(float(text))
+    if type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text):
+        return str(int(text))
+    if type_tag in _BOOLEAN_TYPES and text.lower() in ("true", "false"):
+        return "True" if text.lower() == "true" else "False"
+    if type_tag in ("x:string", "x:object"):
+        return repr(default.value)
+    seconds = _parse_timespan_literal_seconds(text) if type_tag.endswith(":timespan") else None
+    if seconds is not None:
+        return f"datetime.timedelta(seconds={seconds!r})"  # 生成コードの TimeSpan は timedelta
+    # TimeSpan・DateTime など、XAML の型変換器が文字列から作る値は変換しない(前は文字列のまま入れていた)
+    todo.append(f"{prefix}# TODO: literal default {default.value!r} of type {type_arguments} not converted ({name})")
+    return _default_value_literal(type_arguments)
 
 
 def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list[str]:
@@ -2109,13 +2133,19 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
     既定値」節参照)。知見350: 既定値の `[式]` は式として変換する(前は `[1+2]` がリストになった)。"""
     prefix = INDENT * indent
     lines: list[str] = []
-    for i, v in enumerate(variables):
+    defaults = [None if v.default is None else _parse_expr(v.default) for v in variables]
+    names = {v.name.lower() for v in variables}
+    def idents(text: str) -> set[str]:  # 文字列リテラルと `.名前`・`Of 型` を除いた名前(再レビューの誤検出 50 件)
+        text = re.sub(r'"(?:[^"]|"")*"', '""', text)
+        return {w.lower() for w in re.findall(r"(?<![.\w])(?<!\bOf )[A-Za-z_]\w*", text, re.IGNORECASE)}
+
+    if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):
+        # 実機 run 43: 既定値の式から見た、まだ初期化していない(後ろか自分の)変数は型の既定値
+        lines = [f"{prefix}{v.name} = {_default_value_literal(v.type_arguments)}" for v in variables]
+    for v, default in zip(variables, defaults):
         todo: list[str] = []
-        default = None if v.default is None else _parse_expr(v.default)
-        later = {w.name.lower() for w in variables[i:]}
-        if isinstance(default, VbExpr) and later & {w.lower() for w in re.findall(r"[A-Za-z_]\w*", default.text)}:
-            # UiPath が同じスコープのまだ初期化していない変数をどう評価するかは未測定。Python では UnboundLocalError
-            todo.append(f"{prefix}# TODO: default value of variable {v.name} refers to a variable declared at or after it")
+        if v.default_unreadable:
+            todo.append(f"{prefix}# TODO: default value of variable {v.name} not read (C# or an unknown form); not converted")
             default = None
         value = _render_default_value(v.type_arguments, default, v.name, prefix, todo)
         lines += [*todo, f"{prefix}{v.name} = {value}"]
@@ -6745,6 +6775,8 @@ def _send_hotkey_key_token(key: str) -> str | None:
     match = _SEND_HOTKEY_NUMPAD_RE.match(lowered)
     if match is not None:
         return f"{{VK_NUMPAD{match.group(1)}}}"
+    if key == " ":
+        return "{SPACE}"  # type_keys は裸の空白を捨てる(with_spaces=False が既定)
     if len(key) == 1:
         if key in _SEND_HOTKEY_SPECIAL_CHARS:
             return f"{{{key}}}"
@@ -9157,11 +9189,16 @@ def _generate_invoke_workflow_file(
     for key, expr in node.arguments.items():
         # 空白だけの要素(`<OutArgument x:Key="o">\n  </OutArgument>`)は束ねていない
         unbound = expr is None or (isinstance(expr, Literal) and isinstance(expr.value, str) and not expr.value.strip())
+        if node.workflow_file in (out_arg_resolver or {}) and key not in out_args_here:
+            # 実機 run 44: 呼ばれる側に無い名前(大文字小文字の違いも)を渡す Invoke は、UiPath が発行を拒む
+            todo.append(f"{prefix}# TODO: Invoke Workflow File passes argument {key!r}, which {func_name} does not "
+                        "declare (exact case); UiPath refuses to publish this")
+            continue
         value_default = _in_value_type_default(out_args_here.get(key, ""))
         if value_default is not None and (unbound or (isinstance(expr, VbExpr) and expr.text.strip().lower() == "nothing")):
             kwargs.append(f"{key}={value_default}")  # 知見350(run 41): 値型に空・Nothing を束ねると 0
             continue
-        if key in out_args_here and value_default is None and not unbound:
+        if key in _collect_out_arg_names(out_args_here) and not unbound:
             target_todo: list[str] = []
             target = _render_target_or_todo(expr, prefix, target_todo)
             todo.extend(target_todo)  # 代入できない書き戻し先は書き戻さず、TODO だけを残す
@@ -10745,10 +10782,11 @@ def _generate_log_message_body(node: LogMessageNode, indent: int) -> list[str]:
     scope = get_active_scope()
     if scope is not None and scope.has_log_fields:
         return [
-            f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}) + "
+            f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}, g=True) + "
             f"{_LOG_FIELDS_SUFFIX_HELPER_NAME}(_log_fields))"
         ]
-    return [f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}))"]
+    # 実機 run 43: Message は Object で、活動が ToString() する(0 時の日時も時刻付きの "G")
+    return [f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}, g=True))"]
 
 
 # 知見115: `ui:ExcelReadRange`/`ui:ExcelWriteRange`。実機確認できた
@@ -12360,11 +12398,8 @@ def _build_out_arg_resolver(
         target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
             arguments = cache[target].arguments
-            out_names = _collect_out_arg_names(arguments)
-            # 知見350: 値型の In も渡す。空・Nothing を束ねると UiPath は既定値ではなく型の既定値(0)を渡す
-            resolver[inv.workflow_file] = {
-                n: t for n, t in arguments.items() if n in out_names or _in_value_type_default(t) is not None
-            }
+            # 引数すべて(Out・InOut の書き戻し、値型の In の空・Nothing、宣言されていない名前の検出に使う)
+            resolver[inv.workflow_file] = dict(arguments)
     return resolver
 
 

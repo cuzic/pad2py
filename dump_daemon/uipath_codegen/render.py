@@ -76,6 +76,7 @@ class ScopeInfo:
     意味論に違いが無いため同じ集合を共有してよい。"""
 
     canonical_names: dict[str, str] = field(default_factory=dict)
+    argument_names: frozenset[str] = frozenset()  # ワークフロー引数の小文字名(どのスコープからも見える)
     data_row_vars: frozenset[str] = frozenset()
     data_table_columns: dict[str, list[str] | None] = field(default_factory=dict)
     has_log_fields: bool = False
@@ -127,6 +128,11 @@ _DOTNET_STATIC_TYPES = frozenset({
 def _is_declared(name: str) -> bool:
     scope = _ACTIVE_SCOPE.get()
     return scope is not None and name.lower() in scope.canonical_names
+
+
+def _is_argument(name: str) -> bool:
+    scope = _ACTIVE_SCOPE.get()
+    return scope is not None and name.lower() in scope.argument_names
 
 
 def _canonical_name(name: str) -> str:
@@ -279,13 +285,17 @@ def _vb_cstr(x, g=False):
 # Structured Data などの表現)だけ。行の無い表の列数はこの表現から分からない(実機でも未測定)ので例外。
 VB_DT_COUNT_HELPER_NAME = "_vb_dt_count"
 VB_DT_COUNT_HELPER_SOURCE = """\
+class _VbValueNotConverted(BaseException):  # except Exception に捕まって進まないように
+    pass
+
+
 def _vb_dt_count(table, member):
     if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
-        raise NotImplementedError("DataTable." + member + ".Count of a DataTable that is not a list of dict rows")
+        raise _VbValueNotConverted("DataTable." + member + ".Count of a DataTable that is not a list of dict rows")
     if member == "Rows":
         return len(table)
     if not table:
-        raise NotImplementedError("DataTable.Columns.Count of a DataTable without rows is unmeasured")
+        raise _VbValueNotConverted("DataTable.Columns.Count of a DataTable without rows is unmeasured")
     return len(table[0])
 """
 
@@ -293,10 +303,14 @@ def _vb_dt_count(table, member):
 # `DateTime - DateTime` は TimeSpan(DateTime.Subtraction 演算子)で、生成コードでは timedelta になる。
 VB_TIMESPAN_TOTAL_HELPER_NAME = "_vb_timespan_total"
 VB_TIMESPAN_TOTAL_HELPER_SOURCE = """\
+class _VbValueNotConverted(BaseException):  # except Exception に捕まって進まないように
+    pass
+
+
 def _vb_timespan_total(span, unit):
     import datetime
     if not isinstance(span, datetime.timedelta):
-        raise NotImplementedError("Total" + unit + " of a value that is not a TimeSpan")
+        raise _VbValueNotConverted("Total" + unit + " of a value that is not a TimeSpan")
     return span / datetime.timedelta(**{unit.lower(): 1})
 """
 
@@ -305,18 +319,22 @@ def _vb_timespan_total(span, unit):
 # いないので例外。
 VB_OUTPUT_DATA_TABLE_HELPER_NAME = "_vb_output_data_table"
 VB_OUTPUT_DATA_TABLE_HELPER_SOURCE = """\
+class _VbValueNotConverted(BaseException):  # except Exception に捕まって進まないように
+    pass
+
+
 def _vb_output_data_table(table):
     if not (isinstance(table, list) and table and all(isinstance(row, dict) for row in table)):
-        raise NotImplementedError("Output Data Table of a DataTable that is not a non-empty list of dict rows")
+        raise _VbValueNotConverted("Output Data Table of a DataTable that is not a non-empty list of dict rows")
     lines = [list(table[0])]
     for row in table:
         if list(row) != lines[0]:
-            raise NotImplementedError("Output Data Table of rows with different columns")
+            raise _VbValueNotConverted("Output Data Table of rows with different columns")
         lines.append(list(row.values()))
     for line in lines:
         for field in line:
             if not isinstance(field, str) or any(c in field for c in ',"\\r'):
-                raise NotImplementedError("Output Data Table of a cell that is not a string without , \\" or CR")
+                raise _VbValueNotConverted("Output Data Table of a cell that is not a string without , \\" or CR")
     return "".join(",".join(line) + "\\r\\n" for line in lines)
 """
 
@@ -374,6 +392,11 @@ def _vb_cmp(a, b):
         a = ""
     elif b is None and isinstance(a, str):
         b = ""
+    import datetime as _dt
+    if a is None and isinstance(b, _dt.date):  # Date と Nothing の比較は 0001/01/01 と比べる
+        a = _dt.datetime(1, 1, 1)
+    elif b is None and isinstance(a, _dt.date):
+        b = _dt.datetime(1, 1, 1)
     if _vb_is_num(a) and isinstance(b, str):
         b = _s2f(b)
     elif isinstance(a, str) and _vb_is_num(b):
@@ -742,6 +765,10 @@ def _render_node(node: ExprNode) -> str:
             # なっていた)。
             name_lower = node.name.lower()
             # `Now`・`Today` は予約語ではないので、同じ名前の変数が宣言されていれば変数(知見349 のレビュー)。
+            if name_lower in ("now", "today") and _is_declared(node.name) and not _is_argument(node.name):
+                # 変数のスコープは追わない。隣の Sequence の変数を指すと UnboundLocalError か誤った値になる(再レビュー)
+                raise NotImplementedError(f"{node.name} is also declared as a variable in this workflow; "
+                                          "which one is in scope is not tracked")
             if name_lower == "today" and not _is_declared(node.name):
                 return "datetime.date.today()"
             if name_lower == "now" and not _is_declared(node.name):

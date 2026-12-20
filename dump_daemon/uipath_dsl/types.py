@@ -67,6 +67,8 @@ class VariableDecl:
     name: str
     type_arguments: str
     default: str | None = None
+    # 既定値の要素があるが読めない(C# の CSharpValue など)。コード生成は TODO にする
+    default_unreadable: bool = False
 
 
 @dataclass
