@@ -7,12 +7,12 @@
 ## 1. 変換し終える単位を増やす（効果が大きい順）
 
 - [ ] Invoke Workflow File の `\` 区切りのパスを解決する（含む 214・だけ 65†）。
-      呼ぶ側から見るかプロジェクトの直下から見るか、大文字小文字の扱いは未確認（→ VM の 1）。
+      実機で測った（知見341、Windows プロジェクト）: 基準はプロジェクトの直下、`/` も可、大文字小文字は区別、`.\`・絶対パスは不可。Legacy は未確認。
 - [ ] Out/InOutArgument の書き戻し（含む 229・だけ 29）。意味（呼び出しが終わったら呼ぶ側の変数に
       書き戻す）は WF の仕様で分かっており、主に生成コードの設計の問題（戻り値で返すなど）。
-      呼び出し先が例外で終わったときに書き戻すかは未確認（→ VM の 3）。
+      呼び出し先が例外で終わると書き戻さない（知見341）。
 - [ ] Log Message の Level（含む 108・だけ 18）。確かめたのは Info・Error だけ。コーパスの Level は
-      Info 636・Trace 149・Error 129・Warn 104・Fatal 97 か所（→ VM の 2）。
+      Info 636・Trace 149・Error 129・Warn 104・Fatal 97 か所。実機では Warn→Warning・Fatal→Fatal で記録、Trace は既定では記録されない（知見341）。
 - [ ] type_keys が改行・空白を落とす既存の問題 (b) を直す。
 - [ ] 上記の後に指標を測り直し、次の上位を選ぶ（`tools.uipath_todo_rank`）。
 
@@ -45,10 +45,8 @@ unknown activity（Get Robot Asset は含む 29・だけ 1）。どれも単独�
 
 ## Windows VM で測ると進むもの（効果の大きい順）
 
-1. Invoke Workflow File の WorkflowFileName の解決規則: `\` と `/`、呼ぶ側のフォルダとプロジェクトの
-   直下のどちらが基準か、大文字小文字の違い、`..` を含むパス（含む 214）。
-2. Log Message の Trace・Warn・Fatal が、ロボットのログにどの Level で出るか（含む 108・だけ 18）。
-3. Invoke Workflow File の Out/InOutArgument: 呼び出し先が例外で終わったとき、書き戻すか（含む 229 の一部）。
+1〜3（Invoke のパス・Log の Level・例外時の書き戻し）は 2026-12-20 に測った（知見341）。残りは
+   Legacy プロジェクトで同じか（大文字小文字・`.\`）。
 4. 小さいもの: Type Into の EmptyField（含む 8・だけ 5）、Check App State の Exists（5 / 3）、
    Web ページ以外の Extract Structured Data（12 / 6）、Target の無い Send Hotkey（25 / 2）。
 5. 前のループから残っているもの（効果は小さい）: WaitVisible の境界、ContinueOnError の要素が無い場合

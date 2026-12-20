@@ -15884,3 +15884,25 @@ Get Text していて、この規則が probe の残りの TODO の最大の種�
 - コーパス: Web の DelayMS の TODO が 38 行(Type Into 22・Click 16)消え、残りは 12 行。outerHTML は効果 0(知見の
   判断の記録のとおり)。Append Line は、Text を解決できないとき TODO の行と一緒に空の行を書いていた 82 か所が書かなくなった。
   Read Text File の UTF-8 の読み込み 42 か所が `utf-8-sig` になった。変換し終えた単位は 127 のまま。
+
+## 341. 実機 run 36: Invoke Workflow File のパスの解決・Out/InOutArgument と例外・Log Message の Level
+
+環境: pad2py-pad-host、Studio・Robot 27.0.207（`targetFramework: Windows` のプロジェクト）。道具と XAML は
+design/evidence/uipath_invoke_probe/（gen36.py が proj36/ を作る）。
+
+- **基準はプロジェクトの直下**。Sub/Caller.xaml の中の `T.xaml` はプロジェクト直下の T.xaml を呼んだ
+  （Sub/T.xaml ではない）。`Sub\T.xaml` も呼ぶ側に関係なく直下から。発行（コンパイル）は、呼ぶ側のフォルダに
+  しか無い `OnlySub.xaml` を `proj36\OnlySub.xaml` として、`..\T.xaml` を `proj36\..\T.xaml` として
+  「invoked workflows are missing」で失敗させた。存在しない呼び出し先（`Missing.xaml`）も同じく発行が失敗する。
+- `Sub/T.xaml`（`/` 区切り）は `Sub\T.xaml` と同じく呼べた。
+- 実行時は**大文字小文字を区別する**: `sub\t.xaml` は発行は通るが、実行時に InvalidOperationException
+  「The sub\t.xaml workflow cannot be found. Make sure that it is part of the project.」。
+- `.\T.xaml`・`.\Sub\T.xaml`・絶対パス（`C:\pad2py-verify\proj36\Sub\T.xaml`）も実行時に同じ例外
+  （絶対パスは `..\..\…\pad2py-verify\proj36\Sub\T.xaml` と相対にされたうえで見つからない）。
+- **Out/InOutArgument**: 呼び出し先が正常に終わると書き戻す（Out は "set"、InOut は "before+changed"）。
+  呼び出し先が例外で終わると、Out も InOut も書き戻さない（呼ぶ側の変数は "before" のまま）。
+- **Log Message の Level**: 実行ログ（%LOCALAPPDATA%\UiPath\Logs\<日付>_Execution.log）に、Info は
+  `"level":"Information"`、Warn は `"Warning"`、Error は `"Error"`、Fatal は `"Fatal"` で出た。**Trace は
+  出なかった**（ロボットの既定の最低レベルが Info のため、と推測。設定は確かめていない）。
+- 未確認: Legacy（.NET Framework、XAML を実行時に読む）のプロジェクトで同じかどうか。コーパスの多くは
+  Legacy 時代のもので、大文字小文字の区別・`.\` は Legacy では違う可能性がある。
