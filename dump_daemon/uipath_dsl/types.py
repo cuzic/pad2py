@@ -518,9 +518,8 @@ class IfElseIfV2Node:
     では常に`Sequence`でラップされる(`ModifyText`知見224と同じ
     「常にラップ」構造、`If`の「複数ステップの時だけラップ」知見5
     とは異なる)ため`_unwrap_body_sequence`で対応する。`Condition`式
-    の変換失敗時は`If`(知見5・61・155)と同じ厳格な失敗モード
-    (`NotImplementedError`をそのまま伝播)——反復対象・条件式を誤って
-    推測すると分岐全体が誤るため。"""
+    の変換失敗時は`If`(知見5・61・155・344)と同じく、真偽値をでっち上げず
+    `# TODO` を残して実行時にその場で止める——条件式を誤って推測すると分岐全体が誤るため。"""
 
     condition: Expr = None
     then_body: list["Node"] = field(default_factory=list)

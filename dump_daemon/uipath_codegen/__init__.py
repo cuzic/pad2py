@@ -28,6 +28,13 @@ Python式へ変換できない場合、でっち上げた真偽値/反復対象�
 性質が異なると判断——既存の実装(厳格モード)を変更せず、この
 docstringへ`ForEach.Values`を正式に明記することで方針を確定した。
 
+知見344で変更: コード生成を失敗させると単位(呼び出し元を含むプロジェクト全体)が
+丸ごと消え、人が仕上げる下書きにもならない。今は `# TODO` を残し、式の位置には
+評価すると例外(`BaseException` の子、生成した TryCatch に捕まらない)を出す
+`_unresolved_vb_expr(...)` を置く——
+真偽値や反復対象をでっち上げないという上の理由はそのまま守られる(実行すれば
+その分岐・ループに入る前に止まる)。
+
 **複数ファイル結線**: `generate_project_python()`が、`Invoke Workflow File`
 で参照されるサブワークフロー(プロジェクトの直下から探す別`.xaml`、知見341)を実際に辿り、
 1つのPythonモジュールへまとめて変換する公開エントリポイント。到達できる
@@ -828,6 +835,8 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_XOR_HELPER_NAME}(",), (VB_XOR_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_bool`(`AndAlso`/`OrElse`のBoolean変換先、知見60)。
         ((f"{VB_BOOL_HELPER_NAME}(",), (VB_BOOL_HELPER_SOURCE.rstrip("\n"),)),
+        # 変換できなかった条件・反復対象の置き場(知見344)。
+        ((f"{_UNRESOLVED_EXPR_HELPER_NAME}(",), (_UNRESOLVED_EXPR_HELPER_SOURCE.rstrip("\n"),)),
         # `_pywinauto_type_keys_escape`(`TypeInto`→`type_keys()`の特殊
         # 文字エスケープ先、知見110)。
         (
@@ -973,6 +982,29 @@ def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     except NotImplementedError as e:
         todo_lines.extend(_todo_value(prefix, str(e)))
         return "None"
+
+
+_UNRESOLVED_EXPR_HELPER_NAME = "_unresolved_vb_expr"
+# BaseException の子にする: 生成した TryCatch(`except Exception`)・RetryScope に捕まって進まないように。
+_UNRESOLVED_EXPR_HELPER_SOURCE = '''\
+class UnresolvedVbExpression(BaseException):
+    pass
+
+
+def _unresolved_vb_expr(message):
+    raise UnresolvedVbExpression("unresolved VB expression: " + message)
+'''
+
+
+def _render_control_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
+    """条件・反復対象・Switch の式用(知見344)。変換できなければ `# TODO` を足し、式の位置には
+    評価すると例外を出す呼び出しを置く(値の `None` と違い、分岐やループを黙って進めない)。
+    例外は `except Exception` で捕まらない `BaseException` の子(TryCatch の中でも止まる)。"""
+    try:
+        return render_expr(expr)
+    except NotImplementedError as e:
+        todo_lines.extend(_todo_value(prefix, str(e)))
+        return f"{_UNRESOLVED_EXPR_HELPER_NAME}({str(e)!r})"
 
 
 def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
@@ -1577,8 +1609,8 @@ def _generate_if(
     out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    # 条件式は値より厳格——変換できなければ例外を伝播させてコード生成自体を
-    # 失敗させる(モジュールdocstring参照)。`If...Then...Else Statement`
+    # 条件式は値より厳格——変換できなければ `# TODO` を残し、実行時にその場で止める
+    # (モジュールdocstring参照、知見344)。`If...Then...Else Statement`
     # ページが「conditionはTrue/Falseに評価できるか、暗黙的にBooleanへ
     # 変換可能な型」と明記しているため(知見61)、`_vb_bool()`(知見60の
     # `AndAlso`/`OrElse`と同じヘルパー)で明示的にBooleanへ変換する——
@@ -1586,8 +1618,9 @@ def _generate_if(
     # 常に`True`)はVBのCBool規則と食い違う(例: `If someStr Then`で
     # `someStr`が`"False"`/`"0"`の場合、VBは`False`扱いだがPythonの
     # 素の`if "False":`は`True`になる)。
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
     then_body = _ensure_nonempty_suite(
         _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1608,22 +1641,26 @@ def _generate_if_else_if_v2(
     """知見239: `ui:IfElseIfV2`。`Condition`(トップレベルif)+`.Then`+
     `.ElseIfs`(`BindingList<ui:IfElseIfBlock>`、各要素も`Condition`+
     `.Then`を持つ)+`.Else`——Pythonの`if/elif*/else`に直接対応する。
-    `_generate_if`と同じ厳格な失敗モードを全ての`Condition`(トップレベル
+    `_generate_if`と同じ扱い(知見344)を全ての`Condition`(トップレベル
     ・各`ElseIfs`要素)に適用する(モジュールdocstring参照)——分岐の
     どこか1箇所でも誤って推測すると、その後続の`elif`/`else`評価全体が
     ずれるため。"""
     prefix = INDENT * indent
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
     then_body = _ensure_nonempty_suite(
         _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
     lines.extend(then_body)
     for block in node.else_ifs:
-        block_cond = render_expr(block.condition)
+        # elif の前に文を置けないので、TODO はその elif の本体の先頭に置く。
+        block_todo: list[str] = []
+        block_cond = _render_control_or_todo(block.condition, INDENT * (indent + 1), block_todo)
         lines.append(f"{prefix}elif {VB_BOOL_HELPER_NAME}({block_cond}):")
         block_body = _ensure_nonempty_suite(
-            _generate_body(block.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+            block_todo + _generate_body(block.then_body, indent + 1, invoke_resolver, out_arg_resolver),
+            indent + 1,
         )
         lines.extend(block_body)
     if node.else_body:
@@ -1756,12 +1793,11 @@ def _generate_for_each(
     out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    # `Values`も`If`/`While`/`Switch`と同じ厳格な失敗モード(モジュール
-    # docstring参照、知見155で明文化): 反復対象を誤って推測すると全ての
-    # 反復が間違ったデータに対して実行されてしまうため、変換できなければ
-    # `NotImplementedError`をそのまま伝播させてコード生成自体を失敗させる。
-    values = render_expr(node.values)
-    lines = [f"{prefix}for {node.item_var or '_item'} in {values}:"]
+    # `Values`も`If`/`While`/`Switch`と同じ扱い(モジュールdocstring参照、知見155・344):
+    # 反復対象をでっち上げず、変換できなければ `# TODO` を残して実行時にその場で止める。
+    lines: list[str] = []
+    values = _render_control_or_todo(node.values, prefix, lines)
+    lines.append(f"{prefix}for {node.item_var or '_item'} in {values}:")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1783,8 +1819,9 @@ def _generate_parallel_for_each(
     prefix = INDENT * indent
     if _contains_node(node.body, lambda obj: isinstance(obj, DelayNode)):  # Parallel と同じ(知見335)
         return [f"{prefix}# TODO: ParallelForEach with a Delay in the body — iterations run sequentially here, order would change"]
-    values = render_expr(node.values)
-    lines = [
+    lines: list[str] = []
+    values = _render_control_or_todo(node.values, prefix, lines)
+    lines += [
         f"{prefix}# NOTE: source used ParallelForEach; iterations run "
         "sequentially here",
         f"{prefix}for {node.item_var or '_item'} in {values}:",
@@ -1842,8 +1879,9 @@ def _generate_while(
 ) -> list[str]:
     prefix = INDENT * indent
     # `While`の条件も`If`と同じBoolean変換規則に従う(知見61)。
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}while {VB_BOOL_HELPER_NAME}({cond}):"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}while {VB_BOOL_HELPER_NAME}({cond}):")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1863,8 +1901,9 @@ def _generate_do_while(
     if node.condition is None:
         return [f"{prefix}# TODO: Do While with no Condition set — intent unclear"]
     # `DoWhile`の条件も`If`/`While`と同じBoolean変換規則に従う(知見61)。
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}while True:"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}while True:")
     body = _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver)
     body.append(f"{INDENT * (indent + 1)}if not ({VB_BOOL_HELPER_NAME}({cond})):")
     body.append(f"{INDENT * (indent + 2)}break")
@@ -2085,7 +2124,7 @@ def _generate_flowchart(
                 lines.append(f"{inner_prefix}# TODO: FlowDecision with no Condition set — intent unclear")
                 lines.append(f"{inner_prefix}_flow = None")
                 continue
-            cond = render_expr(n.condition)
+            cond = _render_control_or_todo(n.condition, inner_prefix, lines)
             lines.append(f"{inner_prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
             lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(n.true_branch)}")
             lines.append(f"{inner_prefix}else:")
@@ -2095,7 +2134,9 @@ def _generate_flowchart(
                 lines.append(f"{inner_prefix}# TODO: FlowSwitch with no Expression set — intent unclear")
                 lines.append(f"{inner_prefix}_flow = None")
                 continue
-            expr = render_expr(n.expression)
+            expr = _render_control_or_todo(n.expression, inner_prefix, lines)
+            if expr.startswith(_UNRESOLVED_EXPR_HELPER_NAME):  # 既定の分岐だけでも先に止める
+                lines.append(f"{inner_prefix}{expr}")
             default_arm = next((a for a in n.arms if a.key is None), None)
             value_arms = [a for a in n.arms if a.key is not None]
             for j, arm in enumerate(value_arms):
@@ -2133,8 +2174,10 @@ def _generate_switch(
     統一して解消する——`key_literal`自体のレンダリング(`_render_switch_key`、
     数値型は裸のリテラル・それ以外は文字列リテラル)は変更しない。"""
     prefix = INDENT * indent
-    expr = render_expr(node.expression)
     lines: list[str] = []
+    expr = _render_control_or_todo(node.expression, prefix, lines)
+    if expr.startswith(_UNRESOLVED_EXPR_HELPER_NAME):  # 既定の分岐だけ・分岐無しでも先に止める
+        lines.append(f"{prefix}{expr}")
     default_arm = None
     value_arms = []
     for arm in node.arms:
@@ -8802,7 +8845,8 @@ def _generate_for_each_file(
             "set — permission-error suppression not modeled, refusing to "
             "guess"
         ]
-    folder = render_expr(node.folder)
+    lines: list[str] = []
+    folder = _render_control_or_todo(node.folder, prefix, lines)
     if node.include_sub_directories == "True":
         entries_expr = (
             f"sorted((os.path.join(_dp, _fn) for _dp, _dns, _fns in "
@@ -8815,7 +8859,7 @@ def _generate_for_each_file(
         )
     item_var = node.item_var or "CurrentFile"
     index_var = node.index_var or "CurrentIndex"
-    lines = [f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):"]
+    lines.append(f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -8843,7 +8887,8 @@ def _generate_for_each_folder(
             "set — permission-error suppression not modeled, refusing to "
             "guess"
         ]
-    folder = render_expr(node.folder)
+    lines: list[str] = []
+    folder = _render_control_or_todo(node.folder, prefix, lines)
     if node.include_sub_folders == "True":
         entries_expr = (
             f"sorted((os.path.join(_dp, _dn) for _dp, _dns, _fns in "
@@ -8856,7 +8901,7 @@ def _generate_for_each_folder(
         )
     item_var = node.item_var or "CurrentFolder"
     index_var = node.index_var or "CurrentIndex"
-    lines = [f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):"]
+    lines.append(f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )

@@ -169,9 +169,11 @@ def test_dictionary_argument_call_syntax_is_an_indexer(tmp_path):
     assert out == ["yes"]
 
 
-def test_undeclared_call_syntax_is_still_refused(tmp_path):
-    with pytest.raises(NotImplementedError):
+def test_undeclared_call_syntax_is_still_not_converted(tmp_path):
+    """宣言の無い識別子の呼び出しは変換しない。条件式なら TODO を残し、実行するとその場で止まる(知見344)。"""
+    with pytest.raises(BaseException, match="unresolved VB expression: unsupported function call") as raised:
         _run(tmp_path, '<If Condition="[unknownFunc(&quot;k&quot;) = 1]"><If.Then><WriteLine Text="x" /></If.Then></If>')
+    assert not isinstance(raised.value, Exception)
 
 
 def test_new_generic_collections_split_and_last(tmp_path):

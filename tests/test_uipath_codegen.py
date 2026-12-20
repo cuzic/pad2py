@@ -232,6 +232,7 @@ from dump_daemon.uipath_dsl import (
     VariableDecl,
     VbExpr,
     WhileNode,
+    DoWhileNode,
     WindowStateNode,
     WordApplicationScopeNode,
     PowerPointApplicationScopeNode,
@@ -271,6 +272,17 @@ def _wrap_flowchart(start, variables=None) -> WorkflowFile:
 
 def _compiles(code: str) -> None:
     compile(code, "<generated>", "exec")
+
+
+def _assert_unresolved_control(code: str) -> None:
+    """知見344: 変換できない条件・反復対象は `# TODO` を残し、実行するとその場で止まる。"""
+    assert "# TODO: unresolved VB expression:" in code
+    _compiles(code)
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    with pytest.raises(BaseException, match="unresolved VB expression") as raised:
+        namespace["Test"]()
+    assert not isinstance(raised.value, Exception)  # 生成した TryCatch の except Exception に捕まらない
 
 
 def test_empty_class_name_falls_back_to_workflow_function_name():
@@ -1256,11 +1268,11 @@ def test_data_table_member_without_confirmed_translation_is_todo():
     ))
     assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows" in [
         line.strip() for line in with_argument.splitlines()]
-    with pytest.raises(NotImplementedError):
-        generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+    assert "# TODO: unresolved VB expression: unsupported chained method call: .Rows(...)" in [
+        line.strip() for line in generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
             variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
             body=[IfNode(condition=VbExpr(text="dtData.Rows(0) Is Nothing"), then_body=[])],
-        )))
+        ))).splitlines()]
     namespace: dict = {}
     exec("\n".join(gen("dtData.Rows.Count")), namespace)
     count = namespace["_vb_dt_count"]
@@ -1642,12 +1654,10 @@ def test_if_then_else():
     _compiles(code)
 
 
-def test_if_with_unparseable_condition_raises():
-    """条件式は値より厳格——でっち上げた真偽値で分岐全体を誤らせるより
-    コード生成自体を失敗させる(`pad_codegen`のIfActionRecordと同じ方針)。"""
+def test_if_with_unparseable_condition_is_todo_and_stops_at_run():
+    """条件式は値より厳格——真偽値をでっち上げず、`# TODO` を残して実行時にその場で止める(知見344)。"""
     wf = _wrap([IfNode(condition=VbExpr(text='$"broken'), then_body=[])])
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
 def test_if_else_if_v2_then_elif_else_exec():
@@ -1718,23 +1728,18 @@ def test_if_else_if_v2_empty_else_ifs_behaves_like_plain_if_else():
     assert stdout.getvalue().strip() == "else"
 
 
-def test_if_else_if_v2_with_unparseable_condition_raises():
-    """知見239: `IfElseIfV2.Condition`も`If.Condition`(知見61・155)と
-    同じ厳格な失敗モード——誤った真偽値で分岐全体を誤らせるよりコード
-    生成自体を失敗させる。"""
+def test_if_else_if_v2_with_unparseable_condition_is_todo_and_stops_at_run():
+    """知見239・344: `IfElseIfV2.Condition`も`If.Condition`と同じく、`# TODO` を残して実行時に止める。"""
     wf = _wrap([IfElseIfV2Node(condition=VbExpr(text='$"broken'), then_body=[])])
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
-def test_if_else_if_v2_else_if_block_with_unparseable_condition_raises():
-    """知見239: `.ElseIfs`配下の各`ui:IfElseIfBlock.Condition`も同じ
-    厳格な失敗モードを適用する——トップレベル`Condition`だけ厳格で
-    `ElseIfs`側だけ緩いと、特定の分岐でだけ黒箱化してしまうため。"""
+def test_if_else_if_v2_else_if_block_with_unparseable_condition_is_todo_and_stops_at_run():
+    """知見239・344: `.ElseIfs`配下の各`ui:IfElseIfBlock.Condition`も同じ扱い。"""
     wf = _wrap(
         [
             IfElseIfV2Node(
-                condition=VbExpr(text="x=1"),
+                condition=VbExpr(text="False"),
                 then_body=[],
                 else_ifs=[
                     IfElseIfBlockNode(condition=VbExpr(text='$"broken'), then_body=[])
@@ -1742,8 +1747,28 @@ def test_if_else_if_v2_else_if_block_with_unparseable_condition_raises():
             )
         ]
     )
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
+
+
+@pytest.mark.parametrize("make", [
+    lambda bad: _wrap([WhileNode(condition=bad, body=[])]),
+    lambda bad: _wrap([DoWhileNode(condition=bad, body=[])]),
+    lambda bad: _wrap([SwitchNode(expression=bad, type_arguments="x:String", arms=[SwitchArm(key="a", body=[])])]),
+    lambda bad: _wrap_flowchart(start=FlowDecisionNode(condition=bad, true_branch=None, false_branch=None)),
+    lambda bad: _wrap_flowchart(start=FlowSwitchNode(
+        expression=bad, type_arguments="x:String", arms=[FlowSwitchArm(key="a", node=None)])),
+    lambda bad: _wrap([SwitchNode(expression=bad, type_arguments="x:String", arms=[SwitchArm(key=None, body=[])])]),
+    lambda bad: _wrap_flowchart(start=FlowSwitchNode(
+        expression=bad, type_arguments="x:String", arms=[FlowSwitchArm(key=None, node=None)])),
+    lambda bad: _wrap([ForEachFileNode(folder=bad, body=[])]),
+    lambda bad: _wrap([ForEachFolderNode(folder=bad, body=[])]),
+    # TryCatch(System.Exception)の中でも捕まらずに止まる。
+    lambda bad: _wrap([TryCatchNode(try_body=[IfNode(condition=bad, then_body=[])],
+                                    catches=[CatchArm(exception_type="s:Exception", body=[])])]),
+])
+def test_other_control_expressions_unparseable_are_todo_and_stop_at_run(make):
+    """知見344: While・DoWhile・Switch・FlowDecision・FlowSwitch の式も If と同じ扱い。"""
+    _assert_unresolved_control(generate_python(make(VbExpr(text='$"broken'))))
 
 
 def test_for_each_over_array_literal():
@@ -1761,12 +1786,9 @@ def test_for_each_over_array_literal():
     _compiles(code)
 
 
-def test_for_each_with_unparseable_values_raises():
-    """知見155: `ForEach.Values`は`If.Condition`/`While.Condition`/
-    `Switch.Expression`と同じ厳格な失敗モード(モジュールdocstring
-    参照)——反復対象を誤って推測すると全ての反復が間違ったデータに対し
-    て実行されてしまうため、でっち上げた反復対象で分岐全体を誤らせる
-    よりコード生成自体を失敗させる。`plaah/web-application-with-
+def test_for_each_with_unparseable_values_is_todo_and_stops_at_run():
+    """知見155・344: `ForEach.Values`は`If.Condition`と同じく、反復対象をでっち上げず
+    `# TODO` を残して実行時に止める。`plaah/web-application-with-
     rpa-dhl`の実機XAMLで未確認の関数呼び出し(`config(...)`)が
     `Values`に使われている実例を確認し、その経路を再現する。"""
     wf = _wrap(
@@ -1778,8 +1800,7 @@ def test_for_each_with_unparseable_values_raises():
             )
         ]
     )
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
 def test_for_each_row_parses_and_iterates_list_of_dict_data_table():
@@ -14757,10 +14778,8 @@ def test_parallel_for_each_runs_sequentially_with_note_exec():
     exec(code, namespace)  # noqa: S102 - 信頼できる自作コード
 
 
-def test_parallel_for_each_with_unparseable_values_raises():
-    """知見270: `ParallelForEach.Values`も`ForEach.Values`と同じ厳格な
-    失敗モード——反復対象を誤って推測すると全ての反復が間違ったデータに
-    対して実行されてしまうため、コード生成自体を失敗させる。"""
+def test_parallel_for_each_with_unparseable_values_is_todo_and_stops_at_run():
+    """知見270・344: `ParallelForEach.Values`も`ForEach.Values`と同じ扱い。"""
     wf = _wrap(
         [
             ParallelForEachNode(
@@ -14770,8 +14789,7 @@ def test_parallel_for_each_with_unparseable_values_raises():
             )
         ]
     )
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
 def test_workflow_arguments_become_function_params():

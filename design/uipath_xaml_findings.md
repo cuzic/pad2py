@@ -15937,3 +15937,18 @@ WinForms の複数行 TextBox（AcceptsReturn・AcceptsTab）に `"a b" & vbTab 
   空白・タブ・改行のキーも UiPath と同じになった。生成器はこの形にした。
 - 残る違い: 英字は UiPath が仮想キー（`D A`）、pywinauto は VK_PACKET（Unicode）で送る（前から）。
   Modern の NTypeInto（デスクトップ）・SimulateType・SendWindowMessages は測っていない（後の 2 つは前から TODO）。
+
+## 344. 条件・反復対象・Switch の式を変換できないとき、単位ごと拒否せず TODO にする（知見155・156 の方針を変える）
+
+If・ElseIf・While・Do While・For Each・Parallel For Each・Switch・Flowchart の Decision と Switch の式を変換できないと、
+これまでは `NotImplementedError` で生成を止めていた。`generate_project_python` はプロジェクトの全ファイルを生成するので、
+1 か所の条件で**呼び出し元を含むプロジェクト全体**が拒否になり、人が仕上げる下書きにもならず、ほかの TODO も数えられ
+なかった（コーパスの拒否 147 のうち 89 がこれ: If 65・For Each 21・Do While 2・Flowchart 1）。
+
+知見155・156 の理由（真偽値や反復対象をでっち上げると分岐・ループ全体を誤る）は守ったまま、生成は止めない:
+`# TODO: unresolved VB expression: …` を残し、式の位置には評価すると `NotImplementedError` を出す
+`_unresolved_vb_expr("…")` を置く。実行すれば、その分岐・ループに入る前に止まる（値の `None` と違い、黙って進まない）。
+出す例外は `BaseException` の子（`UnresolvedVbExpression`）: `Exception` の子だと、生成した TryCatch（System.Exception
+の Catch は `except Exception`）や RetryScope に捕まり、Catch を通って先へ進んでしまう（レビューで実行して確認）。
+For Each File・For Each Folder の Folder も同じ扱い。Switch・FlowSwitch は既定の分岐しか無くても先に式を評価して止める。
+ElseIf の条件の TODO は `elif` の前に文を置けないので、その `elif` の本体の先頭に置く。

@@ -23,7 +23,12 @@
       など）を決めて変換する。コーパスの Level は Info 636・Trace 149・Error 129・Warn 104・Fatal 97 か所。
 - [x] type_keys が改行・空白を落とす既存の問題 (b) を直す。済み（2026-12-20、知見343）: UiPath の Type Into と同じく
       空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter のキーを送る（エスケープの関数で変換）。指標は変わらない。
-- [ ] 上記の後に指標を測り直し、次の上位を選ぶ（`tools.uipath_todo_rank`）。
+- [x] 上記の後に指標を測り直し、次の上位を選ぶ（`tools.uipath_todo_rank`）。済み（2026-12-20）: 拒否のうち 89 単位は
+      条件・反復対象の式 1 か所でプロジェクト全体が止まり、ほかの TODO を隠していたので、先にそれを TODO にした
+      （知見344、拒否 147→58）。測り直した上位（だけ/含む）: State Machine 57/57（範囲外）、GetRobotAsset 33/78（節 3）、
+      unresolved Invoke 18/119（VM で測ると進む）、AnchorBase 9/18、`.ToString(…)` 7/55、Message の無い Log Message 6/88。
+- [ ] `.ToString(書式)`（含む 55・だけ 7）。日付の書式（`"yyyy-MM-dd"`・`"hh:mm:ss tt"` など）が大半。書式は文書にあるが、
+      `tt`・`/`・`MMM` はロボットのカルチャで変わり、受け手の型（DateTime・TimeSpan・数値）で意味が変わる。
 
 ## 2. TODO が残る単位を「人が仕上げる下書き」として使える形にする
 
@@ -63,7 +68,7 @@ unknown activity（Get Robot Asset は含む 29・だけ 1）。どれも単独�
    以外の失敗、Append Line の既定の文字コード（Legacy 時代のプロジェクトは測っていない）。
 
 測っても進まないもの: State Machine のルート（拒否 45。v1 の範囲外という設計の判断）、
-DataTable の `.Rows` など（実装の問題）。
+DataTable の `.Rows` など（実装の問題。知見344 で拒否ではなく TODO になった）。
 
 ## 5. ライセンスを段階的に減らす（運用側の判断）
 

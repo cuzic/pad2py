@@ -207,3 +207,11 @@ Trace は INFO 以上を記録する設定では出ない debug にした。
 pywinauto の `type_keys()` は既定で空白・タブ・`\n` を捨てていた。実機の Type Into(run 38)と同じく、空白→Space、
 タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter を送る(`_pywinauto_type_keys_escape` で `{SPACE}`・`{TAB}`・`{ENTER}`・
 `^{ENTER}` に変える)。TODO の数は変わらないので指標は同じ(変換し終えた 183・拒否 147・TODO 646)。
+
+## 条件・反復対象の式を変換できないとき、拒否せず TODO にする(2026-12-20、知見344)
+
+拒否 147→58(残りは State Machine 57・outputType 1)、TODO 646→735、変換し終えた 183 は同じ。拒否に隠れていた
+TODO が数えられるようになり、「だけ」の数は下がった(例: `.Rows` の拒否 17/17 は、ほかの TODO と同じ単位に入る)。
+コーパスの生成コードに構文エラーは無い。測り直した上位(だけ/含む、~/tmp/rank-r3.txt): State Machine 57/57、
+GetRobotAsset 33/78、unresolved Invoke 18/119、AnchorBase 9/18、`.ToString(…)` 7/55、Log Message の Message 無し 6/88、
+InvokeCode 6/34、GetQueueItem 6/14、Extract Structured Data(Web 以外)6/12。
