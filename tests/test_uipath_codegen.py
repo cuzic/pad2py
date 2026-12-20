@@ -14626,7 +14626,7 @@ def test_invoke_workflow_file_nested_in_excel_scope_is_still_discovered(tmp_path
     `# TODO`に潰されていたため、子の中の`Invoke Workflow File`参照先が
     `_discover_workflow_files`(複数ファイルのBFS発見)に見つけてもらえ
     なくても無害だった。知見84で子アクティビティが実際に生成される
-    ようになった結果、`_child_node_lists`に`ExcelApplicationScopeNode`の
+    ようになった結果、(当時の)`_child_node_lists`に`ExcelApplicationScopeNode`の
     分岐が無いことが初めて意味を持つ退行になった——実在するファイルでも
     常に`# TODO: unresolved Invoke Workflow File`に倒れてしまっていた
     バグを、実際に`generate_project_python()`を実行して再現した上で
@@ -14656,6 +14656,7 @@ def test_invoke_workflow_file_nested_in_excel_scope_is_still_discovered(tmp_path
         "</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
     assert "# TODO: unresolved Invoke Workflow File" not in code
@@ -16951,6 +16952,7 @@ def test_generate_project_python_actually_calls_sub_workflow(tmp_path):
         "</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Entry.xaml")
     _compiles(code)
     namespace: dict[str, object] = {}
@@ -16992,6 +16994,7 @@ def test_generate_project_python_warns_caller_about_out_argument_binding(tmp_pat
         "</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
     assert (
@@ -17319,7 +17322,7 @@ def test_parse_workflow_file_accepts_real_shaped_flowchart_xaml_with_loop(tmp_pa
 def test_generate_project_python_discovers_invoke_workflow_file_nested_in_flowchart(tmp_path):
     """知見100: 複数ファイルのBFS発見(`_discover_workflow_files`、知見88と
     同種の懸念)が、Flowchartルート配下にネストした`Invoke Workflow File`
-    も正しく発見できることを確認する——`_iter_invoke_nodes_for_root`が
+    も正しく発見できることを確認する——(当時の)`_iter_invoke_nodes_for_root`が
     `SequenceNode`/`FlowchartNode`どちらのルートでも機能することの回帰
     テスト。"""
     (tmp_path / "Sub1.xaml").write_text(
@@ -17341,6 +17344,7 @@ def test_generate_project_python_discovers_invoke_workflow_file_nested_in_flowch
         "</Flowchart></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
     assert "# TODO: unresolved Invoke Workflow File" not in code
@@ -18159,3 +18163,72 @@ def test_ship_review_fixes_html_window_scope_keeps_window_guard():
     node = AttachWindowNode(selector="<html title='X'/>", window=VbExpr(text="w"))
     code = "\n".join(_generate_attach_window(node, 0))
     assert "# TODO: BrowserScope with Window set" in code
+
+
+def _invoke_xaml(cls: str, *files: str, wrap=lambda body: body) -> str:
+    calls = "".join(f'<ui:InvokeWorkflowFile WorkflowFileName="{f}" />' for f in files)
+    return (
+        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        f'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="{cls}">'
+        f"<Sequence>{wrap(calls)}</Sequence></Activity>"
+    )
+
+
+def test_invoke_workflow_file_resolves_from_project_root_with_exact_case(tmp_path):
+    """知見341(実機 run 36): 呼び出し先は呼ぶ側のフォルダではなくプロジェクトの直下から探す。
+    `\\` と `/` は同じ。大文字小文字の違い・`.\\`・`..`・絶対パス・呼ぶ側の隣にしか無いファイルは
+    実行時か発行で見つからないので解決しない。"""
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "Sub").mkdir()
+    (tmp_path / "T.xaml").write_text(_invoke_xaml("RootT"), encoding="utf-8")
+    (tmp_path / "Sub" / "T.xaml").write_text(_invoke_xaml("SubT"), encoding="utf-8")
+    (tmp_path / "Sub" / "OnlySub.xaml").write_text(_invoke_xaml("OnlySub"), encoding="utf-8")
+    (tmp_path / "Sub" / "U.xaml").write_text(_invoke_xaml("SubU"), encoding="utf-8")
+    bad = ["sub\\t.xaml", ".\\T.xaml", "..\\T.xaml", f"{tmp_path}\\T.xaml", "C:\\x\\T.xaml",
+           "OnlySub.xaml", "Sub\\\\T.xaml"]
+    (tmp_path / "Sub" / "Caller.xaml").write_text(
+        _invoke_xaml("Caller", "T.xaml", "Sub/T.xaml", "Sub\\U.xaml", *bad), encoding="utf-8"
+    )
+    code = generate_project_python(tmp_path / "Sub" / "Caller.xaml")
+    _compiles(code)
+    assert "def RootT(" in code and "def SubT(" in code and "def OnlySub(" not in code
+    assert "    RootT()" in code and "    SubT()" in code and "    SubU()" in code
+    for f in bad:
+        assert f"# TODO: unresolved Invoke Workflow File: {f}" in code
+
+
+def test_invoke_workflow_file_without_project_json_is_not_resolved(tmp_path):
+    """知見341: 基準はプロジェクトの直下。`project.json` が無いと直下が分からないので解決しない。"""
+    (tmp_path / "T.xaml").write_text(_invoke_xaml("T"), encoding="utf-8")
+    (tmp_path / "Main.xaml").write_text(_invoke_xaml("Main", "T.xaml"), encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    assert "# TODO: unresolved Invoke Workflow File: T.xaml" in code and "def T(" not in code
+
+
+def test_invoke_workflow_file_inside_for_each_file_is_discovered(tmp_path):
+    """呼び出しを探す走査は入れ物の種類を並べない(以前は ForEachFileX の中を見落としていた)。"""
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "T.xaml").write_text(_invoke_xaml("T"), encoding="utf-8")
+    wrap = lambda body: (  # noqa: E731
+        '<ui:ForEachFileX Folder="C:\\in"><ui:ForEachFileX.Body>'
+        '<ActivityAction x:TypeArguments="x:Object"><ActivityAction.Argument>'
+        '<DelegateInArgument x:TypeArguments="x:Object" Name="CurrentFile" /></ActivityAction.Argument>'
+        f"<Sequence>{body}</Sequence></ActivityAction></ui:ForEachFileX.Body></ui:ForEachFileX>"
+    )
+    (tmp_path / "Main.xaml").write_text(_invoke_xaml("Main", "T.xaml", wrap=wrap), encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    _compiles(code)
+    assert "def T(" in code and "unresolved Invoke Workflow File" not in code
+
+
+def test_invoke_workflow_file_inside_comment_out_is_not_discovered(tmp_path):
+    """CommentOut の中の呼び出しは実行されないので、呼び出し先を取り込まない(取り込むと、
+    呼び出し先が拒否されたときにプロジェクト全体が拒否される)。"""
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "Dead.xaml").write_text(_invoke_xaml("Dead"), encoding="utf-8")
+    wrap = lambda body: f"<ui:CommentOut><ui:CommentOut.Body><Sequence>{body}</Sequence></ui:CommentOut.Body></ui:CommentOut>"  # noqa: E731
+    (tmp_path / "Main.xaml").write_text(_invoke_xaml("Main", "Dead.xaml", wrap=wrap), encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    _compiles(code)
+    assert "def Dead(" not in code

@@ -184,6 +184,7 @@ def test_project_emits_one_shared_page_manager(tmp_path):
         + '<Sequence><ui:NavigateTo Url="https://example.test/next"/></Sequence></Activity>',
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(entry)
     assert code.count("def _web_context(") == 1
     assert "Next()" in code and "_web_current().goto(" in code
@@ -488,6 +489,7 @@ def test_browser_card_scope_accounts_for_invoked_workflow(tmp_path, uses_web):
         header.replace('x:Class="Web"', 'x:Class="Next"') + f"<Sequence>{next_body}</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(entry)
     assert ("    with _web_scope(None):" in code) is uses_web
     assert ("def _web_context(" in code) is uses_web

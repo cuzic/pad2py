@@ -29,7 +29,7 @@ Python式へ変換できない場合、でっち上げた真偽値/反復対象�
 docstringへ`ForEach.Values`を正式に明記することで方針を確定した。
 
 **複数ファイル結線**: `generate_project_python()`が、`Invoke Workflow File`
-で参照されるサブワークフロー(同じディレクトリ内の別`.xaml`)を実際に辿り、
+で参照されるサブワークフロー(プロジェクトの直下から探す別`.xaml`、知見341)を実際に辿り、
 1つのPythonモジュールへまとめて変換する公開エントリポイント。到達できる
 参照先ファイルをBFSで発見し、各ファイルを個別のPython関数として生成した上で、
 `Invoke Workflow File`呼び出しをそのファイル名に対応する関数呼び出しへ
@@ -53,6 +53,7 @@ from __future__ import annotations
 import ast
 import dataclasses
 import json
+import os
 import re
 from contextvars import ContextVar
 from pathlib import Path, PureWindowsPath
@@ -12069,29 +12070,11 @@ def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
 
 # --- 複数ファイル結線(generate_project_python) -----------------------------
 
-# 子ノードリストを持つ複合ノード種別 → それらのリストの一覧。
-# `Invoke Workflow File`参照の発見(`_iter_invoke_nodes`)専用の走査であり、
-# codegen本体の`_generate_node`ディスパッチとは別の関心事(静的な呼び出し
-# グラフ解析 vs コード生成)のため意図的に分離している。
-#
-# 知見88: `ExcelApplicationScopeNode`の分岐が長らく欠けていた——知見84
-# (スコープの子アクティビティを実際に再帰生成するよう修正)より前は、
-# スコープの子が丸ごと`# TODO`に潰されていたため「子の中の`Invoke
-# Workflow File`参照」自体が意味を持たず、この欠落は無害だった。知見84で
-# 子アクティビティが実際に生成されるようになった結果、スコープ内に
-# ネストした`Invoke Workflow File`の参照先ファイルが
-# `_discover_workflow_files`(複数ファイルのBFS発見)に一切見つけて
-# もらえず、実在するファイルでも常に`# TODO: unresolved Invoke Workflow
-# File`に倒れるという、知見84が新たに意味を持たせてしまった退行を発見・
-# 修正した(実際に`generate_project_python()`を実行して再現を確認)。
 def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
     """子孫に Modern Excel 活動(`UiPath.Excel.Activities` 系の名前空間の
     未対応活動)があるかを調べる(知見296、`SequenceX` のスコープ判定用)。
 
-    `_child_node_lists` は一部の入れ物(RetryScope、IfElseIfV2、Flowchart、
-    ForEachRow など)をたどらないため、ここでは dataclass のフィールドを総当たり
-    でたどり、入れ物の種類によらず見落とさないようにする(コードレビューの指摘、
-    2026-12-01)。Flowchart のグラフは循環しうるので、たどった物の id を記録する。
+    入れ物の種類によらず見落とさないよう `_contains_node` でたどる(コードレビューの指摘、2026-12-01)。
     """
     return _contains_node(nodes, lambda obj: isinstance(obj, UnknownActivityNode)
                           and "UiPath.Excel.Activities" in obj.tag)
@@ -12099,95 +12082,52 @@ def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
 
 def _contains_node(nodes: list[Node], predicate) -> bool:
     """子孫(dataclass のフィールドの総当たり。未知の活動の中はたどらない)に predicate を満たす物があるか。"""
+    return any(predicate(obj) for obj in _iter_descendants(nodes))
+
+
+def _iter_descendants(nodes: list[Node], opaque: tuple[type, ...] = (UnknownActivityNode,)):
+    """`nodes` とその子孫を、dataclass のフィールドを総当たりして文書の順に返す。入れ物の種類を
+    並べないので新しい入れ物も見落とさない。Flowchart は循環しうるので id で 1 回にする。"""
     seen: set[int] = set()
-    stack: list[object] = list(nodes)
+    stack: list[object] = list(reversed(nodes))
     while stack:
         obj = stack.pop()
         if id(obj) in seen:
             continue
         seen.add(id(obj))
-        if predicate(obj):
-            return True
-        if isinstance(obj, UnknownActivityNode):
+        yield obj
+        if isinstance(obj, opaque):
             continue
         if isinstance(obj, (list, tuple)):
-            stack.extend(obj)
+            stack.extend(reversed(obj))
         elif isinstance(obj, dict):
-            stack.extend(obj.values())
+            stack.extend(reversed(list(obj.values())))
         elif dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-            stack.extend(getattr(obj, f.name) for f in dataclasses.fields(obj))
-    return False
-
-
-def _child_node_lists(node: Node) -> list[list[Node]]:
-    if isinstance(node, SequenceNode):
-        return [node.body]
-    if isinstance(node, (IfNode, ModernCheckStateNode)):
-        lists = [node.then_body]
-        if node.else_body:
-            lists.append(node.else_body)
-        return lists
-    if isinstance(node, (ForEachNode, WhileNode, DoWhileNode)):
-        return [node.body]
-    if isinstance(node, TryCatchNode):
-        lists = [node.try_body, *(c.body for c in node.catches)]
-        if node.finally_body:
-            lists.append(node.finally_body)
-        return lists
-    if isinstance(node, SwitchNode):
-        return [arm.body for arm in node.arms]
-    if isinstance(node, ParallelNode):
-        return [node.branches]
-    if isinstance(node, (ExcelApplicationScopeNode, WordApplicationScopeNode)):
-        return [node.body]
-    if isinstance(
-        node,
-        (
-            AttachWindowNode,
-            ModernApplicationCardNode,
-            OpenApplicationNode,
-            OpenBrowserNode,
-        ),
-    ):
-        return [node.body]
-    return []
+            stack.extend(reversed([getattr(obj, f.name) for f in dataclasses.fields(obj)]))
 
 
 def _iter_invoke_nodes(nodes: list[Node]):
-    """`nodes`配下(任意の深さにネストした分岐・ループ・try/catch内含む)の
-    `InvokeWorkflowFileNode`を全て列挙する。"""
-    for node in nodes:
-        if isinstance(node, InvokeWorkflowFileNode):
-            yield node
-        for child_list in _child_node_lists(node):
-            yield from _iter_invoke_nodes(child_list)
+    """`nodes`配下(入れ物の種類によらず、Flowchart の中も)の`InvokeWorkflowFileNode`を全て列挙する。
+    CommentOut の中は実行されず、コードも生成しないので含めない。"""
+    opaque = (UnknownActivityNode, CommentOutNode)
+    return (obj for obj in _iter_descendants(nodes, opaque) if isinstance(obj, InvokeWorkflowFileNode))
 
 
-def _iter_invoke_nodes_in_flow(flow_node, visited: set[int]):
-    """知見100: `_iter_invoke_nodes`のFlowchart版——`FlowNode`のグラフ
-    (循環しうる、`id()`ベースの`visited`集合で1回しか処理しない)を辿り、
-    各`FlowStepNode.body`内の`InvokeWorkflowFileNode`を列挙する。"""
-    if flow_node is None or id(flow_node) in visited:
-        return
-    visited.add(id(flow_node))
-    if isinstance(flow_node, FlowStepNode):
-        yield from _iter_invoke_nodes(flow_node.body)
-        yield from _iter_invoke_nodes_in_flow(flow_node.next, visited)
-    elif isinstance(flow_node, FlowDecisionNode):
-        yield from _iter_invoke_nodes_in_flow(flow_node.true_branch, visited)
-        yield from _iter_invoke_nodes_in_flow(flow_node.false_branch, visited)
-    elif isinstance(flow_node, FlowSwitchNode):
-        for arm in flow_node.arms:
-            yield from _iter_invoke_nodes_in_flow(arm.node, visited)
-
-
-def _iter_invoke_nodes_for_root(root):
-    """`WorkflowFile.root`(`SequenceNode`または`FlowchartNode`、知見100)
-    いずれでも`InvokeWorkflowFileNode`を列挙できるようにする入口。"""
-    if isinstance(root, FlowchartNode):
-        yield from _iter_invoke_nodes_in_flow(root.start, set())
-    else:
-        yield from _iter_invoke_nodes(root.body)
+def _invoke_target(project_dir: Path, workflow_file: str) -> Path | None:
+    """知見341: 呼び出し先は呼ぶ側に関係なくプロジェクトの直下から探す。`\\` と `/` は同じ、
+    大文字小文字は完全に一致、`.`・`..`・絶対パスは実行時に見つからない。`project.json` が
+    無ければ直下が分からないので解決しない。"""
+    if not (project_dir / "project.json").is_file():
+        return None
+    parts = workflow_file.replace("\\", "/").split("/")
+    if ":" in parts[0] or any(part in ("", ".", "..") for part in parts):
+        return None
+    target = project_dir
+    for part in parts:  # 大文字小文字を無視するファイルシステムでも完全一致だけを通す
+        if not target.is_dir() or part not in os.listdir(target):
+            return None
+        target = target / part
+    return target.resolve() if target.is_file() else None
 
 
 def _discover_workflow_files(
@@ -12195,8 +12135,8 @@ def _discover_workflow_files(
     project_dir: Path, repository: ObjectRepository,
 ) -> None:
     """`path`から`Invoke Workflow File`で到達可能な`.xaml`をBFS的に発見し、
-    `cache`/`order`へ積む。参照先が実在しない(相対パス解決の誤り、または
-    単に未提供)場合はそこで探索を打ち切る——存在しないファイルをでっち上げて
+    `cache`/`order`へ積む。参照先が知見341 の規則で見つからない(未提供、
+    または実機で見つからない書き方)場合はそこで探索を打ち切る——存在しないファイルをでっち上げて
     解決済みと偽ることはしない(`generate_project_python`側で`# TODO`に
     倒れる)。"""
     if path in cache:
@@ -12206,9 +12146,9 @@ def _discover_workflow_files(
     )
     cache[path] = wf
     order.append(path)
-    for inv in _iter_invoke_nodes_for_root(wf.root):
-        target = (path.parent / inv.workflow_file).resolve()
-        if target.is_file():
+    for inv in _iter_invoke_nodes([wf.root]):
+        target = _invoke_target(project_dir, inv.workflow_file)
+        if target is not None:
             _discover_workflow_files(target, cache, order, project_dir, repository)
 
 
@@ -12228,22 +12168,22 @@ def _unique_func_names(order: list[Path], cache: dict[Path, WorkflowFile]) -> di
 
 
 def _build_invoke_resolver(
-    path: Path,
     wf: WorkflowFile,
     func_names: dict[Path, str],
+    project_dir: Path,
 ) -> dict[str, str]:
     resolver: dict[str, str] = {}
-    for inv in _iter_invoke_nodes_for_root(wf.root):
-        target = (path.parent / inv.workflow_file).resolve()
+    for inv in _iter_invoke_nodes([wf.root]):
+        target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
             resolver[inv.workflow_file] = func_names[target]
     return resolver
 
 
 def _build_out_arg_resolver(
-    path: Path,
     wf: WorkflowFile,
     func_names: dict[Path, str],
+    project_dir: Path,
     cache: dict[Path, WorkflowFile],
 ) -> dict[str, frozenset[str]]:
     """知見86: `_build_invoke_resolver`と同じキー(`workflow_file`文字列)で、
@@ -12252,8 +12192,8 @@ def _build_out_arg_resolver(
     workflow_file`が呼び出し元の呼び出し文自体にも警告を出せるようにする。
     """
     resolver: dict[str, frozenset[str]] = {}
-    for inv in _iter_invoke_nodes_for_root(wf.root):
-        target = (path.parent / inv.workflow_file).resolve()
+    for inv in _iter_invoke_nodes([wf.root]):
+        target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
             resolver[inv.workflow_file] = _collect_out_arg_names(cache[target].arguments)
     return resolver
@@ -12279,14 +12219,14 @@ def generate_project_python(
     _discover_workflow_files(entry, cache, order, root, ObjectRepository(root))
     func_names = _unique_func_names(order, cache)
 
-    resolvers = {p: _build_invoke_resolver(p, cache[p], func_names) for p in order}
+    resolvers = {p: _build_invoke_resolver(cache[p], func_names, root) for p in order}
 
     def render_file(p: Path, web_functions: frozenset[str]) -> str:
         return generate_python(
             cache[p],
             invoke_resolver=resolvers[p],
             func_name=func_names[p],
-            out_arg_resolver=_build_out_arg_resolver(p, cache[p], func_names, cache),
+            out_arg_resolver=_build_out_arg_resolver(cache[p], func_names, root, cache),
             web_workflow_functions=web_functions,
         ).rstrip("\n")
 
