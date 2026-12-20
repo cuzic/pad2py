@@ -18743,3 +18743,22 @@ def test_now_today_follow_variable_scope_like_run45(tmp_path):
         namespace["Main"](now="ARG")
     import datetime
     assert stdout.getvalue().splitlines() == ["inner abc", f"outer {datetime.date.today():%Y}", "try n", "arg ARG"]
+
+
+def test_vb_cmp_date_with_string_uses_cdate_forms():
+    """Operators.vb の CompareObject: Date と String は CDate(ja-JP の TryParse)で日時にして比べる。
+    TimeSpan と数値は UserDefined で演算子が無く例外(Python も TypeError)。"""
+    import datetime
+    from dump_daemon.uipath_codegen.render import VB_CMP_HELPER_SOURCE
+    namespace: dict = {}
+    exec(VB_CMP_HELPER_SOURCE, namespace)  # noqa: S102
+    cmp = namespace[VB_CMP_HELPER_NAME]
+    d = datetime.datetime(2026, 12, 20, 13, 5, 6)
+    assert cmp(d, "2026/12/20 13:05:06") == (d, d)
+    assert cmp("2026-12-20", datetime.date(2026, 12, 20))[0] == datetime.datetime(2026, 12, 20)
+    assert cmp(d, "13:05")[1] == datetime.datetime(1, 1, 1, 13, 5)
+    with pytest.raises(NotImplementedError):
+        cmp(d, "Dec 20, 2026")
+    a, b = cmp(datetime.timedelta(seconds=1), 1)
+    with pytest.raises(TypeError):
+        a < b

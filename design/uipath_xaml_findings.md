@@ -16176,3 +16176,14 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
 - 残したもの（前から）: DateTime と文字列、TimeSpan と数値の比較は Python の TypeError（.NET は CDate で変換して比べる）。
 - 0533fa6 の全テストで Web の待ち時間のテスト（`test_short_element_timeout_attempts_click`、0〜2 ms）が 2 件落ちたが、
   単独では 3 回とも通った（同時に別のテストを流していた負荷による揺れ）。
+
+## 知見353: Date と文字列、TimeSpan と数値の比較（2026-12-20、.NET のソース）
+
+- dotnet/runtime の Operators.vb `CompareObject`（~/tmp/review349/Operators.vb の 716・750 行付近）: DateTime と String の比較は
+  `CompareDate(…, CDate(Convert.ToString(…)))`。`CDate(String)` は `Conversions.TryParseDate`＝現在のカルチャ（ja-JP）の
+  `DateTime.TryParse`（AllowWhiteSpaces・NoCurrentDateDefault）で、読めなければ InvalidCastException。TimeSpan は TypeCode.Object
+  なので、数値との比較は UserDefined に回り、`<` などの演算子が無いので例外。
+- 変換: `_vb_cmp` が Date と文字列の組で、文字列が `yyyy/M/d`・`yyyy-M-d`（時刻 `H:mm[:ss]` 付きも）か時刻だけ（日付は
+  0001/01/01、NoCurrentDateDefault）なら datetime にして比べる。ja-JP の CStr(Date) の出力（知見349）はこの形。TryParse が
+  受けるほかの形（月の名前・和暦など）は NotImplementedError（前は Python の TypeError で、同じく例外だった）。
+- TimeSpan と数値は Python でも TypeError（例外どうしで一致）。変換は変えない。

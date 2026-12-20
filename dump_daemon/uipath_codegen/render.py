@@ -412,6 +412,20 @@ def _vb_cmp(a, b):
         a = _dt.timedelta(0)
     elif b is None and isinstance(a, _dt.timedelta):
         b = _dt.timedelta(0)
+    # Date と文字列は文字列を CDate(ja-JP の DateTime.TryParse、NoCurrentDateDefault)で日時にして比べる(Operators.vb の
+    # CompareObject)。TryParse の受ける形は多いので、yyyy/M/d・yyyy-M-d と時刻 H:mm[:ss] だけ読み、ほかは止める。
+    def _s2d(s):
+        import re
+        m = re.fullmatch(r"\s*(?:(\d{4})[/-](\d{1,2})[/-](\d{1,2}))?\s*(?:(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*", s)
+        if m is None or not (m.group(1) or m.group(4)):
+            raise NotImplementedError("CDate(%r) under ja-JP is not reproduced for this form" % s)
+        ymd = [int(m.group(i)) for i in (1, 2, 3)] if m.group(1) else [1, 1, 1]
+        hms = [int(m.group(4)), int(m.group(5)), int(m.group(6) or 0)] if m.group(4) else [0, 0, 0]
+        return _dt.datetime(*ymd, *hms)
+    if isinstance(a, _dt.date) and isinstance(b, str):
+        b = _s2d(b)
+    elif isinstance(b, _dt.date) and isinstance(a, str):
+        a = _s2d(a)
     # Today は date(.NET では 0 時の DateTime)。DateTime と比べるときは 0 時の datetime にする
     if isinstance(a, _dt.datetime) and type(b) is _dt.date:
         b = _dt.datetime(b.year, b.month, b.day)
