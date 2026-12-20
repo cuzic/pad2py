@@ -6409,3 +6409,5 @@ class WorkflowFile:
     arguments: dict[str, str] = field(default_factory=dict)
     variables: list[VariableDecl] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
+    # 知見350: 引数の既定値(`this:Cls.arg="..."` か `<this:Cls.arg><InArgument>…`)。値が None は読まない式(C# など)。
+    argument_defaults: dict[str, Expr | None] = field(default_factory=dict)

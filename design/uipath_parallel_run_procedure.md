@@ -23,8 +23,9 @@
 - 入力: 入力ファイル・Config（Excel など）・Orchestrator のアセット・メールボックス・Web ページ・画面の状態。両方に同じ
   ものを渡す。ファイルは実行ごとにコピーを 2 つ作り、片方ずつに渡す。メールを既読にする・移すなど入力を使い切る
   プロセスは、実行ごとに入力を元に戻すか、テスト用のメールボックスを 2 つ用意する（先に動かした側が後の側の入力を変える）。
-- 引数: 生成した関数は In 引数を必須の引数にし、XAML の既定値を引き継がない。関数名は x:Class から作る（`Main` とは限らない）。
-  UiPath が使った値（XAML の既定値か、Orchestrator から渡した入力）を調べ、同じ値を渡して呼ぶ。
+- 引数: 生成した関数の In・InOut 引数は省略でき、省略するか None を渡すと XAML の既定値（無ければ型の既定値）になる
+  （知見350）。関数名は x:Class から作る（`Main` とは限らない）。Orchestrator から入力を渡して動かしたときは、同じ値を
+  引数名を付けて渡して呼ぶ。C# の式の既定値は変換しない（TODO）。
 - 出力: 書き込むファイル・ログ・標準出力・送るメール・更新するデータ。出力先を片方ずつ別のフォルダにする。
   - 出力先が変数や Config なら、その値だけを変える（XAML そのものは変えない）。
   - 相対パスは、Python では実行時のカレントディレクトリが基準になる（知見82）。Python はその単位専用のフォルダを
@@ -83,7 +84,7 @@
 
 ## 既知の違い（変換し終えた単位にも残る。並行稼働で注意して見るところ）
 
-- Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（引数の不足の TypeError など）も
+- Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（引数名の大文字小文字の違いの TypeError など）も
   捕まえて先へ進む。ほかの型の Catch は変換せず TODO にする（知見348）。どの Catch にも合わない例外のとき、
   .NET は Finally を実行しない（ソースの読み、実機未確認）が、Python は実行する。
 - 日時の文字列化: ロボットのカルチャを ja-JP として変換する（`&`・`CStr`・`.ToString`・補間・`.ToString(書式)` の
@@ -93,7 +94,8 @@
   文字列にすると空になる。月や曜日の名前（`MMM`・`ddd`）などは TODO のまま。
 - 日付の書式はグレゴリオ暦が前提。Log Message の Message（Object 型）・Caption の無い Message Box・Format Value の
   月や曜日の名前は、日時を ja-JP の形にしていない（知見349）。
-- Invoke Workflow File: 呼び出し先の引数名の大文字小文字の違いと、呼ぶ側が渡さない In 引数は TypeError。束ねていない
-  InOut は空白文字列、DateTime の Out の既定値が None。
+- Invoke Workflow File: 呼び出し先の引数名の大文字小文字の違いは TypeError。DateTime の Out の既定値が None。
+  Int32 など値型の In 引数に XAML の既定値があり、呼ぶ側が Nothing や空の値を束ねると、UiPath は 0、Python は既定値
+  （知見350）。
 - Web の操作の後の既定の待ち（300ms）は再現していない（知見340）。Python のほうが速く進む。
 - Send Hotkey の `Key=" "` を type_keys が捨てる。

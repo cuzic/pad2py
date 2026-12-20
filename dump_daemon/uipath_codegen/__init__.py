@@ -292,7 +292,7 @@ from ..uipath_dsl.types import (
     WriteLineNode,
 )
 from ..uipath_dsl.object_repository import ObjectRepository
-from ..uipath_dsl.xaml_tree import parse_workflow_file
+from ..uipath_dsl.xaml_tree import _parse_expr, parse_workflow_file
 import lxml.etree
 from lxml.etree import XMLSyntaxError
 
@@ -402,6 +402,28 @@ def _out_only_type(type_str: str) -> str | None:
     """`OutArgument(x:String)` なら中の型 `x:String`、それ以外(In・InOut)は None。"""
     m = re.fullmatch(r"\s*outargument\((.*)\)\s*", type_str, re.IGNORECASE)
     return m.group(1).strip() if m else None
+
+
+def _generate_argument_defaults(workflow: WorkflowFile, out_only: dict[str, str]) -> list[str]:
+    """知見350: 関数の先頭で、渡されなかった(None の)In・InOut 引数に XAML の既定値か型の既定値を入れる。
+    shortcut: 値型(Int32 など)に既定値があるとき、呼ぶ側が Nothing・空を束ねると UiPath は 0 だがここは既定値になる。"""
+    lines: list[str] = []
+    for n, t in workflow.arguments.items():
+        if n in out_only:
+            continue
+        m = re.fullmatch(r"\s*(?:in|inout)argument\((.*)\)\s*", t, re.IGNORECASE)
+        inner = m.group(1).strip() if m else ""
+        if n not in workflow.argument_defaults and _default_value_literal(inner) == "None":
+            continue
+        todo: list[str] = []
+        default = workflow.argument_defaults.get(n)
+        if n in workflow.argument_defaults and default is None:
+            todo.append(f"{INDENT * 2}# TODO: default value of argument {n} is not a VB expression (C#?); not converted")
+            value = "None"
+        else:
+            value = _render_default_value(inner, default, n, INDENT * 2, todo)
+        lines += [f"{INDENT}if {n} is None:", *todo, f"{INDENT * 2}{n} = {value}"]
+    return lines
 
 
 # Out/InOut 引数を持つワークフローの `return` 文(知見341・342)。持たなければ None、Finally のある TryCatch の中は ""。
@@ -586,7 +608,9 @@ def generate_python(
     名前→型文字列を渡す(`generate_project_python()` が作る。省略すると呼ぶ側は書き戻さない)。"""
     # 知見342: Out は呼ぶ側の値を受け取らず、型の既定値から始まる。仮引数にはしない。
     out_only = {n: t for n, t in ((n, _out_only_type(t)) for n, t in workflow.arguments.items()) if t is not None}
-    params = [n for n in workflow.arguments if n not in out_only]
+    # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
+    # 既定値が無ければ型の既定値になる。
+    params = [f"{n}=None" for n in workflow.arguments if n not in out_only]
     name = func_name or _safe_func_name(workflow.class_name)
     header = f"def {name}({', '.join(params)}):"
     scope = dataclasses.replace(_build_scope_info(workflow), web_workflow_functions=web_workflow_functions)
@@ -599,8 +623,10 @@ def generate_python(
             body = _generate_node(
                 workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
             )
+        arg_defaults = _generate_argument_defaults(workflow, out_only)
     finally:
         _out_return.reset(token)
+    body = [*arg_defaults, *body]
     if out_return:
         body = [
             *(f"{INDENT}{n} = {_default_value_literal(t)}" for n, t in out_only.items()),
@@ -2051,30 +2077,37 @@ def _extract_data_table_var(name: str) -> bool:
     return scope is not None and name.lower() in scope.extract_data_tables
 
 
-def _render_variable_init(decl: VariableDecl) -> str:
-    if decl.default is None:
-        value = _default_value_literal(decl.type_arguments)
-    else:
-        type_tag = decl.type_arguments.lower()
-        if type_tag in _SWITCH_NUMERIC_TYPES:
-            value = decl.default
-        elif type_tag in _BOOLEAN_TYPES:
-            value = "True" if decl.default.strip().lower() == "true" else "False"
-        elif type_tag.endswith(":datatable") and _extract_data_table_var(decl.name) and re.fullmatch(
-            r"\[\s*new\s+(system\.data\.)?datatable\s*(\(\s*\))?\s*\]", decl.default.strip(), re.IGNORECASE
+def _render_default_value(type_arguments: str, default, name: str, prefix: str, todo: list[str]) -> str:
+    """変数・引数の既定値(知見350)。`[式]` は VB の式として変換し、リテラルは型に合わせる。
+    default が None なら型の既定値。"""
+    if default is None:
+        return _default_value_literal(type_arguments)
+    type_tag = type_arguments.lower()
+    if isinstance(default, VbExpr):
+        if type_tag.endswith(":datatable") and _extract_data_table_var(name) and re.fullmatch(
+            r"\s*new\s+(system\.data\.)?datatable\s*(\(\s*\))?\s*", default.text, re.IGNORECASE
         ):
-            value = "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
-        else:
-            value = repr(decl.default)
-    return f"{decl.name} = {value}"
+            return "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
+        return _render_value_or_todo(default, prefix, todo)
+    if type_tag in _SWITCH_NUMERIC_TYPES:
+        return default.value
+    if type_tag in _BOOLEAN_TYPES:
+        return "True" if default.value.strip().lower() == "true" else "False"
+    return repr(default.value)
 
 
 def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list[str]:
     """`Sequence`/`TryCatch`の`<Container.Variables>`配下の変数を、その
     スコープの先頭で初期化する文に変換する(モジュールdocstring「変数の
-    既定値」節参照)。"""
+    既定値」節参照)。知見350: 既定値の `[式]` は式として変換する(前は `[1+2]` がリストになった)。"""
     prefix = INDENT * indent
-    return [f"{prefix}{_render_variable_init(v)}" for v in variables]
+    lines: list[str] = []
+    for v in variables:
+        todo: list[str] = []
+        default = None if v.default is None else _parse_expr(v.default)
+        value = _render_default_value(v.type_arguments, default, v.name, prefix, todo)
+        lines += [*todo, f"{prefix}{v.name} = {value}"]
+    return lines
 
 
 def _generate_flowchart(
@@ -9118,7 +9151,8 @@ def _generate_invoke_workflow_file(
             todo.extend(target_todo)  # 代入できない書き戻し先は書き戻さず、TODO だけを残す
             if not target_todo:
                 write_back.append(f"{prefix}{target} = _invoke_out[{key!r}]")
-        if _out_only_type(out_args_here.get(key, "")) is None:  # Out は呼ばれる側に渡らない(知見342)
+        # Out は呼ばれる側に渡らない(知見342)。束ねていない In・InOut は渡さない(呼ばれる側の既定値、知見350)
+        if _out_only_type(out_args_here.get(key, "")) is None and not unbound:
             value = _render_value_or_todo(expr, prefix, todo)
             kwargs.append(f"{key}={value}")
     call = f"{func_name}({', '.join(kwargs)})"

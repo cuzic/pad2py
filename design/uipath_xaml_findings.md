@@ -16077,3 +16077,24 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   Caption の無い Message Box は `print` で文字列化しない（`2026-12-20` の形）。Format Value の `MMMM`・`dddd` は
   strftime の英語の名前（ja-JP なら `3月`・`金曜日`）。`CType(Today, String)` は変換しない。`"a" + Today` は TypeError。
   `ttt`・`hhh` は .NET では有効だが TODO のまま。openpyxl の時刻だけのセル（`datetime.time`）は `str` のまま。
+
+## 知見350: 引数の既定値と変数の既定値の式（2026-12-20、実機 run 41・42）
+
+- 書き方（コーパス）: 既定値はルートの属性 `this:Cls.arg="値"`（113 ファイル。`[式]` か型の文字列）か、要素
+  `<this:Cls.arg><InArgument x:TypeArguments="…">[式]</InArgument></this:Cls.arg>`（45 ファイル。多くは中身の無い
+  `<InArgument />` で既定値なし。C# のプロジェクトは `<CSharpValue>`）。InOut の既定値はコーパスに無く、式にすると
+  BC30035 で発行できない（run 42 で一度失敗）。
+- 実機 run 41（~/tmp/r41、gen41.py・run41.txt）: 呼ばれる側 `s`（"dflt"）・`n`（Int32、5）・`e`（`["x" & "y"]`）・`el`（要素形）と
+  既定値の無い `z`・`zi`・`zb`。Invoke で渡さない → 既定値（s=dflt n=5）。空の `<InArgument x:Key="s" />` で束ねる → String は
+  既定値、Int32 は **0**。`Nothing` を渡す → String は既定値、Int32 に 0 を渡す → 0。既定値の無い引数は型の既定値
+  （Nothing・0・False）。入口の Main の In 引数も、入力なしで既定値になる。UiPath は値が Nothing の引数を渡さないとみなす
+  （String の空・Nothing が既定値になる）。値型の空は 0 として渡る。
+- 実機 run 42（gen42.py・run42.txt）: InOut を渡さないか Nothing の変数で束ねる → String は Nothing、Int32 は 0。
+- 変換: In・InOut の仮引数はすべて `=None`。関数の先頭で `if x is None:` に XAML の既定値を入れ、既定値が無ければ
+  値型だけ型の既定値（0・False）を入れる。Invoke は値を束ねていない In・InOut を渡さない（前は TODO）。前は In 引数が
+  必須で、渡さないと TypeError、既定値は捨てていた。C# の既定値は `# TODO` にして None。
+- 再現しないもの: 値型の引数に既定値があり、呼ぶ側が Nothing・空を束ねたとき（UiPath は 0、Python は既定値。None で
+  「渡さない」と「Nothing」を区別しないため）。既定値の式は呼ばれるたびに評価する（.NET も引数ごとに評価するはず、未測定）。
+- 同じ描き方で直した前からのバグ: 変数の既定値 `Default="[式]"` を式として読まず、Int32 なら `k = [1+2]`（Python の
+  リスト）、String なら `'[…]'` の文字列にしていた（コーパスに 478 件）。`%[abc]`（知見306）・`{x:Null}` も解釈して
+  いなかった。式が変換できないもの（`New List(Of String)` など）は TODO として表に出た。

@@ -5033,6 +5033,35 @@ def _find_members(root: etree._Element) -> dict[str, str]:
     return args
 
 
+def _find_argument_defaults(root: etree._Element, arguments: dict[str, str]) -> dict[str, Expr | None]:
+    """知見350: ルートの `this:Cls.arg="既定値"` 属性と `<this:Cls.arg><InArgument …>…</InArgument>` 要素。
+    中身の無い `<InArgument />` と `{x:Null}` は既定値なし。読めない式(C# の CSharpValue)は None。"""
+    def arg_name(key: str) -> str | None:
+        ns, local = _split_tag(key)
+        name = local.rpartition(".")[2]
+        return name if ns and ns.startswith("clr-namespace:") and "." in local and name in arguments else None
+
+    defaults: dict[str, Expr | None] = {}
+    for key, raw in root.attrib.items():
+        name = arg_name(key)
+        if name and raw.strip() != "{x:Null}":
+            defaults[name] = _parse_expr(raw)
+    for child in _direct_children(root):
+        name = arg_name(child.tag)
+        holders = _direct_children(child) if name else []
+        if not holders:
+            continue
+        inner = _direct_children(holders[0])
+        if not inner:
+            if (holders[0].text or "").strip():
+                defaults[name] = _parse_expr(holders[0].text)
+        elif _split_tag(inner[0].tag)[1] == "Literal" and _attr(inner[0], "Value") is not None:
+            defaults[name] = Literal(value=_attr(inner[0], "Value"))
+        else:
+            defaults[name] = None
+    return defaults
+
+
 _IDENT_OR_STRING_RE = re.compile(r'"[^"]*"|\b[A-Za-z_][A-Za-z0-9_]*\b')
 _BRACKETED_VB_EXPR_RE = re.compile(r"^\[(.*)\]$", re.DOTALL)
 
@@ -5214,6 +5243,7 @@ def _parse_workflow_file(path: str | Path) -> WorkflowFile:
         root=root_node,
         arguments=arguments,
         variables=variables,
+        argument_defaults=_find_argument_defaults(root, arguments),
         # 知見129: C# 式のプロジェクト。生成器は VB しか読まないので、TODO の理由を添えるのに使う。
         extra={"csharp_expressions": True} if any(
             _split_tag(e.tag)[1] in ("CSharpValue", "CSharpReference") for e in root.iter()

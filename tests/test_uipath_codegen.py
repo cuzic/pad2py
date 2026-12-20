@@ -434,7 +434,7 @@ def test_workflow_out_argument_starts_from_type_default_and_is_returned() -> Non
         arguments={"o": "OutArgument(x:String)", "n": "OutArgument(x:Int32)", "io": "InOutArgument(x:String)"},
     )
     code = generate_python(wf)
-    assert "def Test(io):" in code
+    assert "def Test(io=None):" in code
     namespace: dict[str, object] = {}
     exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     assert namespace["Test"](io="before") == {"io": "before+changed", "n": 0, "o": None}
@@ -14852,7 +14852,7 @@ def test_parallel_for_each_with_unparseable_values_is_todo_and_stops_at_run():
 def test_workflow_arguments_become_function_params():
     wf = parse_workflow_file(FIXTURE_DIR / "Sub1.xaml")
     code = generate_python(wf)
-    assert code.startswith("def Sub1(in_text):") or "def Sub1(in_text):" in code
+    assert code.startswith("def Sub1(in_text=None):") or "def Sub1(in_text=None):" in code
     _compiles(code)
 
 
@@ -17035,7 +17035,7 @@ def test_generate_project_python_links_main_and_sub1():
     """
     code = generate_project_python(FIXTURE_DIR / "Main.xaml")
     assert "def Main():" in code
-    assert "def Sub1(in_text):" in code
+    assert "def Sub1(in_text=None):" in code
     assert "Sub1(in_text='hello')" in code
     assert "# TODO: unresolved Invoke Workflow File" not in code
 
@@ -17085,6 +17085,79 @@ def test_generate_project_python_actually_calls_sub_workflow(tmp_path):
     with contextlib.redirect_stdout(stdout):
         namespace["Entry"]()
     assert stdout.getvalue().strip() == "world!"
+
+
+def test_generate_project_python_uses_argument_defaults_like_uipath(tmp_path):
+    """知見350(実機 run 41・42): 渡さない・空で束ねる・Nothing を渡す In 引数は XAML の既定値、
+    既定値の無い引数は型の既定値(String は Nothing、Int32 は 0)。属性形・要素形・式の既定値。"""
+    ns = _OUT_PROBE_NS + ' xmlns:this="clr-namespace:"'
+    members = "".join(
+        f'<x:Property Name="{n}" Type="{k}Argument({t})" />'
+        for n, k, t in [("s", "In", "x:String"), ("n", "In", "x:Int32"), ("e", "In", "x:String"),
+                        ("el", "In", "x:String"), ("z", "In", "x:String"), ("zi", "In", "x:Int32"),
+                        ("io", "InOut", "x:Int32")]
+    )
+    shown = " & \" \" & ".join(f'If({v} Is Nothing, "-", {v}.ToString)' for v in ["z", "s", "n", "e", "el", "zi", "io"])
+    (tmp_path / "Sub.xaml").write_text(
+        f'<Activity {ns} x:Class="Sub" this:Sub.s="dflt" this:Sub.n="5" '
+        'this:Sub.e="[&quot;x&quot; &amp; &quot;y&quot;]">'
+        f"<x:Members>{members}</x:Members>"
+        '<this:Sub.el><InArgument x:TypeArguments="x:String">["elem"]</InArgument></this:Sub.el>'
+        '<this:Sub.z><InArgument x:TypeArguments="x:String" /></this:Sub.z>'
+        f'<Sequence><ui:MessageBox Text="[{shown.replace("&", "&amp;").replace(chr(34), "&quot;")}]" /></Sequence></Activity>',
+        encoding="utf-8",
+    )
+
+    def call(args: str) -> str:
+        return (f'<ui:InvokeWorkflowFile WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>{args}'
+                "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>")
+
+    def arg(key: str, value: str | None = None, type_: str = "x:String") -> str:
+        if value is None:
+            return f'<InArgument x:TypeArguments="{type_}" x:Key="{key}" />'
+        return f'<InArgument x:TypeArguments="{type_}" x:Key="{key}">[{value}]</InArgument>'
+
+    body = (call(arg("z", "&quot;none&quot;"))
+            + call(arg("z", "&quot;empty&quot;") + arg("s") + arg("e") + arg("el"))
+            + call(arg("z", "&quot;nothing&quot;") + arg("s", "Nothing"))
+            + call(arg("z", "&quot;given&quot;") + arg("s", "&quot;S&quot;") + arg("n", "7", "x:Int32"))
+            + call(""))
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {ns} x:Class="Main"><Sequence>{body}</Sequence></Activity>', encoding="utf-8"
+    )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["Main"]()
+    assert stdout.getvalue().splitlines() == [
+        "none dflt 5 xy elem 0 0",
+        "empty dflt 5 xy elem 0 0",
+        "nothing dflt 5 xy elem 0 0",
+        "given S 7 xy elem 0 0",
+        "- dflt 5 xy elem 0 0",
+    ]
+
+
+def test_argument_default_in_csharp_is_todo_and_variable_default_expression_is_converted():
+    """知見350: 読めない(C# の)既定値は TODO。変数の既定値の `[式]` は式として変換する(前は `[1+2]` のリスト)。"""
+    wf = WorkflowFile(
+        class_name="T",
+        root=SequenceNode(variables=[
+            VariableDecl(name="k", type_arguments="x:Int32", default="[1+2]"),
+            VariableDecl(name="p", type_arguments="x:String", default="%[abc]"),
+            VariableDecl(name="q", type_arguments="x:String", default="{x:Null}"),
+        ], body=[]),
+        arguments={"a": "InArgument(x:String)"},
+        argument_defaults={"a": None},
+    )
+    code = generate_python(wf)
+    assert "# TODO: default value of argument a" in code
+    _compiles(code)
+    assert "k = _vb_add(1, 2)" in code and "p = '[abc]'" in code and "q = None" in code
 
 
 _OUT_PROBE_NS = (
@@ -17266,7 +17339,7 @@ def test_generate_project_from_json_reads_main_entry_point():
     同じ結果(Main.xaml→Sub1.xamlの複数ファイル結線込み)を生成する。"""
     code = generate_project_from_json(FIXTURE_DIR)
     assert "def Main():" in code
-    assert "def Sub1(in_text):" in code
+    assert "def Sub1(in_text=None):" in code
     assert "Sub1(in_text='hello')" in code
 
 
