@@ -18578,7 +18578,7 @@ def test_declared_variable_named_now_is_not_the_builtin():
     with use_scope(ScopeInfo(canonical_names={"now": "now"}, argument_names=frozenset({"now"}))):
         assert render_expr(VbExpr(text="now.ToString()")) == "_vb_cstr(now, g=True)"
         assert render_expr(VbExpr(text="now")) == "now"
-    # 変数はスコープを追わないので、どちらか決めず TODO(隣の Sequence の変数かもしれない、再レビュー)
+    # Variable 以外の宣言(ForEach の項目など)は見えるかを追わないので TODO
     with use_scope(ScopeInfo(canonical_names={"today": "today"})), pytest.raises(NotImplementedError, match="in scope"):
         render_expr(VbExpr(text="Today"))
     assert render_expr(VbExpr(text="Now")) == "datetime.datetime.now()"
@@ -18706,3 +18706,27 @@ def test_variable_default_reference_inside_interpolation_and_infinite_double():
     code = generate_python(wf)
     assert code.index("    vb = None") < code.index("    va = _vb_cstr(vb") < code.index("    vb = 'B'")
     assert "inf" not in code.split("def T")[1] and "# TODO: literal default '1e400'" in code
+
+
+def test_now_today_follow_variable_scope_like_run45(tmp_path):
+    """実機 run 45: 同じ Sequence の変数 today はその中で変数、隣の Sequence では見えず組み込みの Today。
+    引数 now は組み込みの Now より優先。"""
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main"><x:Members><x:Property Name="now" Type="InArgument(x:String)" />'
+        "</x:Members><Sequence>"
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:String" Name="today" Default="abc" />'
+        '</Sequence.Variables><ui:MessageBox Text="[&quot;inner &quot; &amp; today]" /></Sequence>'
+        '<Sequence><ui:MessageBox Text="[&quot;outer &quot; &amp; Today.ToString(&quot;yyyy&quot;)]" /></Sequence>'
+        '<TryCatch><TryCatch.Variables><Variable x:TypeArguments="x:String" Name="Today" Default="n" /></TryCatch.Variables>'
+        '<TryCatch.Try><ui:MessageBox Text="[&quot;try &quot; &amp; Today]" /></TryCatch.Try></TryCatch>'
+        '<ui:MessageBox Text="[&quot;arg &quot; &amp; now]" />'
+        "</Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["Main"](now="ARG")
+    import datetime
+    assert stdout.getvalue().splitlines() == ["inner abc", f"outer {datetime.date.today():%Y}", "try n", "arg ARG"]

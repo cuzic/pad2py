@@ -349,7 +349,9 @@ from .render import (
     ScopeInfo,
     get_active_scope,
     render_expr,
+    _canonical_name,
     use_scope,
+    vars_in_scope,
 )
 from .web import WEB_HELPER_SOURCE
 
@@ -493,6 +495,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     `data_row_vars`/`data_table_columns`はまだ消費側が無く、将来の
     拡張に備えてフィールドだけ用意してある。"""
     canonical_names: dict[str, str] = {}
+    variable_names = {d.name.lower() for d in workflow.variables}
 
     def register_name(name: str) -> None:
         key = name.lower()
@@ -533,6 +536,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         nonlocal has_log_fields
         if isinstance(obj, VariableDecl):
             register_name(obj.name)
+            variable_names.add(obj.name.lower())
             register_declared_type(obj.name, obj.type_arguments)
         elif isinstance(obj, ForEachNode):
             if obj.type_arguments.lower() == "sd:datarow":
@@ -577,6 +581,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     return ScopeInfo(
         canonical_names=canonical_names,
         argument_names=frozenset(n.lower() for n in workflow.arguments),
+        variable_names=frozenset(variable_names),
         data_row_vars=frozenset(data_row_vars),
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
@@ -1084,33 +1089,8 @@ def _generate_node(
             _classic_web_selector.reset(token)
     if isinstance(node, FlowchartNode):
         return _generate_flowchart(node, indent, invoke_resolver, out_arg_resolver)
-    if isinstance(node, SequenceXNode):
-        # 知見296: `SequenceX` は公式仕様で Single Excel Process Scope。この
-        # スコープ(Excel プロセスとプロジェクトの Excel 設定)が効くのは中の
-        # Modern Excel 活動(`UiPath.Excel.Activities` 名前空間)だけなので、
-        # 子孫にそれが無ければ普通の Sequence と同じく実行するコードを出す。
-        # 1 つでもあれば、スコープを再現できないので本体を実行されない形で
-        # 残して TODO にする(子の活動は落とさない)。
-        if not _contains_modern_excel_activity(node.body):
-            return [
-                f"{prefix}# NOTE: SequenceX (Single Excel Process Scope) contains no "
-                "Modern Excel activities — generated as a plain sequence",
-                *_generate_variable_inits(node.variables, indent),
-                *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
-            ]
-        return [
-            f"{prefix}# TODO: SequenceX Single Excel Process Scope is not implemented",
-            f"{prefix}if False:  # Excel scope required",
-            *_ensure_nonempty_suite([
-                *_generate_variable_inits(node.variables, indent + 1),
-                *_generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver),
-            ], indent + 1),
-        ]
-    if isinstance(node, SequenceNode):
-        return [
-            *_generate_variable_inits(node.variables, indent),
-            *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
-        ]
+    if isinstance(node, (SequenceNode, SequenceXNode)):
+        return _generate_sequence(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, AssignNode):
         return _generate_assign(node, indent)
     if isinstance(node, MultipleAssignNode):
@@ -1999,6 +1979,49 @@ def _generate_try_catch(
         _out_return.reset(token)
 
 
+def _with_node_vars(fn):
+    """ノードの `<Variable>` を、生成する間だけ見える変数として積む(実機 run 45)。"""
+    def wrapper(node, *args, **kwargs):
+        with vars_in_scope(node.variables):
+            return fn(node, *args, **kwargs)
+    return wrapper
+
+
+@_with_node_vars
+def _generate_sequence(
+    node: SequenceNode | SequenceXNode, indent: int, invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    prefix = INDENT * indent
+    if isinstance(node, SequenceXNode):
+        # 知見296: `SequenceX` は公式仕様で Single Excel Process Scope。この
+        # スコープ(Excel プロセスとプロジェクトの Excel 設定)が効くのは中の
+        # Modern Excel 活動(`UiPath.Excel.Activities` 名前空間)だけなので、
+        # 子孫にそれが無ければ普通の Sequence と同じく実行するコードを出す。
+        # 1 つでもあれば、スコープを再現できないので本体を実行されない形で
+        # 残して TODO にする(子の活動は落とさない)。
+        if not _contains_modern_excel_activity(node.body):
+            return [
+                f"{prefix}# NOTE: SequenceX (Single Excel Process Scope) contains no "
+                "Modern Excel activities — generated as a plain sequence",
+                *_generate_variable_inits(node.variables, indent),
+                *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
+            ]
+        return [
+            f"{prefix}# TODO: SequenceX Single Excel Process Scope is not implemented",
+            f"{prefix}if False:  # Excel scope required",
+            *_ensure_nonempty_suite([
+                *_generate_variable_inits(node.variables, indent + 1),
+                *_generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver),
+            ], indent + 1),
+        ]
+    return [
+        *_generate_variable_inits(node.variables, indent),
+        *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
+    ]
+
+
+@_with_node_vars
 def _generate_try_catch_body(
     node: TryCatchNode, indent: int, invoke_resolver: dict[str, str] | None,
     out_arg_resolver: dict[str, dict[str, str]] | None,
@@ -2142,17 +2165,19 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
 
     if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):
         # 実機 run 43: 既定値の式から見た、まだ初期化していない(後ろか自分の)変数は型の既定値
-        lines = [f"{prefix}{v.name} = {_default_value_literal(v.type_arguments)}" for v in variables]
+        lines = [f"{prefix}{_canonical_name(v.name)} = {_default_value_literal(v.type_arguments)}" for v in variables]
     for v, default in zip(variables, defaults):
         todo: list[str] = []
         if v.default_unreadable:
             todo.append(f"{prefix}# TODO: default value of variable {v.name} not read (C# or an unknown form); not converted")
             default = None
         value = _render_default_value(v.type_arguments, default, v.name, prefix, todo)
-        lines += [*todo, f"{prefix}{v.name} = {value}"]
+        # 参照と同じ表記にする(知見130: 別のスコープに大文字小文字だけ違う同名の変数があると、参照は最初の表記になる)
+        lines += [*todo, f"{prefix}{_canonical_name(v.name)} = {value}"]
     return lines
 
 
+@_with_node_vars
 def _generate_flowchart(
     node: FlowchartNode, indent: int, invoke_resolver: dict[str, str] | None = None,
     out_arg_resolver: dict[str, dict[str, str]] | None = None,

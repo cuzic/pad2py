@@ -16151,3 +16151,19 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   られなくなった。ヘルパーは NotImplementedError のまま（XAML の System.Exception の Catch に捕まる。既知の違い）。
 - 残したもの: 要素形の変数の既定値 `<Literal Value=" [abc]" />`（先頭が空白）は式として読む（前から）。`Now` と同じ名前の引数が DateAndTime.Now より優先されるかは実機で確かめていない（コーパスの例は
   どちらの解釈でも TODO）。DateTime の In 引数を空で束ねたときの値（Int32 と同じく型の既定値になると推測）。
+
+## 知見352: 変数のスコープと Now・Today、DateTime の In 引数（2026-12-20、実機 run 45）
+
+- 実機 run 45（~/tmp/r41、gen45.py・run45.txt）:
+  - String 型の引数 `now` を持つワークフローで `now.ToString` → 渡した "ARG"。引数は組み込みの `Now` より優先。
+  - DateTime・TimeSpan の In 引数は、渡さない・空で束ねる・`Nothing` を束ねる、のどれでも型の既定値
+    （`0001-01-01 00:00:00`・`00:00:00`）。知見350 の Int32 と同じ。生成コードも同じ値を渡す（変更なし、確かめた）。
+  - Sequence A の変数 `today`（String "abc"）は A の中では変数（"abc"）。隣の Sequence B の `Today.ToString("yyyy")` は
+    組み込みの今日（"2026"）で、B から A の変数は見えない。
+- 変換: Sequence・SequenceX・TryCatch・Flowchart を生成する間、その `<Variable>` を「見える変数」として積む
+  （`render.vars_in_scope`）。`Now`・`Today` は、引数か見える変数なら変数、ほかのスコープの変数だけなら組み込み。
+  Variable 以外の宣言（ForEach の項目など）と同じ名前なら、見えるかを追わないので TODO（知見351 では、どこかに
+  同じ名前の変数があればすべて TODO にしていた）。
+- 前からのバグ（知見130 の続き）: 別のスコープに大文字小文字だけ違う同名の変数（`today` と `Today`）があると、参照は
+  最初の宣言の表記にそろえるのに、初期化の行は宣言の表記のままで、別の Python 変数になっていた。初期化の行も
+  そろえる。

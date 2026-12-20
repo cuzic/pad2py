@@ -265,3 +265,7 @@ declared at or after it」47 種、含む 52・だけ 0。
 does not declare」6 種・含む 12。「… refers to a variable declared at or after it」は消えた(先に型の既定値で初期化する)。
 Catch の TODO の文面が「any exception in the Try stops the run instead」に変わった。コーパスの生成コードに構文エラーは無い。
 レビュー対応の後も同じ数(変換し終えた 183・TODO 735)。
+
+## 変数のスコープと Now・Today(2026-12-20、知見352)
+
+単位 976、変換し終えた 183、拒否 58、TODO 735(変わらない)。コーパスの生成コードに構文エラーは無い。

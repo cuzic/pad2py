@@ -77,6 +77,7 @@ class ScopeInfo:
 
     canonical_names: dict[str, str] = field(default_factory=dict)
     argument_names: frozenset[str] = frozenset()  # ワークフロー引数の小文字名(どのスコープからも見える)
+    variable_names: frozenset[str] = frozenset()  # ワークフローのどこかの `<Variable>` の小文字名
     data_row_vars: frozenset[str] = frozenset()
     data_table_columns: dict[str, list[str] | None] = field(default_factory=dict)
     has_log_fields: bool = False
@@ -103,6 +104,19 @@ def use_scope(scope: ScopeInfo | None):
         yield
     finally:
         _ACTIVE_SCOPE.reset(token)
+
+
+# 生成中の位置から見える `<Variable>` の小文字名(Sequence・TryCatch・Flowchart が積む)。
+_VARS_IN_SCOPE: ContextVar[frozenset[str]] = ContextVar("uipath_codegen_vars_in_scope", default=frozenset())
+
+
+@contextlib.contextmanager
+def vars_in_scope(variables):
+    token = _VARS_IN_SCOPE.set(_VARS_IN_SCOPE.get() | {v.name.lower() for v in variables})
+    try:
+        yield
+    finally:
+        _VARS_IN_SCOPE.reset(token)
 
 
 def get_active_scope() -> ScopeInfo | None:
@@ -769,13 +783,18 @@ def _render_node(node: ExprNode) -> str:
             # なっていた)。
             name_lower = node.name.lower()
             # `Now`・`Today` は予約語ではないので、同じ名前の変数が宣言されていれば変数(知見349 のレビュー)。
-            if name_lower in ("now", "today") and _is_declared(node.name) and not _is_argument(node.name):
-                # 変数のスコープは追わない。隣の Sequence の変数を指すと UnboundLocalError か誤った値になる(再レビュー)
-                raise NotImplementedError(f"{node.name} is also declared as a variable in this workflow; "
-                                          "which one is in scope is not tracked")
-            if name_lower == "today" and not _is_declared(node.name):
+            # 実機 run 45: 引数と見える変数は `Now`・`Today` より優先、ほかのスコープの変数は見えない(組み込み)
+            builtin = not _is_declared(node.name) or (
+                not _is_argument(node.name) and name_lower not in _VARS_IN_SCOPE.get()
+                and name_lower in _ACTIVE_SCOPE.get().variable_names)
+            if name_lower in ("now", "today") and not builtin and not _is_argument(node.name) \
+                    and name_lower not in _VARS_IN_SCOPE.get():
+                # ForEach の項目など Variable 以外の宣言は、見えるかを追わない
+                raise NotImplementedError(f"{node.name} is also declared in this workflow (not as a variable or "
+                                          "argument); whether it is in scope is not tracked")
+            if name_lower == "today" and builtin:
                 return "datetime.date.today()"
-            if name_lower == "now" and not _is_declared(node.name):
+            if name_lower == "now" and builtin:
                 return "datetime.datetime.now()"
             vb_constant = _VB_CHAR_CONSTANTS.get(name_lower)
             if vb_constant is not None and not _is_declared(node.name):
