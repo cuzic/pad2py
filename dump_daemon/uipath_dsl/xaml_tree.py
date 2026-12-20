@@ -3777,8 +3777,8 @@ def _parse_log_level(elem: etree._Element) -> str | None:
     Activities.LogLevel.Info]`という、`[...]`角括弧で囲まれたVB式として
     .NET列挙の完全修飾名を参照する実例も実機XAMLで見つかった。角括弧の
     中身が確認済みの列挙プレフィックスで始まる場合のみ末尾のメンバー名
-    (`"Info"`)を取り出し、以降は既存の`_LOG_LEVEL_METHODS`(`Info`/
-    `Error`のみ確認済み)にそのまま流す——未知の形は無理に解釈せず、
+    (`"Info"`)を取り出し、以降は既存の`_LOG_LEVEL_METHODS`(知見341 で
+    確かめた 5 つ)にそのまま流す——未知の形は無理に解釈せず、
     生のテキストをそのまま返して`# TODO`側の診断メッセージに委ねる。"""
     raw = _attr(elem, "Level")
     if raw is None:

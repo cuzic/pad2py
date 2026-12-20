@@ -777,9 +777,10 @@ def _collect_imports(body: list[str]) -> list[str]:
         # `re`(`Regex.Replace`→`re.sub(...)`変換先、知見144。`IsMatch`→
         # `re.search(...)`変換先、知見213)。
         (("re.sub(", "re.search("), "import re"),
-        # `logging`(`LogMessage`→`logging.info(...)`/`.error(...)`変換先、
-        # 知見119)。
-        (("logging.info(", "logging.error("), "import logging"),
+        # `logging`(`LogMessage`→`logging.debug(...)`〜`.critical(...)`変換先、
+        # 知見119・341)。
+        (("logging.debug(", "logging.info(", "logging.warning(", "logging.error(", "logging.critical("),
+         "import logging"),
         # `json`(`DeserializeJson`→`json.loads(...)`変換先、知見241)。
         (("json.loads(",), "import json"),
         # `subprocess`(`OpenApplication`→`subprocess.Popen(...)`変換先、
@@ -10549,9 +10550,12 @@ def _generate_terminate_workflow_body(
     return [f"{prefix}raise SystemExit({VB_CSTR_HELPER_NAME}({reason}))"]
 
 
-# 知見119: `ui:LogMessage`。実機確認済みの`Level`は`"Info"`/`"Error"`のみ
-# ——Python標準ライブラリ`logging`の対応メソッドへマッピングする。
-_LOG_LEVEL_METHODS = {"Info": "info", "Error": "error"}
+# 知見119・341: `ui:LogMessage`の`Level`を`logging`の対応メソッドへ。実機の実行ログには Warn が
+# Warning、Fatal が Fatal(最も重い)で記録され、Trace はロボットの既定の設定では記録されなかった。
+# そこで Fatal は最も重い critical、Trace は Info より下の debug にする。
+_LOG_LEVEL_METHODS = {
+    "Trace": "debug", "Info": "info", "Warn": "warning", "Error": "error", "Fatal": "critical",
+}
 
 # 知見240: `AddLogFields`/`RemoveLogFields`が同じワークフロー内に1件以上
 # ある場合だけ(`scope.has_log_fields`、既存の`LogMessage`出力を変えない
@@ -10580,8 +10584,8 @@ def _generate_log_message_body(node: LogMessageNode, indent: int) -> list[str]:
     if method is None:
         return [
             f"{prefix}# TODO: Log Message with unconfirmed Level "
-            f"({node.level!r}) — only Info/Error are confirmed, refusing "
-            "to guess"
+            f"({node.level!r}) — only Trace/Info/Warn/Error/Fatal are confirmed, "
+            "refusing to guess"
         ]
     todo: list[str] = []
     message = _render_value_or_todo(node.message, prefix, todo)

@@ -14347,8 +14347,17 @@ def test_log_message_display_name_becomes_a_comment_even_when_falling_back_to_to
     _compiles(code)
 
 
+def test_log_message_levels_measured_in_finding_341_map_to_logging():
+    """知見341: Warn→warning、Fatal→critical(最も重い)、Trace→debug(既定では記録されない)。"""
+    for level, method in (("Trace", "debug"), ("Warn", "warning"), ("Fatal", "critical")):
+        code = generate_python(_wrap([LogMessageNode(message=Literal(value="x"), level=level)]))
+        assert f"logging.{method}(_vb_cstr('x'))" in code and "# TODO" not in code
+        assert "import logging" in code
+        _compiles(code)
+
+
 def test_log_message_with_unconfirmed_level_is_todo_not_guessed():
-    wf = _wrap([LogMessageNode(message=Literal(value="x"), level="Warn")])
+    wf = _wrap([LogMessageNode(message=Literal(value="x"), level="[lvl]")])
     code = generate_python(wf)
     assert "# TODO: Log Message with unconfirmed Level" in code
     _compiles(code)

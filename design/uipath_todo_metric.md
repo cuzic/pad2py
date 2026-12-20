@@ -180,3 +180,12 @@ outerHTML は DOM の直列化だと分かったので変換した(上の「見�
 
 残りの未解決(91 種の文字列): ファイルが無い 41、`Framework\\X.xaml` のように `\` が 2 つ続く 74 か所(27 単位、
 実機で未測定なので解決しない)、式で指定 13、project.json が無い 26、大文字小文字の違い 4。
+
+## Log Message の Level を logging に対応させる(2026-12-20、知見341)
+
+Trace→debug、Info→info、Warn→warning、Error→error、Fatal→critical。実機の実行ログでは Warn が Warning、
+Fatal が Fatal(最も重い)で記録され、Trace は既定では記録されなかったので、Fatal は最も重い critical、
+Trace は INFO 以上を記録する設定では出ない debug にした。
+
+指標: 変換し終えた 126→144、TODO 703→685(単位 976・拒否 147 は同じ)。「Log Message with unconfirmed Level」は
+含む 133・だけ 18 → 0。
