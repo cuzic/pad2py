@@ -393,6 +393,16 @@ def _collect_out_arg_names(arguments: dict[str, str]) -> frozenset[str]:
     )
 
 
+def _out_only_type(type_str: str) -> str | None:
+    """`OutArgument(x:String)` なら中の型 `x:String`、それ以外(In・InOut)は None。"""
+    m = re.fullmatch(r"\s*outargument\((.*)\)\s*", type_str, re.IGNORECASE)
+    return m.group(1).strip() if m else None
+
+
+# Out/InOut 引数を持つワークフローの `return` 文(知見341・342)。持たなければ None、Finally のある TryCatch の中は ""。
+_out_return: ContextVar[str | None] = ContextVar("_out_return", default=None)
+
+
 def _walk_scope_sources(obj, visited: set[int], on_node) -> None:
     """`workflow`木全体を再帰的に歩き、`VariableDecl`/`ForEachNode`/
     `BuildDataTableNode`のインスタンスに遭遇するたびに`on_node`を呼ぶ
@@ -547,7 +557,7 @@ def generate_python(
     workflow: WorkflowFile,
     invoke_resolver: dict[str, str] | None = None,
     func_name: str | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
     *, web_workflow_functions: frozenset[str] | None = None,
 ) -> str:
     """`WorkflowFile`(`uipath_dsl.parse_workflow_file()`の戻り値)から
@@ -564,39 +574,33 @@ def generate_python(
     `func_name`は定義する関数名を`class_name`由来のデフォルトから上書きする
     (`generate_project_python()`が同名クラスの衝突を避けるために使う)。
 
-    知見78: `workflow.arguments`の値(`<x:Property Type="...">`の生テキスト、
-    例: `"InArgument(x:String)"`)が`OutArgument`/`InOutArgument`で始まる
-    場合、VBの引数方向付きByRef渡し(呼び出し元の変数へ結果を書き戻す)に
-    相当するPython機能は無い——Pythonの関数パラメータは常に値渡しで、
-    関数側での再代入は呼び出し元に伝播しない。架空の戻り値バインディング
-    (`return`文の追加や呼び出し側での`var = func(...)`への変換)をでっち
-    上げる代わりに、関数本体の先頭に`# TODO`を1行追記して明示する
-    ——関数自体は(`In`方向の引数は問題無く機能するため)生成を続ける。
-
-    知見86: `invoke_resolver`と同じキー(`workflow_file`文字列)で、その
-    呼び出し先が持つOut/InOutArgument方向の引数名集合を渡す
-    `out_arg_resolver`——`_generate_invoke_workflow_file`が呼び出し元側の
-    `Invoke Workflow File`呼び出し文自身にも`# WARNING`を付けられるように
-    する(知見78は呼び出し先の関数定義側にしか`# TODO`が出ず、呼び出し元
-    の呼び出し文には何の手がかりも残らなかった、という残課題の解消)。
-    `generate_project_python()`経由でのみ構築され、単体の
-    `generate_python()`呼び出しでは省略してよい(その場合は警告無し、
-    既存の後方互換動作のまま)。"""
-    params = list(workflow.arguments.keys())
+    知見341・342: Out/InOutArgument は、正常に終わったときだけ呼ぶ側の変数へ書き戻す。関数は
+    Out・InOut の値を辞書で返し(最後と `Return` で)、例外なら返らないので書き戻されない。
+    Out は仮引数にせず型の既定値から始める(呼ぶ側の値は渡らず、代入しなければ既定値が戻る)。
+    `out_arg_resolver` は `invoke_resolver` と同じキーで、呼び出し先の Out/InOut 引数の
+    名前→型文字列を渡す(`generate_project_python()` が作る。省略すると呼ぶ側は書き戻さない)。"""
+    # 知見342: Out は呼ぶ側の値を受け取らず、型の既定値から始まる。仮引数にはしない。
+    out_only = {n: t for n, t in ((n, _out_only_type(t)) for n, t in workflow.arguments.items()) if t is not None}
+    params = [n for n in workflow.arguments if n not in out_only]
     name = func_name or _safe_func_name(workflow.class_name)
     header = f"def {name}({', '.join(params)}):"
     scope = dataclasses.replace(_build_scope_info(workflow), web_workflow_functions=web_workflow_functions)
-    with use_scope(scope):
-        body = _generate_node(
-            workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
-        )
-    out_params = _collect_out_arg_names(workflow.arguments)
-    if out_params:
+    out_params = sorted(_collect_out_arg_names(workflow.arguments))
+    # 知見341: 正常に終わったら Out・InOut を書き戻す(戻り値で返す)。例外なら返らないので書き戻さない。
+    out_return = f"return {{{', '.join(f'{n!r}: {n}' for n in out_params)}}}" if out_params else None
+    token = _out_return.set(out_return)
+    try:
+        with use_scope(scope):
+            body = _generate_node(
+                workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
+            )
+    finally:
+        _out_return.reset(token)
+    if out_return:
         body = [
-            f"{INDENT}# TODO: argument(s) {', '.join(sorted(out_params))} are Out/InOutArgument "
-            "— VB ByRef write-back to the caller's variable is not supported, Python "
-            "parameters are always by-value; the caller will not see any updated value",
+            *(f"{INDENT}{n} = {_default_value_literal(t)}" for n, t in out_only.items()),
             *body,
+            f"{INDENT}{out_return}",
         ]
     if scope.has_log_fields:
         # 知見240: `AddLogFields`/`RemoveLogFields`は関数ローカルな
@@ -925,7 +929,7 @@ def _uses_web_page(lines: list[str]) -> bool:
 
 def _generate_body(
     nodes: list[Node], indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     lines: list[str] = []
     for node in nodes:
@@ -989,7 +993,7 @@ def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
 
 def _generate_node(
     node: Node, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     classic = _classic_dynamic_web_target(node)
@@ -1085,7 +1089,12 @@ def _generate_node(
     if isinstance(node, ContinueNode):
         return [f"{prefix}continue"]
     if isinstance(node, ReturnNode):
-        return [f"{prefix}return"]
+        out_return = _out_return.get()
+        if out_return == "":
+            # Python は return の値を作ってから finally を走らせ、finally の中の return は例外を握りつぶす
+            return [f"{prefix}# TODO: Return inside TryCatch with Finally in a workflow with Out/InOut "
+                    "arguments — write-back order around Finally is unmeasured"]
+        return [f"{prefix}{out_return or 'return'}"]
     if isinstance(node, StartTimerNode):
         return _generate_start_timer(node, indent)
     if isinstance(node, StopTimerNode):
@@ -1565,7 +1574,7 @@ def _generate_input_dialog(node: InputDialogNode, indent: int) -> list[str]:
 
 def _generate_if(
     node: IfNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     # 条件式は値より厳格——変換できなければ例外を伝播させてコード生成自体を
@@ -1594,7 +1603,7 @@ def _generate_if(
 
 def _generate_if_else_if_v2(
     node: IfElseIfV2Node, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見239: `ui:IfElseIfV2`。`Condition`(トップレベルif)+`.Then`+
     `.ElseIfs`(`BindingList<ui:IfElseIfBlock>`、各要素も`Condition`+
@@ -1744,7 +1753,7 @@ def _generate_deserialize_json_array_body(
 
 def _generate_for_each(
     node: ForEachNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     # `Values`も`If`/`While`/`Switch`と同じ厳格な失敗モード(モジュール
@@ -1763,7 +1772,7 @@ def _generate_for_each(
 def _generate_parallel_for_each(
     node: ParallelForEachNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見270: `ParallelForEach`——`ParallelNode`(知見19・20)が確立した
     「Pythonネイティブの軽量な並行実行の代替が無いため、v1ではブランチを
@@ -1790,7 +1799,7 @@ def _generate_parallel_for_each(
 def _generate_repeat_number_of_times_x(
     node: RepeatNumberOfTimesXNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見227: `ui:RepeatNumberOfTimesX`。`StartAt`は`CurrentItem`の
     開始値のみを決め、反復回数には影響しない(公式ドキュメント確認
@@ -1829,7 +1838,7 @@ def _generate_repeat_number_of_times_x(
 
 def _generate_while(
     node: WhileNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     # `While`の条件も`If`と同じBoolean変換規則に従う(知見61)。
@@ -1844,7 +1853,7 @@ def _generate_while(
 
 def _generate_do_while(
     node: DoWhileNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """WFの`InterruptibleDoWhile`に相当するPythonネイティブ構文は無いため、
     `while True: ... ; if not (cond): break`の定石パターンへ変換する。
@@ -1865,7 +1874,7 @@ def _generate_do_while(
 
 def _generate_try_catch(
     node: TryCatchNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見76: `catches`が2件以上の場合、それぞれの.NET例外型が
     `_EXCEPTION_TYPE_MAP`で同じPython例外型(未知の型は無条件で
@@ -1891,6 +1900,18 @@ def _generate_try_catch(
                 "clauses would silently shadow one handler with another, refusing "
                 "to guess"
             ]
+    token = _out_return.set("" if node.finally_body and _out_return.get() is not None else _out_return.get())
+    try:
+        return _generate_try_catch_body(node, indent, invoke_resolver, out_arg_resolver)
+    finally:
+        _out_return.reset(token)
+
+
+def _generate_try_catch_body(
+    node: TryCatchNode, indent: int, invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    prefix = INDENT * indent
     lines = _generate_variable_inits(node.variables, indent)
     lines.append(f"{prefix}try:")
     try_body = _ensure_nonempty_suite(
@@ -1993,7 +2014,7 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
 
 def _generate_flowchart(
     node: FlowchartNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見100: Flowchartのグラフ(循環・合流を含む一般の有向グラフ——知見100
     で確認した実機XAML例が実際にループを含んでいた)をPythonへ変換する。
@@ -2097,7 +2118,7 @@ def _generate_flowchart(
 
 def _generate_switch(
     node: SwitchNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見77: Microsoft Learn「Select...Case Statement」のRemarksが
     「`Case expression`は`testexpression = expression`の特殊形として
@@ -2146,7 +2167,7 @@ def _generate_switch(
 
 def _generate_parallel(
     node: ParallelNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """WFの`Parallel`(複数ブランチを並行実行)に相当するPythonネイティブの
     軽量な代替は無いため、v1では**ブランチを単純に順次実行**する
@@ -6074,7 +6095,7 @@ def _generate_invoke_vbscript_body(node: InvokeVBScriptNode, indent: int) -> lis
 # `# TODO`へ倒す。
 def _generate_retry_scope(
     node: RetryScopeNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_retry_scope_body(node, indent, invoke_resolver, out_arg_resolver)
@@ -6083,7 +6104,7 @@ def _generate_retry_scope(
 
 def _generate_retry_scope_body(
     node: RetryScopeNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.condition_has_body:
@@ -7230,7 +7251,7 @@ def _modern_check_state_todo(
     reason: str,
     indent: int,
     invoke_resolver: dict[str, str] | None,
-    out_arg_resolver: dict[str, frozenset[str]] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
 ) -> list[str]:
     """条件を変換できない `Check App State` でも、分岐の本体を捨てない。
     どちらの分岐を実行すべきかは分からないため、両方を `if False:` の下に
@@ -7252,7 +7273,7 @@ def _generate_modern_check_state(
     node: ModernCheckStateNode,
     indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """待機のタイムアウトだけを失敗側へ送り、分岐本体の例外は伝播させる。"""
     prefix = INDENT * indent
@@ -7637,7 +7658,7 @@ def _generate_bulk_insert(node: BulkInsertNode, indent: int) -> list[str]:
 def _generate_database_transaction(
     node: DatabaseTransactionNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_database_transaction_body(
@@ -7649,7 +7670,7 @@ def _generate_database_transaction(
 def _generate_database_transaction_body(
     node: DatabaseTransactionNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見231: `UseTransaction=False`(「各操作が個別にコミットされる」、
     公式ドキュメント確認済み)は、`Body`配下の子活動(`ExecuteNonQuery`/
@@ -7932,7 +7953,7 @@ def _generate_combine_text_body(node: CombineTextNode, indent: int) -> list[str]
 def _generate_get_last_downloaded_file(
     node: GetLastDownloadedFileNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_get_last_downloaded_file_body(
@@ -7944,7 +7965,7 @@ def _generate_get_last_downloaded_file(
 def _generate_get_last_downloaded_file_body(
     node: GetLastDownloadedFileNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見233: `ui:GetLastDownloadedFile`(公式表示名「Wait for
     Download」)。`File`出力は`ForEachFileX`/`ForEachFolderX`
@@ -8764,7 +8785,7 @@ def _generate_delete_folder_body(node: DeleteFolderNode, indent: int) -> list[st
 # 未モデル化)は`# TODO`へ倒す。
 def _generate_for_each_file(
     node: ForEachFileNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.order_by not in (None, "NameAscFirst"):
@@ -8805,7 +8826,7 @@ def _generate_for_each_file(
 # 利用して、ルート自身を含まない全階層のサブフォルダを列挙する。
 def _generate_for_each_folder(
     node: ForEachFolderNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.order_by not in (None, "NameAscFirst"):
@@ -8983,7 +9004,7 @@ def _generate_invoke_workflow_file(
     node: InvokeWorkflowFileNode,
     indent: int,
     invoke_resolver: dict[str, str] | None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """`invoke_resolver`(`generate_project_python()`が構築する、
     `workflow_file`文字列→Python関数名の対応表)に解決先が見つかった場合のみ
@@ -8993,13 +9014,8 @@ def _generate_invoke_workflow_file(
     `ContinueOnError`(知見72)が確認済みの安全な値から外れている場合も
     同様に`# TODO`へ倒す。
 
-    知見86: 呼び出し先の関数定義側には知見78の`# TODO`が出るが、呼び出し元
-    のこの呼び出し文自体には何の警告も出なかった——`out_arg_resolver`
-    (`workflow_file`文字列→呼び出し先のOut/InOutArgument方向の引数名
-    集合)で、今回の呼び出しが実際にそのいずれかへ値を束縛している場合、
-    呼び出し文の直前に`# WARNING`を追記する(呼び出し自体は通常通り
-    生成する——`In`方向の引数は正しく機能するため、呼び出しそのものを
-    妨げる理由は無い)。"""
+    知見341・342: `out_arg_resolver`(呼び出し先の Out/InOut 引数の名前→型)で、束ねた変数へ
+    戻り値の辞書から書き戻す。Out は呼び出し先に渡さない。"""
     prefix = INDENT * indent
     if node.continue_on_error not in _CONTINUE_ON_ERROR_SAFE_VALUES:
         return [
@@ -9012,19 +9028,25 @@ def _generate_invoke_workflow_file(
         return [f"{prefix}# TODO: unresolved Invoke Workflow File: {node.workflow_file}"]
     todo: list[str] = []
     kwargs = []
+    out_args_here = (out_arg_resolver or {}).get(node.workflow_file, {})
+    write_back = []
     for key, expr in node.arguments.items():
-        value = _render_value_or_todo(expr, prefix, todo)
-        kwargs.append(f"{key}={value}")
-    out_args_here = (out_arg_resolver or {}).get(node.workflow_file, frozenset())
-    bound_out_args = sorted(out_args_here & node.arguments.keys())
-    warning = []
-    if bound_out_args:
-        warning = [
-            f"{prefix}# WARNING: {', '.join(bound_out_args)} are Out/InOutArgument on "
-            f"{func_name}() — the bound variable here will NOT be updated after this "
-            "call (VB ByRef write-back not supported, see the TODO in the callee)"
-        ]
-    return [*todo, *warning, f"{prefix}{func_name}({', '.join(kwargs)})"]
+        # 空白だけの要素(`<OutArgument x:Key="o">\n  </OutArgument>`)は束ねていない
+        unbound = expr is None or (isinstance(expr, Literal) and isinstance(expr.value, str) and not expr.value.strip())
+        if key in out_args_here and not unbound:
+            target_todo: list[str] = []
+            target = _render_target_or_todo(expr, prefix, target_todo)
+            todo.extend(target_todo)  # 代入できない書き戻し先は書き戻さず、TODO だけを残す
+            if not target_todo:
+                write_back.append(f"{prefix}{target} = _invoke_out[{key!r}]")
+        if _out_only_type(out_args_here.get(key, "")) is None:  # Out は呼ばれる側に渡らない(知見342)
+            value = _render_value_or_todo(expr, prefix, todo)
+            kwargs.append(f"{key}={value}")
+    call = f"{func_name}({', '.join(kwargs)})"
+    if write_back:
+        # 知見341: 呼ばれる側が正常に終わったときだけ書き戻す(例外なら次の行に進まない)。
+        return [*todo, f"{prefix}_invoke_out = {call}", *write_back]
+    return [*todo, f"{prefix}{call}"]
 
 
 def _with_scope_child_display_name(node: Node, lines: list[str], prefix: str) -> list[str]:
@@ -9054,7 +9076,7 @@ def _with_scope_child_display_name(node: Node, lines: list[str], prefix: str) ->
 def _web_scope_lines(
     body: list[Node], indent: int, lines: list[str], page: str | None,
     invoke_resolver: dict[str, str] | None,
-    out_arg_resolver: dict[str, frozenset[str]] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
 ) -> list[str]:
     """TODO でも子を保持し、未確定のページでの実行を避ける。"""
     prefix = INDENT * indent
@@ -9071,7 +9093,7 @@ def _web_scope_lines(
 
 def _generate_browser_scope(
     node: AttachWindowNode, indent: int,
-    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
+    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, dict[str, str]] | None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = []
@@ -9129,7 +9151,7 @@ def _generate_browser_scope(
 def _generate_attach_window(
     node: AttachWindowNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if is_web_selector(node.selector) or (node.is_browser_scope and not is_window_selector(node.selector)):
@@ -9148,7 +9170,7 @@ def _generate_attach_window(
 def _generate_attach_window_body(
     node: AttachWindowNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     # 知見161: `BrowserScope`(「Attach Browser」)固有の属性(`browser_
@@ -9216,7 +9238,7 @@ def _generate_attach_window_body(
 def _generate_modern_application_card(
     node: ModernApplicationCardNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_modern_application_card_body(node, indent, invoke_resolver, out_arg_resolver)
@@ -9226,7 +9248,7 @@ def _generate_modern_application_card(
 def _generate_modern_application_card_body(
     node: ModernApplicationCardNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     details = []
@@ -9262,7 +9284,7 @@ def _generate_modern_application_card_body(
 
 def _generate_modern_browser_card(
     node: ModernApplicationCardNode, indent: int, lines: list[str],
-    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, frozenset[str]] | None,
+    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, dict[str, str]] | None,
 ) -> list[str]:
     """知見297: Classic と同様、ページ未確定時には Web 操作を許可しない。
 
@@ -9453,7 +9475,7 @@ def _generate_modern_card_launch(node: ModernApplicationCardNode, indent: int) -
 def _generate_open_application(
     node: OpenApplicationNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_open_application_body(node, indent, invoke_resolver, out_arg_resolver)
@@ -9463,7 +9485,7 @@ def _generate_open_application(
 def _generate_open_application_body(
     node: OpenApplicationNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.file_name is None:
@@ -9556,7 +9578,7 @@ def _generate_start_process_body(node: StartProcessNode, indent: int) -> list[st
 def _generate_open_browser(
     node: OpenBrowserNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines, page = _generate_open_browser_page(node, indent)
@@ -9608,7 +9630,7 @@ def _generate_open_browser_page(node: OpenBrowserNode, indent: int) -> tuple[lis
 def _generate_excel_application_scope(
     node: ExcelApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見97: `ExcelApplicationScopeNode`は知見22以来常に`_generate_
     unresolved_activity`(知見84以降はその中で子を再帰生成するだけ)へ
@@ -9690,7 +9712,7 @@ def _generate_excel_application_scope(
 def _generate_power_point_application_scope(
     node: PowerPointApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_power_point_application_scope_body(
@@ -9702,7 +9724,7 @@ def _generate_power_point_application_scope(
 def _generate_power_point_application_scope_body(
     node: PowerPointApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見274: `python-pptx`(本体の既存`dependencies`)への実コード
     生成——`AutoSave="False"`確認済みのため、スコープ自身は末尾で
@@ -9984,7 +10006,7 @@ def _generate_delete_slide_body(node: DeleteSlideNode, indent: int) -> list[str]
 def _generate_word_application_scope(
     node: WordApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見121: `ExcelApplicationScopeNode`(知見97)と同じ設計を踏襲する
     ——`python-docx`(ファイルベース、Wordプロセス不要、既にプロジェクト
@@ -12189,17 +12211,18 @@ def _build_out_arg_resolver(
     func_names: dict[Path, str],
     project_dir: Path,
     cache: dict[Path, WorkflowFile],
-) -> dict[str, frozenset[str]]:
+) -> dict[str, dict[str, str]]:
     """知見86: `_build_invoke_resolver`と同じキー(`workflow_file`文字列)で、
     その呼び出し先(`cache[target]`、既に発見済みのため再パース不要)が
-    持つOut/InOutArgument方向の引数名集合を返す——`_generate_invoke_
-    workflow_file`が呼び出し元の呼び出し文自体にも警告を出せるようにする。
+    持つOut/InOutArgument方向の引数の名前→型文字列を返す——`_generate_invoke_
+    workflow_file`が呼び出し元で書き戻せるようにする(知見341・342)。
     """
-    resolver: dict[str, frozenset[str]] = {}
+    resolver: dict[str, dict[str, str]] = {}
     for inv in _iter_invoke_nodes([wf.root]):
         target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
-            resolver[inv.workflow_file] = _collect_out_arg_names(cache[target].arguments)
+            arguments = cache[target].arguments
+            resolver[inv.workflow_file] = {n: arguments[n] for n in _collect_out_arg_names(arguments)}
     return resolver
 
 

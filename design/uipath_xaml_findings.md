@@ -15906,3 +15906,18 @@ design/evidence/uipath_invoke_probe/（gen36.py が proj36/ を作る）。
   出なかった**（ロボットの既定の最低レベルが Info のため、と推測。設定は確かめていない）。
 - 未確認: Legacy（.NET Framework、XAML を実行時に読む）のプロジェクトで同じかどうか。コーパスの多くは
   Legacy 時代のもので、大文字小文字の区別・`.\` は Legacy では違う可能性がある。
+
+## 342. 実機 run 37: 呼び出し先で何も代入しない Out/InOutArgument
+
+環境は知見341 と同じ（Studio・Robot 27.0.207、`targetFramework: Windows`）。道具と XAML は
+design/evidence/uipath_invoke_probe/gen37.py（proj37/ を作る。発行と実行の手順は gen36 と同じ）。
+
+呼ぶ側で `v = "before"`（String、Out に束ねる）・`w = "beforeW"`（String、InOut）・`n = 5`（Int32、Out）にして、
+何も代入しない呼び出し先を呼んだ。
+
+- 呼び出し先の中の最初の値: Out の String は Nothing、Out の Int32 は 0（**呼ぶ側の値は渡らない**、型の既定値）。
+  InOut は呼ぶ側の値（"beforeW"）。
+- 呼び出しの後: `v` は Nothing、`n` は 0（**代入しなかった Out も既定値で書き戻す**）、`w` は "beforeW"。
+- 生成器（Out は仮引数にせず型の既定値で始め、正常に終わったら Out・InOut を辞書で返し、呼ぶ側が代入する）の
+  コードを Linux で動かすと、run 36（o1・o2）・run 37 とも実機と同じ出力になった。
+- 未確認: 呼び出し先で Out 引数に既定値（`this:X.o` 属性）があるとき。Legacy のプロジェクト。

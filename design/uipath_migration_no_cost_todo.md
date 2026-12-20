@@ -14,8 +14,9 @@
       それ以外は今までどおり TODO にする（Legacy は未確認のため、大文字小文字の違いを許さない）。
       今の `_discover_workflow_files`・`_build_invoke_resolver` は呼ぶ側のフォルダを基準にしているので、
       呼ぶ側の隣のファイルに解決しているもの（実機と違う）も直す。
-- [ ] Out/InOutArgument の書き戻し（含む 229・だけ 29）。呼び出し先が正常に終わったら書き戻し、例外で
-      終わったら書き戻さない（知見341）。Python では戻り値で返せばこの意味になる。生成コードの形を設計する。
+- [x] Out/InOutArgument の書き戻し（含む 229・だけ 29 → 0）。済み（2026-12-20）: 呼び出し先は Out・InOut を
+      辞書で返し（最後と Return で）、呼ぶ側が束ねた変数へ代入する。例外なら返らないので書き戻さない（知見341）。
+      Out は仮引数にせず型の既定値から始める（知見342、代入しなければ既定値を書き戻す）。変換し終えた 144→183。
 - [x] Log Message の Level（含む 108・だけ 18 → 0）。済み（2026-12-20）: Trace→debug、Info→info、Warn→warning、
       Error→error、Fatal→critical。変換し終えた単位 126→144。実機の記録（知見341）: Warn→Warning、Fatal→Fatal、
       Trace は既定では記録されない。Python の logging への対応（Warn→warning、Fatal→critical、Trace→debug

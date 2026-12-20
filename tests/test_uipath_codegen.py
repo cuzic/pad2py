@@ -411,36 +411,65 @@ def test_assign_with_multiline_unparseable_value_is_single_line_todo():
     _compiles(code)
 
 
-@pytest.mark.parametrize("type_str", ["OutArgument(x:String)", "InOutArgument(x:String)"])
-def test_workflow_out_or_inout_argument_warns_about_unsupported_byref_writeback(
-    type_str: str,
-) -> None:
-    """知見78: `OutArgument`/`InOutArgument`はVBのByRef渡し(呼び出し元の
-    変数へ結果を書き戻す)に相当するが、Pythonの関数パラメータは常に
-    値渡しのため、この書き戻しは実現できない——架空の`return`/呼び出し側
-    変換をでっち上げる代わりに`# TODO`で明示する(関数自体の生成は続ける、
-    `In`方向の引数は正しく機能するため)。"""
+def test_workflow_out_argument_starts_from_type_default_and_is_returned() -> None:
+    """知見342: Out は呼ぶ側の値を受け取らず型の既定値から始まる(仮引数にしない)。
+    知見341: 正常に終わったら Out・InOut の値を返す(呼ぶ側が書き戻す)。"""
     wf = WorkflowFile(
         class_name="Test",
         root=SequenceNode(
-            body=[AssignNode(target=VbExpr(text="out_result"), value=Literal(value="x"))]
+            body=[AssignNode(target=VbExpr(text="io"), value=VbExpr(text='io & "+changed"'))]
         ),
-        arguments={"out_result": type_str},
+        arguments={"o": "OutArgument(x:String)", "n": "OutArgument(x:Int32)", "io": "InOutArgument(x:String)"},
     )
     code = generate_python(wf)
-    assert "# TODO: argument(s) out_result are Out/InOutArgument" in code
-    assert "def Test(out_result):" in code
+    assert "def Test(io):" in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert namespace["Test"](io="before") == {"io": "before+changed", "n": 0, "o": None}
+
+
+def test_workflow_return_activity_returns_out_arguments() -> None:
+    """`Return` で終わっても正常な終了なので、Out・InOut の値を返す。"""
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[
+            AssignNode(target=VbExpr(text="o"), value=Literal(value="early")),
+            ReturnNode(),
+            AssignNode(target=VbExpr(text="o"), value=Literal(value="late")),
+        ]),
+        arguments={"o": "OutArgument(x:String)"},
+    )
+    namespace: dict[str, object] = {}
+    exec(generate_python(wf), namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert namespace["Test"]() == {"o": "early"}
+
+
+@pytest.mark.parametrize("in_finally", [False, True])
+def test_workflow_return_around_finally_with_out_arguments_is_todo(in_finally: bool) -> None:
+    """Python は return の値を作ってから finally を走らせる(Finally での Out への代入が戻らない)。
+    finally の中の return は例外を握りつぶす。実機で測っていないので TODO にする(レビューの指摘)。"""
+    ret = [ReturnNode()]
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[TryCatchNode(
+            try_body=[] if in_finally else ret,
+            finally_body=ret if in_finally else [AssignNode(target=VbExpr(text="o"), value=Literal(value="f"))],
+        )]),
+        arguments={"o": "OutArgument(x:String)"},
+    )
+    code = generate_python(wf)
+    assert "# TODO: Return inside TryCatch with Finally" in code
     _compiles(code)
 
 
-def test_workflow_in_argument_only_has_no_byref_warning():
+def test_workflow_in_argument_only_returns_nothing():
     wf = WorkflowFile(
         class_name="Test",
         root=SequenceNode(body=[]),
         arguments={"in_text": "InArgument(x:String)"},
     )
     code = generate_python(wf)
-    assert "# TODO" not in code
+    assert "# TODO" not in code and "return {" not in code
     _compiles(code)
     _compiles(code)
 
@@ -787,7 +816,7 @@ def test_outargument_reference_with_different_casing_is_normalized():
         ),
     )
     code = generate_python(wf)
-    assert "def Test(out_RequirementLanCur):" in code
+    assert "def Test():" in code  # 知見342: Out は仮引数にしない
     assert "out_RequirementLanCur = 'hello'" in code
     assert "Out_RequirementLanCur" not in code
     _compiles(code)
@@ -3473,9 +3502,8 @@ def test_add_credential_then_get_secure_credential_round_trip_exec():
     assert "import pywintypes" in code_get
     _compiles(code_get)
     ns_get: dict[str, object] = {}
-    exec(code_get + "\n    return found, u, p", ns_get)  # noqa: S102 - 信頼できる自作コード
-    result = ns_get["Test"](found=None, u=None, p=None)
-    assert result == (True, "bob", "s3cr3t")
+    exec(code_get, ns_get)  # noqa: S102 - 信頼できる自作コード
+    assert ns_get["Test"]() == {"found": True, "u": "bob", "p": "s3cr3t"}
 
 
 def test_get_secure_credential_not_found_sets_result_false_exec():
@@ -3506,9 +3534,8 @@ def test_get_secure_credential_not_found_sets_result_false_exec():
     )
     code = generate_python(wf)
     ns: dict[str, object] = {}
-    exec(code + "\n    return found, u, p", ns)  # noqa: S102 - テスト対象は信頼できる自作コード
-    result = ns["Test"](found=None, u=None, p=None)
-    assert result == (False, None, None)
+    exec(code, ns)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert ns["Test"]() == {"found": False, "u": None, "p": None}
 
 
 def test_get_secure_credential_with_unconfirmed_credential_type_is_todo():
@@ -16972,46 +16999,74 @@ def test_generate_project_python_actually_calls_sub_workflow(tmp_path):
     assert stdout.getvalue().strip() == "world!"
 
 
-def test_generate_project_python_warns_caller_about_out_argument_binding(tmp_path):
-    """知見86: 知見78の`# TODO`は呼び出し先(`Sub1`)の関数定義側にのみ
-    出現し、呼び出し元(`Main`)の呼び出し文には何の警告も出なかった——
-    `generate_project_python()`経由で`out_arg_resolver`を構築し、呼び出し
-    元の呼び出し文自体にも`# WARNING`を追記するようにした(呼び出し自体は
-    通常通り生成する)。"""
-    (tmp_path / "Sub1.xaml").write_text(
-        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
-        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Sub1">'
-        '<x:Members><x:Property Name="out_result" Type="OutArgument(x:String)" /></x:Members>'
-        "<Sequence>"
-        "<Assign>"
-        '<Assign.To><OutArgument x:TypeArguments="x:String">[out_result]</OutArgument></Assign.To>'
-        '<Assign.Value><InArgument x:TypeArguments="x:String">hi</InArgument></Assign.Value>'
-        "</Assign>"
-        "</Sequence></Activity>",
+_OUT_PROBE_NS = (
+    'xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+    'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+    'xmlns:s="clr-namespace:System;assembly=mscorlib" '
+    'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"'
+)
+
+
+def _assign_xaml(target: str, value: str) -> str:
+    return (
+        f'<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[{target}]</OutArgument></Assign.To>'
+        f'<Assign.Value><InArgument x:TypeArguments="x:String">[{value}]</InArgument></Assign.Value></Assign>'
+    )
+
+
+@pytest.mark.parametrize(("throw", "expected"), [
+    (False, {"rv": "set", "rw": "before+changed", "rx": None}),
+    (True, {"rv": "before", "rw": "before", "rx": "before"}),
+])
+def test_generate_project_python_writes_back_out_arguments_only_on_normal_end(tmp_path, throw, expected):
+    """知見341(run 36 の o1・o2)・知見342(run 37): 正常に終わると Out・InOut を書き戻し、
+    代入しなかった Out は既定値(Nothing)で書き戻す。例外で終わると何も書き戻さない。"""
+    (tmp_path / "Sub").mkdir()
+    (tmp_path / "Sub" / "Callee.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Callee">'
+        '<x:Members><x:Property Name="o" Type="OutArgument(x:String)" />'
+        '<x:Property Name="io" Type="InOutArgument(x:String)" />'
+        '<x:Property Name="unset" Type="OutArgument(x:String)" />'
+        '<x:Property Name="blank" Type="OutArgument(x:String)" /></x:Members>'
+        "<Sequence>" + _assign_xaml("o", '"set"') + _assign_xaml("io", 'io + "+changed"')
+        + ('<Throw Exception="[New Exception(&quot;boom&quot;)]" />' if throw else "")
+        + "</Sequence></Activity>",
         encoding="utf-8",
     )
+    invoke = (
+        '<ui:InvokeWorkflowFile WorkflowFileName="Sub\\Callee.xaml"><ui:InvokeWorkflowFile.Arguments>'
+        '<OutArgument x:TypeArguments="x:String" x:Key="o">[v]</OutArgument>'
+        '<InOutArgument x:TypeArguments="x:String" x:Key="io">[w]</InOutArgument>'
+        '<OutArgument x:TypeArguments="x:String" x:Key="unset">[x]</OutArgument>'
+        '<OutArgument x:TypeArguments="x:String" x:Key="blank">\n   </OutArgument>'  # 束ねていない
+        "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>"
+    )
     (tmp_path / "Main.xaml").write_text(
-        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
-        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
-        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Main">'
-        "<Sequence>"
-        '<ui:InvokeWorkflowFile WorkflowFileName="Sub1.xaml">'
-        "<ui:InvokeWorkflowFile.Arguments>"
-        '<OutArgument x:Key="out_result" x:TypeArguments="x:String">[myVar]</OutArgument>'
-        "</ui:InvokeWorkflowFile.Arguments>"
-        "</ui:InvokeWorkflowFile>"
-        "</Sequence></Activity>",
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main">'
+        '<x:Members><x:Property Name="rv" Type="OutArgument(x:String)" />'
+        '<x:Property Name="rw" Type="OutArgument(x:String)" />'
+        '<x:Property Name="rx" Type="OutArgument(x:String)" /></x:Members>'
+        "<Sequence><Sequence.Variables>"
+        '<Variable x:TypeArguments="x:String" Name="v" /><Variable x:TypeArguments="x:String" Name="w" />'
+        '<Variable x:TypeArguments="x:String" Name="x" /></Sequence.Variables>'
+        + "".join(_assign_xaml(n, '"before"') for n in ("v", "w", "x"))
+        + "<TryCatch><TryCatch.Try>" + invoke + "</TryCatch.Try><TryCatch.Catches>"
+        '<Catch x:TypeArguments="s:Exception"><ActivityAction x:TypeArguments="s:Exception">'
+        "<ActivityAction.Argument>"
+        '<DelegateInArgument x:TypeArguments="s:Exception" Name="ex" /></ActivityAction.Argument>'
+        "<Sequence /></ActivityAction></Catch></TryCatch.Catches></TryCatch>"
+        + _assign_xaml("rv", "v") + _assign_xaml("rw", "w") + _assign_xaml("rx", "x")
+        + "</Sequence></Activity>",
         encoding="utf-8",
     )
     (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
-    assert (
-        "# WARNING: out_result are Out/InOutArgument on Sub1() — the bound variable "
-        "here will NOT be updated after this call" in code
-    )
-    assert "Sub1(out_result=myVar)" in code
-    assert "# TODO: argument(s) out_result are Out/InOutArgument" in code
+    assert "# TODO" not in code and "# WARNING" not in code
+    assert "Callee(io=w)" in code  # Out は渡さない
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert namespace["Main"]() == expected
 
 
 def test_sequence_variable_with_default_is_initialized():
