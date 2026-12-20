@@ -1695,7 +1695,7 @@ def _render_func_call(node: FuncCall) -> str:
         # /`Equals`)に一致する場合のみ`_render_chained_access`と同じ
         # ロジックを適用し、それ以外は従来通り`# TODO`へ倒す。
         segments = node.name.split(".")
-        base = segments[0]
+        base = _render_node(Ident(name=segments[0]))  # `Now.ToString()` の `Now` なども変換する
         for member in segments[1:-1]:
             base = _apply_chained_property(base, member)
         last = segments[-1]

@@ -18434,3 +18434,10 @@ def test_now_and_today_to_string_with_culture_invariant_format():
             render_expr(VbExpr(text=f'Now.ToString("{fmt}")'))
     with pytest.raises(NotImplementedError):  # 受け手が日時か分からない
         render_expr(VbExpr(text='x.ToString("yyyy")'))
+
+
+def test_now_to_string_with_parentheses_renders_receiver():
+    """`Now.ToString()`(括弧付き)の受け手 `Now` を変換する(以前は `_vb_cstr(Now)` になり実行時 NameError)。"""
+    for text in ["Now.ToString()", "Today.ToString()"]:
+        rendered = render_expr(VbExpr(text=text))
+        assert rendered == render_expr(VbExpr(text=text[:-2])), text
