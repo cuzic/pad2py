@@ -2146,9 +2146,58 @@ def test_try_catch_with_colliding_exception_types_is_todo_not_silently_shadowed(
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: TryCatch with ambiguous/colliding exception type mapping" in code
+    # 変換しない型(FileNotFoundException)と System.Exception が並ぶと、落とせば System.Exception のハンドラに入る。
+    assert "# TODO: TryCatch mixes a catch of System.Exception with a .NET exception" in code
     assert "try:" not in code
     _compiles(code)
+
+
+def test_try_catch_of_unmapped_exception_type_is_not_caught_by_except_exception():
+    """System.Exception・BusinessRuleException 以外の型の Catch を `except Exception` にすると、
+    UiPath では通り抜ける例外や Python だけで起きた失敗まで捕まえて先へ進む。Catch は TODO にして捕まえない。"""
+    def wf(*catches, finally_body=None):
+        return _wrap([TryCatchNode(
+            try_body=[AssignNode(target=VbExpr(text="x"), value=Literal(value="a"))],
+            catches=[CatchArm(exception_type=t, var_name="ex",
+                              body=[AssignNode(target=VbExpr(text="y"), value=Literal(value=t))]) for t in catches],
+            finally_body=finally_body or [],
+        )])
+    code = generate_python(wf("ui:SelectorNotFoundException"))
+    assert "# TODO: Catch of ui:SelectorNotFoundException not converted" in code
+    assert "    try:" not in code and "except " not in code and "x = 'a'" in code
+    _compiles(code)
+    # .NET は順序でなく一番狭い型の Catch に入るので、System.Exception が先でも FormatException は自分の Catch に入る。
+    code = generate_python(wf("System.Exception", "System.FormatException"))
+    assert "# TODO: TryCatch mixes a catch of System.Exception" in code and "except " not in code
+    _compiles(code)
+    # BusinessRuleException は Exception より狭いので、XAML で後ろに書かれていても先に出す。
+    code = generate_python(wf("System.Exception", "ui:BusinessRuleException"))
+    assert code.index("except BusinessRuleException") < code.index("except Exception")
+    _compiles(code)
+    code = generate_python(wf("System.FormatException", finally_body=[
+        AssignNode(target=VbExpr(text="z"), value=Literal(value="f"))]))
+    assert "except " not in code and "finally:" in code
+    _compiles(code)
+
+
+def test_catch_type_prefix_is_resolved_through_xml_namespaces(tmp_path):
+    """Catch の型の接頭辞は任意(`s1:Exception`・別の接頭辞の BusinessRuleException)。名前空間で判定する。"""
+    path = tmp_path / "T.xaml"
+    path.write_text(
+        '<Activity x:Class="T" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s1="clr-namespace:System;assembly=mscorlib" '
+        'xmlns:u="http://schemas.uipath.com/workflow/activities"><Sequence><TryCatch><TryCatch.Try><Sequence />'
+        '</TryCatch.Try><TryCatch.Catches>'
+        '<Catch x:TypeArguments="u:BusinessRuleException"><ActivityAction x:TypeArguments="u:BusinessRuleException">'
+        '<ActivityAction.Argument><DelegateInArgument x:TypeArguments="u:BusinessRuleException" Name="b" />'
+        '</ActivityAction.Argument><Sequence /></ActivityAction></Catch>'
+        '<Catch x:TypeArguments="s1:Exception"><ActivityAction x:TypeArguments="s1:Exception">'
+        '<ActivityAction.Argument><DelegateInArgument x:TypeArguments="s1:Exception" Name="e" />'
+        '</ActivityAction.Argument><Sequence /></ActivityAction></Catch>'
+        '</TryCatch.Catches></TryCatch></Sequence></Activity>', encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert "except BusinessRuleException as b:" in code and "except Exception as e:" in code
+    assert "# TODO" not in code
 
 
 def test_switch_with_int_typed_keys():

@@ -235,3 +235,10 @@ captured」含む 40・だけ 1(C# 以外は合成サンプル 3 単位)。TODO 
 変換は変えていない(単位 976、変換し終えた 184、拒否 58、TODO 734 は知見346 のまま)。Web を使う単位 122
 (変換し終えた 40)の生成コードが呼ぶ Web ヘルパー 21 種のうち、probe のラベルを書く try の中で一度も動いていないもの
 3→0(`_web_browser_page` 5 単位・`_web_close_page` 3 単位・`_web_close_tab` 8 単位を run 39 で比べた)。
+
+## Catch の型(2026-12-20、知見348)
+
+単位 976、変換し終えた 184、拒否 58、TODO 734(どれも変わらない)。知見76 の衝突の TODO は 含む 18・だけ 3 → 0。
+新しい種類「TryCatch mixes a catch of System.Exception with …」含む 13・だけ 2、「Catch of <型> not converted」は型ごとに
+分かれ WebException 含む 8、ExcelException 6、FileNotFoundException 4 など(だけ はどれも 0)。BusinessRuleException を
+Exception より前に出す変更は数に表れない(前から TODO の無い出力だった)。コーパスの生成コードに構文エラーは無い。

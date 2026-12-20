@@ -374,11 +374,9 @@ __all__ = [
     "generate_project_from_json",
 ]
 
-# .NET例外型名 → Pythonの組み込み例外へのマッピング。知見確認済みの
-# `s:Exception`(`System.Exception`のCLR名前空間エイリアス表記、知見6)
-# 以外は未確認——未知の型は無条件で`Exception`にフォールバックする
-# (個別の.NET例外階層をPythonの例外階層へ精密対応させることは
-# v1スコープ外)。
+# .NET例外型名 → Pythonの例外。ここに無い型の Catch は変換しない(知見348)。
+# キーは xaml_tree が接頭辞を解決した名前(`System.Exception`・`ui:BusinessRuleException`)。`s:exception` は
+# 接頭辞を解決できなかったとき(DSL を直接組み立てたテストなど)の慣用の形。ほかの型は変換しない(Catch を TODO に)。
 _EXCEPTION_TYPE_MAP = {
     "s:exception": "Exception",
     "system.exception": "Exception",
@@ -1929,8 +1927,7 @@ def _generate_try_catch(
     out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見76: `catches`が2件以上の場合、それぞれの.NET例外型が
-    `_EXCEPTION_TYPE_MAP`で同じPython例外型(未知の型は無条件で
-    `Exception`にフォールバックするため衝突しうる)へ解決されると、
+    `_EXCEPTION_TYPE_MAP`で同じPython例外型へ解決されると、
     生成される`except`節は先に書いた方が常に先勝ちする(Pythonの仕様)
     ——後続の`except`節が到達不能な死んだコードになり、意図した
     「特定の例外だけ別処理、それ以外は汎用処理」という制御フローが
@@ -1940,18 +1937,23 @@ def _generate_try_catch(
     `# TODO`へ全体を倒す——`try_body`だけ正しく生成して`except`を
     壊すより、安全側に倒す。"""
     prefix = INDENT * indent
-    if len(node.catches) > 1:
-        resolved_types = [
-            _EXCEPTION_TYPE_MAP.get(c.exception_type.lower(), "Exception") for c in node.catches
+    exc_types = ", ".join(c.exception_type for c in node.catches)
+    resolved = [_EXCEPTION_TYPE_MAP.get(c.exception_type.lower()) for c in node.catches]
+    known = [t for t in resolved if t]
+    if len(set(known)) < len(known):
+        return [
+            f"{prefix}# TODO: TryCatch with ambiguous/colliding exception type "
+            f"mapping among multiple catches ({exc_types}) — generating except "
+            "clauses would silently shadow one handler with another, refusing "
+            "to guess"
         ]
-        if len(set(resolved_types)) < len(resolved_types):
-            exc_types = ", ".join(c.exception_type for c in node.catches)
-            return [
-                f"{prefix}# TODO: TryCatch with ambiguous/colliding exception type "
-                f"mapping among multiple catches ({exc_types}) — generating except "
-                "clauses would silently shadow one handler with another, refusing "
-                "to guess"
-            ]
+    # .NET の TryCatch は順序ではなく型の一番狭い Catch に入る(CoreWF TryCatch.FindCatch)。変換しない Catch
+    # (Python に対応する例外が無い型)を落とすと、その例外が順序に関係なく System.Exception のハンドラに入ってしまう。
+    if "Exception" in resolved and None in resolved:
+        return [
+            f"{prefix}# TODO: TryCatch mixes a catch of System.Exception with a .NET exception that has no "
+            f"Python counterpart ({exc_types}) — the specific handler cannot be told apart"
+        ]
     token = _out_return.set("" if node.finally_body and _out_return.get() is not None else _out_return.get())
     try:
         return _generate_try_catch_body(node, indent, invoke_resolver, out_arg_resolver)
@@ -1965,13 +1967,24 @@ def _generate_try_catch_body(
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_variable_inits(node.variables, indent)
+    # 狭い型が先(.NET は順序でなく一番狭い型の Catch に入る。BusinessRuleException は Exception の派生)。
+    catches = sorted((c for c in node.catches if c.exception_type.lower() in _EXCEPTION_TYPE_MAP),
+                     key=lambda c: _EXCEPTION_TYPE_MAP[c.exception_type.lower()] == "Exception")
+    lines.extend(
+        f"{prefix}# TODO: Catch of {c.exception_type} not converted (no Python counterpart for this "
+        ".NET exception) — it propagates instead of running the handler"
+        for c in node.catches if c not in catches
+    )
+    if not catches and not node.finally_body:
+        lines.extend(_generate_body(node.try_body, indent, invoke_resolver, out_arg_resolver))
+        return lines
     lines.append(f"{prefix}try:")
     try_body = _ensure_nonempty_suite(
         _generate_body(node.try_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
     lines.extend(try_body)
-    for catch in node.catches:
-        exc_type = _EXCEPTION_TYPE_MAP.get(catch.exception_type.lower(), "Exception")
+    for catch in catches:
+        exc_type = _EXCEPTION_TYPE_MAP[catch.exception_type.lower()]
         as_clause = f" as {catch.var_name}" if catch.var_name else ""
         lines.append(f"{prefix}except {exc_type}{as_clause}:")
         body = _ensure_nonempty_suite(
@@ -8117,8 +8130,7 @@ def _check_true_false_family_body(
     ドキュメント確認済みの「式がfalse(`CheckTrue`)/true(`CheckFalse`)
     の場合、カスタムメッセージ付きの例外を実行時に投げる」に対応する。
     .NET側の正確な例外型(コミュニティ情報では`CheckPointException`が
-    既定の可能性があるが未確定)は未確認のため、既存の
-    `_EXCEPTION_TYPE_MAP`の未知型フォールバックと同じ汎用`Exception`
+    既定の可能性があるが未確定)は未確認のため、汎用`Exception`
     で代用する。`Expression`のブール変換は`If`/`While`(知見61)と
     同じ`_vb_bool()`を再利用する。"""
     prefix = INDENT * indent

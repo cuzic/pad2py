@@ -435,7 +435,7 @@ def test_try_catch(main_wf):
     assert try_catch.variables[0].default == "init"
     assert len(try_catch.catches) == 1
     catch = try_catch.catches[0]
-    assert catch.exception_type == "s:Exception"
+    assert catch.exception_type == "System.Exception"  # 接頭辞 s: を名前空間で解決
     assert catch.var_name == "exception"
     assert catch.body == []
 

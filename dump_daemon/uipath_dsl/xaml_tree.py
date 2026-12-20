@@ -849,6 +849,18 @@ def _parse_for_each_row(elem: etree._Element) -> ForEachNode:
     )
 
 
+def _qualified_type_name(elem: etree._Element, name: str) -> str:
+    """`s:Exception` の接頭辞を解決する。clr-namespace なら `System.Exception`、UiPath の活動の名前空間なら
+    `ui:BusinessRuleException`(接頭辞が `s1:` などでも同じ名前になる)。解決できなければそのまま。"""
+    prefix, sep, local = name.rpartition(":")
+    namespace = elem.nsmap.get(prefix) if sep else None
+    if namespace and namespace.startswith("clr-namespace:"):
+        return namespace[len("clr-namespace:"):].split(";")[0] + "." + local
+    if namespace == UI_NS:
+        return "ui:" + local
+    return name
+
+
 def _parse_try_catch(elem: etree._Element) -> TryCatchNode:
     catches_elem = _find_property_element(elem, "Catches")
     catches: list[CatchArm] = []
@@ -857,9 +869,9 @@ def _parse_try_catch(elem: etree._Element) -> TryCatchNode:
             _, local = _split_tag(catch_elem.tag)
             if local != "Catch":
                 continue
-            exc_type = _attr(catch_elem, "TypeArguments", X_NS) or _attr(
+            exc_type = _qualified_type_name(catch_elem, _attr(catch_elem, "TypeArguments", X_NS) or _attr(
                 catch_elem, "TypeArguments"
-            ) or ""
+            ) or "")
             action = _find_activity_action(catch_elem)
             var_name = None
             body: list[Node] = []

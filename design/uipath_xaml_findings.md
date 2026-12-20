@@ -16020,3 +16020,27 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   `_web_close_tab`（8 単位。run 1〜3 の Close Tab はラベルの外で、どのタブを閉じたかを比べていなかった）が未比較）。
   引数の組み合わせ（入力方式・クリックの種類など）や、そのラベルで効果を読んだかまでは数えていない。
   `_web_browser_page`・`_web_close_page` を使うコーパスの単位（5・3）は、どれもほかに TODO が残り、変換し終えた単位は無い。
+
+## 348. Catch の型: System.Exception・BusinessRuleException 以外は `except Exception` にせず TODO にする
+
+- 前は、`_EXCEPTION_TYPE_MAP` に無い型（SelectorNotFoundException・FormatException・ExcelException など）の Catch も
+  `except Exception` にしていた。.NET ではその型だけを捕まえ、ほかの例外は外へ伝わるのに、生成コードはすべての例外
+  （Python だけで起きた TypeError なども）を捕まえて先へ進んでいた（並行稼働の手順書のレビューで指摘、知見347 の後）。
+- 変換しない Catch は `# TODO: Catch of <型> not converted …` にして落とす（その例外は捕まえずに伝わる。黙って別の
+  処理に進むより、止まるほうが安全側）。Catch が全部落ちて Finally も無ければ、本体を try なしで書く。
+- .NET（CoreWF）の TryCatch は、Catch を上から順に試すのではなく、型がちょうど一致する Catch、無ければ合う Catch の
+  うち一番狭い型の Catch に入る（UiPath/CoreWF `TryCatch.FindCatch`。同じ型の Catch 2 つは追加できない）。Python の
+  `except` は上から順なので:
+  - 変換しない Catch と System.Exception の Catch が同じ TryCatch にあれば、順序に関係なく TryCatch 全体を TODO にする
+    （落とすと、その例外が System.Exception のハンドラに入ってしまう）。
+  - BusinessRuleException の Catch は、XAML で System.Exception の後ろに書かれていても先に出す（前は後ろに出して
+    一度も入らない死んだコードだった。コーパスに 8 件以上。REFramework の業務例外の処理が黙って変わっていた）。
+  （レビューで指摘。UiPath/CoreWF develop の src/UiPath.Workflow.Runtime/Statements/TryCatch.cs の `FindCatch`・
+  `CatchList.InsertItem` で確認。実機では未確認）
+- 同じソースの読み（未変換・実機未確認）: どの Catch にも合わない例外では Finally を実行しない（`OnExceptionFromTry` が
+  何もせず戻り、Finally は `OnCatchComplete` からしか予定されない）。Python の `finally:` は必ず実行するので、
+  捕まらない例外のときに Finally の処理が Python だけで動く。VM で測ると確かめられる。
+- Catch の型の接頭辞は任意（コーパスに `s1:Exception` が 9 件）。パーサーが名前空間で解決し、clr-namespace なら
+  `System.Exception`、UiPath の活動の名前空間なら `ui:BusinessRuleException` の形にする。前は `s1:Exception` が
+  未知の型扱いで、ほかの Catch と並ぶと知見76 の衝突の TODO になっていた（含む 18 単位 → 0）。
+- コーパスの Catch の型: System.Exception 460、BusinessRuleException 38、ほか 14 種 35 件。

@@ -15,8 +15,8 @@
   Web フォームの送信、DB への書き込み（Execute Non Query・Insert・Bulk Insert）、HTTP Client、Start Process・
   Kill Process、Invoke PowerShell・VBScript、Delete File・Move File、共有フォルダへの書き込み、業務システムの更新。
   含むなら 1 で隔離する。二重に処理すると取り消せないものは並行稼働しない。
-- Retry Scope と Catch の中に外への作用があるものは特に注意する。生成コードの Catch は型を区別しない（4 の既知の違い）
-  ので、Python だけで起きた失敗でも Catch に入り、Retry は本体を繰り返す。
+- Retry Scope と Catch の中に外への作用があるものは特に注意する。System.Exception の Catch と Retry Scope は、
+  Python だけで起きた失敗でも Catch に入り、本体を繰り返す（既知の違い）。
 
 ## 1. 入力と出力を分ける
 
@@ -83,9 +83,9 @@
 
 ## 既知の違い（変換し終えた単位にも残る。並行稼働で注意して見るところ）
 
-- Catch: System.Exception と BusinessRuleException 以外の型（SelectorNotFoundException など）も `except Exception` に
-  なる。UiPath では通り抜ける例外や、Python だけで起きた失敗（引数の不足の TypeError など）も捕まえて先へ進む。
-  Retry Scope も同じ。
+- Catch: System.Exception の Catch と Retry Scope は、Python だけで起きた失敗（引数の不足の TypeError など）も
+  捕まえて先へ進む。ほかの型の Catch は変換せず TODO にする（知見348）。どの Catch にも合わない例外のとき、
+  .NET は Finally を実行しない（ソースの読み、実機未確認）が、Python は実行する。
 - 日時の文字列化: `"a" & Now`・`CStr(Now)`・`Now.ToString`・DateTime 変数の `.ToString` は Python の `str(datetime)`
   （`2026-12-20 07:28:20.237872` の形）になり、UiPath のカルチャの形（ja-JP なら `2026/12/20 7:28:20`）とは必ず違う。
   TODO は付かない。ファイル名に使っていれば出力先が変わる。括弧の付いた `Now.ToString()` は実行時に NameError

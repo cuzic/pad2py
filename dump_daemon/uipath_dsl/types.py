@@ -3698,8 +3698,7 @@ class CheckTrueNode:
     「式がfalseの場合、カスタムメッセージ付きの例外を実行時に投げる」
     と確認済み——.NET側の正確な例外型(コミュニティ情報では
     `CheckPointException`が既定の可能性があるが未確定)は未確認の
-    ため、既存の`_EXCEPTION_TYPE_MAP`の未知型フォールバックと同じ
-    汎用`Exception`で代用する。`Expression`のブール変換は`If`/`While`
+    ため、汎用`Exception`で代用する。`Expression`のブール変換は`If`/`While`
     (知見61)と同じ`_vb_bool()`ヘルパーを再利用する。"""
 
     expression: Expr = None
