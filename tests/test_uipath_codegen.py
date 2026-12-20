@@ -17118,8 +17118,8 @@ def test_generate_project_python_uses_argument_defaults_like_uipath(tmp_path):
         return f'<InArgument x:TypeArguments="{type_}" x:Key="{key}">[{value}]</InArgument>'
 
     body = (call(arg("z", "&quot;none&quot;"))
-            + call(arg("z", "&quot;empty&quot;") + arg("s") + arg("e") + arg("el"))
-            + call(arg("z", "&quot;nothing&quot;") + arg("s", "Nothing"))
+            + call(arg("z", "&quot;empty&quot;") + arg("s") + arg("n", None, "x:Int32") + arg("e") + arg("el"))
+            + call(arg("z", "&quot;nothing&quot;") + arg("s", "Nothing") + arg("n", "Nothing", "x:Int32"))
             + call(arg("z", "&quot;given&quot;") + arg("s", "&quot;S&quot;") + arg("n", "7", "x:Int32"))
             + call(""))
     (tmp_path / "Main.xaml").write_text(
@@ -17135,8 +17135,8 @@ def test_generate_project_python_uses_argument_defaults_like_uipath(tmp_path):
         namespace["Main"]()
     assert stdout.getvalue().splitlines() == [
         "none dflt 5 xy elem 0 0",
-        "empty dflt 5 xy elem 0 0",
-        "nothing dflt 5 xy elem 0 0",
+        "empty dflt 0 xy elem 0 0",
+        "nothing dflt 0 xy elem 0 0",
         "given S 7 xy elem 0 0",
         "- dflt 5 xy elem 0 0",
     ]
@@ -17150,11 +17150,18 @@ def test_argument_default_in_csharp_is_todo_and_variable_default_expression_is_c
             VariableDecl(name="k", type_arguments="x:Int32", default="[1+2]"),
             VariableDecl(name="p", type_arguments="x:String", default="%[abc]"),
             VariableDecl(name="q", type_arguments="x:String", default="{x:Null}"),
+            VariableDecl(name="f", type_arguments="x:String", default="[later & \"x\"]"),
+            VariableDecl(name="later", type_arguments="x:String", default="a"),
         ], body=[]),
-        arguments={"a": "InArgument(x:String)"},
-        argument_defaults={"a": None},
+        arguments={"a": "InArgument(x:String)", "cfg": "InArgument(scg:Dictionary(x:String, x:Object))",
+                   "v": "InArgument(x:String)"},
+        argument_defaults={"a": None, "v": VbExpr(text='cfg("k").ToString')},
     )
     code = generate_python(wf)
+    # 同じスコープの後ろの変数を参照する既定値は TODO(Python では UnboundLocalError になる)
+    assert "# TODO: default value of variable f refers" in code and "f = None" in code
+    # 引数の既定値もスコープの中で変換する(Dictionary の引数の索引)
+    assert "v = _vb_cstr(cfg['k'], g=True)" in code
     assert "# TODO: default value of argument a" in code
     _compiles(code)
     assert "k = _vb_add(1, 2)" in code and "p = '[abc]'" in code and "q = None" in code

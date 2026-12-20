@@ -398,6 +398,13 @@ def _collect_out_arg_names(arguments: dict[str, str]) -> frozenset[str]:
     )
 
 
+def _in_value_type_default(type_str: str) -> str | None:
+    """`InArgument(x:Int32)` のような値型の In 引数なら型の既定値のリテラル(`0`)、それ以外は None。"""
+    m = re.fullmatch(r"\s*inargument\((.*)\)\s*", type_str, re.IGNORECASE)
+    value = _default_value_literal(m.group(1).strip()) if m else "None"
+    return None if value == "None" else value
+
+
 def _out_only_type(type_str: str) -> str | None:
     """`OutArgument(x:String)` なら中の型 `x:String`、それ以外(In・InOut)は None。"""
     m = re.fullmatch(r"\s*outargument\((.*)\)\s*", type_str, re.IGNORECASE)
@@ -406,7 +413,7 @@ def _out_only_type(type_str: str) -> str | None:
 
 def _generate_argument_defaults(workflow: WorkflowFile, out_only: dict[str, str]) -> list[str]:
     """知見350: 関数の先頭で、渡されなかった(None の)In・InOut 引数に XAML の既定値か型の既定値を入れる。
-    shortcut: 値型(Int32 など)に既定値があるとき、呼ぶ側が Nothing・空を束ねると UiPath は 0 だがここは既定値になる。"""
+    値型に空・リテラルの Nothing を束ねた呼び出しは、呼ぶ側が型の既定値を渡す(_generate_invoke_workflow_file)。"""
     lines: list[str] = []
     for n, t in workflow.arguments.items():
         if n in out_only:
@@ -418,7 +425,7 @@ def _generate_argument_defaults(workflow: WorkflowFile, out_only: dict[str, str]
         todo: list[str] = []
         default = workflow.argument_defaults.get(n)
         if n in workflow.argument_defaults and default is None:
-            todo.append(f"{INDENT * 2}# TODO: default value of argument {n} is not a VB expression (C#?); not converted")
+            todo.append(f"{INDENT * 2}# TODO: default value of argument {n} not read (C# or an unknown form); not converted")
             value = "None"
         else:
             value = _render_default_value(inner, default, n, INDENT * 2, todo)
@@ -623,7 +630,7 @@ def generate_python(
             body = _generate_node(
                 workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
             )
-        arg_defaults = _generate_argument_defaults(workflow, out_only)
+            arg_defaults = _generate_argument_defaults(workflow, out_only)
     finally:
         _out_return.reset(token)
     body = [*arg_defaults, *body]
@@ -2102,9 +2109,14 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
     既定値」節参照)。知見350: 既定値の `[式]` は式として変換する(前は `[1+2]` がリストになった)。"""
     prefix = INDENT * indent
     lines: list[str] = []
-    for v in variables:
+    for i, v in enumerate(variables):
         todo: list[str] = []
         default = None if v.default is None else _parse_expr(v.default)
+        later = {w.name.lower() for w in variables[i:]}
+        if isinstance(default, VbExpr) and later & {w.lower() for w in re.findall(r"[A-Za-z_]\w*", default.text)}:
+            # UiPath が同じスコープのまだ初期化していない変数をどう評価するかは未測定。Python では UnboundLocalError
+            todo.append(f"{prefix}# TODO: default value of variable {v.name} refers to a variable declared at or after it")
+            default = None
         value = _render_default_value(v.type_arguments, default, v.name, prefix, todo)
         lines += [*todo, f"{prefix}{v.name} = {value}"]
     return lines
@@ -9145,7 +9157,11 @@ def _generate_invoke_workflow_file(
     for key, expr in node.arguments.items():
         # 空白だけの要素(`<OutArgument x:Key="o">\n  </OutArgument>`)は束ねていない
         unbound = expr is None or (isinstance(expr, Literal) and isinstance(expr.value, str) and not expr.value.strip())
-        if key in out_args_here and not unbound:
+        value_default = _in_value_type_default(out_args_here.get(key, ""))
+        if value_default is not None and (unbound or (isinstance(expr, VbExpr) and expr.text.strip().lower() == "nothing")):
+            kwargs.append(f"{key}={value_default}")  # 知見350(run 41): 値型に空・Nothing を束ねると 0
+            continue
+        if key in out_args_here and value_default is None and not unbound:
             target_todo: list[str] = []
             target = _render_target_or_todo(expr, prefix, target_todo)
             todo.extend(target_todo)  # 代入できない書き戻し先は書き戻さず、TODO だけを残す
@@ -12344,7 +12360,11 @@ def _build_out_arg_resolver(
         target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
             arguments = cache[target].arguments
-            resolver[inv.workflow_file] = {n: arguments[n] for n in _collect_out_arg_names(arguments)}
+            out_names = _collect_out_arg_names(arguments)
+            # 知見350: 値型の In も渡す。空・Nothing を束ねると UiPath は既定値ではなく型の既定値(0)を渡す
+            resolver[inv.workflow_file] = {
+                n: t for n, t in arguments.items() if n in out_names or _in_value_type_default(t) is not None
+            }
     return resolver
 
 

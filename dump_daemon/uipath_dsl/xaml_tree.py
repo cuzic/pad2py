@@ -465,6 +465,12 @@ def _parse_variable_default(var_elem: etree._Element) -> str | None:
     children = _direct_children(default_elem)
     if not children:
         return None
+    # 知見350: `<Literal Value="10" />` と `<mva:VisualBasicValue ExpressionText="…" />` も読む
+    local = _split_tag(children[0].tag)[1]
+    if local == "Literal" and _attr(children[0], "Value") is not None:
+        return _attr(children[0], "Value")
+    if local == "VisualBasicValue" and _attr(children[0], "ExpressionText") is not None:
+        return f"[{_attr(children[0], 'ExpressionText')}]"
     return children[0].text
 
 
@@ -5036,10 +5042,12 @@ def _find_members(root: etree._Element) -> dict[str, str]:
 def _find_argument_defaults(root: etree._Element, arguments: dict[str, str]) -> dict[str, Expr | None]:
     """知見350: ルートの `this:Cls.arg="既定値"` 属性と `<this:Cls.arg><InArgument …>…</InArgument>` 要素。
     中身の無い `<InArgument />` と `{x:Null}` は既定値なし。読めない式(C# の CSharpValue)は None。"""
+    cls = (_attr(root, "Class", X_NS) or "").rpartition(".")[2]
+
     def arg_name(key: str) -> str | None:
         ns, local = _split_tag(key)
-        name = local.rpartition(".")[2]
-        return name if ns and ns.startswith("clr-namespace:") and "." in local and name in arguments else None
+        owner, _, name = local.rpartition(".")
+        return name if ns and ns.startswith("clr-namespace:") and owner == cls and name in arguments else None
 
     defaults: dict[str, Expr | None] = {}
     for key, raw in root.attrib.items():
@@ -5055,8 +5063,11 @@ def _find_argument_defaults(root: etree._Element, arguments: dict[str, str]) -> 
         if not inner:
             if (holders[0].text or "").strip():
                 defaults[name] = _parse_expr(holders[0].text)
-        elif _split_tag(inner[0].tag)[1] == "Literal" and _attr(inner[0], "Value") is not None:
-            defaults[name] = Literal(value=_attr(inner[0], "Value"))
+        elif _split_tag(inner[0].tag)[1] == "Literal":
+            value = _attr(inner[0], "Value")
+            defaults[name] = Literal(value=inner[0].text or "" if value is None else value)
+        elif _split_tag(inner[0].tag)[1] == "VisualBasicValue" and _attr(inner[0], "ExpressionText") is not None:
+            defaults[name] = VbExpr(text=_attr(inner[0], "ExpressionText"))
         else:
             defaults[name] = None
     return defaults

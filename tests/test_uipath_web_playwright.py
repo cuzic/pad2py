@@ -2504,7 +2504,8 @@ def test_new_data_table_default_is_an_empty_list_only_for_extract_data(tmp_path)
             '<Variable xmlns:sd="clr-namespace:System.Data;assembly=System.Data" x:TypeArguments="sd:DataTable" Default="[New System.Data.DataTable]" Name="b" />'
             '</Sequence.Variables>' + _open("https://example.test", _extract("<webctrl id='t' tag='TABLE' />")) + '</Sequence>')
     code = _workflow(tmp_path, body)
-    assert "dt = []" in code and "b = '[New System.Data.DataTable]'" in code
+    # 知見350: Extract Data の出力先でない DataTable の式は変換できず TODO(前は式を文字列にしていた)
+    assert "dt = []" in code and "b = None" in code and "New System.Data.DataTable" in code
 
 
 def test_extract_data_run22_inplace_paging_idx_with_class_and_missing_href(tmp_path, monkeypatch):
