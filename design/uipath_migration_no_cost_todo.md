@@ -6,13 +6,17 @@
 
 ## 1. 変換し終える単位を増やす（効果が大きい順）
 
-- [ ] Invoke Workflow File の `\` 区切りのパスを解決する（含む 214・だけ 65†）。
-      実機で測った（知見341、Windows プロジェクト）: 基準はプロジェクトの直下、`/` も可、大文字小文字は区別、`.\`・絶対パスは不可。Legacy は未確認。
-- [ ] Out/InOutArgument の書き戻し（含む 229・だけ 29）。意味（呼び出しが終わったら呼ぶ側の変数に
-      書き戻す）は WF の仕様で分かっており、主に生成コードの設計の問題（戻り値で返すなど）。
-      呼び出し先が例外で終わると書き戻さない（知見341）。
-- [ ] Log Message の Level（含む 108・だけ 18）。確かめたのは Info・Error だけ。コーパスの Level は
-      Info 636・Trace 149・Error 129・Warn 104・Fatal 97 か所。実機では Warn→Warning・Fatal→Fatal で記録、Trace は既定では記録されない（知見341）。
+- [ ] Invoke Workflow File の呼び出し先を、知見341 の規則で解決する（含む 214・だけ 65†）。
+      規則（Windows プロジェクトで実測）: `\` と `/` は同じ、基準は呼ぶ側に関係なくプロジェクトの直下、
+      大文字小文字は完全に一致、`.\`・`..`・絶対パスは不可。直下から完全に一致したものだけを解決し、
+      それ以外は今までどおり TODO にする（Legacy は未確認のため、大文字小文字の違いを許さない）。
+      今の `_discover_workflow_files`・`_build_invoke_resolver` は呼ぶ側のフォルダを基準にしているので、
+      呼ぶ側の隣のファイルに解決しているもの（実機と違う）も直す。
+- [ ] Out/InOutArgument の書き戻し（含む 229・だけ 29）。呼び出し先が正常に終わったら書き戻し、例外で
+      終わったら書き戻さない（知見341）。Python では戻り値で返せばこの意味になる。生成コードの形を設計する。
+- [ ] Log Message の Level（含む 108・だけ 18）。実機の記録（知見341）: Warn→Warning、Fatal→Fatal、
+      Trace は既定では記録されない。Python の logging への対応（Warn→warning、Fatal→critical、Trace→debug
+      など）を決めて変換する。コーパスの Level は Info 636・Trace 149・Error 129・Warn 104・Fatal 97 か所。
 - [ ] type_keys が改行・空白を落とす既存の問題 (b) を直す。
 - [ ] 上記の後に指標を測り直し、次の上位を選ぶ（`tools.uipath_todo_rank`）。
 
