@@ -477,7 +477,7 @@ def _parse_variable_default(var_elem: etree._Element) -> str | None:
 def _variable_default_is_literal(var_elem: etree._Element) -> bool:
     default_elem = _find_property_element(var_elem, "Default")
     children = _direct_children(default_elem) if default_elem is not None else []
-    return bool(children) and _split_tag(children[0].tag)[1] == "Literal" and _attr(children[0], "Value") is not None
+    return bool(children) and _split_tag(children[0].tag)[1] == "Literal"
 
 
 def _variable_default_unreadable(var_elem: etree._Element) -> bool:
@@ -541,14 +541,17 @@ def _unwrap_body_sequence(body_prop_elem: etree._Element | None) -> list[Node]:
     `Sequence`でラップされる可変長コンテナ、知見5)とは異なる挙動のため
     `_single_body`とは別関数にしている。
 
-    ラップ用`Sequence`自身がローカル変数を宣言している場合(実機未確認だが
-    文法上は可能)、その変数は現状の最小実装では読み捨てる——既知の簡略化。
+    ラップ用`Sequence`自身がローカル変数を宣言している場合は、その Sequence ごと残す(変数の初期化を
+    落とさない。前は読み捨てて NameError か誤った値になった、コーパスで 400 か所ほど、知見354)。
     """
     if body_prop_elem is None:
         return []
     seq = _find_sequence_child(body_prop_elem)
     if seq is None:
         return _parse_body(body_prop_elem)
+    variables = _parse_variables(seq)
+    if variables:
+        return [_parse_sequence(seq)]
     return _parse_body(seq)
 
 

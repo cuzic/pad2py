@@ -6036,7 +6036,10 @@ def test_modern_type_into_acme_login_fixture():
     wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
     card = wf.root.body[0]
     assert isinstance(card, ModernApplicationCardNode)
-    type_intos = [n for n in card.body if isinstance(n, TypeIntoNode)]
+    # 本体の Sequence が変数を宣言しているので、その Sequence ごと残る(知見354)
+    (body_seq,) = card.body
+    assert isinstance(body_seq, SequenceNode) and body_seq.variables
+    type_intos = [n for n in body_seq.body if isinstance(n, TypeIntoNode)]
     assert len(type_intos) == 2
     email, password = type_intos
     assert email.display_name == "Type Into 'Email'"

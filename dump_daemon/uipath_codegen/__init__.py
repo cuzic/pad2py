@@ -496,6 +496,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     拡張に備えてフィールドだけ用意してある。"""
     canonical_names: dict[str, str] = {}
     variable_names = {d.name.lower() for d in workflow.variables}
+    other_declared_names: set[str] = set()  # ForEach の項目・Catch の変数など、Variable でも引数でもない宣言
 
     def register_name(name: str) -> None:
         key = name.lower()
@@ -539,6 +540,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
             variable_names.add(obj.name.lower())
             register_declared_type(obj.name, obj.type_arguments)
         elif isinstance(obj, ForEachNode):
+            if obj.item_var:
+                other_declared_names.add(obj.item_var.lower())
             if obj.type_arguments.lower() == "sd:datarow":
                 register_name(obj.item_var)
                 data_row_vars.add(obj.item_var.lower())
@@ -565,6 +568,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         elif isinstance(obj, CatchArm):
             if obj.var_name:
                 exception_vars.add(obj.var_name.lower())
+                other_declared_names.add(obj.var_name.lower())
         elif isinstance(obj, (AddLogFieldsNode, RemoveLogFieldsNode)):
             has_log_fields = True
         elif isinstance(obj, DeserializeJsonNode):
@@ -582,6 +586,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         canonical_names=canonical_names,
         argument_names=frozenset(n.lower() for n in workflow.arguments),
         variable_names=frozenset(variable_names),
+        other_declared_names=frozenset(other_declared_names),
         data_row_vars=frozenset(data_row_vars),
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
@@ -1576,12 +1581,13 @@ def _generate_message_box(node: MessageBoxNode, indent: int) -> list[str]:
         ]
     todo: list[str] = []
     text = _render_value_or_todo(node.text, prefix, todo)
+    # 実機 run 46: Text は Object(TimeSpan を渡しても発行でき、動く)。活動が ToString() するので g=True(知見354)
     if node.caption is None:
-        return [*todo, f"{prefix}print({text})"]
+        return [*todo, f"{prefix}print({VB_CSTR_HELPER_NAME}({text}, g=True))"]
     caption = _render_value_or_todo(node.caption, prefix, todo)
     return [
         *todo,
-        f"{prefix}print({VB_CSTR_HELPER_NAME}({caption}) + ': ' + {VB_CSTR_HELPER_NAME}({text}))",
+        f"{prefix}print({VB_CSTR_HELPER_NAME}({caption}) + ': ' + {VB_CSTR_HELPER_NAME}({text}, g=True))",
     ]
 
 
@@ -1822,7 +1828,7 @@ def _generate_for_each(
     # 反復対象をでっち上げず、変換できなければ `# TODO` を残して実行時にその場で止める。
     lines: list[str] = []
     values = _render_control_or_todo(node.values, prefix, lines)
-    lines.append(f"{prefix}for {node.item_var or '_item'} in {values}:")
+    lines.append(f"{prefix}for {_canonical_name(node.item_var) if node.item_var else '_item'} in {values}:")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1849,7 +1855,7 @@ def _generate_parallel_for_each(
     lines += [
         f"{prefix}# NOTE: source used ParallelForEach; iterations run "
         "sequentially here",
-        f"{prefix}for {node.item_var or '_item'} in {values}:",
+        f"{prefix}for {_canonical_name(node.item_var) if node.item_var else '_item'} in {values}:",
     ]
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
@@ -1887,7 +1893,7 @@ def _generate_repeat_number_of_times_x(
     lines = [
         f"{prefix}_rnt_start = round({VB_CDBL_HELPER_NAME}({start_at}))",
         f"{prefix}_rnt_count = round({VB_CDBL_HELPER_NAME}({number_of_times}))",
-        f"{prefix}for {node.item_var or 'CurrentItem'} in "
+        f"{prefix}for {_canonical_name(node.item_var) if node.item_var else 'CurrentItem'} in "
         "range(_rnt_start, _rnt_start + _rnt_count):",
     ]
     body = _ensure_nonempty_suite(
@@ -2047,7 +2053,7 @@ def _generate_try_catch_body(
     lines.extend(try_body)
     for catch in catches:
         exc_type = _EXCEPTION_TYPE_MAP[catch.exception_type.lower()]
-        as_clause = f" as {catch.var_name}" if catch.var_name else ""
+        as_clause = f" as {_canonical_name(catch.var_name)}" if catch.var_name else ""
         lines.append(f"{prefix}except {exc_type}{as_clause}:")
         body = _ensure_nonempty_suite(
             _generate_body(catch.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
@@ -2121,6 +2127,29 @@ def _extract_data_table_var(name: str) -> bool:
     return scope is not None and name.lower() in scope.extract_data_tables
 
 
+_INT_RANGES = {"x:byte": (0, 255), "x:int16": (-2**15, 2**15 - 1), "x:int32": (-2**31, 2**31 - 1),
+               "x:int64": (-2**63, 2**63 - 1)}
+
+
+def _in_int_range(type_tag: str, value: int) -> bool:
+    low, high = _INT_RANGES.get(type_tag, (value, value))
+    return low <= value <= high
+
+
+def _in_float_range(type_tag: str, value: float) -> bool:
+    """範囲外のリテラルは変換しない(.NET の読み方は未確認)。Single は float32 に丸めて表せる値。"""
+    if type_tag == "x:single":
+        import struct
+        try:
+            struct.pack("f", value)
+        except OverflowError:
+            return False
+        return True
+    if type_tag == "x:decimal":
+        return abs(value) <= 79228162514264337593543950335
+    return abs(value) != float("inf")
+
+
 def _render_default_value(type_arguments: str, default, name: str, prefix: str, todo: list[str]) -> str:
     """変数・引数の既定値(知見350)。`[式]` は VB の式として変換し、リテラルは型に合わせる。
     default が None なら型の既定値。"""
@@ -2135,10 +2164,9 @@ def _render_default_value(type_arguments: str, default, name: str, prefix: str, 
         return _render_value_or_todo(default, prefix, todo)
     text = default.value.strip()
     if type_tag in {"x:double", "x:single", "x:decimal"}:
-        limit = 3.4028234663852886e38 if type_tag == "x:single" else 1.7976931348623157e308
-        if re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I) and abs(float(text)) <= limit:
+        if re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I) and _in_float_range(type_tag, float(text)):
             return repr(float(text))
-    elif type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text):
+    elif type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text) and _in_int_range(type_tag, int(text)):
         return str(int(text))
     if type_tag in _BOOLEAN_TYPES and text.lower() in ("true", "false"):
         return "True" if text.lower() == "true" else "False"
@@ -2152,6 +2180,63 @@ def _render_default_value(type_arguments: str, default, name: str, prefix: str, 
     return _default_value_literal(type_arguments)
 
 
+def _strip_vb_string_literals(text: str) -> str:
+    """VB の文字列リテラルを消す。補間文字列 `$"…{式}…"` は穴の中の式だけ残す(穴の中の文字列・入れ子の補間も
+    左から読む。レビュー)。"""
+    out: list[str] = []
+    i, n = 0, len(text)
+
+    def skip_string(j: int, interpolated: bool) -> int:  # text[j] は開きの `"`。閉じの次の位置を返す
+        j += 1
+        while j < n:
+            c = text[j]
+            if c == '"':
+                if j + 1 < n and text[j + 1] == '"':
+                    j += 2
+                    continue
+                return j + 1
+            if interpolated and c == "{":
+                if j + 1 < n and text[j + 1] == "{":
+                    j += 2
+                    continue
+                j = hole(j + 1)
+                continue
+            j += 1
+        return j
+
+    def hole(j: int) -> int:  # 穴の中の式を out に写し、閉じの `}` の次の位置を返す
+        depth = 0
+        while j < n:
+            c = text[j]
+            if c == '"' or (c == "$" and j + 1 < n and text[j + 1] == '"'):
+                interp = c == "$"
+                j = skip_string(j + 1 if interp else j, interp)
+                out.append(' "" ')
+                continue
+            if c in "({[":
+                depth += 1
+            elif c in ")]" or (c == "}" and depth):
+                depth -= 1
+            elif c == "}":
+                out.append(" ")
+                return j + 1
+            out.append(c)
+            j += 1
+        return j
+
+    while i < n:
+        c = text[i]
+        if c == '"' or (c == "$" and i + 1 < n and text[i + 1] == '"'):
+            interp = c == "$"
+            out.append(" ")
+            i = skip_string(i + 1 if interp else i, interp)
+            out.append(' "" ')
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list[str]:
     """`Sequence`/`TryCatch`の`<Container.Variables>`配下の変数を、その
     スコープの先頭で初期化する文に変換する(モジュールdocstring「変数の
@@ -2163,9 +2248,7 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
                 for v in variables]
     names = {v.name.lower() for v in variables}
     def idents(text: str) -> set[str]:  # 文字列リテラルと `.名前`・`Of 型` を除いた名前(再レビューの誤検出 50 件)
-        # 文字列リテラルを左から読んで消す。補間文字列 $"…{x}…" は {…} の中だけ残す
-        text = re.sub(r'\$?"(?:[^"]|"")*"', lambda m: " ".join(re.findall(r"\{([^}]*)\}", m.group()))
-                      if m.group().startswith("$") else '""', text)
+        text = _strip_vb_string_literals(text)
         return {w.lower() for w in re.findall(r"(?<![.\w])(?<!\bOf )[A-Za-z_]\w*", text, re.IGNORECASE)}
 
     if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):
@@ -3028,7 +3111,9 @@ def _generate_modify_text_body(node: ModifyTextNode, indent: int) -> list[str]:
     if todo:
         return todo
     lines = [f"{prefix}_mod_text = {VB_CSTR_HELPER_NAME}({source_text})"]
-    for child in node.body:
+    variables, children = _unwrap_scope_body(node.body)
+    lines += _generate_variable_inits(variables, indent)  # 包みの Sequence の変数(知見354)
+    for child in children:
         child_lines = _generate_modify_text_child_lines(child, "_mod_text", prefix)
         if child_lines is None:
             return [
@@ -3104,7 +3189,9 @@ def _generate_modify_date_body(node: ModifyDateNode, indent: int) -> list[str]:
     if todo:
         return todo
     lines = [f"{prefix}_mod_date = {source_date}"]
-    for child in node.body:
+    variables, children = _unwrap_scope_body(node.body)
+    lines += _generate_variable_inits(variables, indent)  # 包みの Sequence の変数(知見354)
+    for child in children:
         child_lines = _generate_modify_date_child_lines(child, "_mod_date", prefix)
         if child_lines is None:
             return [
@@ -9825,6 +9912,14 @@ def _generate_open_browser_page(node: OpenBrowserNode, indent: int) -> tuple[lis
     return [], page
 
 
+def _unwrap_scope_body(body: list[Node]) -> tuple[list[VariableDecl], list[Node]]:
+    """本体を包む Sequence が変数を持つとパーサーはその Sequence ごと残す(知見354)。子を直接見るスコープ用に
+    (変数, 子) にほどく。"""
+    if len(body) == 1 and type(body[0]) is SequenceNode and body[0].variables:
+        return body[0].variables, body[0].body
+    return [], body
+
+
 def _generate_excel_application_scope(
     node: ExcelApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
@@ -9855,56 +9950,59 @@ def _generate_excel_application_scope(
     """
     prefix = INDENT * indent
     var = node.scope_var
-    lines = [f"{prefix}{var} = openpyxl.load_workbook({node.workbook_path!r})"]
-    for child in node.body:
-        if isinstance(child, ExcelWriteCellNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_write_cell_in_scope(child, indent, var), prefix
+    variables, children = _unwrap_scope_body(node.body)
+    lines = [f"{prefix}{var} = openpyxl.load_workbook({node.workbook_path!r})",
+             *_generate_variable_inits(variables, indent)]
+    with vars_in_scope(variables):  # 包みの Sequence の変数(知見354)
+        for child in children:
+            if isinstance(child, ExcelWriteCellNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_write_cell_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelReadCellNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_read_cell_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelReadCellNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_read_cell_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelReadRangeNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_read_range_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelReadRangeNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_read_range_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelWriteRangeNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_write_range_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelWriteRangeNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_write_range_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelAppendRangeNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_append_range_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelAppendRangeNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_append_range_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelGetWorkbookSheetsNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child,
-                    _generate_excel_get_workbook_sheets_in_scope(child, indent, var),
-                    prefix,
+            elif isinstance(child, ExcelGetWorkbookSheetsNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child,
+                        _generate_excel_get_workbook_sheets_in_scope(child, indent, var),
+                        prefix,
+                    )
                 )
-            )
-        elif isinstance(child, ExcelCopySheetNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_copy_sheet_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelCopySheetNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_copy_sheet_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        else:
-            lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
-    lines.append(f"{prefix}{var}.save({node.workbook_path!r})")
-    return lines
+            else:
+                lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
+        lines.append(f"{prefix}{var}.save({node.workbook_path!r})")
+        return lines
 
 
 def _generate_power_point_application_scope(
@@ -10212,58 +10310,60 @@ def _generate_word_application_scope(
     開き、スコープ末尾で`.save(file_name)`する。"""
     prefix = INDENT * indent
     var = node.scope_var
-    lines = [f"{prefix}{var} = docx.Document({node.file_name!r})"]
-    for child in node.body:
-        if isinstance(child, WordReplaceTextNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_replace_text_in_scope(child, indent, var), prefix
+    variables, children = _unwrap_scope_body(node.body)
+    lines = [f"{prefix}{var} = docx.Document({node.file_name!r})", *_generate_variable_inits(variables, indent)]
+    with vars_in_scope(variables):  # 包みの Sequence の変数(知見354)
+        for child in children:
+            if isinstance(child, WordReplaceTextNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_replace_text_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordAppendTextNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_append_text_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordAppendTextNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_append_text_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordSaveAsNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_save_as_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordSaveAsNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_save_as_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordReadTextNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_read_text_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordReadTextNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_read_text_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordAddImageNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_add_image_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordAddImageNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_add_image_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordInsertDataTableNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child,
-                    _generate_word_insert_data_table_in_scope(child, indent, var),
-                    prefix,
+            elif isinstance(child, WordInsertDataTableNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child,
+                        _generate_word_insert_data_table_in_scope(child, indent, var),
+                        prefix,
+                    )
                 )
-            )
-        elif isinstance(child, WordReplacePictureNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child,
-                    _generate_word_replace_picture_in_scope(child, indent, var),
-                    prefix,
+            elif isinstance(child, WordReplacePictureNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child,
+                        _generate_word_replace_picture_in_scope(child, indent, var),
+                        prefix,
+                    )
                 )
-            )
-        else:
-            lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
-    lines.append(f"{prefix}{var}.save({node.file_name!r})")
-    return lines
+            else:
+                lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
+        lines.append(f"{prefix}{var}.save({node.file_name!r})")
+        return lines
 
 
 # 知見121: `ui:ReplaceTextInDocument`/`ui:WordReplaceText`。`python-docx`

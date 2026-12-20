@@ -1532,7 +1532,7 @@ def test_interpolated_string_nested_inside_another_interpolated_string_renders_c
 def test_message_box_maps_to_print():
     wf = _wrap([MessageBoxNode(text=Literal(value="hi"))])
     code = generate_python(wf)
-    assert "print('hi')" in code
+    assert "print(_vb_cstr('hi', g=True))" in code
     _compiles(code)
 
 
@@ -12084,7 +12084,7 @@ def test_excel_application_scope_still_generates_its_child_activities():
     )
     code = generate_python(wf)
     assert "openpyxl.load_workbook('wb.xlsx')" in code
-    assert "print('status')" in code
+    assert "print(_vb_cstr('status', g=True))" in code
     assert ".save('wb.xlsx')" in code
     _compiles(code)
 
@@ -17263,7 +17263,7 @@ def test_sequence_variable_with_default_is_initialized():
     )
     code = generate_python(wf)
     assert "myVar = 'init'" in code
-    assert code.index("myVar = 'init'") < code.index("print(myVar)")
+    assert code.index("myVar = 'init'") < code.index("print(_vb_cstr(myVar, g=True))")
     _compiles(code)
 
 
@@ -18762,3 +18762,55 @@ def test_vb_cmp_date_with_string_uses_cdate_forms():
     a, b = cmp(datetime.timedelta(seconds=1), 1)
     with pytest.raises(TypeError):
         a < b
+
+
+def test_review_0533fa6_followups(tmp_path):
+    """レビュー: 補間の穴の中の引用符、ForEach の項目 now は TODO、Catch の変数・ループの変数の表記をそろえる、
+    要素形の <Literal>文字</Literal> は文字列、整数・Single・Decimal の範囲。"""
+    from dump_daemon.uipath_codegen import _strip_vb_string_literals
+    assert "vb" in _strip_vb_string_literals('$"{Now.ToString("yyyy")}-{vb}"')
+    assert "x" not in _strip_vb_string_literals('"x" & $"a{{x}}"')
+    wf = WorkflowFile(class_name="T", root=SequenceNode(variables=[
+        VariableDecl(name="i", type_arguments="x:Int32", default="99999999999"),
+        VariableDecl(name="f", type_arguments="x:Single", default="3.4028235E+38"),
+        VariableDecl(name="m", type_arguments="x:Decimal", default="1e300"),
+    ], body=[]))
+    code = generate_python(wf)
+    assert "    f = 3.4028235e+38" in code and "# TODO: literal default '99999999999'" in code
+    assert "# TODO: literal default '1e300'" in code
+    (tmp_path / "L.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="L"><Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="x:String" Name="s"><Variable.Default><Literal x:TypeArguments="x:String">[abc]</Literal>'
+        "</Variable.Default></Variable></Sequence.Variables>"
+        '<ui:ForEach x:TypeArguments="x:String" Values="[{&quot;a&quot;}]"><ui:ForEach.Body>'
+        '<ActivityAction x:TypeArguments="x:String"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:String" '
+        'Name="now" /></ActivityAction.Argument><ui:MessageBox Text="[now]" /></ActivityAction></ui:ForEach.Body></ui:ForEach>'
+        "</Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "L.xaml"))
+    assert "    s = '[abc]'" in code
+    assert "now is also declared in this workflow" in code
+
+
+def test_for_each_body_sequence_variables_are_initialized(tmp_path):
+    """知見354(レビュー): 本体を包む Sequence の変数を落とさない(前は NameError)。Catch の変数の表記もそろえる。"""
+    (tmp_path / "F.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="F"><Sequence>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:String" Name="ex" Default="s" /></Sequence.Variables>'
+        "</Sequence>"
+        '<ui:ForEach x:TypeArguments="x:String" Values="[{&quot;a&quot;, &quot;b&quot;}]"><ui:ForEach.Body>'
+        '<ActivityAction x:TypeArguments="x:String"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:String" '
+        'Name="item" /></ActivityAction.Argument><Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="x:String" Name="x" Default="v" /></Sequence.Variables>'
+        '<ui:MessageBox Text="[item &amp; x]" /></Sequence></ActivityAction></ui:ForEach.Body></ui:ForEach>'
+        "</Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "F.xaml"))
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["F"]()
+    assert stdout.getvalue().splitlines() == ["av", "bv"]
+    wf = _wrap([TryCatchNode(try_body=[], catches=[CatchArm(exception_type="System.Exception", var_name="Ex", body=[])])])
+    wf.root.variables.append(VariableDecl(name="ex", type_arguments="x:String"))
+    assert "except Exception as ex:" in generate_python(wf)

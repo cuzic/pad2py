@@ -273,3 +273,7 @@ Catch の TODO の文面が「any exception in the Try stops the run instead」�
 ## Date と文字列の比較(2026-12-20、知見353)
 
 単位 976、変換し終えた 183、拒否 58、TODO 735(変わらない)。構文エラーは無い。
+
+## 本体を包む Sequence の変数(2026-12-20、知見354)
+
+単位 976、変換し終えた 183、拒否 58、TODO 735(数は同じ。種類の内訳は ~/tmp/r5/rank-d354.txt)。構文エラーは無い。

@@ -78,6 +78,7 @@ class ScopeInfo:
     canonical_names: dict[str, str] = field(default_factory=dict)
     argument_names: frozenset[str] = frozenset()  # ワークフロー引数の小文字名(どのスコープからも見える)
     variable_names: frozenset[str] = frozenset()  # ワークフローのどこかの `<Variable>` の小文字名
+    other_declared_names: frozenset[str] = frozenset()  # ForEach の項目・Catch の変数など(見えるかを追わない)
     data_row_vars: frozenset[str] = frozenset()
     data_table_columns: dict[str, list[str] | None] = field(default_factory=dict)
     has_log_fields: bool = False
@@ -799,15 +800,16 @@ def _render_node(node: ExprNode) -> str:
             # なっていた)。
             name_lower = node.name.lower()
             # `Now`・`Today` は予約語ではないので、同じ名前の変数が宣言されていれば変数(知見349 のレビュー)。
-            # 実機 run 45: 引数と見える変数は `Now`・`Today` より優先、ほかのスコープの変数は見えない(組み込み)
-            builtin = not _is_declared(node.name) or (
-                not _is_argument(node.name) and name_lower not in _VARS_IN_SCOPE.get()
-                and name_lower in _ACTIVE_SCOPE.get().variable_names)
-            if name_lower in ("now", "today") and not builtin and not _is_argument(node.name) \
-                    and name_lower not in _VARS_IN_SCOPE.get():
-                # ForEach の項目など Variable 以外の宣言は、見えるかを追わない
+            # 実機 run 45: 引数と見える変数は `Now`・`Today` より優先、ほかのスコープの変数は見えない(組み込み)。
+            # ForEach の項目・Catch の変数など Variable 以外の宣言は、見えるかを追わないので TODO。
+            scope_info = _ACTIVE_SCOPE.get()
+            other = scope_info is not None and name_lower in scope_info.other_declared_names
+            variable = _is_argument(node.name) or name_lower in _VARS_IN_SCOPE.get()
+            if name_lower in ("now", "today") and not variable and (
+                    other or (_is_declared(node.name) and name_lower not in scope_info.variable_names)):
                 raise NotImplementedError(f"{node.name} is also declared in this workflow (not as a variable or "
                                           "argument); whether it is in scope is not tracked")
+            builtin = not variable and (not _is_declared(node.name) or name_lower in scope_info.variable_names)
             if name_lower == "today" and builtin:
                 return "datetime.date.today()"
             if name_lower == "now" and builtin:

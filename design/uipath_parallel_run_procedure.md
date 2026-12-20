@@ -93,6 +93,6 @@
   `/`・`:`・`tt`・標準の書式 d・T・G、知見349）。UiPath 側の Robot の `CultureInfo.CurrentCulture.Name` を一度 Log Message
   で記録し、ja-JP でなければ日時の文字列はすべて違うと見る（検証用の VM の Robot は Invariant だった）。Windows の
   地域設定で書式を変えていても違う。月や曜日の名前（`MMM`・`ddd`）などは TODO のまま。
-- 日付の書式はグレゴリオ暦が前提。Caption の無い Message Box・Format Value の月や曜日の名前は、日時を ja-JP の形に
-  していない（知見349）。
+- 日付の書式はグレゴリオ暦が前提。Format Value の月や曜日の名前は、日時を ja-JP の形にしていない（知見349）。
+- 入れ子のスコープで同名の変数を隠すと、Python では 1 つの変数になる（内側を出ても外側の値に戻らない、知見354）。
 - Web の操作の後の既定の待ち（300ms）は再現していない（知見340）。Python のほうが速く進む。

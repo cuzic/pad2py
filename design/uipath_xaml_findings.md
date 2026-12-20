@@ -16187,3 +16187,30 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
   0001/01/01、NoCurrentDateDefault）なら datetime にして比べる。ja-JP の CStr(Date) の出力（知見349）はこの形。TryParse が
   受けるほかの形（月の名前・和暦など）は NotImplementedError（前は Python の TypeError で、同じく例外だった）。
 - TimeSpan と数値は Python でも TypeError（例外どうしで一致）。変換は変えない。
+
+## 知見354: 本体を包む Sequence の変数、MessageBox の Text の型、0533fa6・2137600 のレビュー対応（2026-12-20、実機 run 46）
+
+- 前からの大きなバグ（レビューで見つかった）: `_unwrap_body_sequence`（ForEach・ForEachRow・While・DoWhile・TimeoutScope・
+  Excel Application Scope・Modern のカードなどの本体）が、包みの Sequence の `<Variable>` を読み捨てていた。コーパスで
+  ForEach 161・ForEachRow 92・TimeoutScope 75・ExcelApplicationScope 57・While 10・DoWhile 5 か所。生成コードはその変数を
+  初期化せず、NameError か、ほかのスコープの同名の変数の値になっていた。
+  - 直し方: 包みの Sequence が変数を持つときは Sequence ごと IR に残す（変数が無ければ今までどおりほどく）。子を直接見る
+    生成（Excel・Word の Application Scope、Modify Text・Modify Date）は `_unwrap_scope_body` でほどき、変数の初期化を先に
+    出す（ほどかないと Excel の活動が「スコープの外」の TODO になり、変換し終えた単位が 183→180 に減った）。
+  - 指標: 変換し終えた 183 のまま。本体の変数が見えるようになって `NewProcessRow(…)` などの「関数呼び出し」の TODO が
+    消え（変数の索引になった）、黙って落としていた既定値の式が TODO として出た。
+- 実機 run 46（~/tmp/r41、gen46.py・run46.txt）: MessageBox の Text に TimeSpan の変数を渡したワークフローが発行でき、
+  AutoCloseAfter で閉じて最後まで動いた。Text は Object（String なら TimeSpan からの暗黙の変換が無く、コンパイルできない）。
+  活動が ToString() するので、Caption の有無によらず `print(_vb_cstr(text, g=True))`（前は Caption 無しで `print(x)`、
+  有りで g=False。2137600 で TimeSpan が TypeError になった退行を含む）。
+- ほかのレビュー対応:
+  - 補間文字列の字句解析を左から読む関数にした（`_strip_vb_string_literals`。穴の中の `"yyyy"` で照合がずれ、後ろの
+    変数を見落としていた）。
+  - ForEach の項目・Catch の変数と同じ名前の `Now`・`Today` は TODO（前は登録されず組み込みになった）。
+  - ループの変数と `except … as` の名前も `_canonical_name` でそろえる（大文字小文字だけ違う同名の変数と別の Python 変数に
+    なっていた）。
+  - 要素形の `<Literal>[abc]</Literal>`（中身を文字で書く形）も文字列として読む。
+  - 整数（Byte・Int16・Int32・Int64）の範囲外、Single（float32 に丸めて表せない）、Decimal（約 7.9e28 を超える）の
+    リテラルの既定値は TODO。
+- 残したもの: 入れ子のスコープで同名の変数を隠す場合（外側 `today`、内側 `Today`）は 1 つの Python 変数にまとまる
+  （平坦化の限界。内側を出たあと外側の値に戻らない）。
