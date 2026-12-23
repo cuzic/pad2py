@@ -2347,7 +2347,11 @@ def _render_net_static_call(node: FuncCall) -> str | None:
     if key == "string.format" and args and isinstance(args[0], StringLiteral) and not args[0].char:
         return _render_string_format(args[0].value, args[1:])
     if key == "string.join" and len(args) == 2:
-        seq = _eval_chain(args[1]) if not isinstance(args[1], ArrayLiteral) else ("seq", _render_node(args[1]), False)
+        scope = _ACTIVE_SCOPE.get() or ScopeInfo()
+        if isinstance(args[1], ArrayLiteral) or (isinstance(args[1], Ident) and args[1].name.lower() in scope.sequence_vars):
+            seq = ("seq", _render_node(args[1]), False)  # 配列・List(Of T) の変数(レビュー: 前は TODO)
+        else:
+            seq = _eval_chain(args[1])
         if seq is None or seq[0] not in ("seq", "rowseq"):
             return None
         return (f"(lambda _s, _xs: ('' if _s is None else _s).join({VB_CSTR_HELPER_NAME}(_vb_scalar(_x), g=True) "
