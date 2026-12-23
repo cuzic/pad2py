@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 83、一部 10、素通し 24、誤り 1、未対応 157、対象外 10
+項目の数: 変換する 87、一部 11、未対応 176、対象外 10、変換しない 1
 
 ### 1. リテラル
 
@@ -103,20 +103,20 @@
 | .Where | `arr.Where(Function(a) a <> "").ToList` | 未対応 | 67 | `arr.Where(Function(a) a <> "").ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call |
 | .Distinct | `arr.Distinct().ToList` | 変換する | 35 | `arr.Distinct().ToList` → `_vb_distinct(arr)` |
 | .ToList・.ToArray | `lst.ToList` | 変換する | 108 | `lst.ToList` → `list(lst)`<br>`arr.ToArray` → `list(arr)` |
-| .First・.Last | `arr.First` | 素通し | 24 | `arr.First` → 素通し `arr.First`<br>`s.Split(","c).Last` → `((s).split(','))[-1]` |
-| .FirstOrDefault | `arr.FirstOrDefault` | 素通し | 2 | `arr.FirstOrDefault` → 素通し `arr.FirstOrDefault` |
-| .Any | `arr.Any` | 素通し | 27 | `arr.Any` → 素通し `arr.Any`<br>`arr.Any(Function(a) a = "x")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
+| .First・.Last | `arr.First` | 一部 | 24 | `arr.First` → TODO: unsupported member access: .First<br>`s.Split(","c).Last` → `((s).split(','))[-1]` |
+| .FirstOrDefault | `arr.FirstOrDefault` | 未対応 | 2 | `arr.FirstOrDefault` → TODO: unsupported member access: .FirstOrDefault |
+| .Any | `arr.Any` | 未対応 | 27 | `arr.Any` → TODO: unsupported member access: .Any<br>`arr.Any(Function(a) a = "x")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
 | .All | `arr.All(Function(a) a <> "")` | 未対応 | 5 | `arr.All(Function(a) a <> "")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
 | .Count(条件) | `arr.Count(Function(a) a = "x")` | 未対応 | 0 | `arr.Count(Function(a) a = "x")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
-| .Sum・.Max・.Min・.Average | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` | 素通し | 8 | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` → TODO: unsupported member .Sum here<br>`lst.Max` → 素通し `lst.Max` |
+| .Sum・.Max・.Min・.Average | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` | 未対応 | 8 | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` → TODO: unsupported member .Sum here<br>`lst.Max` → TODO: unsupported member access: .Max |
 | .OrderBy・.OrderByDescending | `arr.OrderBy(Function(a) a).ToList` | 未対応 | 5 | `arr.OrderBy(Function(a) a).ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call |
 | .GroupBy | `dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList` | 未対応 | 0 | `dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList` → TODO: unsupported member .GroupBy here |
-| .Skip・.Take | `arr.Skip(1).ToList` | 未対応 | 3 | `arr.Skip(1).ToList` → TODO: unsupported chained method call: .Skip(...)<br>`arr.Take(2).ToList` → TODO: unsupported chained method call: .Take(...) |
-| .Concat・.Union・.Except・.Intersect | `arr.Concat(arr).ToList` | 未対応 | 2 | `arr.Concat(arr).ToList` → TODO: unsupported chained method call: .Concat(...) |
+| .Skip・.Take | `arr.Skip(1).ToList` | 未対応 | 3 | `arr.Skip(1).ToList` → TODO: unsupported method of an array or List: .Skip(...)<br>`arr.Take(2).ToList` → TODO: unsupported method of an array or List: .Take(...) |
+| .Concat・.Union・.Except・.Intersect | `arr.Concat(arr).ToList` | 未対応 | 2 | `arr.Concat(arr).ToList` → TODO: unsupported method of an array or List: .Concat(...) |
 | .Contains(配列・List) | `arr.Contains("a")` | 変換する | 76 | `arr.Contains("a")` → `('a') in (arr)`<br>`lst.Contains("a")` → `('a') in (lst)` |
 | .Cast(Of T)・.OfType(Of T) | `arr.Cast(Of String).ToList` | 未対応 | 3 | `arr.Cast(Of String).ToList` → TODO: VB expression failed to parse: arr.Cast(Of String).ToList |
 | .Aggregate | `arr.Aggregate(Function(a, c) a & c)` | 未対応 | 0 | `arr.Aggregate(Function(a, c) a & c)` → TODO: VB expression failed to parse: arr.Aggregate(Function(a, c) a & c) |
-| .Reverse | `arr.Reverse.ToList` | 素通し | 0 | `arr.Reverse.ToList` → 素通し `arr.Reverse.ToList` |
+| .Reverse | `arr.Reverse.ToList` | 未対応 | 0 | `arr.Reverse.ToList` → TODO: unsupported member access: .ToList |
 | Enumerable.Range | `Enumerable.Range(1, 3).ToList` | 未対応 | 0 | `Enumerable.Range(1, 3).ToList` → TODO: unsupported chained method call: .Range(...) |
 
 ### 6. Microsoft.VisualBasic の関数
@@ -163,9 +163,9 @@
 | IIf | `IIf(b, "y", "n")` | 未対応 | 0 | `IIf(b, "y", "n")` → TODO: unsupported function call (not in the confirmed Tier1 set): IIf(...) |
 | Choose | `Choose(n, "a", "b")` | 未対応 | 0 | `Choose(n, "a", "b")` → TODO: unsupported function call (not in the confirmed Tier1 set): Choose(...) |
 | Environ | `Environ("TEMP")` | 未対応 | 0 | `Environ("TEMP")` → TODO: unsupported function call (not in the confirmed Tier1 set): Environ(...) |
-| DateAdd | `DateAdd(DateInterval.Day, 1, d)` | 未対応 | 0 | `DateAdd(DateInterval.Day, 1, d)` → TODO: unsupported function call (not in the confirmed Tier1 set): DateAdd(...) |
-| DateDiff | `DateDiff(DateInterval.Day, d, d2)` | 未対応 | 0 | `DateDiff(DateInterval.Day, d, d2)` → TODO: unsupported function call (not in the confirmed Tier1 set): DateDiff(...) |
-| DatePart | `DatePart(DateInterval.Month, d)` | 未対応 | 0 | `DatePart(DateInterval.Month, d)` → TODO: unsupported function call (not in the confirmed Tier1 set): DatePart(...) |
+| DateAdd | `DateAdd(DateInterval.Day, 1, d)` | 未対応 | 0 | `DateAdd(DateInterval.Day, 1, d)` → TODO: unsupported member access: .Day |
+| DateDiff | `DateDiff(DateInterval.Day, d, d2)` | 未対応 | 0 | `DateDiff(DateInterval.Day, d, d2)` → TODO: unsupported member access: .Day |
+| DatePart | `DatePart(DateInterval.Month, d)` | 未対応 | 0 | `DatePart(DateInterval.Month, d)` → TODO: unsupported member access: .Month |
 | DateSerial | `DateSerial(2026, 1, 5)` | 未対応 | 0 | `DateSerial(2026, 1, 5)` → TODO: unsupported function call (not in the confirmed Tier1 set): DateSerial(...) |
 | DateValue | `DateValue("2026/01/05")` | 未対応 | 0 | `DateValue("2026/01/05")` → TODO: unsupported function call (not in the confirmed Tier1 set): DateValue(...) |
 | Year・Month・Day | `Year(d)` | 未対応 | 0 | `Year(d)` → TODO: unsupported function call (not in the confirmed Tier1 set): Year(...) |
@@ -175,7 +175,7 @@
 | MonthName | `MonthName(1)` | 未対応 | 0 | `MonthName(1)` → TODO: unsupported function call (not in the confirmed Tier1 set): MonthName(...) |
 | TimeSerial | `TimeSerial(1, 2, 3)` | 未対応 | 0 | `TimeSerial(1, 2, 3)` → TODO: unsupported function call (not in the confirmed Tier1 set): TimeSerial(...) |
 | TimeValue | `TimeValue("10:00")` | 未対応 | 0 | `TimeValue("10:00")` → TODO: unsupported function call (not in the confirmed Tier1 set): TimeValue(...) |
-| StrConv | `StrConv(s, VbStrConv.Wide)` | 未対応 | 0 | `StrConv(s, VbStrConv.Wide)` → TODO: unsupported function call (not in the confirmed Tier1 set): StrConv(...) |
+| StrConv | `StrConv(s, VbStrConv.Wide)` | 未対応 | 0 | `StrConv(s, VbStrConv.Wide)` → TODO: unsupported member access: .Wide |
 | StrDup | `StrDup(3, "a")` | 未対応 | 0 | `StrDup(3, "a")` → TODO: unsupported function call (not in the confirmed Tier1 set): StrDup(...) |
 | Filter | `Filter(arr, "a")` | 未対応 | 0 | `Filter(arr, "a")` → TODO: unsupported function call (not in the confirmed Tier1 set): Filter(...) |
 | GetChar | `GetChar(s, 1)` | 未対応 | 0 | `GetChar(s, 1)` → TODO: unsupported function call (not in the confirmed Tier1 set): GetChar(...) |
@@ -184,7 +184,7 @@
 | FormatPercent | `FormatPercent(x)` | 未対応 | 0 | `FormatPercent(x)` → TODO: unsupported function call (not in the confirmed Tier1 set): FormatPercent(...) |
 | Switch | `Switch(b, "a", True, "b")` | 未対応 | 0 | `Switch(b, "a", True, "b")` → TODO: unsupported function call (not in the confirmed Tier1 set): Switch(...) |
 | VarType | `VarType(obj)` | 未対応 | 0 | `VarType(obj)` → TODO: unsupported function call (not in the confirmed Tier1 set): VarType(...) |
-| DateString・TimeString・TimeOfDay | `TimeOfDay` | 素通し | 0 | `TimeOfDay` → 素通し `TimeOfDay` |
+| DateString・TimeString・TimeOfDay | `TimeOfDay` | 未対応 | 0 | `TimeOfDay` → TODO: unsupported Visual Basic built-in: TimeOfDay |
 | MsgBox | `` | 対象外 | 0 | 画面・外部への副作用のある関数。式の値として使う前提の変換表の対象外(活動で書く) |
 | InputBox | `` | 対象外 | 7 | 画面・外部への副作用のある関数。式の値として使う前提の変換表の対象外(活動で書く) |
 | Shell | `` | 対象外 | 0 | 画面・外部への副作用のある関数。式の値として使う前提の変換表の対象外(活動で書く) |
@@ -193,9 +193,9 @@
 | AppActivate | `` | 対象外 | 0 | 画面・外部への副作用のある関数。式の値として使う前提の変換表の対象外(活動で書く) |
 | Beep | `` | 対象外 | 0 | 画面・外部への副作用のある関数。式の値として使う前提の変換表の対象外(活動で書く) |
 | Now・Today | `Now` | 変換する | 292 | `Now` → `datetime.datetime.now()`<br>`Today` → `datetime.date.today()` |
-| Timer | `Timer` | 素通し | 0 | `Timer` → 素通し `Timer` |
-| vbCrLf・vbLf・vbCr・vbTab・vbNewLine | `vbCrLf` | 素通し | 39 | `vbCrLf` → `'\r\n'`<br>`vbNewLine` → 素通し `vbNewLine` |
-| vbNullString・vbBack など | `vbNullString` | 素通し | 0 | `vbNullString` → 素通し `vbNullString` |
+| Timer | `Timer` | 未対応 | 0 | `Timer` → TODO: unsupported Visual Basic built-in: Timer |
+| vbCrLf・vbLf・vbCr・vbTab・vbNewLine | `vbCrLf` | 変換する | 39 | `vbCrLf` → `'\r\n'`<br>`vbNewLine` → `'\r\n'` |
+| vbNullString・vbBack など | `vbNullString` | 変換する | 0 | `vbNullString` → `None` |
 | ControlChars.CrLf など | `ControlChars.CrLf` | 未対応 | 0 | `ControlChars.CrLf` → TODO: unsupported static member: ControlChars.CrLf |
 
 ### 7. String
@@ -219,8 +219,8 @@
 | .Chars・s(i) | `s.Chars(0)` | 未対応 | 6 | `s.Chars(0)` → TODO: unsupported chained method call: .Chars(...) |
 | .Equals | `s.Equals("a")` | 変換する | 67 | `s.Equals("a")` → `(s) == ('a')` |
 | .CompareTo | `s.CompareTo("a")` | 未対応 | 0 | `s.CompareTo("a")` → TODO: unsupported chained method call: .CompareTo(...) |
-| .ToCharArray | `s.ToCharArray` | 素通し | 8 | `s.ToCharArray` → 素通し `s.ToCharArray` |
-| .Normalize | `s.Normalize` | 素通し | 0 | `s.Normalize` → 素通し `s.Normalize` |
+| .ToCharArray | `s.ToCharArray` | 未対応 | 8 | `s.ToCharArray` → TODO: unsupported member access: .ToCharArray |
+| .Normalize | `s.Normalize` | 未対応 | 0 | `s.Normalize` → TODO: unsupported member access: .Normalize |
 | String.IsNullOrEmpty | `String.IsNullOrEmpty(s)` | 変換する | 111 | `String.IsNullOrEmpty(s)` → `(not (s))` |
 | String.IsNullOrWhiteSpace | `String.IsNullOrWhiteSpace(s)` | 変換する | 143 | `String.IsNullOrWhiteSpace(s)` → `(not (s or '').strip())` |
 | String.Join | `String.Join(",", arr)` | 変換する | 30 | `String.Join(",", arr)` → `(lambda _s, _xs: ('' if _s is None else _s).join(_vb_cstr(_vb_scalar(_x), g=True) for _...`<br>`String.Join(",", lst)` → `(lambda _s, _xs: ('' if _s is None else _s).join(_vb_cstr(_vb_scalar(_x), g=True) for _...` |
@@ -258,18 +258,18 @@
 | .AddDays | `d.AddDays(-1)` | 変換する | 3 | `d.AddDays(-1)` → `_vb_add_days(d, -_vb_num(1))`<br>`Today.AddDays(1)` → `_vb_add_days(datetime.date.today(), 1)`<br>整数の日数だけ(端数は実行時に止める) |
 | .AddMonths・.AddYears | `d.AddMonths(1)` | 未対応 | 0 | `d.AddMonths(1)` → TODO: unsupported chained method call: .AddMonths(...)<br>`d.AddYears(1)` → TODO: unsupported chained method call: .AddYears(...) |
 | .AddHours・.AddMinutes・.AddSeconds | `d.AddHours(1)` | 未対応 | 0 | `d.AddHours(1)` → TODO: unsupported chained method call: .AddHours(...)<br>`d.AddSeconds(1)` → TODO: unsupported chained method call: .AddSeconds(...) |
-| .Year・.Month・.Day など | `d.Year` | 素通し | 5 | `d.Year` → 素通し `d.Year`<br>`d.Month` → 素通し `d.Month` |
-| .DayOfWeek | `d.DayOfWeek` | 素通し | 0 | `d.DayOfWeek` → 素通し `d.DayOfWeek` |
-| .Date | `d.Date` | 素通し | 18 | `d.Date` → 素通し `d.Date` |
+| .Year・.Month・.Day・.Hour・.Minute・.Second・.Millisecond・.DayOfYear | `d.Year` | 変換する | 7 | `d.Year` → `(_vb_to_datetime(d).year)`<br>`d.Month` → `(_vb_to_datetime(d).month)`<br>`Now.Hour` → `(_vb_to_datetime(datetime.datetime.now()).hour)`<br>`d.DayOfYear` → `(_vb_to_datetime(d).timetuple().tm_yday)` |
+| .DayOfWeek | `d.DayOfWeek` | 未対応 | 0 | `d.DayOfWeek` → TODO: unsupported member access: .DayOfWeek |
+| .Date | `d.Date` | 変換する | 18 | `d.Date` → `_vb_to_datetime(d).replace(hour=0, minute=0, second=0, microsecond=0)` |
 | DateTime.Parse | `DateTime.Parse(s)` | 未対応 | 5 | `DateTime.Parse(s)` → TODO: unsupported chained method call: .Parse(...) |
 | DateTime.ParseExact | `DateTime.ParseExact(s, "yyyy/MM/dd", CultureInfo.InvariantCulture)` | 一部 | 0 | `DateTime.ParseExact(s, "yyyy/MM/dd", CultureInfo.InvariantCulture)` → `_vb_parse_exact(s, '(?P<y>[0-9]{4})/(?P<M>[0-9]{2})/(?P<d>[0-9]{2})')`<br>`DateTime.ParseExact(s, "yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)` → TODO: DateTime.ParseExact format 'yyyy/MM/dd HH:mm' is unconfirmed<br>書式は yyyy・MM・dd と区切り / - . だけ(実機 run 47) |
 | DateTime.TryParse・TryParseExact | `DateTime.TryParse(s, d)` | 未対応 | 2 | `DateTime.TryParse(s, d)` → TODO: unsupported chained method call: .TryParse(...) |
 | DateTime.DaysInMonth | `DateTime.DaysInMonth(2026, 2)` | 未対応 | 0 | `DateTime.DaysInMonth(2026, 2)` → TODO: unsupported chained method call: .DaysInMonth(...) |
 | .Subtract・日付の差 d - d2 | `d.Subtract(d2)` | 一部 | 0 | `d.Subtract(d2)` → TODO: unsupported chained method call: .Subtract(...)<br>`d - d2` → `_vb_num(d) - _vb_num(d2)` |
-| .ToShortDateString など | `d.ToShortDateString` | 素通し | 0 | `d.ToShortDateString` → 素通し `d.ToShortDateString` |
+| .ToShortDateString など | `d.ToShortDateString` | 未対応 | 0 | `d.ToShortDateString` → TODO: unsupported member access: .ToShortDateString |
 | TimeSpan.FromSeconds など | `TimeSpan.FromSeconds(5)` | 未対応 | 11 | `TimeSpan.FromSeconds(5)` → TODO: unsupported chained method call: .FromSeconds(...)<br>`TimeSpan.FromMinutes(1)` → TODO: unsupported chained method call: .FromMinutes(...) |
 | .TotalSeconds など | `ts.TotalSeconds` | 変換する | 10 | `ts.TotalSeconds` → `_vb_timespan_total(ts, 'Seconds')`<br>`ts.TotalMinutes` → `_vb_timespan_total(ts, 'Minutes')` |
-| .Seconds・.Minutes など(TimeSpan の部分) | `ts.Seconds` | 素通し | 3 | `ts.Seconds` → 素通し `ts.Seconds` |
+| .Seconds・.Minutes など(TimeSpan の部分) | `ts.Seconds` | 未対応 | 3 | `ts.Seconds` → TODO: unsupported member access: .Seconds |
 
 ### 10. DataTable・DataRow
 
@@ -282,14 +282,14 @@
 | row("列")・row.Item("列") | `row("a")` | 一部 | 512 | `row("a")` → `row['a']`<br>`row.Item("a")` → TODO: unsupported chained method call: .Item(...)<br>ForEachRow の項目など、DataRow と分かる変数 |
 | row(0)(列の番号) | `row(0)` | 変換する | 107 | `row(0)` → `row[0]` |
 | .Field(Of T) | `row.Field(Of String)("a")` | 未対応 | 2 | `row.Field(Of String)("a")` → TODO: VB expression failed to parse: row.Field(Of String)("a") |
-| .ItemArray | `row.ItemArray` | 素通し | 22 | `row.ItemArray` → 素通し `row.ItemArray` |
+| .ItemArray | `row.ItemArray` | 未対応 | 22 | `row.ItemArray` → TODO: unsupported member access: .ItemArray |
 | .Select(フィルターの式) | `dt.Select("a = 'x'")` | 未対応 | 18 | `dt.Select("a = 'x'")` → TODO: unsupported chained method call: .Select(...)<br>DataTable の式の比較規則(大文字小文字・かな・幅)を確かめていない |
 | .CopyToDataTable | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` | 未対応 | 15 | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` → TODO: unsupported member .Where here |
 | .Copy・.Clone | `dt.Copy` | 一部 | 4 | `dt.Copy` → `[dict(_r) for _r in dt]`<br>`dt.Clone` → TODO: unsupported chained member access: .Clone |
 | .DefaultView.ToTable | `dt.DefaultView.ToTable(True)` | 未対応 | 0 | `dt.DefaultView.ToTable(True)` → TODO: unsupported chained member access: .DefaultView |
 | .Columns(i).ColumnName | `dt.Columns(0).ColumnName` | 未対応 | 70 | `dt.Columns(0).ColumnName` → TODO: unsupported chained method call: .Columns(...) |
 | .NewRow | `dt.NewRow` | 未対応 | 8 | `dt.NewRow` → TODO: unsupported chained member access: .NewRow |
-| DBNull.Value | `DBNull.Value` | 素通し | 0 | `DBNull.Value` → 素通し `DBNull.Value` |
+| DBNull.Value | `DBNull.Value` | 未対応 | 0 | `DBNull.Value` → TODO: unsupported member access: .Value |
 
 ### 11. Dictionary・List・配列
 
@@ -297,12 +297,12 @@
 |---|---|---|---:|---|
 | dict("キー")・lst(i)・arr(i) | `dict("k")` | 変換する | 151 | `dict("k")` → `dict['k']`<br>`lst(0)` → `lst[0]`<br>`arr(0)` → `arr[0]`<br>コーパスの数は Config("…") だけ(ほかの変数は型が分からない) |
 | .ContainsKey | `dict.ContainsKey("k")` | 変換する | 17 | `dict.ContainsKey("k")` → `('k') in (dict)` |
-| .Keys・.Values | `dict.Keys` | 素通し | 11 | `dict.Keys` → 素通し `dict.Keys`<br>`dict.Values` → 素通し `dict.Values` |
+| .Keys・.Values | `dict.Keys` | 未対応 | 11 | `dict.Keys` → TODO: unsupported member access: .Keys<br>`dict.Values` → TODO: unsupported member access: .Values |
 | .Count | `dict.Count` | 変換する | 189 | `dict.Count` → `len(dict)`<br>`lst.Count` → `len(lst)` |
 | .TryGetValue | `dict.TryGetValue("k", obj)` | 未対応 | 0 | `dict.TryGetValue("k", obj)` → TODO: unsupported chained method call: .TryGetValue(...) |
 | .Length(配列) | `arr.Length` | 変換する | 41 | `arr.Length` → `len(arr)` |
 | Array.IndexOf | `Array.IndexOf(arr, "a")` | 未対応 | 0 | `Array.IndexOf(arr, "a")` → TODO: unsupported chained method call: .IndexOf(...) |
-| .IndexOf(List) | `lst.IndexOf("a")` | 誤り |  | `lst.IndexOf("a")` → `(lst).find('a')`<br>List にも文字列の .find に変換している(実行すると AttributeError) |
+| .IndexOf(List) | `lst.IndexOf("a")` | 未対応 |  | `lst.IndexOf("a")` → TODO: unsupported method of an array or List: .IndexOf(...)<br>以前は文字列の .find に変換していた(知見356 で TODO に) |
 
 ### 12. パス・ファイル・環境
 
@@ -343,10 +343,10 @@
 | 項目 | 例 | 状態 | コーパス | 変換の結果・理由 |
 |---|---|---|---:|---|
 | .Message | `ex.Message` | 変換する | 431 | `ex.Message` → `str(ex)` |
-| .Source | `ex.Source` | 素通し | 170 | `ex.Source` → 素通し `ex.Source` |
-| ex.GetType.Name など | `ex.GetType.Name` | 素通し | 28 | `ex.GetType.Name` → 素通し `os.path.basename(ex.GetType)` |
-| .InnerException | `ex.InnerException` | 素通し | 0 | `ex.InnerException` → 素通し `ex.InnerException` |
-| .StackTrace | `ex.StackTrace` | 素通し | 1 | `ex.StackTrace` → 素通し `ex.StackTrace` |
+| .Source | `ex.Source` | 変換しない | 170 | `ex.Source` → TODO: unsupported member access: .Source<br>例外を投げたアプリ・アセンブリの名前(.NET の文書)。Python の例外に相当する値が無い |
+| ex.GetType.Name など | `ex.GetType.Name` | 未対応 | 28 | `ex.GetType.Name` → TODO: unsupported member access: .GetType |
+| .InnerException | `ex.InnerException` | 未対応 | 0 | `ex.InnerException` → TODO: unsupported member access: .InnerException |
+| .StackTrace | `ex.StackTrace` | 未対応 | 1 | `ex.StackTrace` → TODO: unsupported member access: .StackTrace |
 
 ### 15. JSON・その他の .NET
 
@@ -354,7 +354,7 @@
 |---|---|---|---:|---|
 | JObject の添字 jobj("k") | `jobj("k").ToString` | 未対応 | 15 | `jobj("k").ToString` → TODO: jobj(...).ToString() on a JObject/JArray indexer result has a statically-unknown runtim... |
 | JsonConvert.SerializeObject | `JsonConvert.SerializeObject(obj)` | 未対応 | 0 | `JsonConvert.SerializeObject(obj)` → TODO: unsupported chained method call: .SerializeObject(...) |
-| CultureInfo | `CultureInfo.InvariantCulture` | 素通し | 3 | `CultureInfo.InvariantCulture` → 素通し `CultureInfo.InvariantCulture`<br>`New CultureInfo("ja-JP")` → TODO: New CultureInfo(...) is not a confirmed-safe exception constructor — refusing to guess ... |
+| CultureInfo | `CultureInfo.InvariantCulture` | 未対応 | 3 | `CultureInfo.InvariantCulture` → TODO: unsupported member access: .InvariantCulture<br>`New CultureInfo("ja-JP")` → TODO: New CultureInfo(...) is not a confirmed-safe exception constructor — refusing to guess ... |
 | Guid.NewGuid | `Guid.NewGuid.ToString` | 未対応 | 2 | `Guid.NewGuid.ToString` → TODO: unsupported static member: Guid.NewGuid |
 | Char.IsDigit など | `Char.IsDigit(s(0))` | 未対応 | 9 | `Char.IsDigit(s(0))` → TODO: unsupported function call (not in the confirmed Tier1 set): s(...) |
 | Encoding.UTF8 など | `Encoding.UTF8.GetBytes(s)` | 未対応 | 0 | `Encoding.UTF8.GetBytes(s)` → TODO: unsupported chained member access: .UTF8 |

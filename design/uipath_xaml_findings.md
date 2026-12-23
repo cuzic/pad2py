@@ -16264,3 +16264,24 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   - `\\\a` のように区切りが 3 つ続く始まりの GetDirectoryName は止める(測っていない)。
   - 先読みのために同じ部分式を何度も描き、入れ子の深さに対して指数の時間がかかっていた。1 回の render_expr の中で
     部分式の描画を覚える。
+
+## 知見356: 確かめた変換の無いメンバーを素通しせず TODO にする(2026-12-23)
+
+- design/uipath_vb_expression_coverage.md の表で、括弧なしのメンバー(`ex.Source`・`d.Year`・`arr.First`・`dict.Keys`・
+  `row.ItemArray`・`CultureInfo.InvariantCulture` など)と VB の組み込み(`vbNewLine`・`Timer`)を VB の表記のまま
+  Python に書いていた(実行すると AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。
+- 変更:
+  - 点付きの名前で、どの確かめた変換にも当たらないものは `unsupported member access` の TODO にする(render.py の Ident の
+    分岐の最後。以前は `return node.name`)。`ex.GetType.Name` も `GetType` が TODO になるので止まる(以前は
+    `os.path.basename(ex.GetType)`)。
+  - 括弧なしで書ける Microsoft.VisualBasic の関数・プロパティで変換の無いもの(Timer・TimeOfDay・TimeString・DateString・
+    Err・Erl・Command・CurDir・Dir・Rnd)は、同じ名前の宣言が無ければ TODO。
+  - Microsoft.VisualBasic.Constants の vbNewLine(= vbCrLf)・vbNullChar・vbBack・vbFormFeed・vbVerticalTab・
+    vbNullString(Nothing の String、`None`)を変換する(文書・参照ソースの定数の値)。
+  - 配列・List の変数(sequence_vars)へのメソッド呼び出しは Contains だけ変換し、ほかは TODO(以前は `lst.IndexOf(x)` を
+    文字列の `.find` にしていた)。
+  - DateTime の変数・Today・Now の Year・Month・Day・Hour・Minute・Second・Millisecond・DayOfYear(.NET の文書の
+    DateTime のプロパティ。各部分の Int32)と Date(同じ日付の 0 時)を変換する。Nothing の DateTime は MinValue
+    (`_vb_to_datetime`)。DayOfWeek は列挙型なので TODO のまま。
+- 表: 素通し 24 → 0、誤り 1 → 0、変換する 83 → 87。`ex.Source` は「変換しない」(Python の例外に相当する値が無い)。
+- 指標: done 186 → 168、todo 732 → 750(DateTime の Year などを足したあと)(素通ししていた単位が TODO に数えられるようになった)。

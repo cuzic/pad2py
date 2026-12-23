@@ -234,7 +234,8 @@ add(S, ".ToString(日付の書式)", pattern=r'\.ToString\(\s*"[^"]*[yMdHhmst]',
 method(S, ".AddDays", "d.AddDays(-1)", "Today.AddDays(1)", note="整数の日数だけ(端数は実行時に止める)")
 method(S, ".AddMonths・.AddYears", "d.AddMonths(1)", "d.AddYears(1)")
 method(S, ".AddHours・.AddMinutes・.AddSeconds", "d.AddHours(1)", "d.AddSeconds(1)")
-method(S, ".Year・.Month・.Day など", "d.Year", "d.Month")
+method(S, ".Year・.Month・.Day・.Hour・.Minute・.Second・.Millisecond・.DayOfYear", "d.Year", "d.Month", "Now.Hour",
+       "d.DayOfYear")
 method(S, ".DayOfWeek", "d.DayOfWeek")
 method(S, ".Date", "d.Date")
 func(S, "DateTime.Parse", "DateTime.Parse(s)")
@@ -278,8 +279,8 @@ method(S, ".Count", "dict.Count", "lst.Count")
 method(S, ".TryGetValue", 'dict.TryGetValue("k", obj)')
 method(S, ".Length(配列)", "arr.Length")
 func(S, "Array.IndexOf", 'Array.IndexOf(arr, "a")')
-add(S, ".IndexOf(List)", 'lst.IndexOf("a")', fixed="bug",
-       note="List にも文字列の .find に変換している(実行すると AttributeError)")
+add(S, ".IndexOf(List)", 'lst.IndexOf("a")',
+       note="以前は文字列の .find に変換していた(知見356 で TODO に)")
 
 # ---- 12. パス・ファイル・環境 ----
 S = "12. パス・ファイル・環境"
@@ -315,7 +316,8 @@ func(S, "Regex.Split", 'Regex.Split(s, ",")')
 # ---- 14. 例外 ----
 S = "14. 例外"
 method(S, ".Message", "ex.Message")
-method(S, ".Source", "ex.Source")
+method(S, ".Source", "ex.Source", fixed="refuse",
+       note="例外を投げたアプリ・アセンブリの名前(.NET の文書)。Python の例外に相当する値が無い")
 add(S, "ex.GetType.Name など", "ex.GetType.Name", pattern=r"\.GetType\b")
 method(S, ".InnerException", "ex.InnerException")
 method(S, ".StackTrace", "ex.StackTrace")

@@ -281,3 +281,8 @@ Catch の TODO の文面が「any exception in the Try stops the run instead」�
 ## 研修のサンプルの .NET の式(2026-12-23、知見355)
 
 単位 976、変換し終えた 186、拒否 58、TODO 732(内訳は ~/tmp/r5/rank-d355.txt)。構文エラーは無い。
+
+## 素通しを TODO にする(2026-12-23、知見356)
+
+単位 976、変換し終えた 168、拒否 58、TODO 750(内訳は ~/tmp/r5/rank-356.txt)。構文エラーは無い。
+以前の「変換し終えた」には、VB のメンバーをそのまま書いて実行すると AttributeError になる単位が含まれていた。

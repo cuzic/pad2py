@@ -1024,7 +1024,9 @@ def test_unrelated_variable_currentdirectory_member_is_left_unchanged():
         [AssignNode(target=VbExpr(text="x"), value=VbExpr(text="someFileInfo.CurrentDirectory"))]
     )
     code = generate_python(wf)
-    assert "x = someFileInfo.CurrentDirectory" in code
+    assert "os.getcwd()" not in code
+    # 知見356: 確かめた変換の無いメンバーは素通しせず TODO にする。
+    assert "unsupported member access: .CurrentDirectory" in code
     _compiles(code)
 
 

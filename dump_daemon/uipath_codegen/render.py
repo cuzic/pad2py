@@ -137,7 +137,15 @@ def get_active_scope() -> ScopeInfo | None:
 
 
 # Microsoft.VisualBasic.Constants の文書の値(vbCr = Chr(13)、vbLf = Chr(10)、vbCrLf = Chr(13) & Chr(10)、vbTab = Chr(9))。
-_VB_CHAR_CONSTANTS = {"vbcr": repr("\r"), "vblf": repr("\n"), "vbcrlf": repr("\r\n"), "vbtab": repr("\t")}
+# Microsoft.VisualBasic.Constants の文書の値(vbNewLine は vbCrLf と同じ、vbNullString は Nothing の String)。
+_VB_CHAR_CONSTANTS = {"vbcr": repr("\r"), "vblf": repr("\n"), "vbcrlf": repr("\r\n"), "vbtab": repr("\t"),
+                      "vbnewline": repr("\r\n"), "vbnullchar": repr("\0"), "vbback": repr("\b"),
+                      "vbformfeed": repr("\f"), "vbverticaltab": repr("\v"), "vbnullstring": "None"}
+# 括弧なしで書ける Microsoft.VisualBasic の関数・プロパティで、変換の無いもの(素通しすると NameError)。
+_DATETIME_PARTS = {"year": "year", "month": "month", "day": "day", "hour": "hour", "minute": "minute",
+                   "second": "second", "millisecond": "microsecond // 1000", "dayofyear": "timetuple().tm_yday"}
+_VB_UNTRANSLATED_BUILTINS = frozenset({"timer", "timeofday", "timestring", "datestring", "err", "erl", "command",
+                                       "curdir", "dir", "rnd"})
 # 先頭がこれで、同名の変数・引数が無い点付きの名前は .NET の型の静的メンバー。
 # now・today・date・integer・string は VB の予約語なので変数名と重ならない。
 _DOTNET_STATIC_TYPES = frozenset({
@@ -856,6 +864,8 @@ def _render_node_uncached(node: ExprNode) -> str:
             vb_constant = _VB_CHAR_CONSTANTS.get(name_lower)
             if vb_constant is not None and not _is_declared(node.name):
                 return vb_constant
+            if name_lower in _VB_UNTRANSLATED_BUILTINS and not _is_declared(node.name) and not _is_argument(node.name):
+                raise NotImplementedError(f"unsupported Visual Basic built-in: {node.name}")
             return _canonical_name(node.name)
         head = node.name.partition(".")[0]
         if head.lower() in _DOTNET_STATIC_TYPES and not _is_declared(head):
@@ -868,7 +878,9 @@ def _render_node_uncached(node: ExprNode) -> str:
             # 素通しすると実行時に AttributeError になる(実機 probe の run 19)。
             # 呼び出しを伴う `dt.Rows(0)` などと同じ TODO の種類にまとめる(D の道具で数えるため)。
             raise NotImplementedError(f"unsupported chained member access: .{node.name.split('.')[1]}")
-        return node.name
+        # 確かめた変換の無いメンバー(`ex.Source`・`d.Year` など)は、素通しすると実行時に AttributeError になり、
+        # TODO の印も付かない(知見356)。
+        raise NotImplementedError(f"unsupported member access: .{node.name.rpartition('.')[2]}")
     if isinstance(node, StringLiteral):
         return repr(node.value)
     if isinstance(node, NumberLiteral):
@@ -1832,6 +1844,11 @@ def _render_func_call(node: FuncCall) -> str:
         # /`Equals`)に一致する場合のみ`_render_chained_access`と同じ
         # ロジックを適用し、それ以外は従来通り`# TODO`へ倒す。
         segments = node.name.split(".")
+        scope = _ACTIVE_SCOPE.get()
+        if (scope is not None and len(segments) == 2 and segments[0].lower() in scope.sequence_vars
+                and segments[1].lower() != "contains"):
+            # 配列・List の IndexOf などを文字列の変換(`.find`)にしない(知見356)。
+            raise NotImplementedError(f"unsupported method of an array or List: .{segments[1]}(...)")
         base = _render_node(Ident(name=segments[0]))  # `Now.ToString()` の `Now` なども変換する
         for member in segments[1:-1]:
             base = _apply_chained_property(base, member)
@@ -2278,6 +2295,12 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 fmt_base = code if code in ("datetime.date.today()", "datetime.datetime.now()") \
                     else f"_vb_to_datetime({code})"
                 kind, code, special = "other", _render_datetime_format(fmt_base, args[0].value), True
+            elif kind == "datetime" and not args and m in _DATETIME_PARTS:
+                # DateTime の Year などは文書(DateTime Struct のプロパティ)で日付・時刻の各部分の Int32(知見356)。
+                kind, code, special = "other", f"(_vb_to_datetime({code}).{_DATETIME_PARTS[m]})", True
+            elif kind == "datetime" and not args and m == "date":
+                # DateTime.Date は同じ日付の 0 時(文書)。
+                code, special = f"_vb_to_datetime({code}).replace(hour=0, minute=0, second=0, microsecond=0)", True
             elif m == "adddays" and args is not None and len(args) == 1 and kind in ("datetime", "other"):
                 special = special or kind == "datetime"
                 kind, code = "datetime", f"_vb_add_days({code}, {_render_node(args[0])})"

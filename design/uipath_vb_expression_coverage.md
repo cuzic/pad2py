@@ -52,7 +52,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 |---|---|
 | 変換する | 例の式がすべて Python の式になる(意味は .NET と一致すると文書か実機で確かめたもの) |
 | 一部 | 例の式の一部だけ変換する(書式・引数の形などで分かれる。表のメモに条件) |
-| 素通し | **変換せず VB のメンバー・名前をそのまま Python に書いている**(実行すると AttributeError・NameError) |
+| 未対応 | **変換せず VB のメンバー・名前をそのまま Python に書いている**(実行すると AttributeError・NameError) |
 | 誤り | 変換するが .NET と違う(表に理由) |
 | 未対応 | TODO になる(生成コードはその位置で止まる) |
 | 対象外 | UiPath の式では書けない・使い道がない(式ツリーにできない、画面への副作用のある関数など) |
@@ -62,46 +62,41 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 
 ## 3. 集計
 
-| 区分 | 変換する | 一部 | 素通し | 誤り | 未対応 | 対象外 |
-|---|---:|---:|---:|---:|---:|---:|
-| 1. リテラル | 8 | 2 | 0 | 0 | 3 | 0 |
-| 2. 演算子 | 13 | 0 | 0 | 0 | 9 | 1 |
-| 3. 型の変換 | 5 | 0 | 0 | 0 | 16 | 0 |
-| 4. New(オブジェクトの生成) | 5 | 0 | 0 | 0 | 8 | 0 |
-| 5. ラムダ・LINQ | 5 | 1 | 5 | 0 | 11 | 1 |
-| 6. Microsoft.VisualBasic の関数 | 5 | 0 | 4 | 0 | 58 | 7 |
-| 7. String | 17 | 1 | 2 | 0 | 6 | 0 |
-| 8. 数値・Math・Convert | 2 | 1 | 0 | 0 | 11 | 0 |
-| 9. DateTime・TimeSpan | 3 | 3 | 5 | 0 | 7 | 0 |
-| 10. DataTable・DataRow | 4 | 2 | 2 | 0 | 7 | 0 |
-| 11. Dictionary・List・配列 | 4 | 0 | 1 | 1 | 2 | 0 |
-| 12. パス・ファイル・環境 | 10 | 0 | 0 | 0 | 9 | 0 |
-| 13. 正規表現 | 1 | 0 | 0 | 0 | 4 | 0 |
-| 14. 例外 | 1 | 0 | 4 | 0 | 0 | 0 |
-| 15. JSON・その他の .NET | 0 | 0 | 1 | 0 | 6 | 1 |
-| 合計(285) | 83 | 10 | 24 | 1 | 157 | 10 |
+知見356(素通しの修正)のあと。
 
-## 4. 分かった問題: 素通し(24 項目)と誤り(1 項目)
+| 区分 | 変換する | 一部 | 未対応 | 対象外 | 変換しない |
+|---|---:|---:|---:|---:|---:|
+| 1. リテラル | 8 | 2 | 3 | 0 | 0 |
+| 2. 演算子 | 13 | 0 | 9 | 1 | 0 |
+| 3. 型の変換 | 5 | 0 | 16 | 0 | 0 |
+| 4. New(オブジェクトの生成) | 5 | 0 | 8 | 0 | 0 |
+| 5. ラムダ・LINQ | 5 | 2 | 15 | 1 | 0 |
+| 6. Microsoft.VisualBasic の関数 | 7 | 0 | 60 | 7 | 0 |
+| 7. String | 17 | 1 | 8 | 0 | 0 |
+| 8. 数値・Math・Convert | 2 | 1 | 11 | 0 | 0 |
+| 9. DateTime・TimeSpan | 5 | 3 | 10 | 0 | 0 |
+| 10. DataTable・DataRow | 4 | 2 | 9 | 0 | 0 |
+| 11. Dictionary・List・配列 | 4 | 0 | 4 | 0 | 0 |
+| 12. パス・ファイル・環境 | 10 | 0 | 9 | 0 | 0 |
+| 13. 正規表現 | 1 | 0 | 4 | 0 | 0 |
+| 14. 例外 | 1 | 0 | 3 | 0 | 1 |
+| 15. JSON・その他の .NET | 0 | 0 | 7 | 1 | 0 |
+| 合計(285) | 87 | 11 | 176 | 10 | 1 |
 
-`x.Member`(括弧なし)の形で、確かめた変換の無いメンバーを、変換器が VB の表記のまま Python に書いていた
-(`ex.Source`・`ex.StackTrace`・`ex.InnerException`・`d.Year`・`d.Date`・`d.DayOfWeek`・`ts.Seconds`・`arr.First`・
-`arr.Any`・`lst.Max`・`dict.Keys`・`row.ItemArray`・`s.ToCharArray`・`DBNull.Value`・`CultureInfo.InvariantCulture`・
-`vbNewLine`・`vbNullString`・`Timer` など)。`ex.GetType.Name` は `os.path.basename(ex.GetType)` になる。
-生成コードは実行するとその位置で AttributeError・NameError になる(黙って違う値にはならない)が、TODO の印が付かないので、
-**TODO の指標(uipath_todo_rank)はこれらを含む単位も「変換し終えた」に数えている**。`ex.Source`(コーパスで約 170 の式、
-REFramework の定型)が最も多い。
+素通し・誤りは 0(知見356 の前は素通し 24・誤り 1)。
 
-誤り: `lst.IndexOf("a")`(List(Of T) の IndexOf)を文字列の `.find` に変換する(実行すると AttributeError)。
+## 4. 素通しと誤り(知見356 で解消)
 
-直し方(未着手): 裸の変数へのメンバーの連鎖で、確かめていないメンバーは TODO にする(`_render_node` の Ident の分岐の
-「無変換でそのまま」をやめる)。指標の「変換し終えた」は減る見込み。
+知見356 の前は、`x.Member`(括弧なし)の形で確かめた変換の無いメンバーを VB の表記のまま Python に書いていた
+(`ex.Source`・`d.Year`・`arr.First`・`dict.Keys`・`row.ItemArray`・`vbNewLine`・`Timer` など 24 項目。実行すると
+AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。また `lst.IndexOf("a")` を文字列の
+`.find` にしていた。いまはどれも TODO か変換(vbNewLine・DateTime の Year など)になる。指標は done 186 → 168。
 
-## 5. コーパスで多い未対応・一部・素通し(上位 30)
+## 5. コーパスで多い未対応・一部(上位。知見356 の前の表から、変換したものを除いた)
 
 | 項目 | 状態 | コーパス | 区分 |
 |---|---|---:|---|
 | row("列")・row.Item("列") | 一部(row.Item が未対応) | 512 | DataTable・DataRow |
-| .Source | 素通し | 170 | 例外 |
 | .ToString(日付の書式) | 一部(MMM・ddd などは変換しない) | 151 | DateTime |
 | New ApplicationException・ArgumentException など | 未対応 | 118 | New |
 | .Columns(i).ColumnName | 未対応 | 70 | DataTable |
@@ -109,15 +104,13 @@ REFramework の定型)が最も多い。
 | .Split | 一部(Split の結果の添字) | 58 | String |
 | .Select(LINQ) | 一部(遅延のまま使う形) | 47 | LINQ |
 | 数値の ToString(書式) | 未対応 | 44 | 数値 |
-| vbNewLine など | 素通し | 39 | VB の関数 |
 | New DataTable | 未対応 | 38 | New |
-| ex.GetType.Name など | 素通し | 28 | 例外 |
-| .Any | 素通し | 27 | LINQ |
+| ex.GetType.Name など | 未対応 | 28 | 例外 |
+| .Any | 未対応 | 27 | LINQ |
 | GetType | 未対応 | 25 | 型の変換 |
 | .Insert・.Remove | 未対応 | 25 | String |
-| .First・.Last | 素通し | 24 | LINQ |
-| .ItemArray | 素通し | 22 | DataTable |
-| .Date | 素通し | 18 | DateTime |
+| .First・.Last | 未対応 | 24 | LINQ |
+| .ItemArray | 未対応 | 22 | DataTable |
 | .Select(フィルターの式) | 未対応 | 18 | DataTable |
 | 小数・指数(1E3) | 一部 | 17 | リテラル |
 | New FileInfo(…).Length など | 未対応 | 16 | ファイル |
@@ -127,7 +120,7 @@ REFramework の定型)が最も多い。
 | コレクション初期化子 From {…} | 未対応 | 14 | New |
 | Like | 未対応 | 14 | 演算子 |
 | New String(c, n) | 未対応 | 13 | New |
-| .Keys・.Values | 素通し | 11 | Dictionary |
+| .Keys・.Values | 未対応 | 11 | Dictionary |
 | TimeSpan.FromSeconds など | 未対応 | 11 | TimeSpan |
 | Char.IsDigit など | 未対応 | 9 | その他 |
 

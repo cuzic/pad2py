@@ -229,3 +229,25 @@ def test_review_e236666_followups():
     start = time.monotonic()
     _render(expr)
     assert time.monotonic() - start < 2
+
+
+def test_finding356_no_passthrough_of_unconfirmed_members():
+    """知見356: 確かめた変換の無いメンバー・VB の組み込みは素通しせず TODO にする。"""
+    scope = ScopeInfo(canonical_names={n: n for n in ("ex", "d", "lst", "arr", "dict", "row")},
+                      variable_names=frozenset({"ex", "d", "lst", "arr", "dict", "row"}),
+                      exception_vars=frozenset({"ex"}), datetime_vars=frozenset({"d"}),
+                      sequence_vars=frozenset({"lst", "arr"}))
+    for expr in ("ex.Source", "ex.StackTrace", "ex.InnerException", "ex.GetType.Name", "arr.First", "dict.Keys",
+                 "lst.Max", "row.ItemArray", "d.DayOfWeek", "Timer", 'lst.IndexOf("a")', "CultureInfo.InvariantCulture",
+                 "DBNull.Value", "x.Foo.Bar"):
+        with pytest.raises(NotImplementedError):
+            _render(expr, scope)
+    assert _render('arr.Contains("a")', scope) == "('a') in (arr)"
+    assert _ev("vbNewLine & vbNullString & vbNullChar") == "\r\n\0"
+    d = datetime.datetime(2026, 3, 4, 5, 6, 7, 891234)
+    assert [_ev(f"d.{m}", scope, d=d) for m in ("Year", "Month", "Day", "Hour", "Minute", "Second", "Millisecond",
+                                               "DayOfYear")] == [2026, 3, 4, 5, 6, 7, 891, 63]
+    assert _ev("d.Date", scope, d=d) == datetime.datetime(2026, 3, 4)
+    assert _ev("d.Date", scope, d=datetime.date(2026, 3, 4)) == datetime.datetime(2026, 3, 4)
+    assert _ev("d.Year", scope, d=None) == 1  # Nothing の DateTime は MinValue
+    assert _ev("d.Millisecond.ToString", scope, d=d) == "891"
