@@ -727,7 +727,29 @@ _COMPARISON_OPS = {
 }
 
 
+_RENDER_CACHE: ContextVar[dict | None] = ContextVar("uipath_render_cache", default=None)
+
+
 def _render_node(node: ExprNode) -> str:
+    """部分式の描画を 1 回の render_expr の中で覚える(知見355 の先読みで同じ部分式を何度も描くため。レビュー)。"""
+    cache = _RENDER_CACHE.get()
+    if cache is None:
+        return _render_node_uncached(node)
+    scope, visible = _ACTIVE_SCOPE.get(), _VARS_IN_SCOPE.get()
+    key = (id(node), id(scope), id(visible))
+    if key not in cache:
+        try:
+            result = (True, _render_node_uncached(node))
+        except NotImplementedError as error:
+            result = (False, error)
+        cache[key] = (*result, node, scope, visible)  # 持っておき、同じ id が別の物に使われないように
+    ok, value = cache[key][:2]
+    if not ok:
+        raise value
+    return value
+
+
+def _render_node_uncached(node: ExprNode) -> str:
     if isinstance(node, (FuncCall, ChainedAccess, Invoke, Ident)):
         special = _render_net_special(node)
         if special is not None:
@@ -1498,6 +1520,10 @@ def _render_func_call(node: FuncCall) -> str:
         ):
             key = key[len(qualifier):]
             break
+    if (key.startswith("convert.") or key in ("cint", "clng", "cshort", "cbyte", "cdbl", "csng", "cdec", "cbool", "cdate")) \
+            and any(isinstance(a, StringLiteral) and a.char for a in node.args):
+        # Char は文字コードとして変わる(Convert.ToInt32("5"c) は 53)。1 文字の文字列としては描かない(レビュー)
+        raise NotImplementedError(f"{node.name} of a Char literal")
     # CType の第 2 引数は型名で、値としては描かない(知見255、下の ctype の分岐で捨てる)。
     args = ["" if key == "ctype" and index == 1 else _render_node(a) for index, a in enumerate(node.args)]
     if key == "chrw" and len(node.args) == 1 and isinstance(node.args[0], NumberLiteral):
@@ -2049,9 +2075,29 @@ def _vb_split(s, separators, remove_empty):
     parts = re.split("|".join(re.escape(x) for x in separators), s)
     return [x for x in parts if x] if remove_empty else parts
 ''',
+    "_vb_scalar": '''\
+def _vb_scalar(x):
+    if isinstance(x, (list, tuple, dict)):  # 配列・DataRow の ToString は型名(System.String[] など)。再現しない
+        raise NotImplementedError("String.Format/String.Join of an array, list or DataRow")
+    return x
+''',
+    "_vb_distinct": '''\
+def _vb_distinct(xs):
+    if not all(isinstance(x, str) for x in xs):  # Python の == は 1 と 1.0 と True を同じとみなす(.NET は別)
+        raise NotImplementedError("Distinct of values that are not all strings")
+    return list(dict.fromkeys(xs))
+''',
+    "_vb_dt_cell": '''\
+def _vb_dt_cell(row, column):
+    if not isinstance(column, str) or column not in row:  # 列の番号・大文字小文字の違う名前は .NET では読める
+        raise NotImplementedError("DataRow column %r is not a column name of this row" % (column,))
+    return row[column]
+''',
     "_vb_fmt_item": '''\
 def _vb_fmt_item(x, format_date):
     import datetime as _dt
+    if isinstance(x, (list, tuple, dict)):
+        raise NotImplementedError("String.Format item of an array, list or DataRow")
     if x is None:
         return ""
     if isinstance(x, str):  # String は書式を無視する(実機 run 47 の fm10)
@@ -2080,7 +2126,7 @@ def _vb_path_dirname(path):
     import re
     if path is None or path == "":
         return None
-    if path.startswith(("\\\\\\\\?\\\\", "\\\\\\\\.\\\\", "//?/", "//./")):
+    if path.startswith(("\\\\\\\\?\\\\", "\\\\\\\\.\\\\", "//?/", "//./")) or re.match(r"[\\\\/]{3}", path):
         raise NotImplementedError("Path.GetDirectoryName of a device path")
     p = path.replace("/", "\\\\")
     head = "\\\\\\\\" if p.startswith("\\\\\\\\") else ""
@@ -2215,17 +2261,17 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
             elif kind == "table" and m == "asenumerable" and not args:
                 kind, code, lazy, special = "rowseq", f"_vb_dt_rows({code})", True, True
             elif kind == "row" and m in ("", "item") and args is not None and len(args) == 1:
-                kind, code = "other", f"{code}[{_render_node(args[0])}]"
+                kind, code = "other", f"_vb_dt_cell({code}, {_render_node(args[0])})"
             elif kind in ("seq", "rowseq") and m == "select" and args is not None and len(args) == 1 \
                     and isinstance(args[0], Lambda):
-                param = _canonical_name(args[0].param)
+                param = args[0].param
                 body = _render_lambda_body(args[0], row=kind == "rowseq")
                 kind, code, lazy, special = "seq", f"[{body} for {param} in {code}]", True, True
             elif kind in ("seq", "rowseq") and m == "distinct" and not args:
                 # Enumerable.Distinct は最初に出た順(実機 run 47 の di1・di2、大文字小文字は区別する)
-                code, lazy, special = f"list(dict.fromkeys({code}))", True, True
+                code, lazy, special = f"_vb_distinct({code})", True, True
             elif kind in ("seq", "rowseq") and m in ("tolist", "toarray") and not args:
-                code = code if lazy else f"list({code})"
+                code = code if lazy and kind == "seq" else f"list({code})"  # AsEnumerable().ToList は新しいリスト
                 kind, lazy, special = "seq", False, True
             elif kind == "datetime" and m == "tostring" and args is not None and len(args) == 1 \
                     and isinstance(args[0], StringLiteral) and not args[0].char:
@@ -2285,6 +2331,7 @@ def _render_lambda_body(lam: Lambda, row: bool) -> str:
         data_row_vars=scope.data_row_vars | {lower} if row else scope.data_row_vars - {lower},
         datetime_vars=scope.datetime_vars - {lower}, data_table_vars=scope.data_table_vars - {lower},
         sequence_vars=scope.sequence_vars - {lower}, indexable_vars=scope.indexable_vars - {lower},
+        canonical_names={**scope.canonical_names, lower: lam.param},  # 本体の r も R も引数の名前で書く
     )
     with use_scope(inner):
         return _render_node(lam.body)
@@ -2303,7 +2350,8 @@ def _render_net_static_call(node: FuncCall) -> str | None:
         seq = _eval_chain(args[1]) if not isinstance(args[1], ArrayLiteral) else ("seq", _render_node(args[1]), False)
         if seq is None or seq[0] not in ("seq", "rowseq"):
             return None
-        return (f"(lambda _s, _xs: ('' if _s is None else _s).join({VB_CSTR_HELPER_NAME}(_x, g=True) for _x in _xs))"
+        return (f"(lambda _s, _xs: ('' if _s is None else _s).join({VB_CSTR_HELPER_NAME}(_vb_scalar(_x), g=True) "
+                "for _x in _xs))"
                 f"({_render_node(args[0])}, {seq[1]})")
     if key == "datetime.parseexact" and len(args) == 3 and isinstance(args[1], StringLiteral) \
             and isinstance(args[2], Ident) and args[2].name.lower() in _INVARIANT_CULTURE:
@@ -2341,7 +2389,9 @@ def _render_string_format(fmt: str, args: tuple[ExprNode, ...]) -> str:
     """String.Format の書式を読み、各項目を ToString する(実機 run 47 の fm1〜fm13)。"""
     if not args:
         raise NotImplementedError("String.Format without arguments")
-    if len(args) == 1 and (isinstance(args[0], (NothingLiteral, ArrayLiteral)) or (
+    single_seq = len(args) == 1 and isinstance(args[0], (FuncCall, ChainedAccess, Invoke, Ident)) and (
+        (_eval_chain(args[0]) or ("other",))[0] in ("seq", "rowseq"))
+    if single_seq or len(args) == 1 and (isinstance(args[0], (NothingLiteral, ArrayLiteral)) or (
             isinstance(args[0], Ident) and (_ACTIVE_SCOPE.get() or ScopeInfo()).sequence_vars & {args[0].name.lower()})):
         # 1 つの Nothing・配列は ParamArray そのものとして渡る(実機 run 47 の fm4 は ArgumentNullException)
         raise NotImplementedError("String.Format with a single Nothing or array argument")
@@ -2369,7 +2419,7 @@ def _render_string_format(fmt: str, args: tuple[ExprNode, ...]) -> str:
             literal = []
         arg = f"_a{int(m.group(1))}"
         if m.group(2) is None:
-            parts.append(f"{VB_CSTR_HELPER_NAME}({arg}, g=True)")
+            parts.append(f"{VB_CSTR_HELPER_NAME}(_vb_scalar({arg}), g=True)")
         else:
             parts.append(f"_vb_fmt_item({arg}, {_datetime_format_lambda(m.group(2))})")
         i = end + 1
@@ -2405,8 +2455,11 @@ def render_expr(expr: Expr) -> str:
         tree, _ = parse_vb_expr(expr.text)
         if tree is None:
             raise NotImplementedError(f"VB expression failed to parse: {expr.text}")
+        token = _RENDER_CACHE.set({})
         try:
             return _render_node(tree)
         except NotImplementedError as e:  # 部分式だけの理由では、どの式か人に分からない
             raise NotImplementedError(f"{e} {VB_SOURCE_MARK}{expr.text}") from None
+        finally:
+            _RENDER_CACHE.reset(token)
     raise TypeError(f"Unsupported Expr type: {type(expr)!r}")

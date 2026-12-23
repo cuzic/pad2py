@@ -20,7 +20,7 @@ def _ev(text: str, scope: ScopeInfo | None = None, **variables):
     code = _render(text, scope)
     ns: dict[str, object] = {"datetime": datetime, "os": os}
     for source in (render.VB_CSTR_HELPER_SOURCE, render.VB_ADD_HELPER_SOURCE, render.VB_NUM_HELPER_SOURCE,
-                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
+                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, render.NET_TO_INT32_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
         exec(source, ns)  # noqa: S102 - テスト対象は自作のコード
     ns.update(variables)
     return eval(code, ns)  # noqa: S307
@@ -195,3 +195,37 @@ def test_is_null_or_empty_and_business_rule_exception_argument():
     scope = ScopeInfo(datetime_vars=frozenset({"d"}))
     code = _render('New BusinessRuleException("過去の日付です: " + d.ToString("yyyy/MM/dd"))', scope)
     assert code.startswith("BusinessRuleException(")
+
+
+def test_review_e236666_followups():
+    """レビュー: AsEnumerable().ToList は表のコピー、配列を String.Format・Join に渡さない、Char の変換、
+    Distinct は文字列だけ、列は名前で読む、ラムダの引数の大文字小文字、3 つの \\ の始まり、入れ子の描画の時間。"""
+    import time
+    scope = ScopeInfo(data_table_vars=frozenset({"dt"}))
+    dt = [{"k": "x"}, {"k": "x"}, {"k": "y"}]
+    rows = _ev("dt.AsEnumerable().ToList", scope, dt=dt)
+    assert rows == dt and rows is not dt
+    with pytest.raises(NotImplementedError):
+        _ev('String.Format("{0}", x.Split(","c))', x="a,b")
+    with pytest.raises(NotImplementedError):
+        _ev('String.Format("{0}{1}", xs, 1)', xs=["a"])
+    with pytest.raises(NotImplementedError):
+        _ev('String.Join(",", dt.AsEnumerable())', scope, dt=dt)
+    for expr in ('Convert.ToInt32("5"c)', 'CInt("5"c)'):
+        with pytest.raises(NotImplementedError):
+            _render(expr)
+    with pytest.raises(NotImplementedError):
+        _ev("String.Join(\",\", xs.Distinct.ToList)", ScopeInfo(sequence_vars=frozenset({"xs"})), xs=[1, 1.0, True])
+    with pytest.raises(NotImplementedError):
+        _ev('dt.Rows(0)(0)', scope, dt=dt)
+    with pytest.raises(NotImplementedError):
+        _ev('dt.Rows(0)("K")', scope, dt=dt)
+    assert _ev('String.Join(",", dt.AsEnumerable.Select(Function(R) r("k").ToString))', scope, dt=dt) == "x,x,y"
+    with pytest.raises(NotImplementedError):
+        _ev("Path.GetDirectoryName(p)", p="\\\\\\a\\b")
+    expr = "a"
+    for _ in range(16):
+        expr = f"{expr}.Substring(0, x.Length)"
+    start = time.monotonic()
+    _render(expr)
+    assert time.monotonic() - start < 2
