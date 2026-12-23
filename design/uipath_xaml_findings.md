@@ -16214,3 +16214,40 @@ headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）
     リテラルの既定値は TODO。
 - 残したもの: 入れ子のスコープで同名の変数を隠す場合（外側 `today`、内側 `Today`）は 1 つの Python 変数にまとまる
   （平坦化の限界。内側を出たあと外側の値に戻らない）。
+
+## 知見355: 研修のサンプル(受注取込)で使う .NET の式（2026-12-23、実機 run 47）
+
+研修(2027-01-28)用の架空の UiPath プロジェクト(~/src/tokyo-eiwan/jan27/uipath/JuchuTorikomi)で TODO になっていた
+VB の式を変換した。測定は ~/tmp/r47(gen47.py・out47.txt、73 項目。各項目を TryCatch で包み、例外は型名を書く)。
+VM の Robot のカルチャは Invariant なので、カルチャで変わらない項目だけを根拠にした。
+
+- パーサー: `"x"c`(Char のリテラル、1 文字の文字列)、`x(0)("列")`(呼び出しの結果をさらに呼ぶ Invoke)、
+  `Function(r) 式`(1 引数のラムダ)を読む。
+- `dt.Rows(i)("列")`(dt の宣言型が DataTable): `_vb_dt_row(dt, i)["列"]`。表が辞書行のリストでない、i が Integer でない、
+  範囲外(負を含む)なら実行時に止める。`.ToString` は今までどおり `_vb_cstr(x, g=True)`(DBNull は空文字列)。
+- LINQ: `dt.AsEnumerable()`(`_vb_dt_rows`)・配列リテラル・Split の結果・配列か List の変数に対する `Select(Function …)`・
+  `Distinct()` を、`ToList`・`ToArray`・`String.Join` で使うときだけ変換する(遅延実行のまま使う形は TODO)。
+  Distinct は最初に出た順で、大文字小文字を区別する(di1・di2)。Where・Sum・Any・OrderBy などは TODO のまま。
+- 日付: 宣言型が DateTime の変数・引数(`ScopeInfo.datetime_vars`)と `DateTime.Today`・`Now` に対する
+  `.ToString("書式")`(知見345 の書式)・`.AddDays(n)`(整数の n だけ。端数の丸めは測っていないので実行時に止める。
+  Today.AddDays(-1) は 0 時、ad1)。`DateTime.ParseExact(s, 書式, CultureInfo.InvariantCulture)` は書式が yyyy・MM・dd と
+  区切り `/ - .` だけのとき: ASCII の数字でちょうどその桁数、前後の空白・1 桁の月日・全角数字・存在しない日付は
+  FormatException(pe0〜pe15・pf0〜pf2。Python では ValueError)。
+- `String.Format("…", 引数…)`(書式が文字列リテラル): `{n}` は `_vb_cstr(x, g=True)`(ToString と同じ。fm5 と fm6 が一致、
+  TimeSpan も例外にならない fm13)、`{n:書式}` は日付なら日付の書式、文字列なら書式を無視(fm10)、ほかの型は実行時に
+  止める(`{0:D3}` など)。`{{`・`}}`(fm3)、`{0 }` の空白(fm12)。各引数は 1 度だけ評価する。対になる `}` が無い(fm11)、
+  引数が足りない(fm7)、幅の指定、1 つの Nothing か配列(ParamArray そのものになり fm4 は ArgumentNullException)は TODO。
+- 文字列: `Trim`・`TrimEnd`・`TrimStart`(引数なし)は Char.IsWhiteSpace の文字だけを消す `_vb_trim` など(前は Python の
+  strip() で、U+001C〜U+001F も消していた。tr1・tr2)。`TrimEnd("/"c)` などの Char の引数は rstrip(te1)。
+  `Split({区切り…}, StringSplitOptions.None か RemoveEmptyEntries)` は `_vb_split`: 同じ位置では配列の先の区切り(sp9)、
+  空の区切りは使わない(sp6)、空の区切りだけなら割らない(sp7。この形は TODO)。
+- Path: `GetDirectoryName` は .NET(Windows)の手順の `_vb_path_dirname`(区切りを `\` にそろえ、続く区切りを 1 つに、
+  ルート・空文字列・`C:` は Nothing。gd0〜gd13・gde)。`GetFullPath` は Windows では .NET と同じ GetFullPathNameW
+  (`nt._getfullpathname`。末尾の区切りを残し、末尾の `. ` を消す。gf0〜gf7)、ほかの OS では os.path.abspath に末尾の
+  区切りを足す(.NET の Unix 版と同じ形。実機では測っていない)。空文字列は例外。
+- 残したもの: `dt.Select("列 = '値'").CopyToDataTable`(DataTable の式の比較は大文字小文字・かなの種類・幅を無視するなど
+  規則が多く、確かめていない)。Retry Scope の待ち時間・Send Outlook Mail・Invoke Code・動的セレクタなどは演習の材料として
+  そのまま。
+- サンプルの変換: TODO 34 → 11(VB の式の TODO は dt.Select の 1 件だけ)。コーパスの指標は変換し終えた 183 → 186、TODO 735 → 732。
+- ついでに直したもの: 知見353 の `_s2d` の正規表現がヘルパーの文字列の中で `\s`・`\d` の不正なエスケープ
+  (SyntaxWarning)になっていた。

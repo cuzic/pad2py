@@ -277,3 +277,7 @@ Catch の TODO の文面が「any exception in the Try stops the run instead」�
 ## 本体を包む Sequence の変数(2026-12-20、知見354)
 
 単位 976、変換し終えた 183、拒否 58、TODO 735(数は同じ。種類の内訳は ~/tmp/r5/rank-d354.txt)。構文エラーは無い。
+
+## 研修のサンプルの .NET の式(2026-12-23、知見355)
+
+単位 976、変換し終えた 186、拒否 58、TODO 732(内訳は ~/tmp/r5/rank-d355.txt)。構文エラーは無い。

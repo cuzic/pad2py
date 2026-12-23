@@ -117,10 +117,13 @@ comp_op: EQ | NE | LE | GE | LT | GT | IS | ISNOT
 ?postfix: atom
         | postfix "." IDENT "(" arglist ")" -> chained_call
         | postfix "." IDENT                 -> chained_access
+        | postfix "(" arglist ")"           -> invoke
 
 ?atom: IDENT "(" arglist ")" -> func_call
      | IDENT                 -> ident
+     | CHAR                  -> char_lit
      | STRING                -> string_lit
+     | _FUNCTION "(" IDENT ")" expr -> lambda_
      | INTERP_STRING         -> interp_string
      | NUMBER                -> number_lit
      | TRUE                  -> true_lit
@@ -164,8 +167,10 @@ FALSE.2: /False\b/i
 NOTHING.2: /Nothing\b/i
 _NEW.2: /New\b/i
 _OF.2: /Of\b/i
+_FUNCTION.3: /Function\b/i
 
 INTERP_STRING.3: /\$"([^"]|"")*"/
+CHAR.2: /"([^"]|"")"[cC](?![A-Za-z0-9_])/
 STRING.1: /"([^"]|"")*"/
 NUMBER.1: /\d+\.\d+|\d+/
 IDENT.0: /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/
@@ -248,6 +253,23 @@ class StringLiteral:
     (知見36)。"""
 
     value: str
+    char: bool = False  # `"x"c`(Char のリテラル)。値は 1 文字の文字列
+
+
+@dataclass(frozen=True)
+class Invoke:
+    """`x(0)("列")` の 2 段目以降の呼び出し(関数呼び出し・添字の結果をさらに呼ぶ)。"""
+
+    target: "ExprNode"
+    args: tuple["ExprNode", ...]
+
+
+@dataclass(frozen=True)
+class Lambda:
+    """`Function(r) 式`(1 引数のラムダ式。LINQ の Select などの引数)。"""
+
+    param: str
+    body: "ExprNode"
 
 
 @dataclass(frozen=True)
@@ -317,6 +339,8 @@ ExprNode = Union[
     NothingLiteral,
     ArrayLiteral,
     NewObject,
+    Invoke,
+    Lambda,
 ]
 
 
@@ -339,6 +363,18 @@ class _ExprTransformer(Transformer):
     def string_lit(self, children: list) -> StringLiteral:
         (tok,) = children
         return StringLiteral(value=_unescape_vb_string(str(tok)))
+
+    def char_lit(self, children: list) -> StringLiteral:
+        (tok,) = children
+        return StringLiteral(value=_unescape_vb_string(str(tok)[:-1]), char=True)
+
+    def invoke(self, children: list) -> "Invoke":
+        target, args = children
+        return Invoke(target=target, args=tuple(args))
+
+    def lambda_(self, children: list) -> "Lambda":
+        param, body = children
+        return Lambda(param=str(param), body=body)
 
     def interp_string(self, children: list) -> InterpolatedString:
         (tok,) = children
@@ -503,7 +539,11 @@ def render_expr(node: ExprNode) -> str:
     if isinstance(node, Ident):
         return node.name
     if isinstance(node, StringLiteral):
-        return '"' + node.value.replace('"', '""') + '"'
+        return '"' + node.value.replace('"', '""') + '"' + ("c" if node.char else "")
+    if isinstance(node, Invoke):
+        return f"{render_expr(node.target)}({', '.join(render_expr(a) for a in node.args)})"
+    if isinstance(node, Lambda):
+        return f"Function({node.param}) {render_expr(node.body)}"
     if isinstance(node, InterpolatedString):
         return node.raw
     if isinstance(node, NumberLiteral):

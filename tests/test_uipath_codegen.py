@@ -999,7 +999,7 @@ def test_bare_variable_dotted_property_then_call_chain_renders():
     の混在連鎖(合成例、同じフォールバック経路の一般性を確認)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="a.Trim.ToUpper()"))])
     code = generate_python(wf)
-    assert "x = a.strip().upper()" in code
+    assert "x = _vb_trim(a).upper()" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -1150,7 +1150,7 @@ def test_assign_chained_property_access_without_trailing_call_renders():
 def test_assign_chained_to_string_then_trim_renders():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="CStr(y).ToString.Trim()"))])
     code = generate_python(wf)
-    assert "x = _vb_cstr(_vb_cstr(y), g=True).strip()" in code
+    assert "x = _vb_trim(_vb_cstr(_vb_cstr(y), g=True))" in code
     _compiles(code)
 
 
@@ -1268,7 +1268,8 @@ def test_data_table_member_without_confirmed_translation_is_todo():
     ))
     assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows — in VB: in_dt.Rows" in [
         line.strip() for line in with_argument.splitlines()]
-    assert "# TODO: unresolved VB expression: unsupported chained method call: .Rows(...) — in VB: dtData.Rows(0) Is Nothing" in [
+    # 知見355: `Rows(i)` は辞書行のリストの i 番目(実行時に表現と範囲を確かめる)。
+    assert "if _vb_bool((_vb_dt_row(dtData, 0)) is (None)):" in [
         line.strip() for line in generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
             variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
             body=[IfNode(condition=VbExpr(text="dtData.Rows(0) Is Nothing"), then_body=[])],

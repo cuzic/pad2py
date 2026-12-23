@@ -336,6 +336,7 @@ from .render import (
     VB_OUTPUT_DATA_TABLE_HELPER_SOURCE,
     VB_TIMESPAN_TOTAL_HELPER_NAME,
     VB_TIMESPAN_TOTAL_HELPER_SOURCE,
+    VB_NET_HELPERS,
     VB_DIV_HELPER_NAME,
     VB_DIV_HELPER_SOURCE,
     VB_MOD_HELPER_NAME,
@@ -516,6 +517,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     exception_vars: set[str] = set()
     extract_data_tables: set[str] = set()
     data_table_vars: set[str] = set()
+    datetime_vars: set[str] = set()
+    sequence_vars: set[str] = set()
 
     def register_declared_type(name: str, type_text: str) -> None:
         if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
@@ -527,6 +530,12 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
             indexable_vars.add(name.lower())
         elif kind == "table":
             data_table_vars.add(name.lower())
+        inner = re.fullmatch(r"(?:In|Out|InOut)Argument\((.*)\)", type_text.strip())
+        inner_type = (inner.group(1) if inner else type_text).strip().lower()
+        if re.fullmatch(r"(?:\w+:)?datetime", inner_type):
+            datetime_vars.add(name.lower())
+        if inner_type.endswith("[]") or inner_type.startswith("scg:list("):
+            sequence_vars.add(name.lower())
 
     for arg_name, arg_type in workflow.arguments.items():
         register_declared_type(arg_name, arg_type)
@@ -595,6 +604,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         exception_vars=frozenset(exception_vars),
         extract_data_tables=frozenset(extract_data_tables),
         data_table_vars=frozenset(data_table_vars),
+        datetime_vars=frozenset(datetime_vars),
+        sequence_vars=frozenset(sequence_vars),
     )
 
 
@@ -858,6 +869,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_DT_COUNT_HELPER_NAME}(",), (VB_DT_COUNT_HELPER_SOURCE.rstrip("\n"),)),
         ((f"{VB_OUTPUT_DATA_TABLE_HELPER_NAME}(",), (VB_OUTPUT_DATA_TABLE_HELPER_SOURCE.rstrip("\n"),)),
         ((f"{VB_TIMESPAN_TOTAL_HELPER_NAME}(",), (VB_TIMESPAN_TOTAL_HELPER_SOURCE.rstrip("\n"),)),
+        *(((f"{name}(",), (source.rstrip("\n"),)) for name, source in VB_NET_HELPERS.items()),
         # `_vb_cmp`(比較演算子の型変換先、知見47)。
         ((f"{VB_CMP_HELPER_NAME}(",), (VB_CMP_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_add`(`+`演算子の型混在ディスパッチ先、知見48)。

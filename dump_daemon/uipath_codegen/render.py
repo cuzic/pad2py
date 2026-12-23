@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import dataclasses
+import re
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
@@ -25,6 +27,8 @@ from dump_daemon.uipath_expr import (
     FuncCall,
     Ident,
     InterpolatedString,
+    Invoke,
+    Lambda,
     NewObject,
     NothingLiteral,
     NumberLiteral,
@@ -91,6 +95,10 @@ class ScopeInfo:
     extract_data_tables: frozenset[str] = frozenset()
     # 宣言型が DataTable の変数・引数(小文字)。確かめた変換の無いメンバーを TODO にする。
     data_table_vars: frozenset[str] = frozenset()
+    # 宣言型が DateTime の変数・引数(小文字)。`x.ToString("yyyy/MM/dd")` などを日付の書式として描く(知見355)。
+    datetime_vars: frozenset[str] = frozenset()
+    # 宣言型が配列・List(Of T) の変数・引数(小文字)。LINQ の Select などの元にしてよい(Dictionary は除く)。
+    sequence_vars: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 
@@ -417,7 +425,7 @@ def _vb_cmp(a, b):
     # CompareObject)。TryParse の受ける形は多いので、yyyy/M/d・yyyy-M-d と時刻 H:mm[:ss] だけ読み、ほかは止める。
     def _s2d(s):
         import re
-        m = re.fullmatch(r"\s*(?:(\d{4})[/-](\d{1,2})[/-](\d{1,2}))?\s*(?:(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*", s)
+        m = re.fullmatch(r"\\s*(?:(\\d{4})[/-](\\d{1,2})[/-](\\d{1,2}))?\\s*(?:(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?\\s*", s)
         if m is None or not (m.group(1) or m.group(4)):
             raise NotImplementedError("CDate(%r) under ja-JP is not reproduced for this form" % s)
         ymd = [int(m.group(i)) for i in (1, 2, 3)] if m.group(1) else [1, 1, 1]
@@ -720,6 +728,14 @@ _COMPARISON_OPS = {
 
 
 def _render_node(node: ExprNode) -> str:
+    if isinstance(node, (FuncCall, ChainedAccess, Invoke, Ident)):
+        special = _render_net_special(node)
+        if special is not None:
+            return special
+    if isinstance(node, Invoke):
+        raise NotImplementedError("unsupported call of a call result: (...)(...)")
+    if isinstance(node, Lambda):
+        raise NotImplementedError("lambda (Function ...) outside a confirmed LINQ call")
     if isinstance(node, Ident):
         # 知見119: `IDENT`トークンの正規表現(ドット区切りを1トークンとして
         # 貪欲マッチ)の都合上、関数呼び出しを介さない素の変数へのメンバ
@@ -773,6 +789,7 @@ def _render_node(node: ExprNode) -> str:
             if (
                 last_lower in _SAFE_BARE_MEMBERS
                 or last_lower in _CHAINED_PROPERTY_TRANSLATIONS
+                or last_lower in ("trim", "trimend", "trimstart")
                 or is_exception_message
                 or last_lower in _TIMESPAN_TOTALS
             ):
@@ -960,7 +977,6 @@ _CHAINED_PROPERTY_TRANSLATIONS = {
     "toupperinvariant": "upper",
     "tolower": "lower",
     "tolowerinvariant": "lower",
-    "trim": "strip",
     # 知見255: `System.Diagnostics.Process.ProcessName`(`GetProcesses`の
     # `psutil.Process`出力への実機確認済みドット記法アクセス)→
     # `psutil.Process.name()`(`dump_daemon/uia_capture.py`で既に同じ
@@ -1127,11 +1143,24 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     if last_lower == "containskey" and len(args) == 1:
         # `Dictionary.ContainsKey(key)` はキーの有無だけを返す。Python の `in` と同じ。
         return f"({args[0]}) in ({base})"
+    if last_lower in ("trimend", "trimstart", "trim") and args and all(map(_is_single_char_literal, args)):
+        # TrimEnd("/"c) は末尾のその文字をすべて消す(実機 run 47 の te1)。
+        chars = "".join(ast.literal_eval(a) for a in args)
+        method = {"trim": "strip", "trimend": "rstrip", "trimstart": "lstrip"}[last_lower]
+        return f"({base}).{method}({chars!r})"
+    if last_lower == "adddays" and len(args) == 1:
+        return f"{VB_ADD_DAYS_HELPER_NAME}({base}, {args[0]})"
     if last_lower == "split" and len(args) == 1 and _is_single_char_literal(args[0]):
         # `String.Split(c)` は空要素も残す。`str.split(c)` と同じ。複数文字の文字列を
         # 渡すと VB は先頭1文字に暗黙変換するなど意味が変わるため、1文字リテラルだけ対応する。
         return f"({base}).split({args[0]})"
     raise NotImplementedError(f"unsupported chained method call: .{last}(...)")
+
+
+# Char.IsWhiteSpace(Microsoft Learn): SpaceSeparator・LineSeparator・ParagraphSeparator と U+0009〜U+000D・U+0085。
+# 実機 run 47: U+001C・U+001F・U+180E は消えず、U+000B〜U+000D・U+2008 は消える。
+_NET_WHITESPACE = ("\t\n\x0b\x0c\r \x85\xa0\u1680" + "".join(chr(c) for c in range(0x2000, 0x200B))
+                   + "\u2028\u2029\u202f\u205f\u3000")
 
 
 def _is_single_char_literal(rendered: str) -> bool:
@@ -1205,6 +1234,9 @@ def _apply_chained_property(base: str, member: str) -> str:
         # shortcut: 呼び出し結果への連鎖(`x.Split(...).Last`)だけで使う。Dictionary へ
         # 適用すると KeyValuePair でなく KeyError になるため、裸の変数には広げない。
         return f"({base})[{0 if member_lower == 'first' else -1}]"
+    if member_lower in ("trim", "trimend", "trimstart"):
+        # String.Trim() は Char.IsWhiteSpace の文字を消す(Python の strip() は \x1c〜\x1f も消す。実機 run 47)。
+        return f"_vb_{member_lower[:4]}{'_' + member_lower[4:] if member_lower[4:] else ''}({base})"
     if member_lower in _TIMESPAN_TOTALS:
         return f"{VB_TIMESPAN_TOTAL_HELPER_NAME}({base}, {_TIMESPAN_TOTALS[member_lower]!r})"
     if member_lower in _CHAINED_PROPERTY_TRANSLATIONS:
@@ -1814,6 +1846,13 @@ _DATETIME_STANDARD_FORMATS = {
 
 def _render_datetime_format(base: str, fmt: str) -> str:
     """`DateTime.ToString(fmt)` を f-string にする。確かめていない指定子は NotImplementedError。"""
+    if base == "datetime.date.today()":  # VB の Today は 0 時の DateTime
+        base = "datetime.datetime.combine(datetime.date.today(), datetime.time())"
+    return f"({_datetime_format_lambda(fmt)})({base})"
+
+
+def _datetime_format_lambda(fmt: str) -> str:
+    """`lambda _d: f"..."`(_d は datetime.datetime)。"""
     if fmt.startswith("%") and len(fmt) == 2:
         fmt = fmt[1]  # `%d` は `d` を(標準の書式ではなく)1 文字の指定子として読む印
     elif not fmt:  # 空の書式は "G"
@@ -1856,9 +1895,7 @@ def _render_datetime_format(base: str, fmt: str) -> str:
         else:
             literal(c)
             i += 1
-    if base == "datetime.date.today()":  # VB の Today は 0 時の DateTime
-        base = "datetime.datetime.combine(datetime.date.today(), datetime.time())"
-    return f'(lambda _d: f"{"".join(parts)}")({base})'
+    return f'lambda _d: f"{"".join(parts)}"'
 
 
 def _render_bin_op(node: BinOp) -> str:
@@ -1951,6 +1988,396 @@ def _render_bin_op(node: BinOp) -> str:
         b = f"{VB_BOOL_HELPER_NAME}({right})"
         return f"({a}) {_SHORT_CIRCUIT_OPS[op]} ({b})"
     raise NotImplementedError(f"unsupported binary operator: {node.op!r}")
+
+
+# ---- 知見355: 研修のサンプル(受注取込)で使う .NET の式。実機 run 47(~/tmp/r47/out47.txt)と文書で確かめた形だけ ----
+
+VB_NET_HELPERS: dict[str, str] = {
+    **{name: f"""\
+def {name}(s):
+    # String.{method}() は Char.IsWhiteSpace の文字を消す(Python の strip() は \\x1c〜\\x1f も消す。実機 run 47)
+    return s.{py}({_NET_WHITESPACE!r})
+""" for name, method, py in (("_vb_trim", "Trim", "strip"), ("_vb_trim_end", "TrimEnd", "rstrip"),
+                             ("_vb_trim_start", "TrimStart", "lstrip"))},
+    "_vb_to_datetime": '''\
+def _vb_to_datetime(x):
+    import datetime as _dt
+    if x is None:  # Nothing の DateTime は MinValue
+        return _dt.datetime(1, 1, 1)
+    if isinstance(x, _dt.datetime):
+        return x
+    if isinstance(x, _dt.date):  # Today は 0 時の DateTime
+        return _dt.datetime.combine(x, _dt.time())
+    raise TypeError("not a DateTime: " + type(x).__name__)
+''',
+    "_vb_add_days": '''\
+def _vb_add_days(d, n):
+    import datetime as _dt
+    if d is None:
+        d = _dt.datetime(1, 1, 1)
+    elif not isinstance(d, _dt.datetime):
+        if not isinstance(d, _dt.date):
+            raise TypeError("AddDays of a value that is not a DateTime: " + type(d).__name__)
+        d = _dt.datetime.combine(d, _dt.time())
+    if isinstance(n, bool) or not isinstance(n, (int, float)) or n != int(n):
+        raise NotImplementedError("DateTime.AddDays with a value that is not a whole number (rounding is unmeasured)")
+    return d + _dt.timedelta(days=int(n))
+''',
+    "_vb_dt_row": '''\
+def _vb_dt_row(table, index):
+    if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
+        raise NotImplementedError("DataTable.Rows(i) of a DataTable that is not a list of dict rows")
+    if isinstance(index, bool) or not isinstance(index, int):
+        raise NotImplementedError("DataTable.Rows(i) with an index that is not an Integer")
+    if not 0 <= index < len(table):
+        raise IndexError("There is no row at position %d." % index)
+    return table[index]
+''',
+    "_vb_dt_rows": '''\
+def _vb_dt_rows(table):
+    if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
+        raise NotImplementedError("DataTable.AsEnumerable() of a DataTable that is not a list of dict rows")
+    return table
+''',
+    "_vb_split": '''\
+def _vb_split(s, separators, remove_empty):
+    import re
+    separators = [x for x in separators if x]  # 空の区切りは使われない(実機 run 47 の sp6)
+    if not separators:
+        raise NotImplementedError("String.Split with no non-empty separator")
+    # 同じ位置では配列の先の区切りが使われる(実機 run 47 の sp9)。正規表現の選択も左から試す
+    parts = re.split("|".join(re.escape(x) for x in separators), s)
+    return [x for x in parts if x] if remove_empty else parts
+''',
+    "_vb_fmt_item": '''\
+def _vb_fmt_item(x, format_date):
+    import datetime as _dt
+    if x is None:
+        return ""
+    if isinstance(x, str):  # String は書式を無視する(実機 run 47 の fm10)
+        return x
+    if isinstance(x, _dt.datetime):
+        return format_date(x)
+    if isinstance(x, _dt.date):
+        return format_date(_dt.datetime.combine(x, _dt.time()))
+    raise NotImplementedError("String.Format item with a format string for a " + type(x).__name__)
+''',
+    "_vb_parse_exact": '''\
+def _vb_parse_exact(s, pattern):
+    import datetime as _dt
+    import re
+    if s is None:
+        raise TypeError("DateTime.ParseExact of Nothing (ArgumentNullException in .NET)")
+    m = re.fullmatch(pattern, s)
+    if m is None:
+        raise ValueError("String was not recognized as a valid DateTime (FormatException in .NET): " + repr(s))
+    return _dt.datetime(int(m["y"]), int(m["M"]), int(m["d"]))
+''',
+    "_vb_path_dirname": '''\
+def _vb_path_dirname(path):
+    # .NET(Windows)の Path.GetDirectoryName。区切りを \\\\ にそろえ、続く区切りを 1 つにし、ルートなら Nothing(実機 run 47)
+    import ntpath
+    import re
+    if path is None or path == "":
+        return None
+    if path.startswith(("\\\\\\\\?\\\\", "\\\\\\\\.\\\\", "//?/", "//./")):
+        raise NotImplementedError("Path.GetDirectoryName of a device path")
+    p = path.replace("/", "\\\\")
+    head = "\\\\\\\\" if p.startswith("\\\\\\\\") else ""
+    p = head + re.sub(r"\\\\{2,}", r"\\\\", p[len(head):])
+    root = len(ntpath.splitdrive(p)[0])
+    if not head and p[root:root + 1] == "\\\\":
+        root += 1
+    end = len(p)
+    if end <= root:
+        return None
+    end -= 1
+    while end > root and p[end] != "\\\\":
+        end -= 1
+    return p[:end]
+''',
+    "_vb_full_path": '''\
+def _vb_full_path(path):
+    import os
+    if path is None:
+        raise TypeError("Path.GetFullPath of Nothing (ArgumentNullException in .NET)")
+    if path == "":
+        raise ValueError("The path is empty (ArgumentException in .NET)")
+    if os.name == "nt":  # .NET と同じ GetFullPathNameW(末尾の区切りを残し、末尾の . と空白を消す。実機 run 47)
+        import nt
+        return nt._getfullpathname(path)
+    full = os.path.abspath(path)  # .NET の Unix 版と同じく、末尾の区切りは残す
+    return full + os.sep if path.endswith("/") and not full.endswith(os.sep) else full
+''',
+}
+
+_SPLIT_OPTIONS = {"stringsplitoptions.none": False, "stringsplitoptions.removeemptyentries": True,
+                  "system.stringsplitoptions.none": False, "system.stringsplitoptions.removeemptyentries": True}
+# 空でない区切りと分かっている定数(Microsoft.VisualBasic.Constants)。Environment.NewLine は os.linesep。
+_NONEMPTY_STRING_CONSTANTS = {"vbcrlf": "'\\r\\n'", "vblf": "'\\n'", "vbcr": "'\\r'", "vbtab": "'\\t'",
+                              "vbnewline": "'\\r\\n'", "environment.newline": "os.linesep"}
+_DATETIME_STATICS = {"datetime.today", "datetime.now", "dateandtime.today", "dateandtime.now", "today", "now"}
+_INVARIANT_CULTURE = {"cultureinfo.invariantculture", "system.globalization.cultureinfo.invariantculture"}
+
+
+def _chain_of(node: ExprNode) -> tuple[ExprNode, list[tuple[str, tuple[ExprNode, ...] | None]]]:
+    """`a.b(x).c` を (先頭, [(メンバー, 引数), ...]) に分ける。`()` の呼び出し(Invoke)はメンバー名 ""。"""
+    if isinstance(node, ChainedAccess):
+        head, steps = _chain_of(node.target)
+        steps += [(m, None) for m in node.members[:-1]] + [(node.members[-1], node.args)]
+        return head, steps
+    if isinstance(node, Invoke):
+        head, steps = _chain_of(node.target)
+        return head, steps + [("", node.args)]
+    if isinstance(node, FuncCall) and "." in node.name:
+        first, *rest = node.name.split(".")
+        return Ident(name=first), [(m, None) for m in rest[:-1]] + [(rest[-1], node.args)]
+    if isinstance(node, Ident) and "." in node.name:
+        first, *rest = node.name.split(".")
+        return Ident(name=first), [(m, None) for m in rest]
+    return node, []
+
+
+def _render_net_special(node: ExprNode) -> str | None:
+    """知見355 の形なら Python の式、そうでなければ None(今までの描き方に任せる)。"""
+    if isinstance(node, FuncCall):
+        static = _render_net_static_call(node)
+        if static is not None:
+            return static
+    if not isinstance(node, (FuncCall, ChainedAccess, Invoke, Ident)):
+        return None
+    result = _eval_chain(node)
+    if result is None:
+        return None
+    kind, code, lazy = result
+    if lazy:
+        raise NotImplementedError("LINQ result used without ToList/ToArray/String.Join (deferred execution)")
+    return code
+
+
+def _eval_chain(node: ExprNode) -> tuple[str, str, bool] | None:
+    """(種類, コード, 遅延か)。種類は table・row・seq・rowseq・datetime・other。特別な形が無ければ None。"""
+    head, steps = _chain_of(node)
+    if not steps:
+        return None
+    try:
+        return _eval_chain_steps(head, steps)
+    except NotImplementedError as error:
+        if getattr(error, "net_special", False):
+            raise
+        return None
+
+
+class _SpecialFormError(NotImplementedError):
+    net_special = True
+
+
+def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | None:
+    scope = _ACTIVE_SCOPE.get()
+    names = [head.name] + [m for m, _ in steps] if isinstance(head, Ident) else []
+    special = False
+    kind, code, lazy = "other", None, False
+    i = 0
+    if isinstance(head, Ident):
+        lower = head.name.lower()
+        # 先頭が静的なプロパティ(DateTime.Today など)
+        for k in range(len(steps), 0, -1):
+            if any(a is not None for _, a in steps[:k - 1]) or (steps[k - 1][1] is not None):
+                continue
+            dotted = ".".join(names[:k + 1]).lower()
+            if dotted in _STATIC_PROPERTY_TRANSLATIONS:
+                code = _STATIC_PROPERTY_TRANSLATIONS[dotted]
+                kind = "datetime" if dotted in _DATETIME_STATICS else "other"
+                i = k
+                break
+        if code is None:
+            if lower in ("today", "now") and _render_node(head) in ("datetime.date.today()", "datetime.datetime.now()"):
+                kind = "datetime"
+            elif scope is not None and lower in scope.data_table_vars:
+                kind = "table"
+            elif scope is not None and lower in scope.datetime_vars:
+                kind = "datetime"
+            elif scope is not None and lower in scope.sequence_vars:
+                kind = "seq"
+            code = _render_node(head)
+    elif isinstance(head, FuncCall) and head.name.lower() in ("datetime.parseexact", "system.datetime.parseexact"):
+        code = _render_node(head)
+        kind = "datetime"
+    else:
+        code = _render_node(head)
+        if isinstance(head, ArrayLiteral):
+            kind = "seq"
+    try:
+        for member, args in steps[i:]:
+            m = member.lower()
+            if kind == "table" and m == "rows" and args is not None and len(args) == 1:
+                kind, code, special = "row", f"_vb_dt_row({code}, {_render_node(args[0])})", True
+            elif kind == "table" and m == "asenumerable" and not args:
+                kind, code, lazy, special = "rowseq", f"_vb_dt_rows({code})", True, True
+            elif kind == "row" and m in ("", "item") and args is not None and len(args) == 1:
+                kind, code = "other", f"{code}[{_render_node(args[0])}]"
+            elif kind in ("seq", "rowseq") and m == "select" and args is not None and len(args) == 1 \
+                    and isinstance(args[0], Lambda):
+                param = _canonical_name(args[0].param)
+                body = _render_lambda_body(args[0], row=kind == "rowseq")
+                kind, code, lazy, special = "seq", f"[{body} for {param} in {code}]", True, True
+            elif kind in ("seq", "rowseq") and m == "distinct" and not args:
+                # Enumerable.Distinct は最初に出た順(実機 run 47 の di1・di2、大文字小文字は区別する)
+                code, lazy, special = f"list(dict.fromkeys({code}))", True, True
+            elif kind in ("seq", "rowseq") and m in ("tolist", "toarray") and not args:
+                code = code if lazy else f"list({code})"
+                kind, lazy, special = "seq", False, True
+            elif kind == "datetime" and m == "tostring" and args is not None and len(args) == 1 \
+                    and isinstance(args[0], StringLiteral) and not args[0].char:
+                fmt_base = code if code in ("datetime.date.today()", "datetime.datetime.now()") \
+                    else f"_vb_to_datetime({code})"
+                kind, code, special = "other", _render_datetime_format(fmt_base, args[0].value), True
+            elif m == "adddays" and args is not None and len(args) == 1 and kind in ("datetime", "other"):
+                special = special or kind == "datetime"
+                kind, code = "datetime", f"_vb_add_days({code}, {_render_node(args[0])})"
+            elif m == "split" and args is not None and len(args) == 2 and kind == "other":
+                options = args[1].name.lower() if isinstance(args[1], Ident) else None
+                seps = _split_separators(args[0])
+                if options not in _SPLIT_OPTIONS or seps is None:
+                    raise NotImplementedError("String.Split with these separators or options is unconfirmed")
+                kind, code, special = "seq", f"_vb_split({code}, {seps}, {_SPLIT_OPTIONS[options]})", True
+            elif m == "split" and args is not None and len(args) == 1 and kind == "other" \
+                    and isinstance(args[0], StringLiteral) and args[0].char:
+                kind, code, special = "seq", f"({code}).split({args[0].value!r})", True
+            elif kind in ("other", "datetime", "seq") and not lazy and m:
+                if args is not None and any(isinstance(a, Lambda) for a in args):
+                    raise NotImplementedError(f"unsupported LINQ call: .{member}(Function ...)")
+                rendered = None if args is None else [_render_node(a) for a in args]
+                code = _apply_chained_property(code, member) if not rendered else \
+                    _apply_chained_call(code, member, rendered)
+                kind = "other"
+            else:
+                raise NotImplementedError(f"unsupported member .{member or '(...)'} here")
+    except NotImplementedError as error:
+        if special and not isinstance(error, _SpecialFormError):
+            raise _SpecialFormError(str(error)) from error
+        raise
+    return (kind, code, lazy) if special else None
+
+
+def _split_separators(node: ExprNode) -> str | None:
+    """`{vbCrLf, vbLf}`・`{","c, ";"c}` の区切りを Python のリストに。空でないと分かるものだけ。"""
+    if not isinstance(node, ArrayLiteral) or not node.items:
+        return None
+    items = []
+    for item in node.items:
+        if isinstance(item, StringLiteral):
+            items.append(repr(item.value))
+        elif isinstance(item, Ident) and item.name.lower() in _NONEMPTY_STRING_CONSTANTS:
+            items.append(_NONEMPTY_STRING_CONSTANTS[item.name.lower()])
+        else:
+            return None
+    if all(item in ("''", '""') for item in items):  # 空の区切りだけのときは割らない(実機 run 47 の sp7)。測った形でない
+        return None
+    return "[" + ", ".join(items) + "]"
+
+
+def _render_lambda_body(lam: Lambda, row: bool) -> str:
+    scope = _ACTIVE_SCOPE.get() or ScopeInfo()
+    lower = lam.param.lower()
+    inner = dataclasses.replace(
+        scope,
+        data_row_vars=scope.data_row_vars | {lower} if row else scope.data_row_vars - {lower},
+        datetime_vars=scope.datetime_vars - {lower}, data_table_vars=scope.data_table_vars - {lower},
+        sequence_vars=scope.sequence_vars - {lower}, indexable_vars=scope.indexable_vars - {lower},
+    )
+    with use_scope(inner):
+        return _render_node(lam.body)
+
+
+def _render_net_static_call(node: FuncCall) -> str | None:
+    key = node.name.lower()
+    for qualifier in ("system.io.", "system.globalization.", "system."):
+        if key.startswith(qualifier):
+            key = key[len(qualifier):]
+            break
+    args = node.args
+    if key == "string.format" and args and isinstance(args[0], StringLiteral) and not args[0].char:
+        return _render_string_format(args[0].value, args[1:])
+    if key == "string.join" and len(args) == 2:
+        seq = _eval_chain(args[1]) if not isinstance(args[1], ArrayLiteral) else ("seq", _render_node(args[1]), False)
+        if seq is None or seq[0] not in ("seq", "rowseq"):
+            return None
+        return (f"(lambda _s, _xs: ('' if _s is None else _s).join({VB_CSTR_HELPER_NAME}(_x, g=True) for _x in _xs))"
+                f"({_render_node(args[0])}, {seq[1]})")
+    if key == "datetime.parseexact" and len(args) == 3 and isinstance(args[1], StringLiteral) \
+            and isinstance(args[2], Ident) and args[2].name.lower() in _INVARIANT_CULTURE:
+        return f"_vb_parse_exact({_render_node(args[0])}, {_parse_exact_pattern(args[1].value)!r})"
+    if key == "path.getdirectoryname" and len(args) == 1:
+        return f"_vb_path_dirname({_render_node(args[0])})"
+    if key == "path.getfullpath" and len(args) == 1:
+        return f"_vb_full_path({_render_node(args[0])})"
+    return None
+
+
+def _parse_exact_pattern(fmt: str) -> str:
+    """ParseExact の書式(InvariantCulture)を正規表現に。実機 run 47 で確かめた yyyy・MM・dd(ASCII の数字で
+    ちょうどその桁数、前後の空白は不可)と区切り / - . だけ。"""
+    out, seen, i = [], set(), 0
+    while i < len(fmt):
+        token = next((t for t in ("yyyy", "MM", "dd") if fmt.startswith(t, i)), None)
+        if token is not None:
+            if token[0] in seen or fmt[i + len(token):i + len(token) + 1] == token[0]:
+                raise NotImplementedError(f"DateTime.ParseExact format {fmt!r} is unconfirmed")
+            seen.add(token[0])
+            out.append(f"(?P<{token[0] if token[0] != 'y' else 'y'}>[0-9]{{{len(token)}}})")
+            i += len(token)
+        elif fmt[i] in "/-.":
+            out.append(re.escape(fmt[i]))
+            i += 1
+        else:
+            raise NotImplementedError(f"DateTime.ParseExact format {fmt!r} is unconfirmed")
+    if seen != {"y", "M", "d"}:
+        raise NotImplementedError(f"DateTime.ParseExact format {fmt!r} is unconfirmed")
+    return "".join(out)
+
+
+def _render_string_format(fmt: str, args: tuple[ExprNode, ...]) -> str:
+    """String.Format の書式を読み、各項目を ToString する(実機 run 47 の fm1〜fm13)。"""
+    if not args:
+        raise NotImplementedError("String.Format without arguments")
+    if len(args) == 1 and (isinstance(args[0], (NothingLiteral, ArrayLiteral)) or (
+            isinstance(args[0], Ident) and (_ACTIVE_SCOPE.get() or ScopeInfo()).sequence_vars & {args[0].name.lower()})):
+        # 1 つの Nothing・配列は ParamArray そのものとして渡る(実機 run 47 の fm4 は ArgumentNullException)
+        raise NotImplementedError("String.Format with a single Nothing or array argument")
+    parts: list[str] = []
+    literal: list[str] = []
+    i = 0
+    while i < len(fmt):
+        c = fmt[i]
+        if c in "{}" and fmt[i + 1:i + 2] == c:
+            literal.append(c)
+            i += 2
+            continue
+        if c == "}":
+            raise NotImplementedError(f"String.Format {fmt!r} has a lone '}}' (FormatException in .NET)")
+        if c != "{":
+            literal.append(c)
+            i += 1
+            continue
+        end = fmt.find("}", i)
+        m = re.fullmatch(r"([0-9]+) *(?::([^{}]*))?", fmt[i + 1:end]) if end > 0 else None
+        if m is None or int(m.group(1)) >= len(args):
+            raise NotImplementedError(f"String.Format item in {fmt!r} is unconfirmed")
+        if literal:
+            parts.append(repr("".join(literal)))
+            literal = []
+        arg = f"_a{int(m.group(1))}"
+        if m.group(2) is None:
+            parts.append(f"{VB_CSTR_HELPER_NAME}({arg}, g=True)")
+        else:
+            parts.append(f"_vb_fmt_item({arg}, {_datetime_format_lambda(m.group(2))})")
+        i = end + 1
+    if literal:
+        parts.append(repr("".join(literal)))
+    params = ", ".join(f"_a{n}" for n in range(len(args)))
+    body = " + ".join(parts) or "''"
+    return f"(lambda {params}: {body})({', '.join(_render_node(a) for a in args)})"
 
 
 VB_SOURCE_MARK = "— in VB: "

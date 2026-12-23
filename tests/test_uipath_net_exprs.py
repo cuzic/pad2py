@@ -1,0 +1,197 @@
+"""知見355: 研修のサンプル(受注取込)で使う .NET の式。期待値は実機 run 47(~/tmp/r47/out47.txt、VM の UiPath Robot)の値。"""
+from __future__ import annotations
+
+import datetime
+import os
+
+import pytest
+
+from dump_daemon.uipath_codegen import render
+from dump_daemon.uipath_codegen.render import ScopeInfo, render_expr, use_scope
+from dump_daemon.uipath_dsl.types import VbExpr
+
+
+def _render(text: str, scope: ScopeInfo | None = None) -> str:
+    with use_scope(scope or ScopeInfo()):
+        return render_expr(VbExpr(text))
+
+
+def _ev(text: str, scope: ScopeInfo | None = None, **variables):
+    code = _render(text, scope)
+    ns: dict[str, object] = {"datetime": datetime, "os": os}
+    for source in (render.VB_CSTR_HELPER_SOURCE, render.VB_ADD_HELPER_SOURCE, render.VB_NUM_HELPER_SOURCE,
+                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
+        exec(source, ns)  # noqa: S102 - テスト対象は自作のコード
+    ns.update(variables)
+    return eval(code, ns)  # noqa: S307
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("2026/01/05", datetime.datetime(2026, 1, 5)), ("0026/01/05", datetime.datetime(26, 1, 5)),
+    ("0001/01/01", datetime.datetime(1, 1, 1)), ("9999/12/31", datetime.datetime(9999, 12, 31)),
+    *[(x, None) for x in ["2026/1/5", "2026/01/5", "2026/1/05", " 2026/01/05", "2026/01/05 ", "26/01/05",
+                          "02026/01/05", "2026/02/30", "2026-01-05", "2026/13/01", "2026/01/05 10:00",
+                          "２０２６/01/05"]],
+])
+def test_parse_exact_like_run47(text, expected):
+    expr = 'DateTime.ParseExact(s, "yyyy/MM/dd", CultureInfo.InvariantCulture)'
+    if expected is None:
+        with pytest.raises(ValueError):
+            _ev(expr, s=text)
+    else:
+        assert _ev(expr, s=text) == expected
+    assert _ev('DateTime.ParseExact(s, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture)',
+               s="20260105") == datetime.datetime(2026, 1, 5)
+    for bad in ("2026015", "202601050"):
+        with pytest.raises(ValueError):
+            _ev('DateTime.ParseExact(s, "yyyyMMdd", CultureInfo.InvariantCulture)', s=bad)
+
+
+def test_parse_exact_other_forms_stay_todo():
+    for expr in ('DateTime.ParseExact(s, "yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture)',
+                 'DateTime.ParseExact(s, "yyyy/M/d", CultureInfo.InvariantCulture)',
+                 'DateTime.ParseExact(s, "yyyy/MM/dd", CultureInfo.CurrentCulture)',
+                 'DateTime.ParseExact(s, fmt, CultureInfo.InvariantCulture)'):
+        with pytest.raises(NotImplementedError):
+            _render(expr)
+
+
+def test_trim_and_trim_end_like_run47():
+    s = "\x1c\u3000\t a\x85\xa0\u200b\ufeff\u180e"
+    assert _ev("s.Trim", s=s) == s  # 先頭の U+001C・末尾の U+180E は空白ではない(tr1)
+    assert _ev("s.Trim", s="\x1f\u2028\u2029\u205f\x0ca\x0b\r\n\u2008") == "\x1f\u2028\u2029\u205f\x0ca"  # tr2
+    assert _ev("s.ToString.Trim()", s="\u3000 a \u3000") == "a"
+    assert _ev('"a//".TrimEnd("/"c) & "|" & "//".TrimEnd("/"c) & "|" & " a/ ".TrimEnd("/"c) & "|"') == "a|| a/ |"
+    assert _ev('in_Config("PortalUrl").ToString.TrimEnd("/"c) + "/orders"',
+               ScopeInfo(indexable_vars=frozenset({"in_config"})), in_Config={"PortalUrl": "http://x//"}) \
+        == "http://x/orders"
+
+
+@pytest.mark.parametrize(("expr", "expected"), [
+    ('String.Join("|", "a,,b,".Split(","c))', "a||b|"),
+    ('String.Join("|", ("a" & vbCrLf & vbCrLf & "b" & vbLf & "c" & vbCr & "d").Split({vbCrLf, vbLf}, '
+     'StringSplitOptions.RemoveEmptyEntries))', "a|b|c\rd"),
+    ('String.Join("|", ("a" & vbCrLf & "b").Split({vbLf, vbCrLf}, StringSplitOptions.None))', "a|b"),
+    ('String.Join("|", ("a" & vbCrLf & "b" & vbCrLf).Split({vbCrLf, vbLf}, StringSplitOptions.None))', "a|b|"),
+    ('String.Join("|", " a , b ,, ".Split(","c).Select(Function(s) s.Trim).ToList)', "a|b||"),
+    ('String.Join("|", "x".Split({"", "x"}, StringSplitOptions.None))', "|"),
+    ('String.Join("|", "aXbxc".Split({"x"}, StringSplitOptions.None))', "aXb|c"),
+    ('String.Join("|", "abcab".Split({"ab", "abc"}, StringSplitOptions.None))', "|c|"),
+    ('String.Join("|", {"b","a","b","c","a"}.Distinct().ToList)', "b|a|c"),
+    ('String.Join("|", {"B","b","a","A"}.Distinct.ToList)', "B|b|a|A"),
+])
+def test_split_select_distinct_join_like_run47(expr, expected):
+    assert _ev(expr) == expected
+
+
+def test_linq_needs_a_materializing_call_and_confirmed_sources():
+    with pytest.raises(NotImplementedError, match="deferred"):
+        _render('"a,b".Split(","c).Select(Function(s) s.Trim)')
+    for expr in ('xs.Select(Function(s) s.Trim).ToList',  # 型の分からない変数
+                 '"a b".Split({"", Nothing}, StringSplitOptions.None)',  # 区切りが空だけ(実機 run 47 の sp7 は割らない)
+                 '"a".Split({sep}, StringSplitOptions.None)',
+                 '"a,b".Split(","c).Where(Function(s) s <> "").ToList'):
+        with pytest.raises(NotImplementedError):
+            _render(expr)
+    scope = ScopeInfo(sequence_vars=frozenset({"xs"}))
+    assert _ev("xs.Select(Function(s) s.Trim).ToList", scope, xs=[" a ", "b "]) == ["a", "b"]
+    assert _ev("xs.ToList", scope, xs=["a"]) == ["a"]
+
+
+def test_datarow_cells_and_as_enumerable():
+    scope = ScopeInfo(data_table_vars=frozenset({"dt", "dtorders"}))
+    dt = [{"取引先": "T001", "入数": 12.0, "発注番号": "A"}, {"取引先": "T002", "入数": "6", "発注番号": "A"},
+          {"取引先": None, "入数": 1, "発注番号": "B"}]
+    assert _ev('dt.Rows(0)("取引先").ToString', scope, dt=dt) == "T001"
+    assert _ev('dt.Rows(2)("取引先").ToString', scope, dt=dt) == ""  # DBNull.ToString は空文字列
+    assert _ev('CInt(dt.Rows(i)("入数"))', scope, dt=dt, i=1) == 6
+    assert _ev('{x, dt.Rows(0)("取引先").ToString, ""}', scope, dt=dt, x="o") == ["o", "T001", ""]
+    assert _ev('dtOrders.AsEnumerable().Select(Function(r) r("発注番号").ToString).Distinct().ToList', scope,
+               dtOrders=dt) == ["A", "B"]
+    assert _ev('String.Join(",", dtOrders.AsEnumerable.Select(Function(r) r("発注番号").ToString + "-" + '
+               'r("取引先").ToString))', scope, dtOrders=dt) == "A-T001,A-T002,B-"
+    with pytest.raises(IndexError):
+        _ev('dt.Rows(3)("取引先")', scope, dt=dt)
+    with pytest.raises(IndexError):
+        _ev('dt.Rows(-1)("取引先")', scope, dt=dt)
+    with pytest.raises(NotImplementedError):
+        _ev('dt.Rows(0)("取引先")', scope, dt=[["T001"]])  # 辞書の行でない表
+    for expr in ('other.Rows(0)("x")', 'dt.Select("a = 1").CopyToDataTable', 'f(1)(2)'):
+        with pytest.raises(NotImplementedError):
+            _render(expr, scope)
+
+
+def test_datetime_today_add_days_and_to_string():
+    scope = ScopeInfo(datetime_vars=frozenset({"d"}))
+    today = datetime.date.today()
+    assert _ev("DateTime.Today.AddDays(-1)") == datetime.datetime.combine(today, datetime.time()) \
+        - datetime.timedelta(days=1)  # ad1: 0 時
+    assert _ev('d.AddDays(-1).ToString("yyyy-MM-dd")', scope, d=datetime.datetime(2026, 3, 1)) == "2026-02-28"
+    assert _ev('d.ToString("yyyy/MM/dd")', scope, d=datetime.datetime(2026, 1, 5, 13, 4, 5)) == "2026/01/05"
+    assert _ev('d.ToString("yyyyMMdd")', scope, d=datetime.date(2026, 1, 5)) == "20260105"
+    assert _ev('"x: " + d.ToString("yyyy/MM/dd")', scope, d=datetime.datetime(2026, 1, 5)) == "x: 2026/01/05"
+    with pytest.raises(NotImplementedError):
+        _ev("d.AddDays(1/3)", scope, d=datetime.datetime(2026, 1, 1))  # 端数の丸めは測っていない
+    with pytest.raises(NotImplementedError):
+        _render('d.ToString("MMM")', scope)
+
+
+@pytest.mark.parametrize(("expr", "expected"), [
+    ('String.Format("{0}-{1}-{0}", "x", 5)', "x-5-x"),
+    ('String.Format("{0:yyyy/MM/dd}", New DateTime(2026,1,5,13,4,5))', None),  # New DateTime は未対応
+    ('String.Format("{{{0}}}", "a")', "{a}"),
+    ('String.Format("a{0}b{1}", True, CType(Nothing, String))', "aTrueb"),
+    ('String.Format("{0:yyyy/MM/dd}", "text")', "text"),
+    ('String.Format(" {0 } ", 1)', " 1 "),
+    ('String.Format("{0}", s)', "01:02:03"),
+])
+def test_string_format_like_run47(expr, expected):
+    if expected is None:
+        with pytest.raises(NotImplementedError):
+            _render(expr)
+        return
+    assert _ev(expr, s=datetime.timedelta(hours=1, minutes=2, seconds=3)) == expected
+
+
+def test_string_format_dates_and_refusals():
+    scope = ScopeInfo(datetime_vars=frozenset({"d"}))
+    assert _ev('String.Format("{0:yyyy/MM/dd} 分{1}{2}", d, Environment.NewLine, 3)', scope,
+               d=datetime.datetime(2026, 1, 5, 13, 4, 5)) == "2026/01/05 分" + os.linesep + "3"
+    assert _ev('String.Format("{0:yyyy/MM/dd}", d)', d=datetime.date(2026, 1, 5)) == "2026/01/05"
+    with pytest.raises(NotImplementedError):
+        _ev('String.Format("{0:D3}", 5)')  # 数値の書式は変換しない(実行時に止める)
+    for expr in ('String.Format("{0} {1}", "only")', 'String.Format("a}b", 1)', 'String.Format("[{0}]", Nothing)',
+                 'String.Format("{0,5}", 1)', 'String.Format(fmt, 1)', 'String.Format("{ 0}", 1)'):
+        with pytest.raises(NotImplementedError):
+            _render(expr)
+
+
+def test_string_format_evaluates_each_argument_once():
+    code = _render('String.Format("{0}{0}", Now)')
+    assert code.count("datetime.datetime.now()") == 1
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("C:\\a\\b.txt", "C:\\a"), ("C:\\a\\", "C:\\a"), ("C:\\", None), ("b.txt", ""), ("C:/a/b.txt", "C:\\a"),
+    ("C:\\a\\\\b.txt", "C:\\a"), ("\\\\srv\\share\\a.txt", "\\\\srv\\share"), ("\\\\srv\\share", None),
+    ("a\\b", "a"), ("C:", None), ("C:a.txt", "C:"), ("/a/b", "\\a"), ("a/", "a"), ("\\a", "\\"), ("", None),
+])
+def test_path_get_directory_name_like_run47(path, expected):
+    assert _ev("Path.GetDirectoryName(p)", p=path) == expected
+    assert _ev("System.IO.Path.GetDirectoryName(p)", p=path) == expected
+
+
+def test_path_get_full_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert _ev('Path.GetFullPath("Logs")') == os.path.join(str(tmp_path), "Logs")
+    if os.name != "nt":
+        assert _ev('Path.GetFullPath("Logs/")') == os.path.join(str(tmp_path), "Logs") + "/"
+    with pytest.raises(ValueError):
+        _ev('Path.GetFullPath("")')
+
+
+def test_is_null_or_empty_and_business_rule_exception_argument():
+    assert _ev('String.IsNullOrEmpty(" ").ToString & String.IsNullOrEmpty("").ToString') == "FalseTrue"
+    scope = ScopeInfo(datetime_vars=frozenset({"d"}))
+    code = _render('New BusinessRuleException("過去の日付です: " + d.ToString("yyyy/MM/dd"))', scope)
+    assert code.startswith("BusinessRuleException(")
