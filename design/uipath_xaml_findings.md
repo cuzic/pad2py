@@ -16992,3 +16992,21 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   分けても本体が 10 を超える（11 分岐の Switch）なら分けない（コーパスの分けたものは 14 → 13、p27 BookingTrain は前と同じ形）。
 - 割り切り: 共有に入ったループの変数（ForEach の項目、`_retry_attempt`）は欄の型が Any（reportAny の警告が増える。エラーは
   増えない）。Catch の本体が例外の変数を読み、かつ大きい形・ループの中の break を含むかたまりは、分けずに C901 が残る。
+
+## 知見380: package 形の部品の呼び出しを読める形にする（依頼 4。1 ファイルの出力は変えない）
+- 依頼 4 は `(lambda _t: _t[0] > _t[1])(_vb_cmp(_vb_dt_count(dtOrders, 'Rows'), 0))` を `vb.count(dtOrders) > 0` に、
+  `_vb_bool((...))` の重ねを減らすこと。package 形の後処理 `package._dsl_calls` で、内側から変わらなくなるまで書き換える
+  （ast の位置で文字列を継ぐ。col_offset は UTF-8 の byte。式の中にコメントがある複数行の式は書き換えない）。
+  - `_vb_dt_count(t, "Rows")` → `vb.count(t)`（部品に `_vb_count` を足した。Columns は前のまま）。
+  - 比較の lambda と `_vb_cmp` → `vb.eq/ne/lt/le/gt/ge(a, b)`（部品の中で `_vb_cmp` してから比べる。意味は前と同じ）。
+    両方が数（int・float の定数、`vb.count`・`vb.dt_count`・`len`）なら `_vb_cmp` は何も変えないので素の演算子 `a > b`。
+  - Not の lambda → `vb.not_(x)`。x が必ず bool の式（比較・not・bool の式だけの and/or・`vb.eq` など）なら `not x`。
+  - `_vb_bool(x)` は x が必ず bool の式なら外す。
+  - 演算子の式に変わるものは、置く場所（文・引数・and/or・not・条件式・リスト・タプル以外、例えば `-(...)`・`(...) == y`）で
+    括弧に包む。and/or を and/or・not の中に置くときも包む。
+- 割り切り: 比較の結果を bool とみなすのは、比べる値が組み込みの型（VB の値）だから。比較を変える型の値が来るなら外す
+  （`_is_bool` に shortcut の印）。変数の型（XAML の Boolean）からは決めない（`vb.cbool(found)` は残る。Nothing がありうる）。
+- 確かめ: 同じ書き換えを AST の上でした 1 ファイルの出力と、package 出力が AST で同じ（コーパス 126 same、~/tmp/r61/ast_eq3.py）。
+  コーパスの比較の lambda は 0 になった（vb.eq 43・vb.gt 4・vb.ne 1・vb.count 8）。ruff・basedpyright は前と同じ
+  （C901 1・B023 2・B904 1、エラー 57）。1 ファイルの出力はコーパス全体でバイト単位で同じ。JuchuTorikomi は vendor・package とも
+  ruff 0 件・format 差分なし・basedpyright のエラーは pywin32 だけ。

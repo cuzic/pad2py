@@ -15,6 +15,7 @@ from dump_daemon.uipath_codegen import (
 )
 from dump_daemon.uipath_codegen.package import (
     RUNTIME_MODULES,
+    _dsl_calls,
     _top_level_names,
     generate_project_package,
     write_project_package,
@@ -517,3 +518,29 @@ def test_split_workflow_refuses_a_part_reading_the_except_name():
     assert _split_workflow("M", [], body, part, {"x": "int"}, returns="None", v_uses=1, steps_uses=0) is None
     part = [["    print(x)"]]
     assert _split_workflow("M", [], body, part, {"x": "int"}, returns="None", v_uses=1, steps_uses=0) is not None
+
+
+def test_dsl_calls_rewrites_runtime_calls_into_readable_ones():
+    """依頼 4: 比較・行の数・Not・bool を包む CBool を読める形にし、置く場所に要る括弧は残す。"""
+    cmp = "(lambda _t: _t[0] {} _t[1])(_vb_cmp({}, {}))"
+    not_ = "(lambda _x: (not _x) if isinstance(_x, bool) else ~round(_vb_num(_x)))({})"
+    cases = {
+        "x = _vb_bool((" + cmp.format(">", '_vb_dt_count(t, "Rows")', "0") + "))": "x = _vb_count(t) > 0",
+        "x = " + cmp.format("==", "a", '"T001"'): 'x = _vb_eq(a, "T001")',
+        "x = -" + cmp.format("<", "1", "2"): "x = -(1 < 2)",
+        "x = " + cmp.format("<", "1", "2") + " == y": "x = (1 < 2) == y",
+        "x = " + not_.format("n"): "x = _vb_not(n)",
+        "x = " + not_.format("a and b"): "x = _vb_not(a and b)",
+        "x = " + not_.format("1 < n and n < 9"): "x = not (1 < n and n < 9)",
+        "x = c or " + not_.format(cmp.format("<", "1", "2")): "x = c or not 1 < 2",
+        "x = _vb_bool(n > y) + 1": "x = (n > y) + 1",
+        "x = _vb_bool(b)": "x = _vb_bool(b)",
+        'x = _vb_dt_count(t, "Columns")': 'x = _vb_dt_count(t, "Columns")',
+    }
+    for before, after in cases.items():
+        assert _dsl_calls([before]) == [after], before
+    for before, after in cases.items():  # 意味が同じ(部品の定義で動かす)
+        vb = runpy.run_path(str(RUNTIME_DIR / "vb.py"))
+        env = {**vb, "t": [{"a": 1}], "a": "T001", "b": False, "c": False, "n": 5, "y": True}
+        if before.startswith("x = "):
+            assert eval(before[4:], dict(env)) == eval(after[4:], dict(env)), before

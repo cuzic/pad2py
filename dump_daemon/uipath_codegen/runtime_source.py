@@ -72,7 +72,7 @@ def module_body(module: str) -> str:
 # 部品のモジュールの末尾にある、公開の名前の並び(`cstr = _vb_cstr`)の始まりの行。1 ファイルの出力には入れない
 PUBLIC_MARKER = "# 公開の名前"
 # 先頭の `_` とモジュールの名前を外すと、予約語・組み込み・モジュールの名前と重なるもの
-_PUBLIC_OVERRIDES = {"_vb_and": "and_", "_vb_or": "or_", "_vb_bool": "cbool", "_web_open": "open_browser"}
+_PUBLIC_OVERRIDES = {"_vb_and": "and_", "_vb_or": "or_", "_vb_bool": "cbool", "_vb_not": "not_", "_web_open": "open_browser"}
 
 
 def public_name(module: str, name: str) -> str:

@@ -1072,6 +1072,48 @@ def _vb_full_path(path: Any):
     return full + os.sep if path.endswith("/") and not full.endswith(os.sep) else full
 
 
+# 以下は `--layout package` の生成コードを読みやすくする呼び出し(1 ファイルの出力は使わない)
+# DataTable の行の数(`dt.Rows.Count`)
+def _vb_count(table: Any) -> int:
+    return _vb_dt_count(table, "Rows")
+
+
+# VB の比較の演算子 =・<>・<・<=・>・>=(`_vb_cmp` で型を揃えてから比べる)
+def _vb_eq(a: Any, b: Any) -> bool:
+    a, b = _vb_cmp(a, b)
+    return a == b
+
+
+def _vb_ne(a: Any, b: Any) -> bool:
+    a, b = _vb_cmp(a, b)
+    return a != b
+
+
+def _vb_lt(a: Any, b: Any) -> bool:
+    a, b = _vb_cmp(a, b)
+    return a < b
+
+
+def _vb_le(a: Any, b: Any) -> bool:
+    a, b = _vb_cmp(a, b)
+    return a <= b
+
+
+def _vb_gt(a: Any, b: Any) -> bool:
+    a, b = _vb_cmp(a, b)
+    return a > b
+
+
+def _vb_ge(a: Any, b: Any) -> bool:
+    a, b = _vb_cmp(a, b)
+    return a >= b
+
+
+# VB の Not(Boolean は論理の否定、数は整数のビット反転)
+def _vb_not(x: Any) -> Any:
+    return (not x) if isinstance(x, bool) else ~round(_vb_num(x))
+
+
 # 公開の名前(生成コードは `from pad2py_runtime import vb` で `vb.<名前>` と使う)
 nothing = _vb_nothing
 DataRow = _vb_DataRow
@@ -1157,3 +1199,11 @@ path_filename = _vb_path_filename
 path_ext = _vb_path_ext
 path_dirname = _vb_path_dirname
 full_path = _vb_full_path
+count = _vb_count
+eq = _vb_eq
+ne = _vb_ne
+lt = _vb_lt
+le = _vb_le
+gt = _vb_gt
+ge = _vb_ge
+not_ = _vb_not

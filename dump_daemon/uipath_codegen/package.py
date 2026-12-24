@@ -141,6 +141,7 @@ def _module_source(
     functions: dict[str, list[str]],
     runtime_names: dict[str, set[str]],
 ) -> str:
+    function = _dsl_calls(function)
     table = symtable.symtable("\n".join(function), name, "exec")
     used = _global_names(table)
     renames: dict[str, str] = {}
@@ -178,6 +179,115 @@ def _module_source(
     if calls:
         blocks.append("\n".join(calls))
     return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(_wrap_comments(function)) + "\n"
+
+
+_CMP_NAMES = {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}
+_NOT_LAMBDA = "lambda _x: not _x if isinstance(_x, bool) else ~round(_vb_num(_x))"
+# 値が必ず bool の部品(`_vb_bool` で包まなくてよい)
+_BOOL_CALLS = {"_vb_bool", "isinstance", *(f"_vb_{n}" for n in _CMP_NAMES.values())}
+# 値が bool でない数(int・float)の部品。`_vb_cmp` は数どうしを変えないので、素の演算子で比べてよい
+_NUMBER_CALLS = {"_vb_count", "_vb_dt_count", "len"}
+
+
+def _dsl_calls(lines: list[str]) -> list[str]:
+    """依頼 4: 部品の呼び出しを読める形にする(意味は同じ)。内側から順に、変わらなくなるまで書き換える。
+
+    `_vb_dt_count(t, "Rows")` → `_vb_count(t)`、`(lambda _t: _t[0] > _t[1])(_vb_cmp(a, b))` → `_vb_gt(a, b)`
+    (a・b がどちらも数なら `a > b`)、Not の lambda → `_vb_not(x)`、値が bool の式を包む `_vb_bool(...)` は外す。
+    """
+    while True:
+        source = "\n".join(lines)
+        tree = ast.parse(source)
+        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        comments = {tok.start[0] for tok in _tokens(lines) if tok.type == tokenize.COMMENT}
+        edits = []
+        for node in ast.walk(tree):
+            new = _dsl_call(node, source)
+            if new is None or any(_dsl_call(d, source) for d in ast.walk(node) if d is not node):
+                continue
+            assert node.end_lineno is not None and node.end_col_offset is not None
+            if comments & set(range(node.lineno, node.end_lineno)):  # 式の中のコメントを失わない
+                continue
+            new, kind = new
+            if kind is not None and ("\n" in new or not _bare_ok(node, parents.get(node), kind)):
+                new = f"({new})"  # 演算子の式は、置く場所によって括弧で包む
+            edits.append((node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, new))
+        if not edits:
+            return lines
+        out = list(lines)
+        for row, col, end_row, end_col, new in sorted(edits, reverse=True):  # 後ろから(入れ子は無い)
+            head = out[row - 1].encode()[:col].decode()
+            tail = out[end_row - 1].encode()[end_col:].decode()
+            out[row - 1 : end_row] = [head + new + tail]
+        lines = "\n".join(out).split("\n")
+
+
+def _tokens(lines: list[str]) -> list[tokenize.TokenInfo]:
+    return list(tokenize.generate_tokens(iter(line + "\n" for line in lines).__next__))
+
+
+def _dsl_call(node: ast.AST, source: str) -> tuple[str, type[ast.expr] | None] | None:
+    """`node` の書き換え先の (式の文字列, 演算子の式なら種類)。書き換えないなら None。"""
+    if not isinstance(node, ast.Call) or node.keywords:
+        return None
+    seg = [ast.get_source_segment(source, arg) for arg in node.args]
+    callee = node.func.id if isinstance(node.func, ast.Name) else ast.unparse(node.func)
+    if callee == "_vb_dt_count" and len(node.args) == 2 and _is_const(node.args[1], "Rows"):
+        return f"_vb_count({seg[0]})", None
+    if callee == _NOT_LAMBDA and len(node.args) == 1:  # VB の Not は Boolean なら論理の否定
+        return (f"not {_operand(node.args[0], seg[0])}", ast.UnaryOp) if _is_bool(node.args[0]) else (f"_vb_not({seg[0]})", None)
+    if callee == "_vb_bool" and len(node.args) == 1 and _is_bool(node.args[0]):
+        arg = node.args[0]
+        return seg[0] or "", None if isinstance(arg, (ast.Call, ast.Constant)) else type(arg)
+    op = next((op for op in _CMP_NAMES if callee == f"lambda _t: _t[0] {op} _t[1]"), None)
+    inner = node.args[0] if len(node.args) == 1 else None
+    if op is None or not (isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name)):
+        return None
+    if inner.func.id != "_vb_cmp" or len(inner.args) != 2 or inner.keywords:
+        return None
+    a, b = (ast.get_source_segment(source, arg) or "" for arg in inner.args)
+    if all(_is_number(arg) for arg in inner.args):
+        return f"{a} {op} {b}", ast.Compare
+    return f"_vb_{_CMP_NAMES[op]}({a}, {b})", None
+
+
+def _operand(node: ast.expr, text: str | None) -> str:
+    """`not` の後ろに置く文字列(and/or は括弧で包む)。"""
+    return f"({text})" if isinstance(node, ast.BoolOp) else text or ""
+
+
+def _is_const(node: ast.expr, value: object) -> bool:
+    return isinstance(node, ast.Constant) and type(node.value) is type(value) and node.value == value
+
+
+def _is_bool(node: ast.expr) -> bool:
+    # shortcut: 比較は組み込みの値なら bool(VB の値は組み込みの型)。比較を変える型が来るなら、ここで外す
+    if isinstance(node, ast.Compare) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)):
+        return True
+    if isinstance(node, ast.BoolOp):
+        return all(_is_bool(value) for value in node.values)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id in _BOOL_CALLS
+    return isinstance(node, ast.Constant) and isinstance(node.value, bool)
+
+
+def _is_number(node: ast.expr) -> bool:
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        node = node.operand
+    if isinstance(node, ast.Constant):
+        return type(node.value) in (int, float)
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _NUMBER_CALLS
+
+
+def _bare_ok(node: ast.AST, parent: ast.AST | None, kind: type[ast.expr]) -> bool:
+    """比較・not・and/or の式(`kind`)を、`node` の場所に括弧なしで置けるか。"""
+    if kind is ast.BoolOp and isinstance(parent, (ast.BoolOp, ast.UnaryOp)):
+        return False
+    if isinstance(parent, (ast.stmt, ast.keyword, ast.IfExp, ast.List, ast.Tuple)):
+        return True
+    if isinstance(parent, ast.Call):
+        return node is not parent.func
+    return isinstance(parent, ast.BoolOp) or (isinstance(parent, ast.UnaryOp) and isinstance(parent.op, ast.Not))
 
 
 def _rename(lines: list[str], renames: dict[str, str]) -> list[str]:
