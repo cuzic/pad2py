@@ -124,7 +124,8 @@ _web_parent_engine = """
         if (kind === 'aaname') return aaname(element);
         if (kind === 'table') return tablePosition(element, key);
         if (kind === 'isleaf') return element.childElementCount ? '0' : '1';
-        if (kind === 'text') return element.textContent.split(String.fromCharCode(10)).join(' ');  // LF is a space (finding 310)
+        // LF is a space (finding 310)
+        if (kind === 'text') return element.textContent.split(String.fromCharCode(10)).join(' ');
         if (kind === 'visibletext') return element.innerText;
         return element.getAttribute(key) ?? '';
     }
@@ -237,7 +238,7 @@ def _web_title_value(value):
 
 
 def _web_check_selector_concat(value, template, markers, values):
-    replacements = dict(zip(markers, values))
+    replacements = dict(zip(markers, values, strict=False))
     pattern = "|".join(map(_web_re.escape, markers))
     expected = _web_re.sub(pattern, lambda match: replacements[match[0]], template)
     if value != expected:
@@ -271,7 +272,8 @@ def _web_context(browser_type):
             if _web_engine is None and engine in ("chrome", "msedge"):
                 _web_warnings.warn(
                     f"BrowserType {browser_type!r} requested after bundled Chromium was started; "
-                    "continuing with bundled Chromium", stacklevel=2,
+                    "continuing with bundled Chromium",
+                    stacklevel=2,
                 )
                 return _web_contexts
             raise RuntimeError("Requested BrowserType differs from the active browser")
@@ -292,12 +294,19 @@ def _web_context(browser_type):
         else:
             profile = _web_os.environ.get("PAD2PY_WEB_PROFILE")
             if not profile:
-                profile = _web_path(getattr(__import__("sys").modules.get("__main__"), "__file__", None) or "workflow.py").resolve().parent / ".pad2py-web"
+                profile = (
+                    _web_path(getattr(__import__("sys").modules.get("__main__"), "__file__", None) or "workflow.py")
+                    .resolve()
+                    .parent
+                    / ".pad2py-web"
+                )
             browser = _web_driver.firefox if engine == "firefox" else _web_driver.chromium
             options = {"channel": engine} if engine in ("chrome", "msedge") else {}
-            contexts = [browser.launch_persistent_context(
-                profile, headless=_web_os.environ.get("PAD2PY_WEB_HEADLESS") == "1", **options
-            )]
+            contexts = [
+                browser.launch_persistent_context(
+                    profile, headless=_web_os.environ.get("PAD2PY_WEB_HEADLESS") == "1", **options
+                )
+            ]
     except BaseException:
         _web_driver.stop()
         raise
@@ -366,8 +375,10 @@ def _web_title(page, wait_ms=0):
 
 def _web_matches(contexts, title, url, wait_deadline=None):
     def matches(page, wait_ms):
-        return ((title is None or _web_matches_value(_web_title(page, wait_ms), title))
-                and (url is None or _web_matches_value(_web_url(page.url), url)))
+        return (title is None or _web_matches_value(_web_title(page, wait_ms), title)) and (
+            url is None or _web_matches_value(_web_url(page.url), url)
+        )
+
     pages = [page for context in contexts for page in context.pages]
     found = [page for page in pages if matches(page, 0)]
     if found or title is None or wait_deadline is None:
@@ -408,20 +419,46 @@ class _WebPageNotFound(RuntimeError):
     pass
 
 
+def _web_check_browser_type(expected_browser_type):
+    if (
+        expected_browser_type
+        and _web_engine
+        and _web_channels[expected_browser_type] != _web_engine
+        and not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
+    ):
+        raise RuntimeError("html app disagrees with the active browser type")
+
+
+def _web_matches_until(contexts, title, url, deadline):
+    pages = []
+    while not pages:
+        remaining = deadline - _web_time.monotonic()
+        if remaining <= 0:
+            break
+        _web_time.sleep(min(0.05, remaining))
+        pages = _web_matches(contexts, title, url)
+    return pages
+
+
 def _web_select(
-    title, url, browser_type, *, expected_browser_type=None, use_scope=False,
-    timeout=None, deadline=None, open_url=None, open_url_unresolved=False, probe=False, track_open=False,
+    title,
+    url,
+    browser_type,
+    *,
+    expected_browser_type=None,
+    use_scope=False,
+    timeout=None,
+    deadline=None,
+    open_url=None,
+    open_url_unresolved=False,
+    probe=False,
+    track_open=False,
 ):
     global _web_page
     if deadline is not None:
         _web_require_bound_scope()
     contexts = _web_context(browser_type)
-    if (
-        expected_browser_type and _web_engine
-        and _web_channels[expected_browser_type] != _web_engine
-        and not _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
-    ):
-        raise RuntimeError("html app disagrees with the active browser type")
+    _web_check_browser_type(expected_browser_type)
     element_lookup = deadline is not None
     if use_scope and _web_scopes and title is None and url is None:
         return _web_current()
@@ -432,12 +469,8 @@ def _web_select(
     # 期限の無い 1 回の照合も、移動の途中の空の題は最大 30 秒待つ。probe(要素があるか)は待たない。
     wait_deadline = None if probe else (deadline if deadline is not None else _web_deadline(None))
     pages = _web_matches(contexts, title, url, wait_deadline)
-    while not pages and deadline is not None and not probe:
-        remaining = deadline - _web_time.monotonic()
-        if remaining <= 0:
-            break
-        _web_time.sleep(min(0.05, remaining))
-        pages = _web_matches(contexts, title, url)
+    if not pages and deadline is not None and not probe:
+        pages = _web_matches_until(contexts, title, url, deadline)
     if not pages and open_url is not None:
         page = _web_open(open_url(), browser_type)
         return (page, True) if track_open else page
@@ -474,11 +507,16 @@ def _web_get_attribute(find, kind, key, *, timeout=None):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
-    return locator.evaluate("(element, [kind, key]) => (" + _web_parent_engine + ").attributeValue(element, kind, key)",
-                            [kind, key], timeout=_web_remaining(deadline))
+    return locator.evaluate(
+        "(element, [kind, key]) => (" + _web_parent_engine + ").attributeValue(element, kind, key)",
+        [kind, key],
+        timeout=_web_remaining(deadline),
+    )
 
 
-def _web_click(find, method, *, timeout=None, cursor=None, events=("mousemove", "mousedown", "mouseup", "click"), **options):
+def _web_click(
+    find, method, *, timeout=None, cursor=None, events=("mousemove", "mousedown", "mouseup", "click"), **options
+):
     if cursor is None:
         return _web_action(find, method, timeout=timeout, **options)
     # Classic CursorPosition: an offset from a corner or the center of the element's
@@ -491,28 +529,50 @@ def _web_click(find, method, *, timeout=None, cursor=None, events=("mousemove", 
     deadline = _web_first_action_deadline(deadline)
     if method == "dispatch_event":
         # SimulateClick sends untrusted mouse events with the offset as coordinates (findings 307, 311, 312).
-        rect = locator.evaluate("element => { const r = element.getBoundingClientRect(); "
-                                "return [r.left, r.top, r.width, r.height]; }", timeout=_web_remaining(deadline))
+        rect = locator.evaluate(
+            "element => { const r = element.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }",
+            timeout=_web_remaining(deadline),
+        )
         point = {"clientX": rect[0] + rect[2] * fx + dx, "clientY": rect[1] + rect[3] * fy + dy}
         for event in events:
-            locator.dispatch_event(event, {**point, "bubbles": True, "cancelable": True, "detail": 1},
-                                   timeout=_web_remaining(deadline))
+            locator.dispatch_event(
+                event, {**point, "bubbles": True, "cancelable": True, "detail": 1}, timeout=_web_remaining(deadline)
+            )
         return None
     locator.scroll_into_view_if_needed(timeout=_web_remaining(deadline))
     box = locator.bounding_box(timeout=_web_remaining(deadline))
     if box is None:
         raise RuntimeError("Web Click target has no layout box")
     locator.page.mouse.click(
-        box["x"] + box["width"] * fx + dx, box["y"] + box["height"] * fy + dy,
-        button=options.get("button", "left"), click_count=2 if method == "dblclick" else 1,
+        box["x"] + box["width"] * fx + dx,
+        box["y"] + box["height"] * fy + dy,
+        button=options.get("button", "left"),
+        click_count=2 if method == "dblclick" else 1,
     )
 
 
 _web_special_keys = {
-    "enter": "Enter", "back": "Backspace", "tab": "Tab", "del": "Delete", "ins": "Insert", "esc": "Escape",
-    "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "home": "Home",
-    "end": "End", "pgup": "PageUp", "pgdn": "PageDown", "ctrl": "Control", "shift": "Shift", "alt": "Alt",
-    "f1": "F1", "f4": "F4", "f8": "F8", "f12": "F12",  # only the measured function keys
+    "enter": "Enter",
+    "back": "Backspace",
+    "tab": "Tab",
+    "del": "Delete",
+    "ins": "Insert",
+    "esc": "Escape",
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "home": "Home",
+    "end": "End",
+    "pgup": "PageUp",
+    "pgdn": "PageDown",
+    "ctrl": "Control",
+    "shift": "Shift",
+    "alt": "Alt",
+    "f1": "F1",
+    "f4": "F4",
+    "f8": "F8",
+    "f12": "F12",  # only the measured function keys
 }
 
 
@@ -525,26 +585,37 @@ def _web_special_key_parts(text):
             chars.append("[")
             i += 2
         elif text[i] == "[":
-            match = _web_re.match(r"\[([kdu])\(([^()\[\]]*)\)\]", text[i:], _web_re.IGNORECASE)
-            key = _web_special_keys.get(match[2].lower()) if match else None
-            if key is None:
-                raise ValueError(f"UiPath special keys syntax error at text position {i}")
-            if key in ("Alt", "F1", "F4", "F12"):
-                # 知見334: 実機では Alt・F1・F4・F12 の後のキーがページに届かなかった(ブラウザーの画面が
-                # 受け取ったとみられる)。Playwright はページにだけ送るので、結果が違う。
-                raise ValueError(f"Typing {key} acts on the browser window in UiPath and is unsupported")
+            kind, key, length = _web_special_key(text, i)
             if chars:
                 parts.append(("t", "".join(chars)))
                 chars = []
-            if match[1].lower() != "k" and key not in ("Control", "Shift"):
-                raise ValueError(f"Holding {key} is unconfirmed")  # only Ctrl and Shift were held
-            parts.append((match[1].lower(), key))
-            i += len(match[0])
+            parts.append((kind, key))
+            i += length
         else:
             chars.append(text[i])
             i += 1
     if chars:
         parts.append(("t", "".join(chars)))
+    _web_check_held_keys(parts)
+    return parts
+
+
+def _web_special_key(text, i):
+    """`text[i:]` の先頭の [k(x)]・[d(x)]・[u(x)] を (種類, キー, 長さ) にする。"""
+    match = _web_re.match(r"\[([kdu])\(([^()\[\]]*)\)\]", text[i:], _web_re.IGNORECASE)
+    key = _web_special_keys.get(match[2].lower()) if match else None
+    if match is None or key is None:
+        raise ValueError(f"UiPath special keys syntax error at text position {i}")
+    if key in ("Alt", "F1", "F4", "F12"):
+        # 知見334: 実機では Alt・F1・F4・F12 の後のキーがページに届かなかった(ブラウザーの画面が
+        # 受け取ったとみられる)。Playwright はページにだけ送るので、結果が違う。
+        raise ValueError(f"Typing {key} acts on the browser window in UiPath and is unsupported")
+    if match[1].lower() != "k" and key not in ("Control", "Shift"):
+        raise ValueError(f"Holding {key} is unconfirmed")  # only Ctrl and Shift were held
+    return match[1].lower(), key, len(match[0])
+
+
+def _web_check_held_keys(parts):
     held = set()
     for kind, value in parts:
         if kind == "d":
@@ -556,7 +627,6 @@ def _web_special_key_parts(text):
     if held:
         # UiPath keeps the key down for later activities (finding 309); that is not reproduced.
         raise ValueError("A key left held after Type Into is unsupported")
-    return parts
 
 
 def _web_type_keys(locator, parts, delay, deadline):
@@ -592,7 +662,8 @@ def _web_press_parts(keyboard, parts, delay, held):
 _web_simulate_type_js = """(element, [text, clearFirst]) => {
     // Measured on plain INPUTs only; refuse other targets and fields the user could not edit.
     const textInput = element.tagName === 'INPUT' &&
-        ['', 'text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(element.getAttribute('type') ?? '');
+        ['', 'text', 'search', 'email', 'tel', 'url', 'password', 'number']
+            .includes(element.getAttribute('type') ?? '');
     if (!(textInput || element.tagName === 'TEXTAREA') || element.disabled || element.readOnly) {
         throw new Error('SimulateType target is not an editable text field');
     }
@@ -616,9 +687,24 @@ _web_simulate_type_js = """(element, [text, clearFirst]) => {
 }"""
 
 
-def _web_type_into(find, text, *, click_before=False, clear=False, delay=None, timeout=None, simulate=False,
-                   special_keys=False, literal_keys=False, events=False):
-    if (simulate or not special_keys) and not literal_keys and any(token in text.lower() for token in ("[k(", "[d(", "[u(")):
+def _web_type_into(
+    find,
+    text,
+    *,
+    click_before=False,
+    clear=False,
+    delay=None,
+    timeout=None,
+    simulate=False,
+    special_keys=False,
+    literal_keys=False,
+    events=False,
+):
+    if (
+        (simulate or not special_keys)
+        and not literal_keys
+        and any(token in text.lower() for token in ("[k(", "[d(", "[u("))
+    ):
         raise RuntimeError("UiPath special-key notation is unsupported in Web Type Into")
     deadline = _web_deadline(timeout)
     locator = find(deadline)
@@ -652,13 +738,22 @@ def _web_get_text(find, *, timeout=None, content=False, trim=False, input_value=
         locator.wait_for(state="attached", timeout=_web_remaining(deadline))
         tag, kind, attribute, value = locator.evaluate(
             "e => [e.tagName.toUpperCase(), e.getAttribute('type'), e.getAttribute('value'), e.value]",
-            timeout=_web_remaining(deadline))
+            timeout=_web_remaining(deadline),
+        )
         if tag in ("INPUT", "TEXTAREA", "SELECT"):
             # 知見334: Classic Get Text は text 型の INPUT の value を返した(属性と値が同じものだけ測った)。
             # value 属性の無い空の INPUT(型なし・text・number)は空文字(value・textContent のどちらの読み方でも同じ)。
-            if input_value and tag == "INPUT" and (
-                    kind in (None, "", "text") and attribute == value
-                    or kind in (None, "text", "number") and attribute is None and value == ""):
+            if (
+                input_value
+                and tag == "INPUT"
+                and (
+                    kind in (None, "", "text")
+                    and attribute == value
+                    or kind in (None, "text", "number")
+                    and attribute is None
+                    and value == ""
+                )
+            ):
                 return value
             raise NotImplementedError(f"Get Text of a {tag} element is unconfirmed")
         text = locator.text_content(timeout=_web_remaining(deadline))
@@ -761,7 +856,8 @@ def _web_extract_table(find, columns, *, timeout=None):
                         [name, cells[index].innerText]));
                 }));
         }""",
-        columns, timeout=_web_remaining(deadline),
+        columns,
+        timeout=_web_remaining(deadline),
     )
 
 
@@ -795,9 +891,11 @@ _web_extract_data_js = """(table, [useNames, keepEmpty, check, mark]) => {
     if (grid.slice(headerCount).some(isHeader)) return {unsupported: 'a header row after data rows'};
     const width = Math.max(0, ...grid.map(cells => cells.length));
     const header = grid.slice(0, headerCount);
-    if (header.some(cells => cells.some(item => item && rows.indexOf(item.cell.parentElement) + item.cell.rowSpan > headerCount)))
+    if (header.some(cells => cells.some(
+        item => item && rows.indexOf(item.cell.parentElement) + item.cell.rowSpan > headerCount)))
         return {unsupported: 'a header cell spanning into data rows'};
-    if (header.length > 1 && header.some(cells => cells.length < width || cells.some(item => !item || item.cell.rowSpan > 1 || !item.value)))
+    if (header.length > 1 && header.some(
+        cells => cells.length < width || cells.some(item => !item || item.cell.rowSpan > 1 || !item.value)))
         return {unsupported: 'a multi-row header with rowspan or empty cells'};
     const columns = [], seen = new Set();
     for (let c = 0; c < width; c++) {
@@ -860,8 +958,9 @@ def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None,
     if list_spec is not None:
         page = locator.evaluate(_web_extract_list_js, [list_spec, check, mark], timeout=_web_remaining(deadline))
     else:
-        page = locator.evaluate(_web_extract_data_js, [names, empty_columns, check, mark],
-                                timeout=_web_remaining(deadline))
+        page = locator.evaluate(
+            _web_extract_data_js, [names, empty_columns, check, mark], timeout=_web_remaining(deadline)
+        )
     if page.get("same"):
         return None
     page["mark"] = mark
@@ -875,11 +974,24 @@ def _web_extract_data_swallowed(error):
     if isinstance(error, (TimeoutError, _WebPageNotFound)):
         return True
     from playwright.sync_api import TimeoutError as playwright_timeout
+
     return isinstance(error, playwright_timeout)
 
 
-def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_columns=True, max_results=0, next_link=None,
-                      simulate_click=True, delay_between_pages=None, continue_on_error=False, timeout=None):
+def _web_extract_data(
+    find,
+    previous,
+    *,
+    list_spec=None,
+    names=True,
+    empty_columns=True,
+    max_results=0,
+    next_link=None,
+    simulate_click=True,
+    delay_between_pages=None,
+    continue_on_error=False,
+    timeout=None,
+):
     """Classic Extract Structured Data of an HTML table or a list (findings 315-318).
 
     UiPath merges the rows into an existing DataTable by column name and keeps the first
@@ -906,24 +1018,32 @@ def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_colum
             # finding 321: the robot waits DelayBetweenPagesMS (about 300 ms when unset) after the click,
             # then up to TimeoutMS for the target to change.
             _web_time.sleep((300 if delay_between_pages is None else delay_between_pages) / 1000.0)
-            deadline = _web_deadline(timeout)
-            while True:
-                try:
-                    current = _web_extract_data_page(find, names, empty_columns, deadline, list_spec, page)
-                except NotImplementedError:
-                    raise
-                except Exception:
-                    current = None  # the page may be navigating
-                if current is not None:
-                    break  # finding 318: the robot also takes the first re-created rows, e.g. a Loading row
-                if deadline - _web_time.monotonic() <= 0:
-                    raise TimeoutError("Extract Data: the table did not change after clicking the next link")
-                _web_time.sleep(0.1)
-            page = current
+            page = _web_extract_data_changed(find, names, empty_columns, list_spec, page, _web_deadline(timeout))
             pages.append(page)
     except Exception as error:
         if not (continue_on_error and _web_extract_data_swallowed(error)):
             raise
+    return _web_extract_data_merge(previous, pages, max_results)
+
+
+def _web_extract_data_changed(find, names, empty_columns, list_spec, page, deadline):
+    """次のページへ移ったあと、対象が変わるまで読み直す。"""
+    while True:
+        try:
+            current = _web_extract_data_page(find, names, empty_columns, deadline, list_spec, page)
+        except NotImplementedError:
+            raise
+        except Exception:
+            current = None  # the page may be navigating
+        if current is not None:
+            return current  # finding 318: the robot also takes the first re-created rows, e.g. a Loading row
+        if deadline - _web_time.monotonic() <= 0:
+            raise TimeoutError("Extract Data: the table did not change after clicking the next link")
+        _web_time.sleep(0.1)
+
+
+def _web_extract_data_merge(previous, pages, max_results):
+    """読んだページの行を、前の DataTable に列の名前で足す。"""
     columns = [name for row in (previous or [])[:1] for name in row]
     for page in pages:
         columns += [name for name in page["columns"] if name not in columns]
@@ -931,7 +1051,10 @@ def _web_extract_data(find, previous, *, list_spec=None, names=True, empty_colum
         raise NotImplementedError("Extract Data merging column names that differ only in case is unmeasured")
     rows = [{name: row.get(name, "") for name in columns} for row in previous or []]
     for page in pages:
-        rows += [{name: dict(zip(page["columns"], values)).get(name, "") for name in columns} for values in page["rows"]]
+        rows += [
+            {name: dict(zip(page["columns"], values, strict=False)).get(name, "") for name in columns}
+            for values in page["rows"]
+        ]
     return rows[:max_results] if max_results else rows
 
 

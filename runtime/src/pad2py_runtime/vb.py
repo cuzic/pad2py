@@ -32,7 +32,7 @@ def _net_to_int32(x):
         x = int(x)
     else:
         x = int(x)
-    if not -2**31 <= x < 2**31:
+    if not -(2**31) <= x < 2**31:
         raise OverflowError("Value was either too large or too small for an Int32.")
     return x
 
@@ -48,39 +48,55 @@ def _net_to_boolean(x):
     return bool(x)
 
 
+def _vb_cstr_date(x, g):
+    import datetime as _dt
+
+    t = x.time() if isinstance(x, _dt.datetime) else _dt.time()
+    date = f"{x.year:04d}/{x.month:02d}/{x.day:02d}"
+    time = f"{t.hour:d}:{t.minute:02d}:{t.second:02d}"
+    if not g and (x.year, x.month, x.day) in ((1, 1, 1), (1899, 12, 30)):  # VB の Conversions.ToString(Date)
+        return time
+    if not g and t == _dt.time():
+        return date
+    return date + " " + time
+
+
+def _vb_cstr_timespan(x):
+    ticks = (x.days * 86400 + x.seconds) * 10**7 + x.microseconds * 10
+    sign, ticks = ("-", -ticks) if ticks < 0 else ("", ticks)
+    secs, frac = divmod(ticks, 10**7)
+    days, secs = divmod(secs, 86400)
+    day_part = f"{days:d}." if days else ""
+    s = f"{sign}{day_part}{secs // 3600:02d}:{secs // 60 % 60:02d}:{secs % 60:02d}"
+    return s + (f".{frac:07d}" if frac else "")
+
+
+def _vb_cstr_double(x):
+    if x != x:
+        return "NaN"
+    if x == float("inf"):
+        return "Infinity"
+    if x == float("-inf"):
+        return "-Infinity"
+    s = f"{x:.15g}"
+    if "e" in s:  # .NET は大文字の E で、指数にする桁の境も %g と違う(レビュー 4949746)
+        _unresolved_vb_expr("String of a Double in exponent notation")
+    return s
+
+
 def _vb_cstr(x, g=False):
     if x is None:
         return ""
     import datetime as _dt
+
     if isinstance(x, _dt.date):  # ja-JP の短い日付 yyyy/MM/dd・長い時刻 H:mm:ss(知見349)
-        t = x.time() if isinstance(x, _dt.datetime) else _dt.time()
-        date = "%04d/%02d/%02d" % (x.year, x.month, x.day)
-        time = "%d:%02d:%02d" % (t.hour, t.minute, t.second)
-        if not g and (x.year, x.month, x.day) in ((1, 1, 1), (1899, 12, 30)):  # VB の Conversions.ToString(Date)
-            return time
-        if not g and t == _dt.time():
-            return date
-        return date + " " + time
+        return _vb_cstr_date(x, g)
     if isinstance(x, _dt.timedelta):  # TimeSpan.ToString() の "c" 形式 [-][d.]hh:mm:ss[.fffffff]
         if not g:  # & と CStr(Conversions.ToString)は IConvertible でない TimeSpan で InvalidCastException
             raise TypeError("CStr/& of a TimeSpan (InvalidCastException in VB)")
-        ticks = (x.days * 86400 + x.seconds) * 10**7 + x.microseconds * 10
-        sign, ticks = ("-", -ticks) if ticks < 0 else ("", ticks)
-        secs, frac = divmod(ticks, 10**7)
-        days, secs = divmod(secs, 86400)
-        s = "%s%s%02d:%02d:%02d" % (sign, "%d." % days if days else "", secs // 3600, secs // 60 % 60, secs % 60)
-        return s + (".%07d" % frac if frac else "")
+        return _vb_cstr_timespan(x)
     if isinstance(x, float):
-        if x != x:
-            return "NaN"
-        if x == float("inf"):
-            return "Infinity"
-        if x == float("-inf"):
-            return "-Infinity"
-        s = "%.15g" % x
-        if "e" in s:  # .NET は大文字の E で、指数にする桁の境も %g と違う(レビュー 4949746)
-            _unresolved_vb_expr("String of a Double in exponent notation")
-        return s
+        return _vb_cstr_double(x)
     return str(x)
 
 
@@ -96,6 +112,7 @@ def _vb_dt_count(table, member):
 
 def _vb_timespan_total(span, unit):
     import datetime
+
     if not isinstance(span, datetime.timedelta):
         raise NotImplementedError("Total" + unit + " of a value that is not a TimeSpan")
     return span / datetime.timedelta(**{unit.lower(): 1})
@@ -112,76 +129,95 @@ def _vb_output_data_table(table):
     for line in lines:
         for field in line:
             if not isinstance(field, str) or any(c in field for c in ',"\r'):
-                raise NotImplementedError("Output Data Table of a cell that is not a string without , \" or CR")
+                raise NotImplementedError('Output Data Table of a cell that is not a string without , " or CR')
     return "".join(",".join(line) + "\r\n" for line in lines)
 
 
-def _vb_cmp(a, b):
-    def _vb_is_num(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool)
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    if a is None and _vb_is_num(b):
-        a = 0
-    elif b is None and _vb_is_num(a):
-        b = 0
-    elif a is None and isinstance(b, str):
-        a = ""
-    elif b is None and isinstance(a, str):
-        b = ""
+def _vb_s2f(s):
+    # 文字列を Double にする(&H・&O の 16 進・8 進も読む)
+    if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
+        return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
+    return float(s)
+
+
+def _vb_from_bool(x):
+    # VB の True は数として -1
+    return (-1 if x else 0) if isinstance(x, bool) else x
+
+
+def _vb_arith_operand(x):
+    # 算術の演算子(/・Mod)の項: Boolean は -1・0、Nothing は 0、文字列は Double
+    if isinstance(x, bool):
+        return -1 if x else 0
+    if x is None:
+        return 0
+    if isinstance(x, str):
+        return _vb_s2f(x)
+    return x
+
+
+def _vb_cmp_nothing(other):
+    # 比べる相手の型の Nothing: 数は 0、文字列は ""、Date は 0001/01/01、TimeSpan は TimeSpan.Zero
     import datetime as _dt
-    if a is None and isinstance(b, _dt.date):  # Date と Nothing の比較は 0001/01/01 と比べる
-        a = _dt.datetime(1, 1, 1)
-    elif b is None and isinstance(a, _dt.date):
-        b = _dt.datetime(1, 1, 1)
-    elif a is None and isinstance(b, _dt.timedelta):  # TimeSpan と Nothing は TimeSpan.Zero と比べる
-        a = _dt.timedelta(0)
-    elif b is None and isinstance(a, _dt.timedelta):
-        b = _dt.timedelta(0)
-    # Date と文字列は文字列を CDate(ja-JP の DateTime.TryParse、NoCurrentDateDefault)で日時にして比べる(Operators.vb の
-    # CompareObject)。TryParse の受ける形は多いので、yyyy/M/d・yyyy-M-d と時刻 H:mm[:ss] だけ読み、ほかは止める。
-    def _s2d(s):
-        import re
-        m = re.fullmatch(r"\s*(?:(\d{4})[/-](\d{1,2})[/-](\d{1,2}))?\s*(?:(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*", s)
-        if m is None or not (m.group(1) or m.group(4)):
-            raise NotImplementedError("CDate(%r) under ja-JP is not reproduced for this form" % s)
-        ymd = [int(m.group(i)) for i in (1, 2, 3)] if m.group(1) else [1, 1, 1]
-        hms = [int(m.group(4)), int(m.group(5)), int(m.group(6) or 0)] if m.group(4) else [0, 0, 0]
-        return _dt.datetime(*ymd, *hms)
+
+    if isinstance(other, (int, float)) and not isinstance(other, bool):
+        return 0
+    if isinstance(other, str):
+        return ""
+    if isinstance(other, _dt.date):
+        return _dt.datetime(1, 1, 1)
+    if isinstance(other, _dt.timedelta):
+        return _dt.timedelta(0)
+    return None
+
+
+# Date と文字列は文字列を CDate(ja-JP の DateTime.TryParse、NoCurrentDateDefault)で日時にして比べる(Operators.vb の
+# CompareObject)。TryParse の受ける形は多いので、yyyy/M/d・yyyy-M-d と時刻 H:mm[:ss] だけ読み、ほかは止める。
+def _vb_cmp_s2d(s):
+    import datetime as _dt
+    import re
+
+    m = re.fullmatch(r"\s*(?:(\d{4})[/-](\d{1,2})[/-](\d{1,2}))?\s*(?:(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*", s)
+    if m is None or not (m.group(1) or m.group(4)):
+        raise NotImplementedError(f"CDate({s!r}) under ja-JP is not reproduced for this form")
+    ymd = [int(m.group(i)) for i in (1, 2, 3)] if m.group(1) else [1, 1, 1]
+    hms = [int(m.group(4)), int(m.group(5)), int(m.group(6) or 0)] if m.group(4) else [0, 0, 0]
+    return _dt.datetime(*ymd, *hms)
+
+
+def _vb_cmp_dates(a, b):
+    import datetime as _dt
+
     if isinstance(a, _dt.date) and isinstance(b, str):
-        b = _s2d(b)
+        b = _vb_cmp_s2d(b)
     elif isinstance(b, _dt.date) and isinstance(a, str):
-        a = _s2d(a)
+        a = _vb_cmp_s2d(a)
     # Today は date(.NET では 0 時の DateTime)。DateTime と比べるときは 0 時の datetime にする
     if isinstance(a, _dt.datetime) and type(b) is _dt.date:
         b = _dt.datetime(b.year, b.month, b.day)
     elif isinstance(b, _dt.datetime) and type(a) is _dt.date:
         a = _dt.datetime(a.year, a.month, a.day)
-    if _vb_is_num(a) and isinstance(b, str):
-        b = _s2f(b)
-    elif isinstance(a, str) and _vb_is_num(b):
-        a = _s2f(a)
+    return a, b
+
+
+def _vb_cmp(a, b):
+    a, b = _vb_from_bool(a), _vb_from_bool(b)
+    if a is None:
+        a = _vb_cmp_nothing(b)
+    elif b is None:
+        b = _vb_cmp_nothing(a)
+    a, b = _vb_cmp_dates(a, b)
+    if isinstance(a, (int, float)) and isinstance(b, str):
+        b = _vb_s2f(b)
+    elif isinstance(a, str) and isinstance(b, (int, float)):
+        a = _vb_s2f(a)
     return (a, b)
 
 
 def _vb_add(a, b):
-    def _vb_is_num(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool)
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    if isinstance(b, bool):
-        b = -1 if b else 0
+    a, b = _vb_from_bool(a), _vb_from_bool(b)
     import datetime as _dt
+
     if type(a) is _dt.date:  # Today(date)は 0 時の DateTime。date + timedelta は時刻を捨てる(レビュー 501bbb5)
         a = _dt.datetime(a.year, a.month, a.day)
     if type(b) is _dt.date:
@@ -189,18 +225,19 @@ def _vb_add(a, b):
     if a is None and b is None:
         return 0
     if a is None:
-        a = 0 if _vb_is_num(b) else ""
+        a = 0 if isinstance(b, (int, float)) else ""
     elif b is None:
-        b = 0 if _vb_is_num(a) else ""
-    if _vb_is_num(a) and isinstance(b, str):
-        b = _s2f(b)
-    elif isinstance(a, str) and _vb_is_num(b):
-        a = _s2f(a)
+        b = 0 if isinstance(a, (int, float)) else ""
+    if isinstance(a, (int, float)) and isinstance(b, str):
+        b = _vb_s2f(b)
+    elif isinstance(a, str) and isinstance(b, (int, float)):
+        a = _vb_s2f(a)
     return a + b
 
 
 def _vb_num(x):
     import datetime as _dt
+
     if type(x) is _dt.date:  # Today(date)は 0 時の DateTime(Today - TimeSpan が時刻を捨てないように)
         return _dt.datetime(x.year, x.month, x.day)
     if isinstance(x, bool):
@@ -214,37 +251,29 @@ def _vb_num(x):
     return x
 
 
-def _vb_div(a, b):
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
+def _vb_timespan_div(a, b):
+    # TimeSpan / Double は tick(100 ns)に丸める(丸め方は測っていない)。割り切れてマイクロ秒で表せるときだけ
     import datetime as _dt
+    from fractions import Fraction
+
+    if type(b) not in (int, float) or b != b:
+        _unresolved_vb_expr("TimeSpan divided by a value that is not a number")
+    if b == 0:
+        raise OverflowError("TimeSpan overflowed because the duration is too long.")
+    if b in (float("inf"), float("-inf")):
+        _unresolved_vb_expr("TimeSpan divided by infinity")
+    ticks = Fraction(a // _dt.timedelta(microseconds=1) * 10) / Fraction(b)
+    if ticks.denominator != 1 or ticks.numerator % 10:
+        _unresolved_vb_expr("TimeSpan division whose result is not a whole number of microseconds")
+    return _dt.timedelta(microseconds=ticks.numerator // 10)
+
+
+def _vb_div(a, b):
+    import datetime as _dt
+
     if isinstance(a, _dt.timedelta) and not isinstance(b, _dt.timedelta):
-        # TimeSpan / Double は tick(100 ns)に丸める(丸め方は測っていない)。割り切れてマイクロ秒で表せるときだけ
-        from fractions import Fraction
-        if type(b) not in (int, float) or b != b:
-            _unresolved_vb_expr("TimeSpan divided by a value that is not a number")
-        if b == 0:
-            raise OverflowError("TimeSpan overflowed because the duration is too long.")
-        if b in (float("inf"), float("-inf")):
-            _unresolved_vb_expr("TimeSpan divided by infinity")
-        ticks = Fraction(a // _dt.timedelta(microseconds=1) * 10) / Fraction(b)
-        if ticks.denominator != 1 or ticks.numerator % 10:
-            _unresolved_vb_expr("TimeSpan division whose result is not a whole number of microseconds")
-        return _dt.timedelta(microseconds=ticks.numerator // 10)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    elif a is None:
-        a = 0
-    elif isinstance(a, str):
-        a = _s2f(a)
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    elif b is None:
-        b = 0
-    elif isinstance(b, str):
-        b = _s2f(b)
+        return _vb_timespan_div(a, b)
+    a, b = _vb_arith_operand(a), _vb_arith_operand(b)
     if b == 0:
         if a == 0:
             return float("nan")
@@ -253,22 +282,7 @@ def _vb_div(a, b):
 
 
 def _vb_mod(a, b):
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    elif a is None:
-        a = 0
-    elif isinstance(a, str):
-        a = _s2f(a)
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    elif b is None:
-        b = 0
-    elif isinstance(b, str):
-        b = _s2f(b)
+    a, b = _vb_arith_operand(a), _vb_arith_operand(b)
     if b == 0:
         if isinstance(a, float) or isinstance(b, float):
             return float("nan")
@@ -276,6 +290,7 @@ def _vb_mod(a, b):
     # 余りの符号は被除数。float の割り算を経由すると大きい Long でずれる(レビュー 4949746)
     if isinstance(a, float) or isinstance(b, float):
         import math
+
         return math.fmod(a, b)
     r = abs(a) % abs(b)
     return -r if a < 0 else r
@@ -286,6 +301,7 @@ def _vb_and(a, b):
         if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
             return int(s[2:], 16 if s[1].lower() == "h" else 8)
         return round(float(s))
+
     if a is None and b is None:
         return 0
     if a is None:
@@ -304,6 +320,7 @@ def _vb_or(a, b):
         if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
             return int(s[2:], 16 if s[1].lower() == "h" else 8)
         return round(float(s))
+
     if a is None and b is None:
         return 0
     if a is None:
@@ -322,6 +339,7 @@ def _vb_xor(a, b):
         if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
             return int(s[2:], 16 if s[1].lower() == "h" else 8)
         return round(float(s))
+
     if a is None and b is None:
         return 0
     if a is None:
@@ -359,7 +377,9 @@ class _VbUnconverted(BaseException):  # 生成した TryCatch(except Exception)�
 
 class _VbException(Exception):
     def __init__(self, message):
-        if not isinstance(message, str):  # Nothing なら .NET は既定の文(Exception of type ... was thrown.)。測っていない
+        if not isinstance(
+            message, str
+        ):  # Nothing なら .NET は既定の文(Exception of type ... was thrown.)。測っていない
             raise _VbUnconverted("New " + type(self).__name__ + " with a message that is not a String")
         super().__init__(message)
 
@@ -379,9 +399,12 @@ class ArgumentException(SystemException):
 def _vb_exception_type_name(ex):
     class _VbUnconvertedTypeName(BaseException):  # Catch の中で呼ぶので、外側の TryCatch に捕まらずに止める
         pass
+
     name = type(ex).__name__
-    if name not in ("ApplicationException", "SystemException", "ArgumentException", "BusinessRuleException") \
-            or type(ex).__module__ != __name__:
+    if (
+        name not in ("ApplicationException", "SystemException", "ArgumentException", "BusinessRuleException")
+        or type(ex).__module__ != __name__
+    ):
         raise _VbUnconvertedTypeName("GetType.Name of a " + name + " (no matching .NET exception type)")
     return name
 
@@ -391,8 +414,8 @@ class BusinessRuleException(Exception):
 
 
 def _vb_math_floor(value):
-    from decimal import Decimal, ROUND_FLOOR
     import math
+    from decimal import ROUND_FLOOR, Decimal
 
     if isinstance(value, Decimal) and value.is_finite():
         return value.to_integral_value(rounding=ROUND_FLOOR)
@@ -448,7 +471,7 @@ def _pptx_delete_slide(prs, index):
     ns_r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     xml_slides = prs.slides._sldIdLst
     slides = list(xml_slides)
-    rid = slides[index].get("{%s}id" % ns_r)
+    rid = slides[index].get(f"{{{ns_r}}}id")
     prs.part.drop_rel(rid)
     xml_slides.remove(slides[index])
 
@@ -461,17 +484,17 @@ def _word_replace_picture(doc, alt_text, picture_path):
     with open(picture_path, "rb") as f:
         new_blob = f.read()
     for shape in doc.inline_shapes:
-        docPr = shape._inline.find("{%s}docPr" % ns_wp)
+        docPr = shape._inline.find(f"{{{ns_wp}}}docPr")
         if (docPr.get("descr") or "").lower() != alt_text.lower():
             continue
         blip = (
-            shape._inline.find("{%s}graphic" % ns_a)
-            .find("{%s}graphicData" % ns_a)
-            .find("{%s}pic" % ns_pic)
-            .find("{%s}blipFill" % ns_pic)
-            .find("{%s}blip" % ns_a)
+            shape._inline.find(f"{{{ns_a}}}graphic")
+            .find(f"{{{ns_a}}}graphicData")
+            .find(f"{{{ns_pic}}}pic")
+            .find(f"{{{ns_pic}}}blipFill")
+            .find(f"{{{ns_a}}}blip")
         )
-        rid = blip.get("{%s}embed" % ns_r)
+        rid = blip.get(f"{{{ns_r}}}embed")
         doc.part.rels[rid].target_part._blob = new_blob
 
 
@@ -569,6 +592,7 @@ def _auto_rename_path(path):
 
 def _vb_equals(a, b):
     import datetime as _dt
+
     if isinstance(a, _dt.datetime) and type(b) is _dt.date:
         b = _dt.datetime(b.year, b.month, b.day)
     elif isinstance(b, _dt.datetime) and type(a) is _dt.date:
@@ -578,21 +602,31 @@ def _vb_equals(a, b):
 
 def _vb_trim(s):
     # String.Trim() は Char.IsWhiteSpace の文字を消す(Python の strip() は \x1c〜\x1f も消す。実機 run 47)
-    return s.strip('\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')
+    return s.strip(
+        "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
+        "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+    )
 
 
 def _vb_trim_end(s):
     # String.TrimEnd() は Char.IsWhiteSpace の文字を消す(Python の strip() は \x1c〜\x1f も消す。実機 run 47)
-    return s.rstrip('\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')
+    return s.rstrip(
+        "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
+        "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+    )
 
 
 def _vb_trim_start(s):
     # String.TrimStart() は Char.IsWhiteSpace の文字を消す(Python の strip() は \x1c〜\x1f も消す。実機 run 47)
-    return s.lstrip('\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')
+    return s.lstrip(
+        "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
+        "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+    )
 
 
 def _vb_to_datetime(x):
     import datetime as _dt
+
     if x is None:  # Nothing の DateTime は MinValue
         return _dt.datetime(1, 1, 1)
     if isinstance(x, _dt.datetime):
@@ -604,6 +638,7 @@ def _vb_to_datetime(x):
 
 def _vb_add_days(d, n):
     import datetime as _dt
+
     if d is None:
         d = _dt.datetime(1, 1, 1)
     elif not isinstance(d, _dt.datetime):
@@ -621,7 +656,7 @@ def _vb_dt_row(table, index):
     if isinstance(index, bool) or not isinstance(index, int):
         _unresolved_vb_expr("DataTable.Rows(i) with an index that is not an Integer")
     if not 0 <= index < len(table):
-        raise IndexError("There is no row at position %d." % index)
+        raise IndexError(f"There is no row at position {index:d}.")
     return table[index]
 
 
@@ -633,6 +668,7 @@ def _vb_dt_rows(table):
 
 def _vb_split(s, separators, remove_empty):
     import re
+
     separators = [x for x in separators if x]  # 空の区切りは使われない(実機 run 47 の sp6)
     if not separators:
         _unresolved_vb_expr("String.Split with no non-empty separator")
@@ -669,14 +705,14 @@ def _vb_last(xs):
 
 def _vb_substring(s, start, length=...):
     start, length = _vb_str_range("Substring", s, start, length)
-    return s[start:start + length]
+    return s[start : start + length]
 
 
 def _vb_str_remove(s, start, count=...):
     if count is ... and isinstance(s, str) and start == len(s):  # 末尾の位置は .NET Framework は例外、.NET は元の文字列
         _unresolved_vb_expr("String.Remove(startIndex) at the end of the string (differs between .NET versions)")
     start, count = _vb_str_range("Remove", s, start, count)
-    return s[:start] + s[start + count:]
+    return s[:start] + s[start + count :]
 
 
 def _vb_str_insert(s, start, value):
@@ -689,19 +725,26 @@ def _vb_str_insert(s, start, value):
 
 
 def _vb_str_range(method, s, start, count):
-    # count の ... は「省略」。位置の None(Integer の Nothing は 0 だが、生成コードでは変換できなかった値のことがある)は止める
+    # count の ... は「省略」。位置の None(Integer の Nothing は 0 だが、
+    # 生成コードでは変換できなかった値のことがある)は止める
     if s is None:  # Nothing のメンバーは NullReferenceException(Catch に捕まる)
         raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
     # .NET の位置は UTF-16 の単位なので、BMP の外の文字(サロゲートペア)があると Python の位置とずれる
-    if not isinstance(s, str) or any(type(x) is not int for x in (start, count) if x is not ...) \
-            or len(s.encode("utf-16-le")) != 2 * len(s):
-        _unresolved_vb_expr("String." + method + " of a value that is not a String, with a position that is not an "
-                            "Integer, or of a string with characters outside the BMP")
+    if (
+        not isinstance(s, str)
+        or any(type(x) is not int for x in (start, count) if x is not ...)
+        or len(s.encode("utf-16-le")) != 2 * len(s)
+    ):
+        _unresolved_vb_expr(
+            "String." + method + " of a value that is not a String, with a position that is not an "
+            "Integer, or of a string with characters outside the BMP"
+        )
     if count is ...:
         count = len(s) - start
     if start < 0 or count < 0 or start + count > len(s):
-        raise IndexError("Index and length must refer to a location within the string. "
-                         "(ArgumentOutOfRangeException in .NET)")
+        raise IndexError(
+            "Index and length must refer to a location within the string. (ArgumentOutOfRangeException in .NET)"
+        )
     return start, count
 
 
@@ -711,8 +754,10 @@ def _vb_str_chars(s, i):
     # .NET の位置は UTF-16 の単位なので、BMP の外の文字があると Python の位置とずれる
     # encode は対になっていないサロゲートで UnicodeEncodeError になるので、文字コードで調べる(レビュー b2cdacc)
     if not isinstance(s, str) or type(i) is not int or any(ord(ch) > 0xFFFF for ch in s):
-        _unresolved_vb_expr("String.Chars of a value that is not a String, with a position that is not an Integer, "
-                            "or of a string with characters outside the BMP")
+        _unresolved_vb_expr(
+            "String.Chars of a value that is not a String, with a position that is not an Integer, "
+            "or of a string with characters outside the BMP"
+        )
     if not 0 <= i < len(s):
         raise IndexError("Index was outside the bounds of the array. (IndexOutOfRangeException in .NET)")
     return s[i]
@@ -720,17 +765,27 @@ def _vb_str_chars(s, i):
 
 def _net_char_is(kind, c):
     import unicodedata
+
     if not isinstance(c, str) or len(c) != 1 or ord(c) > 0xFFFF:  # Char は UTF-16 の 1 単位
         _unresolved_vb_expr("Char." + kind + " of a value that is not a single BMP character")
     cat = unicodedata.category(c)
-    if cat == "Cn" or c in "\u0295\u088f\u0c5c\u0cdc\ua7ce\ua7cf\ua7d2\ua7d4\ua7f1" \
-            or tuple(map(int, unicodedata.unidata_version.split("."))) > (17, 0, 0):
+    if (
+        cat == "Cn"
+        or c in "\u0295\u088f\u0c5c\u0cdc\ua7ce\ua7cf\ua7d2\ua7d4\ua7f1"
+        or tuple(map(int, unicodedata.unidata_version.split("."))) > (17, 0, 0)
+    ):
         _unresolved_vb_expr("Char." + kind + " of a character whose Unicode category may differ from .NET 10")
     letter = cat in ("Lu", "Ll", "Lt", "Lm", "Lo")
-    return {"isupper": cat == "Lu", "islower": cat == "Ll", "isdigit": cat == "Nd", "isletter": letter,
-            "isletterordigit": letter or cat == "Nd", "isnumber": cat in ("Nd", "Nl", "No"),
-            "ispunctuation": cat[0] == "P",
-            "iswhitespace": cat in ("Zs", "Zl", "Zp") or c in "\t\n\v\f\r\x85"}[kind.lower()]
+    return {
+        "isupper": cat == "Lu",
+        "islower": cat == "Ll",
+        "isdigit": cat == "Nd",
+        "isletter": letter,
+        "isletterordigit": letter or cat == "Nd",
+        "isnumber": cat in ("Nd", "Nl", "No"),
+        "ispunctuation": cat[0] == "P",
+        "iswhitespace": cat in ("Zs", "Zl", "Zp") or c in "\t\n\v\f\r\x85",
+    }[kind.lower()]
 
 
 def _vb_intdiv(a, b):
@@ -740,13 +795,15 @@ def _vb_intdiv(a, b):
 
 def _net_to_double(x):
     import re
+
     if x is None:
         return 0.0
     if type(x) in (bool, int, float):  # True は 1(CDbl の -1 とは違う)
         return float(x)
     # 前後の空白は ASCII の空白だけ。桁区切りは数字の間ならいくつでも("1,,2" は 12)。全角数字・NaN・Infinity は扱わない
     m = isinstance(x, str) and re.fullmatch(
-        r"[\t\n\v\f\r ]*([+-]?(?:[0-9]+(?:,+[0-9]+)*(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[\t\n\v\f\r ]*", x)
+        r"[\t\n\v\f\r ]*([+-]?(?:[0-9]+(?:,+[0-9]+)*(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[\t\n\v\f\r ]*", x
+    )
     if not m:
         _unresolved_vb_expr("Convert.ToDouble of a value that is not a plain number string, number, Boolean or Nothing")
     return float(m.group(1).replace(",", ""))  # 1e400 は inf(.NET も Infinity)
@@ -754,12 +811,13 @@ def _net_to_double(x):
 
 def _vb_timespan_from(value, ticks_per_unit):
     import datetime as _dt
+
     if type(value) not in (int, float):  # Object(文字列など)からの暗黙の変換は測っていない
         _unresolved_vb_expr("TimeSpan.FromX of a value that is not an Integer or Double")
     if value != value:
         raise ValueError("TimeSpan does not accept floating point Not-a-Number values.")  # .NET は ArgumentException
     ticks = value * ticks_per_unit  # .NET も Double の掛け算
-    if not -2.0 ** 63 <= ticks <= 2.0 ** 63:
+    if not -(2.0**63) <= ticks <= 2.0**63:
         raise OverflowError("TimeSpan overflowed because the duration is too long.")
     ticks = int(ticks)  # 0 の方向へ切り捨て(-0.5 tick は 0)
     if ticks % 10:  # timedelta はマイクロ秒(10 tick)まで
@@ -769,22 +827,26 @@ def _vb_timespan_from(value, ticks_per_unit):
 
 def _vb_num_format(x, fmt):
     import math
+
     integral = type(x) is int  # bool・Decimal・文字列・日付は対象外
     if fmt[0] in "Nn" and (integral or type(x) is float and math.isfinite(x)):
         digits = int(fmt[1:])
         if integral:  # 大きな整数を float にしない
             return format(x, ",") + ("." + "0" * digits if digits else "")
-        text = format(x, ",.%df" % digits)  # Double は 2 進の値そのままを偶数丸め(2.5 は 2、0.125 は 0.12)
+        text = format(x, f",.{digits:d}f")  # Double は 2 進の値そのままを偶数丸め(2.5 は 2、0.125 は 0.12)
         # Decimal・Single の変数も float で持つ。Decimal は書いた値を 0 から遠い方へ丸める(2.5D は 3)。
         # どちらの規則でも同じ結果のときだけ返す。負の 0 は Decimal で測っていない
         # shortcut: Single は 7 桁を超える値で float32 の丸めがずれうる。型を追うようになったら Single は止める
         import decimal
+
         with decimal.localcontext(prec=100):
             away = decimal.Decimal(repr(x)).quantize(decimal.Decimal(1).scaleb(-digits), decimal.ROUND_HALF_UP)
         if format(away, ",f") != text or text.startswith("-") and not away:
             _unresolved_vb_expr("ToString(N) of a value whose rounding differs between Double and Decimal")
         return text
-    if not integral:  # D は整数だけ(Double は FormatException)。0 のカスタム書式は Double を 0 から遠い方へ丸める(未対応)
+    if (
+        not integral
+    ):  # D は整数だけ(Double は FormatException)。0 のカスタム書式は Double を 0 から遠い方へ丸める(未対応)
         _unresolved_vb_expr("ToString(format) of a value that is not an Integer/Long (or a finite Double for N)")
     width = len(fmt) if fmt[0] == "0" else int(fmt[1:] or 0)
     return ("-" if x < 0 else "") + str(abs(x)).zfill(width)
@@ -795,30 +857,46 @@ def _vb_str_search(method, s, value):
         raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
     if value is None:
         raise TypeError("Value cannot be null. (ArgumentNullException in .NET)")
-    # shortcut: 探す文字列は ASCII の表示できる文字とタブだけ。日本語などを探す形は ja-JP の規則(長音・かなの種類)を測ってから広げる
-    if not (isinstance(s, str) and isinstance(value, str)) or not all(" " <= c <= "~" or c == "\t" for c in value) \
-            or not all(_vb_str_search_char_safe(c) for c in s):
+    # shortcut: 探す文字列は ASCII の表示できる文字とタブだけ。
+    # 日本語などを探す形は ja-JP の規則(長音・かなの種類)を測ってから広げる
+    if (
+        not (isinstance(s, str) and isinstance(value, str))
+        or not all(" " <= c <= "~" or c == "\t" for c in value)
+        or not all(_vb_str_search_char_safe(c) for c in s)
+    ):
         _unresolved_vb_expr("String." + method + " whose culture-sensitive comparison may differ from an ordinal one")
-    return {"IndexOf": s.find, "LastIndexOf": s.rfind, "StartsWith": s.startswith, "EndsWith": s.endswith}[method](value)
+    return {"IndexOf": s.find, "LastIndexOf": s.rfind, "StartsWith": s.startswith, "EndsWith": s.endswith}[method](
+        value
+    )
 
 
 def _vb_str_search_char_safe(c):
     import unicodedata
+
     if " " <= c <= "~" or c in "\t\n\r":
         return True
     if c == "\xa0":  # NBSP は空白と区別する(実機 run 49)
         return True
     # 数字(N)は ICU がほかの文字体系の数字を ASCII の数字と同じとみなす(〇 と 0、๑ と 1)。タトウィールなどは無視され、
     # 半角の濁点などは前の文字と結合する(レビューで ICU 78 を全文字で試して見つけた)
-    if c < "\x80" or c > "\uffff" or unicodedata.category(c)[0] in "MCN" \
-            or c in "\u0640\u07fa\u0d4e\u180a\u1cd3\ufe73\uff9e\uff9f":
+    if (
+        c < "\x80"
+        or c > "\uffff"
+        or unicodedata.category(c)[0] in "MCN"
+        or c in "\u0640\u07fa\u0d4e\u180a\u1cd3\ufe73\uff9e\uff9f"
+    ):
         return False
     d = unicodedata.normalize("NFKD", c)
     if all(x >= "\x80" for x in d):
         return True
     # é などの ASCII の文字 + 結合文字に正準分解される文字は、ASCII の文字を途中で切って一致させない(.NET も同じ)
-    return len(d) > 1 and d == unicodedata.normalize("NFD", c) and d[0].isascii() and d[0].isalpha() \
+    return (
+        len(d) > 1
+        and d == unicodedata.normalize("NFD", c)
+        and d[0].isascii()
+        and d[0].isalpha()
         and all(unicodedata.combining(x) for x in d[1:])
+    )
 
 
 def _vb_dt_cell(row, column):
@@ -826,10 +904,10 @@ def _vb_dt_cell(row, column):
     # 大文字小文字の違う列名は .NET では読めるが、辞書の順と列の順が同じかを確かめていない
     if isinstance(row, list) and isinstance(column, int) and not isinstance(column, bool):
         if not 0 <= column < len(row):
-            raise IndexError("Cannot find column %d." % column)
+            raise IndexError(f"Cannot find column {column:d}.")
         return row[column]
     if not (isinstance(row, dict) and isinstance(column, str) and column in row):
-        _unresolved_vb_expr("DataRow column %r is not a column name of this row" % (column,))
+        _unresolved_vb_expr(f"DataRow column {column!r} is not a column name of this row")
     return row[column]
 
 
@@ -850,6 +928,7 @@ class _vb_dt_column:
 
 def _vb_fmt_item(x, format_date):
     import datetime as _dt
+
     if isinstance(x, (list, tuple, dict)):
         _unresolved_vb_expr("String.Format item of an array, list or DataRow")
     if x is None:
@@ -866,6 +945,7 @@ def _vb_fmt_item(x, format_date):
 def _vb_parse_exact(s, pattern):
     import datetime as _dt
     import re
+
     if s is None:
         raise TypeError("DateTime.ParseExact of Nothing (ArgumentNullException in .NET)")
     m = re.fullmatch(pattern, s)
@@ -884,6 +964,7 @@ def _net_file_length(full):
     # New FileInfo(p).Length。無いファイル・フォルダーは FileNotFoundException(実機 run 57)
     import os
     import stat
+
     if os.path.islink(full) or full.endswith(("\\", "/")):  # 末尾の区切りは測っていない
         _unresolved_vb_expr("FileInfo.Length of a symbolic link or a path ending with a separator")
     st = os.stat(full)
@@ -911,10 +992,13 @@ def _vb_path_stem(path):
 
 def _vb_path_filename(path):
     import ntpath
+
     if path is None:
         return None
     if path.startswith("\\??\\") or (path[1:2] == ":" and not (path[:1].isascii() and path[:1].isalpha())):
-        _unresolved_vb_expr("Path.GetFileName of a path whose root ntpath reads differently")  # .NET のドライブは A〜Z だけ
+        _unresolved_vb_expr(
+            "Path.GetFileName of a path whose root ntpath reads differently"
+        )  # .NET のドライブは A〜Z だけ
     return ntpath.basename(path)
 
 
@@ -932,18 +1016,20 @@ def _vb_path_ext(path, info=False):
 
 
 def _vb_path_dirname(path):
-    # .NET(Windows)の Path.GetDirectoryName。区切りを \\ にそろえ、続く区切りを 1 つにし、ルートなら Nothing(実機 run 47)
+    # .NET(Windows)の Path.GetDirectoryName。区切りを \\ にそろえ、続く区切りを 1 つにし、
+    # ルートなら Nothing(実機 run 47)
     import ntpath
     import re
+
     if path is None or path == "":
         return None
     if path.startswith(("\\\\?\\", "\\\\.\\", "//?/", "//./")) or re.match(r"[\\/]{3}", path):
         _unresolved_vb_expr("Path.GetDirectoryName of a device path")
     p = path.replace("/", "\\")
     head = "\\\\" if p.startswith("\\\\") else ""
-    p = head + re.sub(r"\\{2,}", r"\\", p[len(head):])
+    p = head + re.sub(r"\\{2,}", r"\\", p[len(head) :])
     root = len(ntpath.splitdrive(p)[0])
-    if not head and p[root:root + 1] == "\\":
+    if not head and p[root : root + 1] == "\\":
         root += 1
     end = len(p)
     if end <= root:
@@ -956,12 +1042,14 @@ def _vb_path_dirname(path):
 
 def _vb_full_path(path):
     import os
+
     if path is None:
         raise TypeError("Path.GetFullPath of Nothing (ArgumentNullException in .NET)")
     if path == "":
         raise ValueError("The path is empty (ArgumentException in .NET)")
     if os.name == "nt":  # .NET と同じ GetFullPathNameW(末尾の区切りを残し、末尾の . と空白を消す。実機 run 47)
         import nt
+
         return nt._getfullpathname(path)
     full = os.path.abspath(path)  # .NET の Unix 版と同じく、末尾の区切りは残す
     return full + os.sep if path.endswith("/") and not full.endswith(os.sep) else full

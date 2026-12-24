@@ -271,7 +271,7 @@ NET_TO_BOOLEAN_HELPER_SOURCE = runtime_block("vb", "_net_to_boolean")
 # 空文字列へ丸める近似を採用した(単独の`CStr(Nothing)`がダイアログ等
 # 文字列以外の文脈でどう扱われるかまでは追跡しない、既知の限界)。
 VB_CSTR_HELPER_NAME = "_vb_cstr"
-VB_CSTR_HELPER_SOURCE = runtime_block("vb", "_vb_cstr")
+VB_CSTR_HELPER_SOURCE = runtime_block("vb", "_vb_cstr_date", "_vb_cstr_timespan", "_vb_cstr_double", "_vb_cstr")
 
 # DataTable の `.Rows.Count`・`.Columns.Count`(.NET の DataTable の行数・列数、Microsoft Learn の
 # DataRowCollection.Count・DataColumnCollection.Count)。数え方が分かるのは辞書行のリスト(Extract
@@ -324,7 +324,7 @@ VB_OUTPUT_DATA_TABLE_HELPER_SOURCE = runtime_block("vb", "_vb_output_data_table"
 # 依存しない自己完結設計を選んだ理由と同じ)ため、各ヘルパー内に同じ
 # ロジックを複製する。
 VB_CMP_HELPER_NAME = "_vb_cmp"
-VB_CMP_HELPER_SOURCE = runtime_block("vb", "_vb_cmp")
+VB_CMP_HELPER_SOURCE = runtime_block("vb", "_vb_cmp_nothing", "_vb_cmp_s2d", "_vb_cmp_dates", "_vb_cmp")
 
 # `+`演算子の型混在ディスパッチ規則(Microsoft Learn「+ Operator」の
 # Remarks節、VM不使用・公式ドキュメントで確定、知見48参照)。VBの`+`は
@@ -373,7 +373,7 @@ VB_NUM_HELPER_SOURCE = runtime_block("vb", "_vb_num")
 # 単純な仕組みのため、`_vb_div`が内部で`_vb_num`を呼ぶ構造だと`_vb_num`の
 # 注入漏れが起きる)。
 VB_DIV_HELPER_NAME = "_vb_div"
-VB_DIV_HELPER_SOURCE = runtime_block("vb", "_vb_div")
+VB_DIV_HELPER_SOURCE = runtime_block("vb", "_vb_timespan_div", "_vb_div")
 
 # `Mod`のゼロ除算は.NETランタイム本体のソース(`Operators.vb`の
 # `ModObject`、知見52・53と同じ探索手法、知見54参照)で型依存と確定した。
@@ -1875,6 +1875,8 @@ def _render_bin_op(node: BinOp) -> str:
 # ---- 知見355: 研修のサンプル(受注取込)で使う .NET の式。実機 run 47(~/tmp/r47/out47.txt)と文書で確かめた形だけ ----
 
 VB_NET_HELPERS: dict[str, str] = {
+    # 演算子の部品(_vb_cmp・_vb_add・_vb_div・_vb_mod)が共に使う
+    **{name: runtime_block("vb", name) for name in ("_vb_s2f", "_vb_from_bool", "_vb_arith_operand")},
     "_vb_equals": runtime_block("vb", "_vb_equals"),
     **{name: runtime_block("vb", name) for name in ("_vb_trim", "_vb_trim_end", "_vb_trim_start")},
     "_vb_to_datetime": runtime_block("vb", "_vb_to_datetime"),

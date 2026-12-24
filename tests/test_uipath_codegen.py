@@ -18858,9 +18858,9 @@ def test_do_while_without_condition_stops():
 def test_timespan_and_today_follow_dotnet_in_cstr_and_compare():
     """レビュー: TimeSpan.ToString() は "c" 形式、TimeSpan と Nothing は Zero と比べる、Today は 0 時の DateTime。"""
     import datetime
-    from dump_daemon.uipath_codegen.render import VB_CMP_HELPER_SOURCE, VB_CSTR_HELPER_SOURCE
     namespace: dict = {}
-    exec(VB_CSTR_HELPER_SOURCE + VB_CMP_HELPER_SOURCE, namespace)  # noqa: S102
+    from dump_daemon.uipath_codegen import _collect_imports
+    exec("\n\n".join(_collect_imports(["_vb_cstr(x)", f"{VB_CMP_HELPER_NAME}(x)"])), namespace)  # noqa: S102
     cstr, cmp = namespace["_vb_cstr"], namespace[VB_CMP_HELPER_NAME]
     td = datetime.timedelta
     with pytest.raises(TypeError):  # & と CStr は InvalidCastException(TimeSpan は IConvertible でない)
@@ -18919,9 +18919,9 @@ def test_vb_cmp_date_with_string_uses_cdate_forms():
     """Operators.vb の CompareObject: Date と String は CDate(ja-JP の TryParse)で日時にして比べる。
     TimeSpan と数値は UserDefined で演算子が無く例外(Python も TypeError)。"""
     import datetime
-    from dump_daemon.uipath_codegen.render import VB_CMP_HELPER_SOURCE
     namespace: dict = {}
-    exec(VB_CMP_HELPER_SOURCE, namespace)  # noqa: S102
+    from dump_daemon.uipath_codegen import _collect_imports
+    exec("\n\n".join(_collect_imports([f"{VB_CMP_HELPER_NAME}(x)"])), namespace)  # noqa: S102
     cmp = namespace[VB_CMP_HELPER_NAME]
     d = datetime.datetime(2026, 12, 20, 13, 5, 6)
     assert cmp(d, "2026/12/20 13:05:06") == (d, d)
