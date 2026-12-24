@@ -1141,6 +1141,9 @@ def _render_chained_access(node: ChainedAccess) -> str:
     return _apply_chained_call(base, last, args)
 
 
+_STR_SEARCH_METHODS = {"indexof": "IndexOf", "lastindexof": "LastIndexOf", "startswith": "StartsWith", "endswith": "EndsWith"}
+
+
 def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     """`.{last}({args})`形の、引数付き確認済みメンバメソッド呼び出し。
     `_render_chained_access`(関数呼び出し結果への連鎖、知見118)と
@@ -1161,13 +1164,6 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         # 連鎖で使われていた)はPythonの`in`演算子と同じ意味論
         # (部分文字列の包含判定、順序が逆になる点に注意)。
         return f"({args[0]}) in ({base})"
-    if last_lower == "lastindexof" and len(args) == 1:
-        # 知見144: `String.LastIndexOf(value)`(`IS300-G6/PwC-Onboarding`
-        # の実機XAML`excelFilePath.LastIndexOf(".")`で発見、拡張子の
-        # 位置を調べる定石パターン)はPythonの`str.rfind(value)`と同じ
-        # 意味論——いずれも最後に出現した位置を返し、見つからない場合は
-        # `-1`を返す(.NET公式ドキュメント/Python公式ドキュメント確認済み)。
-        return f"({base}).rfind({args[0]})"
     if last_lower == "substring" and len(args) in (1, 2):
         # 知見144・359: String.Substring(startIndex[, length])。範囲の外は .NET が ArgumentOutOfRangeException
         # (Python のスライスは黙って切り詰め、負の位置は後ろから数えるので使わない)
@@ -1180,22 +1176,10 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         return f"_vb_str_remove({base}, {', '.join(args)})"
     if last_lower == "insert" and len(args) == 2:
         return f"_vb_str_insert({base}, {args[0]}, {args[1]})"
-    if last_lower == "startswith" and len(args) == 1:
-        # 知見146: `String.StartsWith(value)`(`johnowino/
-        # String-Manipulation-in-UIPath`の実機XAML`strInput.ToUpper.
-        # StartsWith("HELLO")`で発見)はPythonの`str.startswith(value)`
-        # と直接対応する(.NET公式ドキュメント確認済み、既定の序数比較)。
-        return f"({base}).startswith({args[0]})"
-    if last_lower == "endswith" and len(args) == 1:
-        # 知見146: 同上の`.EndsWith(value)`はPythonの`str.endswith(value)`
-        # と直接対応する。
-        return f"({base}).endswith({args[0]})"
-    if last_lower == "indexof" and len(args) == 1:
-        # 知見146: `String.IndexOf(value)`(同上の実機XAML`StrInput2.
-        # IndexOf("2")`で発見)はPythonの`str.find(value)`と同じ意味論
-        # ——いずれも最初に出現した位置を返し、見つからない場合は`-1`を
-        # 返す(知見144の`.LastIndexOf`→`rfind`と対になる)。
-        return f"({base}).find({args[0]})"
+    if last_lower in _STR_SEARCH_METHODS and len(args) == 1:
+        # 知見144・146・361: String の IndexOf・LastIndexOf・StartsWith・EndsWith(String) はカルチャの規則の比較
+        # (Python の find などは文字コードの比較)。違いが出ないと実機で確かめた文字の場合だけ、ヘルパーが Python の結果を返す
+        return f"_vb_str_search({_STR_SEARCH_METHODS[last_lower]!r}, {base}, {args[0]})"
     if last_lower == "replace" and len(args) == 2:
         # 知見146: `String.Replace(oldValue, newValue)`(同上の実機XAML
         # `StrInput4.Replace("BluePrism","UIPath")`で発見)はPythonの
@@ -2252,6 +2236,35 @@ def _vb_str_range(method, s, start, count):
         raise IndexError("Index and length must refer to a location within the string. "
                          "(ArgumentOutOfRangeException in .NET)")
     return start, count
+''',
+    # 知見361: カルチャの規則の比較(.NET 10・ICU、Invariant と ja-JP を実機で測った)が文字コードの比較と同じになる場合だけ変換する。
+    # 違いが出たのは: ja-JP の全角と半角(Ａ と A)、無視される文字(U+00AD・制御文字・U+200B など)、結合文字、
+    # Kelvin 記号(U+212A)のように正準分解で ASCII になる文字。BMP の外の文字は .NET の位置(UTF-16)がずれる
+    "_vb_str_search": '''\
+def _vb_str_search(method, s, value):
+    if s is None:  # Nothing のメンバーは NullReferenceException(Catch に捕まる)
+        raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
+    if value is None:
+        raise TypeError("Value cannot be null. (ArgumentNullException in .NET)")
+    # shortcut: 探す文字列は ASCII の表示できる文字とタブだけ。日本語などを探す形は ja-JP の規則(長音・かなの種類)を測ってから広げる
+    if not (isinstance(s, str) and isinstance(value, str)) or not all(" " <= c <= "~" or c == "\\t" for c in value) \\
+            or not all(_vb_str_search_char_safe(c) for c in s):
+        _unresolved_vb_expr("String." + method + " whose culture-sensitive comparison may differ from an ordinal one")
+    return {"IndexOf": s.find, "LastIndexOf": s.rfind, "StartsWith": s.startswith, "EndsWith": s.endswith}[method](value)
+''',
+    "_vb_str_search_char_safe": '''\
+def _vb_str_search_char_safe(c):
+    import unicodedata
+    if " " <= c <= "~" or c in "\\t\\n\\r":
+        return True
+    if c < "\\x80" or c > "\\uffff" or unicodedata.category(c)[0] in "MC":
+        return False
+    d = unicodedata.normalize("NFKD", c)
+    if all(x >= "\\x80" for x in d):
+        return True
+    # é などの ASCII の文字 + 結合文字に正準分解される文字は、ASCII の文字を途中で切って一致させない(.NET も同じ)
+    return len(d) > 1 and d == unicodedata.normalize("NFD", c) and d[0].isascii() and d[0].isalpha() \\
+        and all(unicodedata.combining(x) for x in d[1:])
 ''',
     "_vb_dt_cell": '''\
 def _vb_dt_cell(row, column):

@@ -62,7 +62,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 
 ## 3. 集計
 
-知見360(String の Substring・Insert・Remove の範囲)のあと。
+知見361(String の IndexOf・LastIndexOf・StartsWith・EndsWith のカルチャの規則)のあと。数は知見360 と同じ。
 
 | 区分 | 変換する | 一部 | 未対応 | 対象外 | 変換しない |
 |---|---:|---:|---:|---:|---:|
@@ -92,7 +92,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。また `lst.IndexOf("a")` を文字列の
 `.find` にしていた。いまはどれも TODO か変換(vbNewLine・DateTime の Year など)になる。指標は done 186 → 168。
 
-## 5. コーパスで多い未対応・一部(上位。知見360 までに変換したもの・変換しないと決めたものを除いた)
+## 5. コーパスで多い未対応・一部(上位。知見361 までに変換したもの・変換しないと決めたものを除いた)
 
 | 項目 | 状態 | コーパス | 区分 |
 |---|---|---:|---|

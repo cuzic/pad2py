@@ -208,8 +208,8 @@
 | .TrimStart・.TrimEnd | `s.TrimEnd("/"c)` | 変換する | 2 | `s.TrimEnd("/"c)` → `(s).rstrip('/')`<br>`s.TrimStart` → `_vb_trim_start(s)` |
 | .Substring | `s.Substring(1)` | 変換する | 76 | `s.Substring(1)` → `_vb_substring(s, 1)`<br>`s.Substring(1, 2)` → `_vb_substring(s, 1, 2)`<br>範囲の外は ArgumentOutOfRangeException。BMP の外の文字を含む文字列は実行時に止める(知見359) |
 | .Contains(文字列) | `s.Contains("a")` | 変換する | 75 | `s.Contains("a")` → `('a') in (s)` |
-| .StartsWith・.EndsWith | `s.StartsWith("a")` | 変換する | 14 | `s.StartsWith("a")` → `(s).startswith('a')`<br>`s.EndsWith("a")` → `(s).endswith('a')` |
-| .IndexOf・.LastIndexOf | `s.IndexOf("a")` | 変換する | 88 | `s.IndexOf("a")` → `(s).find('a')`<br>`s.LastIndexOf("a")` → `(s).rfind('a')` |
+| .StartsWith・.EndsWith | `s.StartsWith("a")` | 変換する | 14 | `s.StartsWith("a")` → `_vb_str_search('StartsWith', s, 'a')`<br>`s.EndsWith("a")` → `_vb_str_search('EndsWith', s, 'a')`<br>カルチャの規則の比較。ja-JP の全角と半角・無視される文字・結合文字などで文字コードの比較と違うので、探す文字列が ASCII で、違いの出ない文字だけの文字列のときに変換し、ほかは実行時に止める(知見361) |
+| .IndexOf・.LastIndexOf | `s.IndexOf("a")` | 変換する | 88 | `s.IndexOf("a")` → `_vb_str_search('IndexOf', s, 'a')`<br>`s.LastIndexOf("a")` → `_vb_str_search('LastIndexOf', s, 'a')`<br>カルチャの規則の比較。ja-JP の全角と半角・無視される文字・結合文字などで文字コードの比較と違うので、探す文字列が ASCII で、違いの出ない文字だけの文字列のときに変換し、ほかは実行時に止める(知見361) |
 | .IndexOfAny | `s.IndexOfAny({"a"c, "b"c})` | 未対応 | 1 | `s.IndexOfAny({"a"c, "b"c})` → TODO: unsupported chained method call: .IndexOfAny(...) |
 | .Replace | `s.Replace("a", "b")` | 変換する | 65 | `s.Replace("a", "b")` → `(s).replace('a', 'b')` |
 | .Split | `s.Split(","c)` | 一部 | 58 | `s.Split(","c)` → `(s).split(',')`<br>`s.Split({vbCrLf}, StringSplitOptions.RemoveEmptyEntries)` → `_vb_split(s, ['\r\n'], True)`<br>`s.Split(",")` → `(s).split(',')`<br>`s.Split(","c)(0)` → TODO: unsupported member .(...) here<br>1 引数の文字列(",")は先頭の 1 文字になるので確かめていない |

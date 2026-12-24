@@ -16416,3 +16416,30 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
     コミットで実行時に止めるようになっていた)。宣言型の接頭辞が `scg1:` の Dictionary・List も添字・配列として扱う。
   - `Insert` は .NET と同じく値の Nothing を位置より先に調べる。BMP の外の文字の確かめは UTF-16 に符号化した長さで(速い)。
   - 例外の文は .NET の文に「(… in .NET)」を足したもの(同じ文ではない)。
+
+## 知見361: String の IndexOf・LastIndexOf・StartsWith・EndsWith(String) のカルチャの規則(2026-12-24)
+
+- 知見144・146 は `(s).find(v)`・`rfind`・`startswith`・`endswith`(文字コードの比較)で描いていたが、.NET の
+  String 引数の版はカルチャの規則の比較(Microsoft Learn。序数なのは Char の引数・Contains・Replace)。
+- 実機 run 48・49(VM の UiPath Robot、.NET 10.0.15、ICU。Robot の CurrentCulture は Invariant)で、String のメソッド・
+  `CultureInfo.GetCultureInfo("ja-JP").CompareInfo` の IndexOf・LastIndexOf・IsPrefix・IsSuffix・Ordinal を 95 組で測った
+  (~/tmp/r50/gen48.py・gen49.py、結果は run48.txt・run49.txt)。文字コードの比較と違ったもの:
+  - ja-JP は全角と半角・ひらがなとカタカナを同じとみなす(`"Ａ".IndexOf("A")` が 0、`"か"` と `"カ"`、U+3000 と空白、
+    `"～"` と `"~"`)。Invariant は区別する。
+  - 無視される文字: U+00AD・U+0000・U+001F・DEL・U+200B・U+200D・U+2060・U+FEFF・U+180E・U+034F・タグ文字・異体字セレクタ
+    (`"a" & ChrW(&HAD) & "b"` に `"ab"` が 0、末尾にあると EndsWith が True)。U+0085・私用領域・ハングルの埋め字は無視しない。
+  - 結合文字: `"e" & ChrW(&H301)` に `"e"` は -1(一致が結合の途中で切れる)。正準等価(`"é"` と `"e" & U+0301`、`"ñ"`)。
+  - 正準分解で ASCII 1 文字になる文字: Kelvin 記号 U+212A と `K`、U+037E と `;`、U+1FEF と `` ` ``。
+  - BMP の外の文字: 位置が UTF-16 の単位(`"😀a".IndexOf("a")` は 2、Python は 1)。
+  - タイ文字の前置母音(`"เก".IndexOf("ก")` は -1)。
+- 同じだったもの: `"\r\n".IndexOf("\n")` は 1(.NET 5 の頃の文書の例と違う。この版の ICU)、空文字列(IndexOf 0、
+  LastIndexOf は長さ、StartsWith・EndsWith は True)、大小文字、`ß` と `ss`、`æ` と `ae`、合字・丸数字・上付きの数字、
+  ダッシュ・引用符の類、NBSP・U+2002 と空白(Invariant でも ja-JP でも区別)、`"café"` に `"cafe"` は -1・`"caf"` は 0。
+- `_vb_str_search(method, s, v)` で描く。探す文字列 v が ASCII の表示できる文字とタブだけで、s のすべての文字が
+  安全(ASCII の表示できる文字・タブ・CR・LF、または BMP の中の M・C 以外の分類で、NFKD に ASCII を含まない文字か、ASCII の
+  英字 + 結合文字に正準分解される文字)なら Python の結果を返す。ほかは実行時に止める(UnresolvedVbExpression)。
+  s が Nothing は AttributeError(NullReferenceException)、v が Nothing は TypeError(ArgumentNullException)。
+  測った 95 組 × 4 メソッドで、変換した 136 件はすべて Invariant と ja-JP の両方に一致、244 件は止める。
+- 残したもの: 日本語などを探す形(v が ASCII でない)は止める。ja-JP の長音(`"カード".IndexOf("ー")` が ja-JP で -1)や
+  かなの種類の規則を測ってから広げる。`" "C` のような Char の引数は .NET では序数だが、描いた後は区別しないので同じ
+  ヘルパーで(安全側に)確かめる。IndexOf(v, startIndex) などの 2 引数は前から TODO。

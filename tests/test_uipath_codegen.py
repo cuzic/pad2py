@@ -611,7 +611,7 @@ def test_bare_variable_lastindexof_renders_as_rfind():
     なければ`-1`)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.LastIndexOf(".")'))])
     code = generate_python(wf)
-    assert "x = (y).rfind('.')" in code
+    assert "x = _vb_str_search('LastIndexOf', y, '.')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -622,7 +622,7 @@ def test_bare_variable_startswith_renders():
     StartsWith("HELLO")`で発見)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.StartsWith("a")'))])
     code = generate_python(wf)
-    assert "x = (y).startswith('a')" in code
+    assert "x = _vb_str_search('StartsWith', y, 'a')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -630,7 +630,7 @@ def test_bare_variable_startswith_renders():
 def test_bare_variable_endswith_renders():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.EndsWith("a")'))])
     code = generate_python(wf)
-    assert "x = (y).endswith('a')" in code
+    assert "x = _vb_str_search('EndsWith', y, 'a')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -641,7 +641,7 @@ def test_bare_variable_indexof_renders():
     発見)。知見144の`.LastIndexOf`→`rfind`と対になる。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.IndexOf("a")'))])
     code = generate_python(wf)
-    assert "x = (y).find('a')" in code
+    assert "x = _vb_str_search('IndexOf', y, 'a')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -711,7 +711,7 @@ def test_bare_variable_substring_two_args_checks_the_range():
         AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Substring(0, y.LastIndexOf("."))'))]),
         arguments={"y": "InArgument(x:String)", "x": "OutArgument(x:String)"})
     code = generate_python(wf)
-    assert "x = _vb_substring(y, 0, (y).rfind('.'))" in code
+    assert "x = _vb_substring(y, 0, _vb_str_search('LastIndexOf', y, '.'))" in code
     assert "# TODO" not in code
     ns: dict[str, object] = {"__name__": "generated"}
     exec(code, ns)  # noqa: S102 - テスト対象は自作のコード

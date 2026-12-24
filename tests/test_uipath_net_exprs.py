@@ -380,3 +380,30 @@ def test_string_position_methods_check_the_range():
             _ev(expr, **kw)
     with pytest.raises(NotImplementedError):  # 配列・List の Insert・Remove は List のメソッド
         _render('lst.Insert(0, "a")', ScopeInfo(sequence_vars=frozenset({"lst"})))
+
+
+# 知見361: 実機 run 48・49(.NET 10、Invariant と ja-JP の CompareInfo)で測った値。カルチャの規則と文字コードの比較が
+# 同じになる文字だけ変換し、違いの出る文字は止める
+@pytest.mark.parametrize(("s", "v", "expected"), [
+    ("[abc]", "[", (0, 0, True, False)), ("abcabc", "bc", (1, 4, False, True)), ("abc", "", (0, 3, True, True)),
+    ("\r\n", "\t", (-1, -1, False, False)), ("A:b", "a:", (-1, -1, False, False)), ("café", "cafe", (-1, -1, False, False)),
+    ("café", "caf", (0, 0, True, False)), ("éa", "a", (1, 1, False, True)), ("株式会社ABC", "ABC", (4, 4, False, True)),
+    ("Straße", "ss", (-1, -1, False, False)), ("aㅤb", "ab", (-1, -1, False, False)), (" ", " ", None),
+    ("Ａ", "A", None), ("a　b", "a b", None), ("é", "e", None), ("a­b", "ab", None), ("a\x00b", "ab", None),
+    ("a\x7fb", "ab", None), ("K", "K", None), ("\U0001F600a", "a", None), ("カ", "カ", None), ("x", 1, None),
+])
+def test_string_search_like_run48(s, v, expected):
+    exprs = ["s.IndexOf(v)", "s.LastIndexOf(v)", "s.StartsWith(v)", "s.EndsWith(v)"]
+    if expected is None:
+        for e in exprs:
+            with pytest.raises(_STOPS):
+                _ev(e, s=s, v=v)
+    else:
+        assert tuple(_ev(e, s=s, v=v) for e in exprs) == expected
+
+
+def test_string_search_nothing():
+    with pytest.raises(AttributeError):
+        _ev('s.IndexOf("a")', s=None)
+    with pytest.raises(TypeError):
+        _ev("s.StartsWith(v)", s="a", v=None)

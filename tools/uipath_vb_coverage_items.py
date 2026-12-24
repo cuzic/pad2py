@@ -195,8 +195,8 @@ method(S, ".TrimStart・.TrimEnd", 's.TrimEnd("/"c)', "s.TrimStart")
 method(S, ".Substring", "s.Substring(1)", "s.Substring(1, 2)",
        note="範囲の外は ArgumentOutOfRangeException。BMP の外の文字を含む文字列は実行時に止める(知見359)")
 method(S, ".Contains(文字列)", 's.Contains("a")')
-method(S, ".StartsWith・.EndsWith", 's.StartsWith("a")', 's.EndsWith("a")')
-method(S, ".IndexOf・.LastIndexOf", 's.IndexOf("a")', 's.LastIndexOf("a")')
+method(S, ".StartsWith・.EndsWith", 's.StartsWith("a")', 's.EndsWith("a")', note="カルチャの規則の比較。ja-JP の全角と半角・無視される文字・結合文字などで文字コードの比較と違うので、探す文字列が ASCII で、違いの出ない文字だけの文字列のときに変換し、ほかは実行時に止める(知見361)")
+method(S, ".IndexOf・.LastIndexOf", 's.IndexOf("a")', 's.LastIndexOf("a")', note="カルチャの規則の比較。ja-JP の全角と半角・無視される文字・結合文字などで文字コードの比較と違うので、探す文字列が ASCII で、違いの出ない文字だけの文字列のときに変換し、ほかは実行時に止める(知見361)")
 method(S, ".IndexOfAny", 's.IndexOfAny({"a"c, "b"c})')
 method(S, ".Replace", 's.Replace("a", "b")')
 method(S, ".Split", 's.Split(","c)', 's.Split({vbCrLf}, StringSplitOptions.RemoveEmptyEntries)', 's.Split(",")',
