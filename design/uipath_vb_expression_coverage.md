@@ -62,7 +62,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 
 ## 3. 集計
 
-知見358(例外の生成・GetType.Name)のあと。
+知見359(LINQ の Where・Any・All・First・Last・Count)のあと。
 
 | 区分 | 変換する | 一部 | 未対応 | 対象外 | 変換しない |
 |---|---:|---:|---:|---:|---:|
@@ -70,7 +70,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 | 2. 演算子 | 13 | 0 | 9 | 1 | 0 |
 | 3. 型の変換 | 5 | 0 | 16 | 0 | 0 |
 | 4. New(オブジェクトの生成) | 5 | 1 | 6 | 0 | 1 |
-| 5. ラムダ・LINQ | 5 | 2 | 15 | 1 | 0 |
+| 5. ラムダ・LINQ | 7 | 4 | 10 | 1 | 1 |
 | 6. Microsoft.VisualBasic の関数 | 7 | 0 | 60 | 7 | 0 |
 | 7. String | 17 | 1 | 8 | 0 | 0 |
 | 8. 数値・Math・Convert | 2 | 1 | 11 | 0 | 0 |
@@ -81,7 +81,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 | 13. 正規表現 | 1 | 0 | 4 | 0 | 0 |
 | 14. 例外 | 1 | 1 | 0 | 0 | 3 |
 | 15. JSON・その他の .NET | 0 | 0 | 7 | 1 | 0 |
-| 合計(285) | 88 | 12 | 170 | 10 | 5 |
+| 合計(285) | 90 | 14 | 165 | 10 | 6 |
 
 素通し・誤りは 0(知見356 の前は素通し 24・誤り 1)。
 
@@ -92,21 +92,21 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。また `lst.IndexOf("a")` を文字列の
 `.find` にしていた。いまはどれも TODO か変換(vbNewLine・DateTime の Year など)になる。指標は done 186 → 168。
 
-## 5. コーパスで多い未対応・一部(上位。知見358 までに変換したもの・変換しないと決めたものを除いた)
+## 5. コーパスで多い未対応・一部(上位。知見359 までに変換したもの・変換しないと決めたものを除いた)
 
 | 項目 | 状態 | コーパス | 区分 |
 |---|---|---:|---|
 | .ToString(日付の書式) | 一部(MMM・ddd などは変換しない) | 151 | DateTime |
 | .Columns(i).ColumnName | 未対応(列を持つ DataTable の表現が要る、知見357) | 70 | DataTable |
-| .Where | 未対応 | 67 | LINQ |
+| .Where | 一部(遅延のまま使う形。DataRow[] の Where(…).Select(…).Distinct().ToArray は変換する。AsEnumerable().Where の多くは中の ItemArray.Any で止まる) | 67 | LINQ |
 | .Split | 一部(Split の結果の添字) | 58 | String |
 | .Select(LINQ) | 一部(遅延のまま使う形) | 47 | LINQ |
 | 数値の ToString(書式) | 未対応 | 44 | 数値 |
 | ex.GetType.Name など | 一部(Name だけ変換。コーパスは GetType Is・ToString・FullName で、変換した形は 0 件) | 28 | 例外 |
-| .Any | 未対応 | 27 | LINQ |
+| .Any | 一部(20 件は Row.ItemArray.Any で ItemArray が先) | 27 | LINQ |
 | GetType | 未対応 | 25 | 型の変換 |
 | .Insert・.Remove | 未対応 | 25 | String |
-| .First・.Last | 未対応 | 24 | LINQ |
+| .First・.Last | 一部(Last(条件)・Select の後) | 24 | LINQ |
 | .ItemArray | 未対応 | 22 | DataTable |
 | 小数・指数(1E3) | 一部 | 17 | リテラル |
 | New FileInfo(…).Length など | 未対応 | 16 | ファイル |

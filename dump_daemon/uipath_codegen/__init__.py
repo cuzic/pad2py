@@ -521,6 +521,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     data_table_vars: set[str] = set()
     datetime_vars: set[str] = set()
     sequence_vars: set[str] = set()
+    data_row_sequence_vars: set[str] = set()
 
     def register_declared_type(name: str, type_text: str) -> None:
         if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
@@ -538,6 +539,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
             datetime_vars.add(name.lower())
         if inner_type.endswith("[]") or inner_type.startswith("scg:list("):
             sequence_vars.add(name.lower())
+            if inner_type in ("sd:datarow[]", "scg:list(sd:datarow)"):
+                data_row_sequence_vars.add(name.lower())
 
     for arg_name, arg_type in workflow.arguments.items():
         register_declared_type(arg_name, arg_type)
@@ -608,6 +611,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         data_table_vars=frozenset(data_table_vars),
         datetime_vars=frozenset(datetime_vars),
         sequence_vars=frozenset(sequence_vars),
+        data_row_sequence_vars=frozenset(data_row_sequence_vars),
     )
 
 

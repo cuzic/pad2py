@@ -16358,3 +16358,24 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
     前から同じ)。`ex.GetType().Name.ToString`・`.Contains` などの連鎖は TODO。前からある問題: `ex.ToString` が Message だけ
     (.NET は `型名: Message` と呼び出し履歴)、Catch の変数名が `Exception` だと `except Exception as Exception:` になり
     UnboundLocalError(例: OrchestratorManager の DeleteUser.xaml)。
+
+## 知見359: LINQ の Where・Any・All・First・Last・Count(2026-12-24)
+
+- 元が配列・List(Of T) の変数、`AsEnumerable()` の行、Split の結果のとき(`_eval_chain_steps`)、次を変換する。意味は
+  Microsoft Learn の Enumerable の各メソッドの文書。
+  - `.Where(Function(x) 条件)` はジェネレーター `(x for x in 元 if _vb_bool(条件))`。.NET の Where は遅延で、使う側が
+    取り出した分だけ条件を評価するので、First・Any で途中で止まると後ろの要素の条件(例外を投げるかもしれない)を評価
+    しないのも同じ。遅延のまま使う形(Assign の右辺が Where だけ)は Select と同じく TODO。
+  - `.Any`・`.Any(条件)`・`.All(条件)` は Python の any・all(空なら False・True、途中で止まる)。
+  - `.First`・`.First(条件)`・`.Last` は `_vb_first`・`_vb_last`。空なら ValueError(.NET は InvalidOperationException)。
+  - `.Count(条件)` と Where の後の `.Count()` は `sum(1 for _ in …)`。`lst.Count`(List の Count プロパティ)は前と同じ len。
+  - 元が行の列(AsEnumerable・`DataRow[]`・`List(Of DataRow)` の変数)なら、ラムダの引数を行として読み(`r("列")`)、
+    First・Last の結果も行。`DataRow[]`・`List(Of DataRow)` の変数は ScopeInfo.data_row_sequence_vars で覚える。
+  - `_vb_distinct` は Where の結果(ジェネレーター)も受けるよう、先にリストにする。
+- TODO のまま: Select・Distinct の後の First・Any など(どちらも先に全部を評価するリストなので、.NET の途中で止まる評価と
+  回数が違う)、`.Last(条件)`(.NET Core 以降は IList を後ろから調べる)、`.FirstOrDefault`(既定値が要素の型で違い、
+  要素の型を追っていない)、`Row.ItemArray.Any(...)`(ItemArray が未対応)。
+- 変換しない(表に `fixed="refuse"`): `.OrderBy`・`.OrderByDescending`。文字列の既定の比較(Comparer(Of String).Default)は
+  カルチャの規則で、Python の文字コード順と違う。
+- 表: 変換する 88 → 90、一部 12 → 14、未対応 170 → 165、変換しない 5 → 6。指標: done 173 → 174、todo 745 → 744
+  (コーパスの Where の多くは同じ式の ItemArray.Any か、同じ単位の別の式で止まる)。

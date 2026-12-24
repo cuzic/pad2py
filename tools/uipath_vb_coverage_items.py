@@ -128,16 +128,21 @@ add(S, "クエリ式 From … In … Where … Select", "From a In arr Where a <
 method(S, ".AsEnumerable", "dt.AsEnumerable().Select(Function(r) r(\"a\").ToString).ToList")
 add(S, ".Select(LINQ)", pattern=r"\.Select\s*\(\s*Function", forms=('arr.Select(Function(a) a.Trim).ToArray', 'arr.Select(Function(a) a.Trim)',
        ), note="ToList・ToArray・String.Join で使うときだけ(遅延のまま使う形は TODO)")
-method(S, ".Where", 'arr.Where(Function(a) a <> "").ToList')
+method(S, ".Where", 'arr.Where(Function(a) a <> "").ToList', 'arr.Where(Function(a) a <> "")',
+       note="ToList・ToArray・String.Join・First・Any・Count などで使い切るときだけ(遅延のまま使う形は TODO、知見359)")
 method(S, ".Distinct", "arr.Distinct().ToList")
 method(S, ".ToList・.ToArray", "lst.ToList", "arr.ToArray")
-method(S, ".First・.Last", 'arr.First', 's.Split(","c).Last')
+method(S, ".First・.Last", 'arr.First', 's.Split(","c).Last', 'arr.First(Function(a) a = "x")',
+       'arr.Last(Function(a) a = "x")', 'arr.Select(Function(a) a.Trim).First',
+       note="Last(条件) は .NET の版で後ろから調べ、Select・Distinct の後は先に全部を評価するので TODO(知見359)")
 method(S, ".FirstOrDefault", "arr.FirstOrDefault")
-method(S, ".Any", "arr.Any", 'arr.Any(Function(a) a = "x")')
+method(S, ".Any", "arr.Any", 'arr.Any(Function(a) a = "x")', 'row.ItemArray.Any(Function(a) a Is Nothing)',
+       note="配列・List・AsEnumerable の行が元のときだけ(ItemArray は未対応、知見359)")
 method(S, ".All", 'arr.All(Function(a) a <> "")')
 add(S, ".Count(条件)", 'arr.Count(Function(a) a = "x")', pattern=r"\.Count\s*\(\s*Function")
 method(S, ".Sum・.Max・.Min・.Average", 'dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))', "lst.Max")
-method(S, ".OrderBy・.OrderByDescending", "arr.OrderBy(Function(a) a).ToList")
+method(S, ".OrderBy・.OrderByDescending", "arr.OrderBy(Function(a) a).ToList", fixed="refuse",
+       note="文字列の既定の比較(Comparer(Of String).Default)はカルチャの規則で、Python の文字コード順と違う(知見359)")
 method(S, ".GroupBy", 'dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList')
 method(S, ".Skip・.Take", "arr.Skip(1).ToList", "arr.Take(2).ToList")
 method(S, ".Concat・.Union・.Except・.Intersect", "arr.Concat(arr).ToList")

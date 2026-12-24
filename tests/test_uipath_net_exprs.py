@@ -20,7 +20,7 @@ def _ev(text: str, scope: ScopeInfo | None = None, **variables):
     code = _render(text, scope)
     ns: dict[str, object] = {"datetime": datetime, "os": os}
     for source in (render.VB_CSTR_HELPER_SOURCE, render.VB_ADD_HELPER_SOURCE, render.VB_NUM_HELPER_SOURCE,
-                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, render.NET_TO_INT32_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
+                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_CMP_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, render.NET_TO_INT32_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
         exec(source, ns)  # noqa: S102 - テスト対象は自作のコード
     ns.update(variables)
     return eval(code, ns)  # noqa: S307
@@ -90,7 +90,7 @@ def test_linq_needs_a_materializing_call_and_confirmed_sources():
     for expr in ('xs.Select(Function(s) s.Trim).ToList',  # 型の分からない変数
                  '"a b".Split({"", Nothing}, StringSplitOptions.None)',  # 区切りが空だけ(実機 run 47 の sp7 は割らない)
                  '"a".Split({sep}, StringSplitOptions.None)',
-                 '"a,b".Split(","c).Where(Function(s) s <> "").ToList'):
+                 'xs.Where(Function(s) s <> "").ToList'):  # 型の分からない変数
         with pytest.raises(NotImplementedError):
             _render(expr)
     scope = ScopeInfo(sequence_vars=frozenset({"xs"}))
@@ -264,7 +264,7 @@ def test_finding356_no_passthrough_of_unconfirmed_members():
                       variable_names=frozenset({"ex", "d", "lst", "arr", "dict", "row"}),
                       exception_vars=frozenset({"ex"}), datetime_vars=frozenset({"d"}),
                       sequence_vars=frozenset({"lst", "arr"}))
-    for expr in ("ex.Source", "ex.StackTrace", "ex.InnerException", "ex.GetType.FullName", "arr.First", "dict.Keys",
+    for expr in ("ex.Source", "ex.StackTrace", "ex.InnerException", "ex.GetType.FullName", "arr.FirstOrDefault", "dict.Keys",
                  "lst.Max", "row.ItemArray", "d.DayOfWeek", "Timer", 'lst.IndexOf("a")', "CultureInfo.InvariantCulture",
                  "DBNull.Value", "x.Foo.Bar"):
         with pytest.raises(NotImplementedError):
@@ -298,3 +298,48 @@ def test_review_fd3c481_followups():
     assert _ev("lst.First()", scope, lst=["a", "b"]) == "a"
     assert _ev('String.Join(",", lst)', scope, lst=["a", None, "c"]) == "a,,c"
     assert _ev('String.Join("-", arr)', scope, arr=[1, True, 2.5]) == "1-True-2.5"
+
+
+def test_linq_where_any_all_first_last_count():
+    """知見359: ラムダ付きの Where・Any・All・First・Last・Count(文書の Enumerable の意味)。"""
+    scope = ScopeInfo(sequence_vars=frozenset({"arr", "rows"}), data_row_sequence_vars=frozenset({"rows"}),
+                      data_table_vars=frozenset({"dt"}))
+    arr = ["a", "", "b", "bc"]
+    assert _ev('arr.Where(Function(a) a <> "").ToList', scope, arr=arr) == ["a", "b", "bc"]
+    assert _ev('arr.Where(Function(a) a <> "").ToArray()', scope, arr=arr) == ["a", "b", "bc"]
+    assert _ev('arr.Where(Function(a) a <> "").Select(Function(a) a & "!").Distinct().ToArray', scope,
+               arr=arr + ["a"]) == ["a!", "b!", "bc!", ]
+    assert _ev('String.Join(",", arr.Where(Function(a) a <> ""))', scope, arr=arr) == "a,b,bc"
+    assert _ev('"a,,b".Split(","c).Where(Function(s) s <> "").ToList', scope) == ["a", "b"]
+    assert _ev('arr.Any(Function(a) a = "b")', scope, arr=arr) is True
+    assert _ev("arr.Any", scope, arr=[]) is False and _ev("arr.Any()", scope, arr=[""]) is True
+    assert _ev('arr.All(Function(a) a <> "")', scope, arr=arr) is False
+    assert _ev('arr.All(Function(a) a <> "")', scope, arr=[]) is True
+    assert _ev("arr.First", scope, arr=arr) == "a" and _ev("arr.Last()", scope, arr=arr) == "bc"
+    assert _ev('arr.First(Function(a) a.Length = 2)', scope, arr=arr) == "bc"
+    assert _ev('arr.Where(Function(a) a <> "").Last', scope, arr=arr) == "bc"
+    assert _ev('arr.Count(Function(a) a = "")', scope, arr=arr) == 1
+    assert _ev('arr.Where(Function(a) a = "z").Count() = 0', scope, arr=arr) is True
+    for expr in ('arr.First', 'arr.Last', 'arr.First(Function(a) a = "z")', 'arr.Where(Function(a) a = "z").First()'):
+        with pytest.raises(ValueError, match="InvalidOperationException"):  # 空の列の First・Last
+            _ev(expr, scope, arr=arr if "z" in expr else [])
+    # Where は遅延: First は見つかったところで止まり、後ろの要素の条件を評価しない
+    assert _ev('arr.Where(Function(a) 1 \\ a.Length = 1).First', scope, arr=["a", ""]) == "a"
+    assert _ev('arr.Any(Function(a) 1 \\ a.Length = 1)', scope, arr=["a", ""]) is True
+    # DataTable の行・DataRow[] の変数の要素は行として読む
+    dt = [{"ID": "1", "名": "x"}, {"ID": "2", "名": "y"}]
+    assert _ev('dt.AsEnumerable().Where(Function(r) r("ID").ToString = "2").First()("名").ToString', scope, dt=dt) == "y"
+    assert _ev('dt.AsEnumerable().Where(Function(Row) Row("ID").ToString = "3").Count() = 0', scope, dt=dt) is True
+    assert _ev('rows.Where(Function(Row) Row("名").ToString <> "x").Select(Function(Row) Row("ID").ToString)'
+               '.Distinct().ToArray()', scope, rows=dt) == ["2"]
+
+
+def test_linq_forms_left_as_todo():
+    scope = ScopeInfo(sequence_vars=frozenset({"arr"}))
+    for expr in ('arr.Select(Function(a) a.Trim).First',  # Select を全部先に評価するので途中で止まらない
+                 'arr.Select(Function(a) a.Trim).Any(Function(a) a = "")',
+                 'arr.Last(Function(a) a = "")',  # .NET の版で後ろから調べる
+                 'arr.Where(Function(a) a <> "")',  # 遅延のまま
+                 'arr.FirstOrDefault', 'arr.OrderBy(Function(a) a).ToList'):
+        with pytest.raises(NotImplementedError):
+            _render(expr, scope)

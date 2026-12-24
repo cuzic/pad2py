@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 88、一部 12、未対応 170、対象外 10、変換しない 5
+項目の数: 変換する 90、一部 14、未対応 165、対象外 10、変換しない 6
 
 ### 1. リテラル
 
@@ -100,16 +100,16 @@
 | クエリ式 From … In … Where … Select | `From a In arr Where a <> "" Select a` | 未対応 | 6 | `From a In arr Where a <> "" Select a` → TODO: VB expression failed to parse: From a In arr Where a <> "" Select a |
 | .AsEnumerable | `dt.AsEnumerable().Select(Function(r) r("a").ToString).ToList` | 変換する | 32 | `dt.AsEnumerable().Select(Function(r) r("a").ToString).ToList` → `[_vb_cstr(_vb_dt_cell(r, 'a'), g=True) for r in _vb_dt_rows(dt)]` |
 | .Select(LINQ) | `arr.Select(Function(a) a.Trim).ToArray` | 一部 | 47 | `arr.Select(Function(a) a.Trim).ToArray` → `[_vb_trim(a) for a in arr]`<br>`arr.Select(Function(a) a.Trim)` → TODO: LINQ result used without ToList/ToArray/String.Join (deferred execution)<br>ToList・ToArray・String.Join で使うときだけ(遅延のまま使う形は TODO) |
-| .Where | `arr.Where(Function(a) a <> "").ToList` | 未対応 | 67 | `arr.Where(Function(a) a <> "").ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call |
+| .Where | `arr.Where(Function(a) a <> "").ToList` | 一部 | 67 | `arr.Where(Function(a) a <> "").ToList` → `list((a for a in arr if _vb_bool((lambda _t: _t[0] != _t[1])(_vb_cmp(a, '')))))`<br>`arr.Where(Function(a) a <> "")` → TODO: LINQ result used without ToList/ToArray/String.Join (deferred execution)<br>ToList・ToArray・String.Join・First・Any・Count などで使い切るときだけ(遅延のまま使う形は TODO、知見359) |
 | .Distinct | `arr.Distinct().ToList` | 変換する | 35 | `arr.Distinct().ToList` → `_vb_distinct(arr)` |
 | .ToList・.ToArray | `lst.ToList` | 変換する | 108 | `lst.ToList` → `list(lst)`<br>`arr.ToArray` → `list(arr)` |
-| .First・.Last | `arr.First` | 一部 | 24 | `arr.First` → TODO: unsupported member access: .First<br>`s.Split(","c).Last` → `((s).split(','))[-1]` |
+| .First・.Last | `arr.First` | 一部 | 24 | `arr.First` → `_vb_first(arr)`<br>`s.Split(","c).Last` → `_vb_last((s).split(','))`<br>`arr.First(Function(a) a = "x")` → `_vb_first((a for a in arr if _vb_bool((lambda _t: _t[0] == _t[1])(_vb_cmp(a, 'x')))))`<br>`arr.Last(Function(a) a = "x")` → TODO: lambda (Function ...) outside a confirmed LINQ call<br>`arr.Select(Function(a) a.Trim).First` → TODO: unsupported member .First here<br>Last(条件) は .NET の版で後ろから調べ、Select・Distinct の後は先に全部を評価するので TODO(知見359) |
 | .FirstOrDefault | `arr.FirstOrDefault` | 未対応 | 2 | `arr.FirstOrDefault` → TODO: unsupported member access: .FirstOrDefault |
-| .Any | `arr.Any` | 未対応 | 27 | `arr.Any` → TODO: unsupported member access: .Any<br>`arr.Any(Function(a) a = "x")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
-| .All | `arr.All(Function(a) a <> "")` | 未対応 | 5 | `arr.All(Function(a) a <> "")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
-| .Count(条件) | `arr.Count(Function(a) a = "x")` | 未対応 | 0 | `arr.Count(Function(a) a = "x")` → TODO: lambda (Function ...) outside a confirmed LINQ call |
+| .Any | `arr.Any` | 一部 | 27 | `arr.Any` → `any((True for _ in arr))`<br>`arr.Any(Function(a) a = "x")` → `any((_vb_bool((lambda _t: _t[0] == _t[1])(_vb_cmp(a, 'x'))) for a in arr))`<br>`row.ItemArray.Any(Function(a) a Is Nothing)` → TODO: lambda (Function ...) outside a confirmed LINQ call<br>配列・List・AsEnumerable の行が元のときだけ(ItemArray は未対応、知見359) |
+| .All | `arr.All(Function(a) a <> "")` | 変換する | 5 | `arr.All(Function(a) a <> "")` → `all((_vb_bool((lambda _t: _t[0] != _t[1])(_vb_cmp(a, ''))) for a in arr))` |
+| .Count(条件) | `arr.Count(Function(a) a = "x")` | 変換する | 0 | `arr.Count(Function(a) a = "x")` → `sum(1 for _ in (a for a in arr if _vb_bool((lambda _t: _t[0] == _t[1])(_vb_cmp(a, 'x')))))` |
 | .Sum・.Max・.Min・.Average | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` | 未対応 | 8 | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` → TODO: unsupported member .Sum here<br>`lst.Max` → TODO: unsupported member access: .Max |
-| .OrderBy・.OrderByDescending | `arr.OrderBy(Function(a) a).ToList` | 未対応 | 5 | `arr.OrderBy(Function(a) a).ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call |
+| .OrderBy・.OrderByDescending | `arr.OrderBy(Function(a) a).ToList` | 変換しない | 5 | `arr.OrderBy(Function(a) a).ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call<br>文字列の既定の比較(Comparer(Of String).Default)はカルチャの規則で、Python の文字コード順と違う(知見359) |
 | .GroupBy | `dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList` | 未対応 | 0 | `dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList` → TODO: unsupported member .GroupBy here |
 | .Skip・.Take | `arr.Skip(1).ToList` | 未対応 | 3 | `arr.Skip(1).ToList` → TODO: unsupported chained method call: .Skip(...)<br>`arr.Take(2).ToList` → TODO: unsupported chained method call: .Take(...) |
 | .Concat・.Union・.Except・.Intersect | `arr.Concat(arr).ToList` | 未対応 | 2 | `arr.Concat(arr).ToList` → TODO: unsupported chained method call: .Concat(...) |
@@ -284,7 +284,7 @@
 | .Field(Of T) | `row.Field(Of String)("a")` | 未対応 | 2 | `row.Field(Of String)("a")` → TODO: VB expression failed to parse: row.Field(Of String)("a") |
 | .ItemArray | `row.ItemArray` | 未対応 | 22 | `row.ItemArray` → TODO: unsupported member access: .ItemArray |
 | .Select(フィルターの式) | `dt.Select("a = 'x'")` | 変換しない | 18 | `dt.Select("a = 'x'")` → TODO: unsupported chained method call: .Select(...)<br>DataTable の式の比較規則(大文字小文字・かな・幅)を確かめていない(知見357) |
-| .CopyToDataTable | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` | 未対応 | 15 | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` → TODO: unsupported member .Where here |
+| .CopyToDataTable | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` | 未対応 | 15 | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` → TODO: unsupported member .CopyToDataTable here |
 | .Copy・.Clone | `dt.Copy` | 一部 | 4 | `dt.Copy` → `[dict(_r) for _r in dt]`<br>`dt.Clone` → TODO: unsupported chained member access: .Clone |
 | .DefaultView.ToTable | `dt.DefaultView.ToTable(True)` | 未対応 | 0 | `dt.DefaultView.ToTable(True)` → TODO: unsupported chained member access: .DefaultView |
 | .Columns(i).ColumnName | `dt.Columns(0).ColumnName` | 未対応 | 70 | `dt.Columns(0).ColumnName` → TODO: unsupported chained method call: .Columns(...) |

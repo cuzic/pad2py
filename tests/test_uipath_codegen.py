@@ -18895,3 +18895,23 @@ def test_for_each_body_sequence_variables_are_initialized(tmp_path):
     wf = _wrap([TryCatchNode(try_body=[], catches=[CatchArm(exception_type="System.Exception", var_name="Ex", body=[])])])
     wf.root.variables.append(VariableDecl(name="ex", type_arguments="x:String"))
     assert "except Exception as ex:" in generate_python(wf)
+
+
+def test_linq_where_on_datarow_array_argument_reads_rows():
+    """知見359: DataRow[] の引数の Where のラムダの引数は行(列名で読む)。"""
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[
+            AssignNode(target=VbExpr(text="n"),
+                       value=VbExpr(text='rows.Where(Function(Row) Not String.IsNullOrWhiteSpace(Row("Name").ToString))'
+                                         '.Select(Function(Row) Row("Name").ToString).Distinct().ToArray()')),
+            AssignNode(target=VbExpr(text="f"), value=VbExpr(text='rows.First(Function(r) r("Name").ToString = "b")("ID")')),
+        ]),
+        arguments={"rows": "InArgument(sd:DataRow[])", "n": "OutArgument(s:String[])", "f": "OutArgument(x:Object)"},
+    )
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    rows = [{"Name": "a", "ID": 1}, {"Name": " ", "ID": 2}, {"Name": "b", "ID": 3}, {"Name": "a", "ID": 4}]
+    assert ns["Test"](rows) == {"n": ["a", "b"], "f": 3}

@@ -101,6 +101,8 @@ class ScopeInfo:
     datetime_vars: frozenset[str] = frozenset()
     # 宣言型が配列・List(Of T) の変数・引数(小文字)。LINQ の Select などの元にしてよい(Dictionary は除く)。
     sequence_vars: frozenset[str] = frozenset()
+    # sequence_vars のうち要素が DataRow のもの(DataRow[]・List(Of DataRow))。LINQ のラムダの引数を行として読む。
+    data_row_sequence_vars: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 
@@ -2194,9 +2196,23 @@ def _vb_scalar(x):
 ''',
     "_vb_distinct": '''\
 def _vb_distinct(xs):
+    xs = list(xs)  # Where の結果(ジェネレーター)も受ける
     if not all(isinstance(x, str) for x in xs):  # Python の == は 1 と 1.0 と True を同じとみなす(.NET は別)
         raise NotImplementedError("Distinct of values that are not all strings")
     return list(dict.fromkeys(xs))
+''',
+    "_vb_first": '''\
+def _vb_first(xs):
+    for x in xs:
+        return x
+    raise ValueError("Sequence contains no elements (InvalidOperationException in .NET)")
+''',
+    "_vb_last": '''\
+def _vb_last(xs):
+    xs = list(xs)
+    if not xs:
+        raise ValueError("Sequence contains no elements (InvalidOperationException in .NET)")
+    return xs[-1]
 ''',
     "_vb_dt_cell": '''\
 def _vb_dt_cell(row, column):
@@ -2355,6 +2371,9 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
     names = [head.name] + [m for m, _ in steps] if isinstance(head, Ident) else []
     special = False
     kind, code, lazy = "other", None, False
+    # fresh: code が新しいリスト(Select・Distinct の結果)。eager: 遅延でなく先に全部を評価した
+    # (Select・Distinct)ので、途中で止まる First・Any などを .NET と同じ回数の評価にできない
+    fresh = eager = False
     i = 0
     if isinstance(head, Ident):
         lower = head.name.lower()
@@ -2376,7 +2395,7 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
             elif scope is not None and lower in scope.datetime_vars:
                 kind = "datetime"
             elif scope is not None and lower in scope.sequence_vars:
-                kind = "seq"
+                kind = "rowseq" if lower in scope.data_row_sequence_vars else "seq"
             elif scope is not None and lower in scope.data_row_vars:  # ほかの種類と重なる名前は前の扱い(レビュー)
                 kind = "row"
             code = _render_node(head)
@@ -2401,12 +2420,33 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 param = args[0].param
                 body = _render_lambda_body(args[0], row=kind == "rowseq")
                 kind, code, lazy, special = "seq", f"[{body} for {param} in {code}]", True, True
+                fresh = eager = True
             elif kind in ("seq", "rowseq") and m == "distinct" and not args:
                 # Enumerable.Distinct は最初に出た順(実機 run 47 の di1・di2、大文字小文字は区別する)
                 code, lazy, special = f"_vb_distinct({code})", True, True
+                fresh, eager = kind == "seq", True
+            elif kind in ("seq", "rowseq") and m == "where" and args is not None and len(args) == 1 \
+                    and isinstance(args[0], Lambda):
+                # Enumerable.Where は遅延で、使う側が取り出した要素の分だけ条件を評価する(ジェネレーター)
+                param = args[0].param
+                body = _render_lambda_body(args[0], row=kind == "rowseq")
+                code = f"({param} for {param} in {code} if {VB_BOOL_HELPER_NAME}({body}))"
+                lazy, special, fresh = True, True, False
+            elif kind in ("seq", "rowseq") and m in _LINQ_CONSUMERS and not eager and (m != "count" or lazy or args) \
+                    and (not args or (len(args) == 1 and isinstance(args[0], Lambda) and m != "last")):
+                if args:
+                    param = args[0].param
+                    body = _render_lambda_body(args[0], row=kind == "rowseq")
+                    items = f"({VB_BOOL_HELPER_NAME}({body}) for {param} in {code})" if m in ("any", "all") \
+                        else f"({param} for {param} in {code} if {VB_BOOL_HELPER_NAME}({body}))"
+                else:
+                    items = "(True for _ in " + code + ")" if m == "any" else code
+                code = _LINQ_CONSUMERS[m].format(items)
+                kind = "row" if kind == "rowseq" and m in ("first", "last") else "other"
+                lazy, special = False, True
             elif kind in ("seq", "rowseq") and m in ("tolist", "toarray") and not args:
-                code = code if lazy and kind == "seq" else f"list({code})"  # AsEnumerable().ToList は新しいリスト
-                kind, lazy, special = "seq", False, True
+                code = code if fresh else f"list({code})"  # AsEnumerable().ToList は新しいリスト
+                kind, lazy, special, fresh, eager = "seq", False, True, False, False
             elif kind == "datetime" and m == "tostring" and args is not None and len(args) == 1 \
                     and isinstance(args[0], StringLiteral) and not args[0].char:
                 fmt_base = code if code in ("datetime.date.today()", "datetime.datetime.now()") \
@@ -2446,6 +2486,12 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
             raise _SpecialFormError(str(error)) from error
         raise
     return (kind, code, lazy) if special else None
+
+
+# 遅延の列を使い切る(または最初の要素で止める)LINQ。First・Last は空なら InvalidOperationException(文書)。
+# Last(条件) は .NET の版によって IList を後ろから調べる(条件の評価の回数が違う)ので変換しない。
+_LINQ_CONSUMERS = {"any": "any({})", "all": "all({})", "count": "sum(1 for _ in {})",
+                   "first": "_vb_first({})", "last": "_vb_last({})"}
 
 
 def _split_separators(node: ExprNode) -> str | None:
