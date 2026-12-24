@@ -9,6 +9,7 @@ import sys
 
 from dump_daemon.uipath_codegen import (
     _python_type,
+    _split_workflow,
     _render_project,
     generate_project_from_json,
 )
@@ -433,3 +434,42 @@ def test_package_layout_keeps_the_while_when_a_step_declares_a_shared_name(tmp_p
     )
     main = generate_project_package(_flowchart_project(tmp_path / "Flow", inner), "pkg")["pkg/Main.py"]
     assert "MainVars" not in main and "_flow == 1" in main
+
+
+def test_package_layout_keeps_the_while_when_a_variable_hides_a_type_name(tmp_path):
+    """クラスの欄の注釈は import のときに評価されるので、`list: list[str]` の形は分けない(レビュー)。"""
+    project = _flowchart_project(tmp_path / "Flow")
+    xaml = project / "Main.xaml"
+    xaml.write_text(
+        xaml.read_text(encoding="utf-8").replace(
+            '<Variable x:TypeArguments="x:Int32" Name="count" />',
+            '<Variable x:TypeArguments="x:Int32" Name="count" />'
+            '<Variable x:TypeArguments="scg:List(x:String)" Name="list" '
+            'xmlns:scg="clr-namespace:System.Collections.Generic;assembly=mscorlib" />',
+        ),
+        encoding="utf-8",
+    )
+    main = generate_project_package(project, "pkg")["pkg/Main.py"]
+    assert "MainVars" not in main and "_flow == 1" in main
+    _run_package_count(project, tmp_path / "out")
+
+
+def _run_package_count(project, out):
+    write_project_package(project, out, "pkg")
+    run = subprocess.run([sys.executable, "-m", "pkg"], capture_output=True, text=True, timeout=60, cwd=out)
+    assert run.returncode == 0, run.stderr
+    assert run.stderr.split(" INFO ", 1)[1] == "count=3\n"
+
+
+def test_split_workflow_refuses_names_it_cannot_move_to_v():
+    """`_steps` という変数・仮引数が `v` の lambda・節をまたぐ一時の変数は分けない(レビュー)。"""
+    body = ["    x: int = 0", "    _steps = (_M_0, _M_1)", "    _flow: int | None = 0",
+            "    while _flow is not None:", "        _flow = _steps[_flow](v)"]
+    ok = [["    x = x + 1", "    return 1"], ["    print(x)", "    return None"]]
+    assert _split_workflow("M", [], body, ok, {"x": "int"}) is not None
+    for steps in (
+        [["    _steps = 1", "    return 1"], ok[1]],
+        [["    g = lambda v: x + 1", "    return 1"], ok[1]],
+        [["    tmp = 2", "    return 1"], ["    print(tmp)", "    return None"]],
+    ):
+        assert _split_workflow("M", [], body, steps, {"x": "int"}) is None

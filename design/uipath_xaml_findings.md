@@ -16965,3 +16965,7 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   reportMissingModuleSource だけ（package 2・vendor 4）。コーパスの package 出力の ruff は C901 6 → 4（p39・p73 の Main が消えた）、
   basedpyright のエラーは 57 → 57。分けた関数を while に戻し `v.` を外すと 1 ファイルと AST で同じ（126 same、うち分けたもの 10、
   ~/tmp/r60/ast_eq2.py）。
+- レビュー（独立した Opus）の指摘で while に戻す形を足した: 欄の名前が欄の注釈の名前を隠す（`list: list[str]`・`dict`・
+  `datetime`。クラス本体の注釈は import のときに評価されるので親では動く形が落ちた）、`_steps` という変数（NameError）、
+  仮引数が `v` の lambda、本体で束ねず節で束ねる名前を別の節が読む（VB のスコープでは作れない形の守り）。
+  警告（reportUnusedParameter の `v`、欄の reportAny）は増えるがエラーは増えない（割り切り）。`_flow` という VB 変数は親から壊れている。

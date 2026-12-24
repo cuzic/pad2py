@@ -772,9 +772,22 @@ def _split_workflow(
     for node in ast.walk(functions[0]):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id not in ("_flow", "_steps"):
             shared[node.id] = None
-    # `v` はディスパッチの `_steps[_flow](v)` の 1 つだけ
-    if "v" in shared or sum(isinstance(node, ast.Name) and node.id == "v" for node in ast.walk(tree)) != 1:
+    # `v` はディスパッチの `_steps[_flow](v)` の 1 つだけ、`_steps` はディスパッチの 2 つだけ(レビュー)
+    names = [n.id if isinstance(n, ast.Name) else n.arg for n in ast.walk(tree) if isinstance(n, ast.Name | ast.arg)]
+    if "v" in shared or names.count("v") != 1 or names.count("_steps") != 2:
         return None
+    field_types = {n: annotations.get(n.lower(), "dict[str, str]" if n == "_log_fields" else "Any") for n in shared}
+    # クラスの欄の注釈は import のときに評価される。`list: list[str]` のように欄の名前が注釈の名前を隠すと落ちる(レビュー)
+    if set(re.findall(r"[A-Za-z_]\w*", " ".join(field_types.values()))) & shared.keys():
+        return None
+    # 本体で束ねず節で束ねる名前(一時の変数)を、別の節が読むと NameError になる(VB のスコープでは作れない形)
+    step_stores = [{n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                   for f in functions[1:]]
+    for i, f in enumerate(functions[1:]):
+        loads = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        others = set().union(*(st for j, st in enumerate(step_stores) if j != i))
+        if (loads - step_stores[i] - shared.keys()) & others:
+            return None
     annotation_names = {id(n) for a in ast.walk(tree) if isinstance(a, ast.AnnAssign) for n in ast.walk(a.annotation)}
     edits: list[tuple[int, int, int, str]] = []  # (source の行, 始まりの byte, 終わりの byte, 入れる文字)
     for index, function in enumerate(functions):
@@ -810,10 +823,7 @@ def _split_workflow(
     class_name = f"{name}Vars"
     # shortcut: `<関数名>Vars` という名前のワークフローがあると重なる。コーパスには無い。
     # 欄の `= _vb_nothing` は型の点検のため(reportUninitializedInstanceVariable)。値は関数の先頭で入れる。
-    fields = [
-        f"{INDENT}{n}: {annotations.get(n.lower(), 'dict[str, str]' if n == '_log_fields' else 'Any')} = _vb_nothing"
-        for n in shared
-    ]
+    fields = [f"{INDENT}{n}: {t} = _vb_nothing" for n, t in field_types.items()]
     vars_class = [f"class {class_name}:", f'{INDENT}"""{name} の変数(節の関数が共有する。値は {name} の先頭で入れる)。"""',
                   "", *fields, "", ""]
     outer = [f"{INDENT}v = {class_name}()", *(f"{INDENT}v.{n} = {n}" for n in param_names), *rewritten[0]]
