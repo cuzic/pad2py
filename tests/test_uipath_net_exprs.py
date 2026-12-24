@@ -251,3 +251,23 @@ def test_finding356_no_passthrough_of_unconfirmed_members():
     assert _ev("d.Date", scope, d=datetime.date(2026, 3, 4)) == datetime.datetime(2026, 3, 4)
     assert _ev("d.Year", scope, d=None) == 1  # Nothing の DateTime は MinValue
     assert _ev("d.Millisecond.ToString", scope, d=d) == "891"
+
+
+def test_review_fd3c481_followups():
+    scope = ScopeInfo(canonical_names={n: n for n in ("d", "lst", "arr", "s")},
+                      variable_names=frozenset({"d", "lst", "arr", "s"}), datetime_vars=frozenset({"d"}),
+                      sequence_vars=frozenset({"lst", "arr"}))
+    today = datetime.date.today()
+    assert _ev("Now.Date.Equals(Today)") is True
+    assert _ev("d.Equals(Today)", scope, d=datetime.datetime.combine(today, datetime.time())) is True
+    assert _ev("Today.Equals(d.Date)", scope, d=datetime.datetime.combine(today, datetime.time(9))) is True
+    for expr in ("Convert.ToInt32(ChrW(53))", "lst.ToString", "arr.ToString()", 's.Split(","c).ToString',
+                 's.Split(","c).ToList.IndexOf("a")', 's.Split(","c).ToList.LastIndexOf("a")', "lst.Equals(arr)",
+                 "vbObjectError", "FreeFile", "arr.Select(Function(len) len.Length).ToList"):
+        with pytest.raises(NotImplementedError):
+            _render(expr, scope)
+    assert _ev("lst.Count()", scope, lst=["a", "b"]) == 2
+    assert _ev("lst.Count().ToString", scope, lst=["a", "b"]) == "2"
+    assert _ev("lst.First()", scope, lst=["a", "b"]) == "a"
+    assert _ev('String.Join(",", lst)', scope, lst=["a", None, "c"]) == "a,,c"
+    assert _ev('String.Join("-", arr)', scope, arr=[1, True, 2.5]) == "1-True-2.5"

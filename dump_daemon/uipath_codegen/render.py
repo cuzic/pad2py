@@ -12,8 +12,10 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import contextlib
 import dataclasses
+import keyword
 import re
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -142,10 +144,24 @@ _VB_CHAR_CONSTANTS = {"vbcr": repr("\r"), "vblf": repr("\n"), "vbcrlf": repr("\r
                       "vbnewline": repr("\r\n"), "vbnullchar": repr("\0"), "vbback": repr("\b"),
                       "vbformfeed": repr("\f"), "vbverticaltab": repr("\v"), "vbnullstring": "None"}
 # 括弧なしで書ける Microsoft.VisualBasic の関数・プロパティで、変換の無いもの(素通しすると NameError)。
+# 配列・List にもあるが、文字列の変換(`.find`・文字列化・==)では意味が違うメソッド(知見356 のレビュー)。
+_STRING_ONLY_ON_SEQUENCES = frozenset({"indexof", "lastindexof", "tostring", "equals"})
 _DATETIME_PARTS = {"year": "year", "month": "month", "day": "day", "hour": "hour", "minute": "minute",
                    "second": "second", "millisecond": "microsecond // 1000", "dayofyear": "timetuple().tm_yday"}
 _VB_UNTRANSLATED_BUILTINS = frozenset({"timer", "timeofday", "timestring", "datestring", "err", "erl", "command",
-                                       "curdir", "dir", "rnd"})
+                                       "curdir", "dir", "rnd", "freefile"}) | frozenset(
+    # Microsoft.VisualBasic.Constants のうち変換の無いもの(列挙の値。素通しすると NameError、レビュー fd3c481)
+    "vb" + n for n in (
+        "objecterror true false usedefault binarycompare textcompare generaldate longdate shortdate longtime "
+        "shorttime sunday monday tuesday wednesday thursday friday saturday usesystem usesystemdayofweek "
+        "firstjan1 firstfourdays firstfullweek upppercase uppercase lowercase propercase wide narrow katakana "
+        "hiragana simplifiedchinese traditionalchinese linguisticcasing ok cancel abort retry ignore yes no "
+        "okonly okcancel abortretryignore yesnocancel yesno retrycancel critical question exclamation "
+        "information defaultbutton1 defaultbutton2 defaultbutton3 applicationmodal systemmodal msgboxhelp "
+        "msgboxright msgboxrtlreading msgboxsetforeground empty null integer long single double currency date "
+        "string object error boolean variant dataobject decimal byte char userdefinedtype array normal readonly "
+        "hidden system volume directory archive normalfocus hide minimizedfocus maximizedfocus normalnofocus "
+        "minimizednofocus method get let set").split())
 # 先頭がこれで、同名の変数・引数が無い点付きの名前は .NET の型の静的メンバー。
 # now・today・date・integer・string は VB の予約語なので変数名と重ならない。
 _DOTNET_STATIC_TYPES = frozenset({
@@ -813,6 +829,9 @@ def _render_node_uncached(node: ExprNode) -> str:
             is_exception_message = (
                 last_lower == "message" and scope is not None and prefix.lower() in scope.exception_vars
             )
+            if scope is not None and prefix.lower() in scope.sequence_vars and last_lower in _STRING_ONLY_ON_SEQUENCES:
+                # 配列・List の ToString は型の名前(`System.String[]`)で、Python の文字列化とは違う(レビュー fd3c481)
+                raise NotImplementedError(f"unsupported member of an array or List: .{last}")
             if last_lower in _TIMESPAN_TOTALS and "." in prefix:
                 # `sw.Elapsed.TotalSeconds` の `sw.Elapsed` は変換できず、素通しすると実行時の AttributeError になる。
                 raise NotImplementedError(f"unsupported chained member access: .{last}")
@@ -1124,7 +1143,8 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     """
     last_lower = last.lower()
     if last_lower == "equals" and len(args) == 1:
-        return f"({base}) == ({args[0]})"
+        # Today は date(.NET では 0 時の DateTime)。datetime と date の == は常に False なので揃える(レビュー fd3c481)
+        return f"_vb_equals({base}, {args[0]})"
     if last_lower == "contains" and len(args) == 1:
         # 知見133: `String.Contains(value)`(`sarvesh0718/
         # RCM-Bot-using-uipath-studio`・`harsranjan/RPA`の実機XAMLで発見、
@@ -1533,7 +1553,9 @@ def _render_func_call(node: FuncCall) -> str:
             key = key[len(qualifier):]
             break
     if (key.startswith("convert.") or key in ("cint", "clng", "cshort", "cbyte", "cdbl", "csng", "cdec", "cbool", "cdate")) \
-            and any(isinstance(a, StringLiteral) and a.char for a in node.args):
+            and any((isinstance(a, StringLiteral) and a.char)
+                    or (isinstance(a, FuncCall) and a.name.lower() in ("chrw", "chr", "convert.tochar"))
+                    for a in node.args):
         # Char は文字コードとして変わる(Convert.ToInt32("5"c) は 53)。1 文字の文字列としては描かない(レビュー)
         raise NotImplementedError(f"{node.name} of a Char literal")
     # CType の第 2 引数は型名で、値としては描かない(知見255、下の ctype の分岐で捨てる)。
@@ -1846,7 +1868,7 @@ def _render_func_call(node: FuncCall) -> str:
         segments = node.name.split(".")
         scope = _ACTIVE_SCOPE.get()
         if (scope is not None and len(segments) == 2 and segments[0].lower() in scope.sequence_vars
-                and segments[1].lower() != "contains"):
+                and segments[1].lower() in _STRING_ONLY_ON_SEQUENCES):
             # 配列・List の IndexOf などを文字列の変換(`.find`)にしない(知見356)。
             raise NotImplementedError(f"unsupported method of an array or List: .{segments[1]}(...)")
         base = _render_node(Ident(name=segments[0]))  # `Now.ToString()` の `Now` なども変換する
@@ -2036,6 +2058,15 @@ def _render_bin_op(node: BinOp) -> str:
 # ---- 知見355: 研修のサンプル(受注取込)で使う .NET の式。実機 run 47(~/tmp/r47/out47.txt)と文書で確かめた形だけ ----
 
 VB_NET_HELPERS: dict[str, str] = {
+    "_vb_equals": '''\
+def _vb_equals(a, b):
+    import datetime as _dt
+    if isinstance(a, _dt.datetime) and type(b) is _dt.date:
+        b = _dt.datetime(b.year, b.month, b.day)
+    elif isinstance(b, _dt.datetime) and type(a) is _dt.date:
+        a = _dt.datetime(a.year, a.month, a.day)
+    return a == b
+''',
     **{name: f"""\
 def {name}(s):
     # String.{method}() は Char.IsWhiteSpace の文字を消す(Python の strip() は \\x1c〜\\x1f も消す。実機 run 47)
@@ -2313,6 +2344,8 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
             elif m == "split" and args is not None and len(args) == 1 and kind == "other" \
                     and isinstance(args[0], StringLiteral) and args[0].char:
                 kind, code, special = "seq", f"({code}).split({args[0].value!r})", True
+            elif kind == "seq" and m in _STRING_ONLY_ON_SEQUENCES:
+                raise NotImplementedError(f"unsupported method of an array or List: .{member}")
             elif kind in ("other", "datetime", "seq") and not lazy and m:
                 if args is not None and any(isinstance(a, Lambda) for a in args):
                     raise NotImplementedError(f"unsupported LINQ call: .{member}(Function ...)")
@@ -2347,6 +2380,8 @@ def _split_separators(node: ExprNode) -> str | None:
 
 
 def _render_lambda_body(lam: Lambda, row: bool) -> str:
+    if keyword.iskeyword(lam.param) or lam.param in dir(builtins) or lam.param.startswith("_"):
+        raise NotImplementedError(f"lambda parameter {lam.param} clashes with a Python name")
     scope = _ACTIVE_SCOPE.get() or ScopeInfo()
     lower = lam.param.lower()
     inner = dataclasses.replace(

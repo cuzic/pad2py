@@ -969,7 +969,7 @@ def test_bare_variable_dotted_equals_call_renders_as_equality():
         [AssignNode(target=VbExpr(text="x"), value=VbExpr(text='mail_Category.Equals("Order")'))]
     )
     code = generate_python(wf)
-    assert "x = (mail_Category) == ('Order')" in code
+    assert "x = _vb_equals(mail_Category, 'Order')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -1373,7 +1373,7 @@ def test_assign_bare_today_and_now_builtins_are_converted():
 def test_assign_chained_equals_call_renders_as_comparison():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='CStr(y).Equals("yes")'))])
     code = generate_python(wf)
-    assert "x = (_vb_cstr(y)) == ('yes')" in code
+    assert "x = _vb_equals(_vb_cstr(y), 'yes')" in code
     _compiles(code)
 
 
@@ -1405,7 +1405,7 @@ def test_if_condition_with_chained_member_access_on_known_function_works():
         ]
     )
     code = generate_python(wf)
-    assert "(_vb_cstr(y)) == ('yes')" in code
+    assert "_vb_equals(_vb_cstr(y), 'yes')" in code
     _compiles(code)
 
 

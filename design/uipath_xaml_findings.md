@@ -16285,3 +16285,16 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
     (`_vb_to_datetime`)。DayOfWeek は列挙型なので TODO のまま。
 - 表: 素通し 24 → 0、誤り 1 → 0、変換する 83 → 87。`ex.Source` は「変換しない」(Python の例外に相当する値が無い)。
 - 指標: done 186 → 168、todo 732 → 750(DateTime の Year などを足したあと)(素通ししていた単位が TODO に数えられるようになった)。
+- レビュー(90a3667・5663b68・fd3c481、独立した Opus)への対応:
+  - `X.Date.Equals(Today)` が常に False になっていた(Python の datetime と date の == は False)。`.Equals` は `_vb_equals`
+    (DateTime と Today の date を 0 時の datetime に揃えてから ==)で描く。前からある `d.Equals(Today)` も同じ。
+  - `Convert.ToInt32(ChrW(53))` などが 1 文字の文字列として 5 になっていた(.NET は文字コードの 53)。ChrW・Chr・
+    Convert.ToChar を渡す Convert.*・C* も TODO。
+  - 配列・List の ToString(括弧なしを含む。.NET は `System.String[]` など型の名前)・Equals(参照の比較)・IndexOf・
+    LastIndexOf は、変数でも `s.Split(","c).ToList` のような連鎖でも TODO。配列・List の変数へのほかのメソッド
+    (`lst.Count()`・`lst.First()`)は以前の変換に戻した(fd3c481 で TODO にしたのは退行)。
+  - 変換の無い Microsoft.VisualBasic.Constants(vbObjectError・vbYes・vbTrue など)と FreeFile は、宣言が無ければ TODO。
+  - ラムダの引数が Python の予約語・組み込みの名前・`_` で始まる名前と重なれば TODO(`Function(len) len.Length` が
+    `len(len)` になっていた)。
+  - 残したもの(前から。値は黙って違わず実行時の例外になる): `Len(vbNullString)` → `len(None)`(.NET は 0)、ラムダの中の
+    `r("A")` の列名を確かめない。

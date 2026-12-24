@@ -111,8 +111,8 @@
 | .Sum・.Max・.Min・.Average | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` | 未対応 | 8 | `dt.AsEnumerable().Sum(Function(r) CDbl(r("a")))` → TODO: unsupported member .Sum here<br>`lst.Max` → TODO: unsupported member access: .Max |
 | .OrderBy・.OrderByDescending | `arr.OrderBy(Function(a) a).ToList` | 未対応 | 5 | `arr.OrderBy(Function(a) a).ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call |
 | .GroupBy | `dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList` | 未対応 | 0 | `dt.AsEnumerable().GroupBy(Function(r) r("a").ToString).ToList` → TODO: unsupported member .GroupBy here |
-| .Skip・.Take | `arr.Skip(1).ToList` | 未対応 | 3 | `arr.Skip(1).ToList` → TODO: unsupported method of an array or List: .Skip(...)<br>`arr.Take(2).ToList` → TODO: unsupported method of an array or List: .Take(...) |
-| .Concat・.Union・.Except・.Intersect | `arr.Concat(arr).ToList` | 未対応 | 2 | `arr.Concat(arr).ToList` → TODO: unsupported method of an array or List: .Concat(...) |
+| .Skip・.Take | `arr.Skip(1).ToList` | 未対応 | 3 | `arr.Skip(1).ToList` → TODO: unsupported chained method call: .Skip(...)<br>`arr.Take(2).ToList` → TODO: unsupported chained method call: .Take(...) |
+| .Concat・.Union・.Except・.Intersect | `arr.Concat(arr).ToList` | 未対応 | 2 | `arr.Concat(arr).ToList` → TODO: unsupported chained method call: .Concat(...) |
 | .Contains(配列・List) | `arr.Contains("a")` | 変換する | 76 | `arr.Contains("a")` → `('a') in (arr)`<br>`lst.Contains("a")` → `('a') in (lst)` |
 | .Cast(Of T)・.OfType(Of T) | `arr.Cast(Of String).ToList` | 未対応 | 3 | `arr.Cast(Of String).ToList` → TODO: VB expression failed to parse: arr.Cast(Of String).ToList |
 | .Aggregate | `arr.Aggregate(Function(a, c) a & c)` | 未対応 | 0 | `arr.Aggregate(Function(a, c) a & c)` → TODO: VB expression failed to parse: arr.Aggregate(Function(a, c) a & c) |
@@ -217,7 +217,7 @@
 | .Insert・.Remove | `s.Insert(1, "a")` | 未対応 | 25 | `s.Insert(1, "a")` → TODO: unsupported chained method call: .Insert(...)<br>`s.Remove(1)` → TODO: unsupported chained method call: .Remove(...) |
 | .Length | `s.Length` | 変換する | 41 | `s.Length` → `len(s)` |
 | .Chars・s(i) | `s.Chars(0)` | 未対応 | 6 | `s.Chars(0)` → TODO: unsupported chained method call: .Chars(...) |
-| .Equals | `s.Equals("a")` | 変換する | 67 | `s.Equals("a")` → `(s) == ('a')` |
+| .Equals | `s.Equals("a")` | 変換する | 67 | `s.Equals("a")` → `_vb_equals(s, 'a')` |
 | .CompareTo | `s.CompareTo("a")` | 未対応 | 0 | `s.CompareTo("a")` → TODO: unsupported chained method call: .CompareTo(...) |
 | .ToCharArray | `s.ToCharArray` | 未対応 | 8 | `s.ToCharArray` → TODO: unsupported member access: .ToCharArray |
 | .Normalize | `s.Normalize` | 未対応 | 0 | `s.Normalize` → TODO: unsupported member access: .Normalize |
