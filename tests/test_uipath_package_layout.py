@@ -1,5 +1,6 @@
 """`--layout package`(ワークフロー 1 本を 1 モジュール、部品は pad2py_runtime)。"""
 
+import ast
 import subprocess
 import sys
 
@@ -64,8 +65,9 @@ def test_package_layout_keeps_function_bodies_and_imports_only_used_names(tmp_pa
         "pkg/Main.py", "pkg/Sub.py", "pkg/__init__.py", "pkg/__main__.py",
     ]  # Web を使わないので web.py は無い
     _, workflows = _render_project(project / "Main.xaml", project)
-    for name, _, function in workflows:  # 関数は 1 ファイルの出力と同じ行
-        assert "\n".join(function) in files[f"pkg/{name}.py"]
+    for name, _, function in workflows:  # 関数は 1 ファイルの出力と同じ(ruff format で書き方だけが変わる)
+        module = ast.parse(files[f"pkg/{name}.py"])
+        assert ast.dump(module.body[-1]) == ast.dump(ast.parse("\n".join(function)).body[0])
     assert "def _vb_cstr(" in files["pad2py_runtime/vb.py"]
     assert files["pkg/Main.py"].startswith("import logging\n\nfrom pad2py_runtime.vb import _vb_cstr\n\nfrom .Sub import Sub\n")
     assert files["pkg/Sub.py"].startswith("from pad2py_runtime.vb import _vb_cstr\n\n\ndef Sub(")
@@ -118,3 +120,19 @@ def test_package_layout_does_not_import_a_workflow_shadowed_by_a_local_variable(
 def test_package_layout_default_name_does_not_hide_the_standard_library(tmp_path):
     project = _two_workflows(tmp_path / "Selectors", "Sub")
     assert "selectors_/__main__.py" in generate_project_package(project)
+
+
+def test_package_layout_is_tidied_by_ruff(tmp_path):
+    """長いコメントは折り返し、TODO に残った活動が使うはずの変数は消さずに noqa を付ける。"""
+    body = (
+        '<Sequence.Variables><Variable x:TypeArguments="x:String" Name="subject" /></Sequence.Variables>'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[subject]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:String">[CStr(1)]</InArgument></Assign.Value></Assign>'
+        '<ui:SendOutlookMailMessage To="[&quot;someone@example.com&quot;]" Subject="[subject]" '
+        f'Body="[&quot;{"word " * 40}&quot;]" />'
+    )
+    project = _two_workflows(tmp_path / "p", "Sub", body)
+    source = generate_project_package(project, "pkg")["pkg/Sub.py"]
+    assert "# TODO:" in source and all(len(line) <= 120 for line in source.splitlines())
+    assert 'subject = _vb_cstr(1)  # noqa: F841' in source
+    _run_package(project, tmp_path / "out", "pkg")

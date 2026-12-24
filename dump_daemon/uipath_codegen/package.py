@@ -9,15 +9,22 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import re
+import shutil
+import subprocess
 import symtable
 import sys
+import tempfile
+import textwrap
 import unicodedata
+import warnings
 from pathlib import Path
 
 from . import WEB_HELPER_SOURCE, _collect_imports, _project_entry, _render_project
 
 RUNTIME = "pad2py_runtime"
+LINE_LENGTH = 120  # 研修のテンプレートの ruff の設定
 
 
 def generate_project_package(project_dir: str | Path, package: str | None = None) -> dict[str, str]:
@@ -78,7 +85,7 @@ def generate_project_package(project_dir: str | Path, package: str | None = None
         '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
         f"    {entry_name}()\n"
     )
-    return files
+    return files | _ruff_tidy({rel: source for rel, source in files.items() if rel.startswith(f"{package}/")})
 
 
 def write_project_package(project_dir: str | Path, out_dir: str | Path, package: str | None = None) -> list[Path]:
@@ -115,7 +122,52 @@ def _module_source(
     calls = [f"from .{other} import {other}" for other in sorted(functions) if other != name and other in used]
     if calls:
         blocks.append("\n".join(calls))
-    return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(function) + "\n"
+    return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(_wrap_comments(function)) + "\n"
+
+
+def _wrap_comments(lines: list[str]) -> list[str]:
+    """行の長さを超えるコメントの行を折り返す(ruff format はコメントを折り返さない)。"""
+    out = []
+    for line in lines:
+        indent = line[: len(line) - len(line.lstrip())]
+        if len(line) <= LINE_LENGTH or not line.lstrip().startswith("#"):
+            out.append(line)
+            continue
+        text = line.lstrip()[1:].strip()
+        width = LINE_LENGTH - len(indent) - 4
+        wrapped = textwrap.wrap(text, width, break_on_hyphens=False, drop_whitespace=True) or [text]
+        out.append(f"{indent}# {wrapped[0]}")
+        out.extend(f"{indent}#   {rest}" for rest in wrapped[1:])
+    return out
+
+
+def _ruff_tidy(files: dict[str, str]) -> dict[str, str]:
+    """import の並び・余分な括弧・`zip(..., strict=False)`・ruff format を ruff に任せる。
+    使わない変数と、折り返せない長い行(文字列のデータ)には `# noqa` を付ける。
+
+    使わない変数(F841・B007)は、TODO に残った活動が使うはずのもの(例: Send Outlook Mail の `subject`)なので消さない。
+    ruff が無ければ整えずに返す。"""
+    if importlib.util.find_spec("ruff") is not None:
+        ruff = [sys.executable, "-m", "ruff"]
+    elif shutil.which("ruff"):
+        ruff = ["ruff"]
+    else:
+        warnings.warn("ruff が見つからないので、出力を整えない", stacklevel=2)
+        return files
+    common = ["--isolated", f"--line-length={LINE_LENGTH}", "--target-version=py312", "--quiet"]
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, source in files.items():
+            (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / rel).write_text(source, encoding="utf-8")
+        for args in (
+            ["check", "--select=I,UP034", "--fix", "--exit-zero"],
+            ["check", "--select=B905", "--fix", "--unsafe-fixes", "--exit-zero"],  # zip の既定の strict=False を書くだけ
+            ["format"],
+            ["check", "--select=F841,B007,E501", "--add-noqa"],
+            ["format"],
+        ):
+            subprocess.run([*ruff, *args, *common, "."], cwd=tmp, check=True, capture_output=True)
+        return {rel: (Path(tmp) / rel).read_text(encoding="utf-8") for rel in files}
 
 
 def _global_names(table: symtable.SymbolTable) -> set[str]:

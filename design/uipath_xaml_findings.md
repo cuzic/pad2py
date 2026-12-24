@@ -16800,3 +16800,17 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   - Web の既定のプロファイルは、1 ファイルの出力ではスクリプトの隣。package では `web.py` の隣（依存に入れると site-packages の中）
     になっていたので、`__main__` のファイルの隣（`<package>/.pad2py-web`）にした。
   - 記録だけ: Windows ではファイル名の大文字・小文字を区別しないので、`Main` と `main` のワークフローがあるとモジュールが重なる（未対応）。
+
+## 知見373: `--layout package` の出力を ruff で整える（研修のテンプレートの ruff を通す）
+
+- ワークフローのモジュールは、長いコメントの行を 120 字で折り返したあと（続きは `#   `）、ruff（dev の依存に足した。無ければ警告して整えない）で
+  `--select I,UP034 --fix`（import の並び・余分な括弧）、`--select B905 --fix --unsafe-fixes`（`zip` に既定の `strict=False` を書くだけ）、
+  `format`、`--select F841,B007,E501 --add-noqa`、`format` の順に整える。設定は `--isolated --line-length=120 --target-version=py312`。
+  `pad2py_runtime` は依存（src の外）に置く想定なので third-party に並ぶ（src に入れると I001 になる）。
+- 使わない変数（F841・B007）は、TODO に残った活動が使うはずの変数（例: Send Outlook Mail の `subject`・`body`、TODO の
+  Invoke Code に渡す変数）なので消さずに `# noqa` を付けた。折り返せない長い文字列のデータの行（E501）にも `# noqa`。
+- 意味が変わらないことは、コーパスの 126 ワークフローで、1 ファイルの出力の関数と package の関数の AST が一致する（足した `strict=False` を
+  除く）ことで確かめた。
+- JuchuTorikomi: ワークフロー側の ruff は C901 の 1 件（段階 2 で直す）、ruff format の差分なし。basedpyright のエラーは 97 のまま（部品の型）。
+- コーパスの全プロジェクトの package 出力（264 ファイル）に テンプレートの ruff をかけると C901 6・B023 2・B904 1 が残る。B023（ループの
+  変数を lambda が後で読む）と B904 は生成コードの本当の注意点かもしれないので、黙らせずに残した（JuchuTorikomi には無い）。

@@ -54,6 +54,8 @@ dev = [
     "pywinrm>=0.5.0",
     "reportlab>=5.1.0",
     "pymupdf>=1.24.0",
+    # `--layout package` の出力を整える(ruff が無いと整えずに出す)
+    "ruff>=0.17",
 ]
 
 [build-system]
