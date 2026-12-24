@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>p51 start</title></head>
+<body><div id="q"></div><script>
+var t = new URLSearchParams(location.search).get("t") || "x";
+document.title = "p51 " + t + " start";
+document.getElementById("q").textContent = location.search;
+setTimeout(function () { document.title = "p51 " + t + " late"; }, 4000);
+</script></body></html>

@@ -4815,6 +4815,7 @@ class ModernApplicationCardNode:
     working_directory: Expr = None
     unsupported_launch_options: list[str] = field(default_factory=list)
     web_interaction_mode: str | None = None
+    timeout: Expr = None  # 秒(知見363)
 
 
 @dataclass

@@ -4097,6 +4097,7 @@ def _parse_modern_application_card(elem: etree._Element) -> ModernApplicationCar
         working_directory=working_directory,
         unsupported_launch_options=unsupported,
         web_interaction_mode=_web_interaction_mode(elem) if web else None,
+        timeout=_attr_expr(elem, "Timeout") or _in_argument_property_expr(elem, "Timeout"),
         body=body,
     )
 

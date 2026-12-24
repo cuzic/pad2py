@@ -1,6 +1,7 @@
 """知見297: Web W1 の生成とローカル Chromium での実行。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+import time
 import json
 import subprocess
 import sys
@@ -297,6 +298,15 @@ def demo_origin():
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
+            if self.path == "/start":
+                self.wfile.write(b"<title>Home</title><a id='go' href='/slow'>go</a>")
+                return
+            if self.path == "/slow":  # 移動は確定したが <title> はまだ届いていない間をつくる
+                self.wfile.write(b"<!DOCTYPE html>" + b" " * 4096)
+                self.wfile.flush()
+                time.sleep(1.5)
+                self.wfile.write(b"<title>Home</title><p id='result'>slow</p>")
+                return
             self.wfile.write(b"<title>Home</title><p id='result'>home</p>")
 
         def log_message(self, *args):
@@ -515,6 +525,58 @@ def test_empty_always_card_opens_page_for_later_never_card(tmp_path, monkeypatch
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "home"
+
+
+@pytest.mark.parametrize("timeout, found", [(None, True), ("5", True), ("0.3", False)])
+def test_never_card_waits_for_page_until_timeout(tmp_path, monkeypatch, timeout, found):
+    """知見363(実機 run 52): OpenMode=Never は Timeout(秒、既定 30)までページを探し直す。"""
+    late = tmp_path / "late.html"
+    late.write_text("<title>Start</title><p id='result'>late</p>"
+                    "<script>setTimeout(() => document.title = 'Late', 1500)</script>", encoding="utf-8")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    attr = "" if timeout is None else f' Timeout="{timeout}"'
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Url={quoteattr(late.as_uri())}/></uix:NApplicationCard.TargetApp>'
+        '</uix:NApplicationCard>'
+        f'<uix:NApplicationCard OpenMode="Never" CloseMode="Never"{attr}>'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={quoteattr("<html title=\'Late\'/>")}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    expected = "30000" if timeout is None else f"_vb_num({timeout!r}) * 1000"
+    assert f"timeout={expected})" in code
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    if found:
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.strip() == "late"
+    else:
+        assert run.returncode != 0 and "matched 0 pages" in run.stderr
+
+
+def test_card_after_click_finds_page_whose_title_is_still_loading(tmp_path, monkeypatch, demo_origin):
+    """知見363(推定): クリックで移った直後、新しい文書の <title> を読む前は Playwright の題が空になる。
+    ブラウザーのタブは前の題を出し続けるので、Url の無い IfNotOpen のカードもそのページに結び付く。"""
+    selector = quoteattr("<html title='Home'/>")
+    click = _classic_target("Click", "<html/><webctrl tag='A' id='go'/>")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Url={quoteattr(demo_origin + "/start")} Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        f'<uix:NApplicationCard.Body><ActivityAction><Sequence><ui:Click>{click}</ui:Click></Sequence></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+        '<uix:NApplicationCard OpenMode="IfNotOpen" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+    ))
+    run = _run_chromium(tmp_path, monkeypatch, code)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.strip() == "slow"
 
 
 def _w2_target(prefix, activity, selector, timeout=2000):

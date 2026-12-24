@@ -16484,3 +16484,22 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   違うので変換しない。
 - 前からの問題: `design/evidence/uipath_xaml_probe` の Main.xaml はループの外に Break があり、生成コードが構文エラーになる
   (UiPath の検証でも弾かれる形の、活動を並べただけのファイル)。
+
+## 363. Modern の Use Browser がページを待つか(OpenMode・Timeout)を UiPath 実機で確かめた
+
+研修サンプル(受注取込)の不具合 1: 画面が移った直後の Use Browser が `Web page selector matched 0 pages` で止まる。
+手元の模擬システムに 3 秒の遅延を入れると再現した。知見304 と同じ環境(UIAutomation 26.10.11、Edge)で、題が 4 秒後に
+`start` から `late` に変わるページ(`p51a.html`)を使って測った(`gen51.py`・`gen53.py`、結果は
+design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
+
+- OpenMode=Never: 題が後から合うページを待って結び付いた(既定の Timeout)。合わないままだと Timeout(秒)の後に
+  ApplicationNotFoundException(Timeout=2 で約 2.5 秒、6 で約 6 秒、省略で約 30 秒)。
+- OpenMode=IfNotOpen で Url があると、待たずに約 2 秒で新しいタブを開いた(今の変換と同じ)。
+- IfNotOpen で Url が無いと、題が合わなくても待たずエラーにもならずに進み、中の Get Text が 30 秒後に
+  NodeNotFoundException になった(何に結び付いたかは未確認)。変換は今までどおり 1 回探して無ければ止める。
+- 変換: Never のカードは `_web_select(..., timeout=<Timeout 秒 × 1000、既定 30000>)` で探し直す。DSL でカードの
+  Timeout を読むようにした(前は読んでいなかった)。
+- 推定(実機では測っていない): Playwright の `page.title()` は、クリックで移った後、新しい文書の `<title>` を読むまで空を
+  返す。ブラウザーのタブはその間も前の題を出す。題が空なら DOMContentLoaded まで(最大 30 秒)待って読み直す
+  (`_web_title`)。研修サンプルの 3 か所のうち Never は GetOrders の 1 か所で、残りの 2 か所(RegisterOrder、
+  Url の無い IfNotOpen)はこちらで直った。遅延 3 秒の模擬システムで、Retry Scope のやり直し 3 回が 0 回になった。

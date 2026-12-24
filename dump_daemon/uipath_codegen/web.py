@@ -354,10 +354,26 @@ def _web_matches_value(value, condition):
     return value == condition
 
 
+def _web_title(page):
+    # 知見363(推定): 移動の途中、新しい文書の <title> を読む前は空になる。ブラウザーのタブはその間も
+    # 前の題を出すので、空なら DOMContentLoaded まで待って読み直す(題の無いページはすぐ戻る)。
+    try:
+        title = page.title()
+    except Exception:
+        title = ""
+    if not title:
+        try:
+            page.wait_for_load_state("domcontentloaded", timeout=30000)
+            title = page.title()
+        except Exception:
+            pass
+    return title
+
+
 def _web_matches(contexts, title, url):
     return [
         page for context in contexts for page in context.pages
-        if (title is None or _web_matches_value(page.title(), title))
+        if (title is None or _web_matches_value(_web_title(page), title))
         and (url is None or _web_matches_value(_web_url(page.url), url))
     ]
 
