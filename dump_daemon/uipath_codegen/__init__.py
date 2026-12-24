@@ -666,36 +666,45 @@ def _workflow_parts(
     invoke_resolver: dict[str, str] | None = None,
     func_name: str | None = None,
     out_arg_resolver: dict[str, dict[str, str]] | None = None,
-    *, web_workflow_functions: frozenset[str] | None = None,
+    *, web_workflow_functions: frozenset[str] | None = None, typed: bool = False,
 ) -> tuple[list[str], list[str]]:
-    """`generate_python` の中身。(import と部品の定義, 関数の行) を分けて返す(`--layout package` が使う)。"""
+    """`generate_python` の中身。(import と部品の定義, 関数の行) を分けて返す(`--layout package` が使う)。
+    `typed` なら XAML の宣言の型で引数・変数・戻り値に型を付ける(`--layout package`。1 ファイルの出力は付けない)。"""
     # 知見342: Out は呼ぶ側の値を受け取らず、型の既定値から始まる。仮引数にはしない。
     out_only = {n: t for n, t in ((n, _out_only_type(t)) for n, t in workflow.arguments.items()) if t is not None}
-    # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
-    # 既定値が無ければ型の既定値になる。
-    params = [f"{n}=None" for n in workflow.arguments if n not in out_only]
+    annotations = _declared_annotations(workflow) if typed else None
     name = func_name or _safe_func_name(workflow.class_name)
-    header = f"def {name}({', '.join(params)}):"
     scope = dataclasses.replace(_build_scope_info(workflow), web_workflow_functions=web_workflow_functions)
     out_params = sorted(_collect_out_arg_names(workflow.arguments))
     # 知見341: 正常に終わったら Out・InOut を書き戻す(戻り値で返す)。例外なら返らないので書き戻さない。
     out_return = f"return {{{', '.join(f'{n!r}: {n}' for n in out_params)}}}" if out_params else None
     token = _out_return.set(out_return)
+    annotations_token = _var_annotations.set(annotations)
     try:
         with use_scope(scope):
             body = _generate_node(
                 workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
             )
             arg_defaults = _generate_argument_defaults(workflow, out_only)
+            out_inits = [_annotated_init(INDENT, n, _default_value_literal(t)) for n, t in out_only.items()]
     finally:
         _out_return.reset(token)
+        _var_annotations.reset(annotations_token)
+    # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
+    # 既定値が無ければ型の既定値になる。
+    defaulted = {line.split()[1] for line in arg_defaults if line.startswith(f"{INDENT}if ")}
+    params = [_param(n, annotations, n in defaulted) for n in workflow.arguments if n not in out_only]
+    preamble: list[str] = []
+    returns = ""
+    if annotations is not None and out_params:
+        # shortcut: `<関数名>Out` という名前のワークフローがあると重なる。コーパスには無い。
+        fields = [f"{INDENT}{n}: {annotations[n.lower()]}" for n in out_params]
+        preamble = [f"class {name}Out(TypedDict):", *fields, "", ""]
+        returns = f" -> {name}Out"
+    header = f"def {name}({', '.join(params)}){returns}:"
     body = [*arg_defaults, *body]
     if out_return:
-        body = [
-            *(f"{INDENT}{n} = {_default_value_literal(t)}" for n, t in out_only.items()),
-            *body,
-            f"{INDENT}{out_return}",
-        ]
+        body = [*out_inits, *body, f"{INDENT}{out_return}"]
     if scope.has_log_fields:
         # 知見240: `AddLogFields`/`RemoveLogFields`は関数ローカルな
         # `_log_fields`辞書を参照する——`if`/`for`/`try`等の入れ子ブロック
@@ -713,7 +722,39 @@ def _workflow_parts(
             *body,
         ]
     body = _ensure_nonempty_suite(body, indent=1)
-    return _collect_imports(body), [header, *body]
+    imports = _collect_imports(body)
+    if annotations is not None:
+        typed_text = "\n".join([*preamble, header, *body])
+        needs = (("Any", "from typing import Any"), ("TypedDict", "from typing import TypedDict"),
+                 ("datetime", "import datetime"))
+        imports += [line for word, line in needs if re.search(rf"\b{word}\b", typed_text) and line not in imports]
+    return imports, [*preamble, header, *body]
+
+
+def _declared_annotations(workflow: WorkflowFile) -> dict[str, str]:
+    """引数と `<Variable>` の小文字の名前 → 型の注釈。同じ名前を違う型で宣言していれば `Any`。"""
+    types: dict[str, set[str]] = {}
+    for n, t in workflow.arguments.items():
+        m = re.fullmatch(r"\s*(?:in|out|inout)argument\((.*)\)\s*", t, re.IGNORECASE | re.S)
+        types.setdefault(n.lower(), set()).add(_python_type(m.group(1)) if m else "Any")
+    variables: list[VariableDecl] = []  # `workflow.variables` には Flowchart の変数が入らない
+    _walk_scope_sources(
+        workflow.root, set(), lambda obj: variables.append(obj) if isinstance(obj, VariableDecl) else None
+    )
+    for v in [*workflow.variables, *variables]:
+        types.setdefault(v.name.lower(), set()).add(_python_type(v.type_arguments))
+    return {n: ts.pop() if len(ts) == 1 else "Any" for n, ts in types.items()}
+
+
+def _param(name: str, annotations: dict[str, str] | None, defaulted: bool) -> str:
+    """仮引数。渡されないと None。関数の先頭で既定値を入れるもの(`defaulted`)は `T | None`、
+    入れない参照型は Nothing のまま(`T = _vb_nothing`)。"""
+    if annotations is None:
+        return f"{name}=None"
+    annotation = annotations[name.lower()]
+    if annotation == "Any":
+        return f"{name}: Any = None"
+    return f"{name}: {annotation} | None = None" if defaulted else f"{name}: {annotation} = _vb_nothing"
 
 
 def _safe_func_name(class_name: str) -> str:
@@ -1100,6 +1141,8 @@ def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
         return render_expr(expr)
     except NotImplementedError as e:
         todo_lines.extend(_todo_value(prefix, str(e)))
+        if _var_annotations.get() is not None and isinstance(expr, VbExpr):
+            return f"_vb_todo({expr.text!r})"  # 値は前と同じ None。人が直す所(`--layout package`)
         return "None"
 
 
@@ -1603,6 +1646,8 @@ def _generate_assign(node: AssignNode, indent: int) -> list[str]:
     if todo:
         return todo
     value = _render_value_or_todo(node.value, prefix, todo)
+    if value == "None" and (_var_annotations.get() or {}).get(target.lower(), "Any") != "Any":
+        value = "_vb_nothing"  # 参照型の変数に Nothing(`--layout package` の型の注釈)
     return [*todo, f"{prefix}{target} = {value}"]
 
 
@@ -2194,6 +2239,62 @@ def _default_value_literal(type_arguments: str) -> str:
     return "None"
 
 
+def _split_type_args(text: str) -> list[str]:
+    """`x:String, scg:List(x:Int32)` → 括弧の外のカンマで分ける。"""
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(text):
+        depth += (c == "(") - (c == ")")
+        if c == "," and depth == 0:
+            parts.append(text[start:i].strip())
+            start = i + 1
+    return [*parts, text[start:].strip()]
+
+
+def _python_type(type_arguments: str) -> str:
+    """XAML の型(`x:String`・`scg:Dictionary(x:String, x:Object)` など)→ 生成コードでの値の型の注釈。
+    分からない型は `Any`。DataTable は辞書行のリスト(依頼元と取り決めた形)。"""
+    t = type_arguments.strip()
+    if t.endswith("[]"):
+        return f"list[{_python_type(t[:-2])}]"  # 配列はリストで表す
+    m = re.fullmatch(r"(?:\w+:)?(\w+)\((.*)\)", t, re.S)
+    if m:
+        args = [_python_type(a) for a in _split_type_args(m.group(2))]
+        generic = m.group(1).lower()
+        if generic == "dictionary" and len(args) == 2:
+            return f"dict[{args[0]}, {args[1]}]"
+        if generic == "list" and len(args) == 1:
+            return f"list[{args[0]}]"
+        return "Any"
+    # 接頭辞は名前空間(x・s・sd・sd1 など、ファイルごとに違う)。外した名前で読む
+    bare = t.lower().rsplit(":", 1)[-1]
+    simple = {
+        "string": "str", "boolean": "bool", "object": "Any", "datetime": "datetime.datetime",
+        "timespan": "datetime.timedelta", "datatable": "_vb_DataTable", "datarow": "_vb_DataRow",
+        "double": "float", "single": "float", "decimal": "float",
+        **dict.fromkeys(("int32", "int16", "int64", "byte"), "int"),
+    }
+    return simple.get(bare, "Any")
+
+
+# `--layout package` の型の注釈: 変数の小文字の名前 → 型(ワークフローで宣言の型が 1 つに決まるもの)。注釈しないときは None
+_var_annotations: ContextVar[dict[str, str] | None] = ContextVar("_var_annotations", default=None)
+
+
+def _annotated_init(prefix: str, name: str, value: str) -> str:
+    """変数の初期化の行。型の注釈が要れば付け、参照型の Nothing は `_vb_nothing`(値は None、型は宣言の型)。"""
+    annotation = (_var_annotations.get() or {}).get(name.lower())
+    if annotation is None:
+        return f"{prefix}{name} = {value}"
+    if value == "None" and annotation != "Any":
+        value = "_vb_nothing"
+    return f"{prefix}{name}: {annotation} = {value}"
+
+
+def _rows_target() -> str:
+    """openpyxl の行を受ける変数。`--layout package` では値を Any にして、辞書行を `_vb_DataTable` に入れられるようにする。"""
+    return "_rows: list[tuple[Any, ...]]" if _var_annotations.get() is not None else "_rows"
+
+
 def _extract_data_table_var(name: str) -> bool:
     # 空の [] は辞書行を書き込む Extract Structured Data の出力先だけに使う。AddDataColumn・
     # AddDataRow は空のリストでは列を保てないので、ほかの変数は従来どおり失敗させる。
@@ -2327,7 +2428,8 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
 
     if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):
         # 実機 run 43: 既定値の式から見た、まだ初期化していない(後ろか自分の)変数は型の既定値
-        lines = [f"{prefix}{_canonical_name(v.name)} = {_default_value_literal(v.type_arguments)}" for v in variables]
+        lines = [_annotated_init(prefix, _canonical_name(v.name), _default_value_literal(v.type_arguments))
+                 for v in variables]
     for v, default in zip(variables, defaults):
         todo: list[str] = []
         if v.default_unreadable:
@@ -2335,7 +2437,7 @@ def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list
             default = None
         value = _render_default_value(v.type_arguments, default, v.name, prefix, todo)
         # 参照と同じ表記にする(知見130: 別のスコープに大文字小文字だけ違う同名の変数があると、参照は最初の表記になる)
-        lines += [*todo, f"{prefix}{_canonical_name(v.name)} = {value}"]
+        lines += [*todo, _annotated_init(prefix, _canonical_name(v.name), value)]
     return lines
 
 
@@ -8638,7 +8740,9 @@ def _generate_merge_data_table_body(
         f"{prefix}if {source} and isinstance({source}[0], dict):",
         f"{inner}{destination}.extend(dict(_r) for _r in {source})",
         f"{prefix}else:",
-        f"{inner}{destination}.extend(list(_r) for _r in {source})",
+        # 行がリストの DataTable は `_vb_DataTable`(辞書行)の型の外(`--layout package` の型の注釈)
+        f"{inner}{destination}.extend(list(_r) for _r in {source})"
+        + ("  # pyright: ignore[reportArgumentType]" if _var_annotations.get() is not None else ""),
     ]
 
 
@@ -10976,7 +11080,7 @@ def _generate_excel_read_range_in_scope(
         return todo
     lines = [
         f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]",
-        f"{prefix}_rows = list(_ws.iter_rows(values_only=True))",
+        f"{prefix}{_rows_target()} = list(_ws.iter_rows(values_only=True))",
     ]
     if add_headers == "True":
         lines.append(
@@ -11113,7 +11217,7 @@ def _generate_read_range_body(node: ReadRangeNode, indent: int) -> list[str]:
     lines = [
         f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
         f"{prefix}_ws = _wb[{VB_CSTR_HELPER_NAME}({sheet_name})]",
-        f"{prefix}_rows = list(_ws.iter_rows(values_only=True))",
+        f"{prefix}{_rows_target()} = list(_ws.iter_rows(values_only=True))",
     ]
     if add_headers == "True":
         lines.append(
@@ -12508,9 +12612,10 @@ def generate_project_python(
 
 
 def _render_project(
-    entry_path: str | Path, project_dir: str | Path | None = None
+    entry_path: str | Path, project_dir: str | Path | None = None, *, typed: bool = False
 ) -> tuple[str, list[tuple[str, list[str], list[str]]]]:
-    """入口の関数名と、ワークフローごとの (関数名, import と部品の定義, 関数の行) を発見順に返す。"""
+    """入口の関数名と、ワークフローごとの (関数名, import と部品の定義, 関数の行) を発見順に返す。
+    `typed` は型を付ける(`_workflow_parts`)。"""
     entry = Path(entry_path).resolve()
     root = Path(project_dir).resolve() if project_dir is not None else next(
         (parent for parent in entry.parents if (parent / "project.json").is_file()),
@@ -12530,6 +12635,7 @@ def _render_project(
             func_name=func_names[p],
             out_arg_resolver=_build_out_arg_resolver(cache[p], func_names, root, cache),
             web_workflow_functions=web_functions,
+            typed=typed,
         )
 
     rendered = {p: render_file(p, frozenset()) for p in order}

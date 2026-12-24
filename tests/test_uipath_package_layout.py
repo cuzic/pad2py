@@ -3,10 +3,15 @@
 import ast
 import builtins
 import keyword
+import runpy
 import subprocess
 import sys
 
-from dump_daemon.uipath_codegen import _render_project, generate_project_from_json
+from dump_daemon.uipath_codegen import (
+    _python_type,
+    _render_project,
+    generate_project_from_json,
+)
 from dump_daemon.uipath_codegen.package import (
     RUNTIME_MODULES,
     _top_level_names,
@@ -15,6 +20,7 @@ from dump_daemon.uipath_codegen.package import (
 )
 from dump_daemon.uipath_codegen.runtime_source import (
     PUBLIC_MARKER,
+    RUNTIME_DIR,
     module_body,
     module_source,
     public_block,
@@ -82,18 +88,52 @@ def test_package_layout_keeps_function_bodies_and_imports_only_used_names(tmp_pa
         "pkg/__init__.py",
         "pkg/__main__.py",
     ]  # Web を使わないので web.py は無い
-    _, workflows = _render_project(project / "Main.xaml", project)
-    for name, _, function in workflows:  # 関数は 1 ファイルの出力の部品の名前を `vb.<公開の名前>` にしたもの
+    _, workflows = _render_project(project / "Main.xaml", project, typed=True)
+    for name, _, function in workflows:  # 関数は型を付けた出力の部品の名前を `vb.<公開の名前>` にしたもの
         module = ast.parse(files[f"pkg/{name}.py"])
-        expected = "\n".join(function).replace("_vb_cstr(", "vb.cstr(")
-        assert ast.dump(module.body[-1]) == ast.dump(ast.parse(expected).body[0])
+        expected = "\n".join(function).replace("_vb_cstr(", "vb.cstr(").replace("_vb_nothing", "vb.nothing")
+        assert ast.dump(module.body[-1]) == ast.dump(ast.parse(expected).body[-1])
     assert "def _vb_cstr(" in files["pad2py_runtime/vb.py"]
     assert files["pkg/Main.py"].startswith(
         "import logging\n\nfrom pad2py_runtime import vb\n\nfrom .Sub import Sub\n"
     )
-    assert files["pkg/Sub.py"].startswith("from pad2py_runtime import vb\n\n\ndef Sub(")
+    assert files["pkg/Sub.py"].startswith(
+        "from typing import TypedDict\n\nfrom pad2py_runtime import vb\n\n\nclass SubOut("
+    )
     for source in files.values():
         compile(source, "<generated>", "exec")
+
+
+def test_package_layout_types_arguments_variables_and_out_arguments(tmp_path):
+    files = generate_project_package(_project(tmp_path), "pkg")
+    assert "from typing import TypedDict" in files["pkg/Sub.py"]
+    assert "class SubOut(TypedDict):\n    out_text: str\n" in files["pkg/Sub.py"]
+    assert "def Sub(in_text: str = vb.nothing) -> SubOut:\n    out_text: str = vb.nothing\n" in files["pkg/Sub.py"]
+    assert "    res: str = vb.nothing\n" in files["pkg/Main.py"]
+
+
+def test_python_type_follows_the_xaml_declaration():
+    cases = {
+        "x:String": "str",
+        "s:String[]": "list[str]",
+        "x:Int32": "int",
+        "x:Double": "float",
+        "x:Boolean": "bool",
+        "s:DateTime": "datetime.datetime",
+        "sd1:DataTable": "_vb_DataTable",
+        "sd:DataRow": "_vb_DataRow",
+        "scg:Dictionary(x:String, scg:List(x:Int32))": "dict[str, list[int]]",
+        "x:Object": "Any",
+        "ss:SecureString": "Any",
+        "scg:HashSet(x:String)": "Any",
+    }
+    assert {t: _python_type(t) for t in cases} == cases
+
+
+def test_nothing_and_todo_are_none_at_run_time():
+    vb = runpy.run_path(str(RUNTIME_DIR / "vb.py"))  # 部品の vb は標準ライブラリだけを使う
+    assert vb["nothing"] is None
+    assert vb["todo"]("x.Select(...)") is None
 
 
 def _two_workflows(tmp_path, sub_name, sub_body=""):

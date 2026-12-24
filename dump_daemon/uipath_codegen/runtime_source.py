@@ -85,11 +85,13 @@ def public_name(module: str, name: str) -> str:
 
 @functools.cache
 def public_names(module: str) -> dict[str, str]:
-    """生成コードが使う部品の名前 → 公開の名前。関数・クラスで `_` で始まるもの(と web の `_web_re`)。"""
+    """生成コードが使う部品の名前 → 公開の名前。関数・クラスで `_` で始まるもの、vb の `_vb_` で始まる代入
+    (`_vb_nothing`・型の別名)、web の `_web_re`。"""
     names = {
-        node.name: public_name(module, node.name)
-        for node in _tree(module).body
-        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name.startswith("_")
+        name: public_name(module, name)
+        for name, node in _nodes(module).items()
+        if name.startswith("_")
+        and (isinstance(node, (ast.FunctionDef, ast.ClassDef)) or (module == "vb" and name.startswith("_vb_")))
     }
     if module == "web":
         names["_web_re"] = "re"  # 生成コードの `_web_re.compile(...)` は `import re` の `re.compile(...)` にする

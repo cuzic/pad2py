@@ -5,6 +5,21 @@ import re
 import time
 from typing import Any, NoReturn
 
+# VB の参照型の既定値 Nothing。値は None で、型の点検では宣言した型(`x: str = vb.nothing`)として扱う
+_vb_nothing: Any = None
+
+# DataTable の 1 行(列の名前 → 値)
+_vb_DataRow = dict[str, Any]
+
+# DataTable(行のリスト)
+_vb_DataTable = list[dict[str, Any]]
+
+
+# 変換できなかった値の印(人が直す所)。引数は元の VB の式。値は Nothing(None)で、型の点検では何の型としても通る
+def _vb_todo(vb_source: str) -> Any:
+    del vb_source  # 印として残すだけ
+    return None
+
 
 def _vb_cdbl(x: Any) -> float:
     if x is None:
@@ -1058,6 +1073,10 @@ def _vb_full_path(path: Any):
 
 
 # 公開の名前(生成コードは `from pad2py_runtime import vb` で `vb.<名前>` と使う)
+nothing = _vb_nothing
+DataRow = _vb_DataRow
+DataTable = _vb_DataTable
+todo = _vb_todo
 cdbl = _vb_cdbl
 net_to_int32 = _net_to_int32
 net_to_boolean = _net_to_boolean

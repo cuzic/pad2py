@@ -54,7 +54,7 @@ def generate_project_package(
         package = re.sub(r"\W", "_", project_dir.resolve().name).lower().lstrip("_0123456789") or "workflows"
         if package in sys.stdlib_module_names or package == RUNTIME:  # `python -m` の cwd が標準のモジュールを隠す
             package += "_"
-    entry_name, workflows = _render_project(_project_entry(project_dir), project_dir)
+    entry_name, workflows = _render_project(_project_entry(project_dir), project_dir, typed=True)
     # Python は識別子を NFKC にする(`処理１` → `処理1`)。モジュールのファイル名と import もそれに揃える。
     workflows = [(unicodedata.normalize("NFKC", name), imports, function) for name, imports, function in workflows]
     entry_name = unicodedata.normalize("NFKC", entry_name)

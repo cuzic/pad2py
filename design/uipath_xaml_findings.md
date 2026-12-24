@@ -16904,3 +16904,33 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
 - 確かめたこと: コーパスの 1 ファイルの出力 976 単位が、型の注釈・typing の import・overload・TYPE_CHECKING を除けば親（6c30ed0）と
   AST で同じ（PYTHONPATH でワークツリーを分けて比べた）。`Any` の import が使う前にある（733 件）。package 出力の関数は公開の名前を
   元に戻すと 1 ファイルの関数と同じ（126 same）、pkg_corpus ok 69。レビュー（独立した Opus）も 1 ファイルの出力の一致を別に確かめた。
+
+## 知見377: package 形は XAML の宣言の型で引数・変数・戻り値に型を付ける。参照型の Nothing は `vb.nothing`、変換できない値は `vb.todo("元の VB の式")`
+
+- 研修の依頼 5・7。`--layout package` だけに付ける（`_workflow_parts(typed=True)`、`_render_project(typed=True)`）。1 ファイルの出力は
+  変えない（コーパスの 976 単位が親 012392a とバイト単位で同じ）。
+- 型の対応（`_python_type`）: 接頭辞（x・s・sd・sd1 …）を外した名前で読む。String → str、Int32/Int16/Int64/Byte → int、
+  Double/Single/Decimal → float（既定値が 0.0 なのに合わせた）、Boolean → bool、DateTime → datetime.datetime、TimeSpan →
+  datetime.timedelta、DataTable → `vb.DataTable`（`list[dict[str, Any]]`、依頼元と取り決めた形）、DataRow → `vb.DataRow`、
+  `T[]`・List(T) → list[T]、Dictionary(K, V) → dict[K, V]、Object とほかの型 → Any。同じ名前を違う型で宣言していれば Any。
+  `workflow.variables` には Flowchart の変数が入らないので、木を歩いて `VariableDecl` を集める。
+- Nothing の扱い（意味を変えないための選択）: VB の参照型は Nothing で始まり、使えば NullReferenceException。Python で
+  `T | None` にすると使う所ごとに reportOptional* のエラーが残り、注釈だけ（値なし）にすると読む前の確認（`Is Nothing`）が
+  UnboundLocalError になる。そこで値は前と同じ None のまま、型は宣言の型として扱う `vb.nothing`（`_vb_nothing: Any = None`）を置く:
+  `dtOrders: vb.DataTable = vb.nothing`。値型（0・False・DateTime の既定値）はそのまま。
+  - 仮引数: 関数の先頭で既定値を入れるもの（値型・XAML の既定値）は `T | None = None`（入れた後は T に絞られる）、入れない参照型は
+    `T = vb.nothing`、Any は `Any = None`。
+  - Assign の値が Nothing（`None`）で、代入先が Any でない型の変数なら `vb.nothing`。
+- Out・InOut は `class <関数名>Out(TypedDict)` にして関数の戻り値の型にする。呼ぶ側の `_invoke_out["out_x"]` に型が付く。
+  shortcut: `<関数名>Out` という名前のワークフローがあると重なる（コーパスには無い）。
+- 変換できない値（`_render_value_or_todo` が前は `None` にしていた所）は `vb.todo('元の VB の式')`。値は前と同じ None を返す
+  （止めない。止めると模擬のシステムでの動きが変わる）。TODO のコメントは前のまま残る。
+- 型の外の所: openpyxl の行（`_rows`）は `list[tuple[Any, ...]]` と注釈して辞書行を `vb.DataTable` に入れられるようにした。Merge
+  DataTable の「行がリストの表」の分岐は `vb.DataTable` の型の外なので `# pyright: ignore[reportArgumentType]` を付けた。
+- 部品: vb.py の先頭に `_vb_nothing`・`_vb_DataRow`・`_vb_DataTable`・`_vb_todo`。公開の名前は vb の `_vb_` で始まる代入も含める
+  （`public_names`）。版を 0.3.0 にした。
+- 結果（JuchuTorikomi、~/tmp/r57/check.sh）: basedpyright のエラーは package 24 → 2、vendor 26 → 4。残りはどちらも pywin32
+  （Linux に無い、reportMissingModuleSource）だけ。ruff は Main の C901 1 件、format の差分なし。コーパスの package 出力の ruff は前と
+  同じ（C901 6・B023 2・B904 1、未定義の名前なし）。
+- 確かめたこと: package 出力の関数から注釈・`vb.nothing`・`vb.todo(...)` を外すと 1 ファイルの関数と AST で同じ（126 same、
+  ~/tmp/r59/ast_eq.py）。
