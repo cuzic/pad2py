@@ -442,6 +442,8 @@ def _generate_argument_defaults(workflow: WorkflowFile, out_only: dict[str, str]
 
 # Out/InOut 引数を持つワークフローの `return` 文(知見341・342)。持たなければ None、Finally のある TryCatch の中は ""。
 _out_return: ContextVar[str | None] = ContextVar("_out_return", default=None)
+# `--layout package` の根のフローチャートを節の関数に分けるとき (関数名, 節の本体を足す先)。
+_flow_split: ContextVar[tuple[str, list[list[str]]] | None] = ContextVar("_flow_split", default=None)
 
 
 def _walk_scope_sources(obj, visited: set[int], on_node) -> None:
@@ -666,7 +668,7 @@ def _workflow_parts(
     invoke_resolver: dict[str, str] | None = None,
     func_name: str | None = None,
     out_arg_resolver: dict[str, dict[str, str]] | None = None,
-    *, web_workflow_functions: frozenset[str] | None = None, typed: bool = False,
+    *, web_workflow_functions: frozenset[str] | None = None, typed: bool = False, split: bool = True,
 ) -> tuple[list[str], list[str]]:
     """`generate_python` の中身。(import と部品の定義, 関数の行) を分けて返す(`--layout package` が使う)。
     `typed` なら XAML の宣言の型で引数・変数・戻り値に型を付ける(`--layout package`。1 ファイルの出力は付けない)。"""
@@ -680,6 +682,9 @@ def _workflow_parts(
     out_return = f"return {{{', '.join(f'{n!r}: {n}' for n in out_params)}}}" if out_params else None
     token = _out_return.set(out_return)
     annotations_token = _var_annotations.set(annotations)
+    steps: list[list[str]] = []
+    # package 形の根のフローチャートは節ごとの関数にする(依頼 3: C901)
+    split_token = _flow_split.set((name, steps) if typed and split and isinstance(workflow.root, FlowchartNode) else None)
     try:
         with use_scope(scope):
             body = _generate_node(
@@ -690,6 +695,7 @@ def _workflow_parts(
     finally:
         _out_return.reset(token)
         _var_annotations.reset(annotations_token)
+        _flow_split.reset(split_token)
     # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
     # 既定値が無ければ型の既定値になる。
     params = [_param(n, annotations) for n in workflow.arguments if n not in out_only]
@@ -712,7 +718,17 @@ def _workflow_parts(
         body = [f"{INDENT}_log_fields: dict[str, str] = {{}}", *body]
     # 知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行の
     # セレクタ等)の改行が生のコード行として漏れると`compile()`できない。
-    body = [line.replace("\r", "\\r").replace("\n", "\\n") if line.lstrip().startswith("#") else line for line in body]
+    body, steps = _escape_comment_lines(body), [_escape_comment_lines(step) for step in steps]
+    if steps:
+        assert annotations is not None
+        shared = _split_workflow(name, params, body, steps, annotations)
+        if shared is None:  # 分けられない形(`_split_workflow`)は while の 1 関数で出し直す
+            return _workflow_parts(workflow, invoke_resolver, func_name, out_arg_resolver,
+                                   web_workflow_functions=web_workflow_functions, typed=typed, split=False)
+        vars_class, body, step_functions = shared
+        preamble = [*preamble, *vars_class]
+    else:
+        step_functions = []
     if workflow.extra.get("csharp_expressions"):
         body = [
             f"{INDENT}# TODO: this workflow writes expressions in C# (CSharpValue/CSharpReference), which the "
@@ -721,13 +737,111 @@ def _workflow_parts(
             *body,
         ]
     body = _ensure_nonempty_suite(body, indent=1)
-    imports = _collect_imports(body)
+    imports = _collect_imports([*body, *step_functions])
     if annotations is not None:
-        typed_text = "\n".join([*preamble, header, *body])
+        typed_text = "\n".join([*preamble, header, *body, *step_functions])
         needs = (("Any", "from typing import Any"), ("TypedDict", "from typing import TypedDict"),
                  ("datetime", "import datetime"))
         imports += [line for word, line in needs if re.search(rf"\b{word}\b", typed_text) and line not in imports]
-    return imports, [*preamble, header, *body]
+    return imports, [*preamble, header, *body, *step_functions]
+
+
+def _escape_comment_lines(lines: list[str]) -> list[str]:
+    """知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行のセレクタ等)の改行が生のコード行として漏れると
+    `compile()`できない。"""
+    return [line.replace("\r", "\\r").replace("\n", "\\n") if line.lstrip().startswith("#") else line for line in lines]
+
+
+def _split_workflow(
+    name: str, params: list[str], body: list[str], steps: list[list[str]], annotations: dict[str, str]
+) -> tuple[list[str], list[str], list[str]] | None:
+    """節の関数(モジュール直下。入れ子の関数は ruff が親の C901 に数える)と、それらが共有する変数のクラス。
+    関数の本体で束ねる名前と仮引数を `v.<名前>` に書き換え、宣言の `x: T = 値` は `v.x = 値` にして型はクラスに置く。
+    (変数のクラス, 関数の本体, 節の関数) を返す。書き換えると意味が変わりうる形
+    (節の中の同名の宣言・lambda や内包の同名の変数・except の名前・`:=`・節の中の return・ループの外の break と continue・
+    `v` という名前)なら None。"""
+    param_names = [p.split(":")[0].split("=")[0].strip() for p in params]
+    chunks = [body, *steps]
+    source = "".join("def _f():\n" + "".join(f"{line}\n" for line in chunk) for chunk in chunks)
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    functions = tree.body
+    shared = dict.fromkeys(param_names)
+    for node in ast.walk(functions[0]):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id not in ("_flow", "_steps"):
+            shared[node.id] = None
+    # `v` はディスパッチの `_steps[_flow](v)` の 1 つだけ
+    if "v" in shared or sum(isinstance(node, ast.Name) and node.id == "v" for node in ast.walk(tree)) != 1:
+        return None
+    annotation_names = {id(n) for a in ast.walk(tree) if isinstance(a, ast.AnnAssign) for n in ast.walk(a.annotation)}
+    edits: list[tuple[int, int, int, str]] = []  # (source の行, 始まりの byte, 終わりの byte, 入れる文字)
+    for index, function in enumerate(functions):
+        for node in ast.walk(function):
+            bound = None
+            if isinstance(node, ast.arg):
+                bound = node.arg
+            elif isinstance(node, ast.ExceptHandler):
+                bound = node.name
+            elif isinstance(node, ast.NamedExpr | ast.Global | ast.Nonlocal | ast.Yield | ast.YieldFrom):
+                return None
+            elif isinstance(node, ast.comprehension):
+                bound = next((n.id for n in ast.walk(node.target) if isinstance(n, ast.Name) and n.id in shared), None)
+            if bound in shared:
+                return None
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id in shared:
+                if index or node.value is None or node.value.lineno != node.target.lineno:
+                    return None  # 節の中で同じ名前を宣言している(VB の内側のスコープ)
+                edits.append((node.lineno, node.target.end_col_offset, node.value.col_offset, " = "))
+            if isinstance(node, ast.Name) and node.id in shared and id(node) not in annotation_names:
+                edits.append((node.lineno, node.col_offset, node.col_offset, "v."))
+        if index and not _flow_step_exits_ok(function.body):
+            return None
+    lines = source.split("\n")
+    for lineno, start, end, text in sorted(edits, reverse=True):
+        raw = lines[lineno - 1].encode()
+        lines[lineno - 1] = (raw[:start] + text.encode() + raw[end:]).decode()
+    rewritten: list[list[str]] = []
+    position = 0
+    for chunk in chunks:
+        rewritten.append(lines[position + 1:position + 1 + len(chunk)])
+        position += 1 + len(chunk)
+    class_name = f"{name}Vars"
+    # shortcut: `<関数名>Vars` という名前のワークフローがあると重なる。コーパスには無い。
+    # 欄の `= _vb_nothing` は型の点検のため(reportUninitializedInstanceVariable)。値は関数の先頭で入れる。
+    fields = [
+        f"{INDENT}{n}: {annotations.get(n.lower(), 'dict[str, str]' if n == '_log_fields' else 'Any')} = _vb_nothing"
+        for n in shared
+    ]
+    vars_class = [f"class {class_name}:", f'{INDENT}"""{name} の変数(節の関数が共有する。値は {name} の先頭で入れる)。"""',
+                  "", *fields, "", ""]
+    outer = [f"{INDENT}v = {class_name}()", *(f"{INDENT}v.{n} = {n}" for n in param_names), *rewritten[0]]
+    step_functions: list[str] = []
+    for i, step in enumerate(rewritten[1:]):
+        step_functions += ["", "", f"def _{name}_{i}(v: {class_name}) -> int | None:", *step]
+    return vars_class, outer, step_functions
+
+
+def _flow_step_exits_ok(body: list[ast.stmt]) -> bool:
+    """節の関数の本体に、節の終わりの `return <数 か None>` 以外の return と、ループの外の break・continue が無いか。"""
+    def visit(node: ast.AST, in_loop: bool) -> bool:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda | ast.ClassDef):
+            return True
+        if isinstance(node, ast.Return) and not (
+            isinstance(node.value, ast.Constant) and (node.value.value is None or type(node.value.value) is int)
+        ):
+            return False
+        if isinstance(node, ast.Break | ast.Continue) and not in_loop:
+            return False
+        loop = isinstance(node, ast.For | ast.While | ast.AsyncFor)
+        for field, value in ast.iter_fields(node):
+            children = value if isinstance(value, list) else [value]
+            inside = in_loop or (loop and field == "body")
+            if not all(visit(c, inside) for c in children if isinstance(c, ast.AST)):
+                return False
+        return True
+    return all(visit(stmt, False) for stmt in body)
 
 
 def _declared_annotations(workflow: WorkflowFile) -> dict[str, str]:
@@ -2500,53 +2614,82 @@ def _generate_flowchart(
     def _label_of(n) -> str:
         return "None" if n is None else str(labels[id(n)])
 
+    split = _flow_split.get()
+    if split is not None and indent == 1:
+        # `--layout package` の根のフローチャート: 節ごとにモジュール直下の関数にする(`_split_workflow`)。
+        # 節の中のフローチャートは今まで通り while にする。
+        func_name, steps = split
+        token = _flow_split.set(None)
+        try:
+            for n in order:
+                steps.append(_flow_node_lines(
+                    n, 1, lambda p, target: f"{p}return {_label_of(target)}", invoke_resolver, out_arg_resolver
+                ))
+        finally:
+            _flow_split.reset(token)
+        names = ", ".join(f"_{func_name}_{i}" for i in range(len(order)))
+        return [
+            *lines,
+            f"{prefix}_steps = ({names}{',' if len(order) == 1 else ''})",
+            f"{prefix}_flow: int | None = {labels[id(node.start)]}",
+            f"{prefix}while _flow is not None:",
+            f"{prefix}{INDENT}_flow = _steps[_flow](v)",
+        ]
+
     lines.append(f"{prefix}_flow = {labels[id(node.start)]}")
     lines.append(f"{prefix}while _flow is not None:")
-    body_indent = indent + 1
-    body_prefix = INDENT * body_indent
+    body_prefix = INDENT * (indent + 1)
     for i, n in enumerate(order):
         keyword = "if" if i == 0 else "elif"
         lines.append(f"{body_prefix}{keyword} _flow == {i}:")
-        inner_indent = body_indent + 1
-        inner_prefix = INDENT * inner_indent
-        if isinstance(n, FlowStepNode):
-            lines.extend(_generate_body(n.body, inner_indent, invoke_resolver, out_arg_resolver))
-            lines.append(f"{inner_prefix}_flow = {_label_of(n.next)}")
-        elif isinstance(n, FlowDecisionNode):
-            if n.condition is None:
-                lines.append(f"{inner_prefix}# TODO: FlowDecision with no Condition set — intent unclear")
-                lines.append(f"{inner_prefix}_flow = None")
-                continue
-            cond = _render_control_or_todo(n.condition, inner_prefix, lines)
-            lines.append(f"{inner_prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
-            lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(n.true_branch)}")
-            lines.append(f"{inner_prefix}else:")
-            lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(n.false_branch)}")
+        lines.extend(_flow_node_lines(
+            n, indent + 2, lambda p, target: f"{p}_flow = {_label_of(target)}", invoke_resolver, out_arg_resolver
+        ))
+    return lines
+
+
+def _flow_node_lines(n, inner_indent: int, goto, invoke_resolver, out_arg_resolver) -> list[str]:
+    """フローチャートの 1 つの節の行。次の節へは `goto(字下げ, 次の節)`(None は終わり)。"""
+    inner_prefix = INDENT * inner_indent
+    lines: list[str] = []
+    if isinstance(n, FlowStepNode):
+        lines.extend(_generate_body(n.body, inner_indent, invoke_resolver, out_arg_resolver))
+        lines.append(goto(inner_prefix, n.next))
+    elif isinstance(n, FlowDecisionNode):
+        if n.condition is None:
+            lines.append(f"{inner_prefix}# TODO: FlowDecision with no Condition set — intent unclear")
+            lines.append(goto(inner_prefix, None))
+            return lines
+        cond = _render_control_or_todo(n.condition, inner_prefix, lines)
+        lines.append(f"{inner_prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
+        lines.append(goto(INDENT * (inner_indent + 1), n.true_branch))
+        lines.append(f"{inner_prefix}else:")
+        lines.append(goto(INDENT * (inner_indent + 1), n.false_branch))
+    else:
+        if n.expression is None:
+            lines.append(f"{inner_prefix}# TODO: FlowSwitch with no Expression set — intent unclear")
+            lines.append(goto(inner_prefix, None))
+            return lines
+        expr = _render_control_or_todo(n.expression, inner_prefix, lines)
+        if expr.startswith(_UNRESOLVED_EXPR_HELPER_NAME):  # 既定の分岐だけでも先に止める
+            lines.append(f"{inner_prefix}{expr}")
+        default_arm = next((a for a in n.arms if a.key is None), None)
+        value_arms = [a for a in n.arms if a.key is not None]
+        for j, arm in enumerate(value_arms):
+            arm_keyword = "if" if j == 0 else "elif"
+            key_literal = _render_switch_key(arm.key, n.type_arguments)
+            lines.append(
+                f"{inner_prefix}{arm_keyword} (lambda _t: _t[0] == _t[1])"
+                f"({VB_CMP_HELPER_NAME}({expr}, {key_literal})):"
+            )
+            lines.append(goto(INDENT * (inner_indent + 1), arm.node))
+        if value_arms or default_arm is not None:
+            header = "else" if value_arms else "if True"
+            lines.append(f"{inner_prefix}{header}:")
+            target = default_arm.node if default_arm is not None else None
+            lines.append(goto(INDENT * (inner_indent + 1), target))
         else:
-            if n.expression is None:
-                lines.append(f"{inner_prefix}# TODO: FlowSwitch with no Expression set — intent unclear")
-                lines.append(f"{inner_prefix}_flow = None")
-                continue
-            expr = _render_control_or_todo(n.expression, inner_prefix, lines)
-            if expr.startswith(_UNRESOLVED_EXPR_HELPER_NAME):  # 既定の分岐だけでも先に止める
-                lines.append(f"{inner_prefix}{expr}")
-            default_arm = next((a for a in n.arms if a.key is None), None)
-            value_arms = [a for a in n.arms if a.key is not None]
-            for j, arm in enumerate(value_arms):
-                arm_keyword = "if" if j == 0 else "elif"
-                key_literal = _render_switch_key(arm.key, n.type_arguments)
-                lines.append(
-                    f"{inner_prefix}{arm_keyword} (lambda _t: _t[0] == _t[1])"
-                    f"({VB_CMP_HELPER_NAME}({expr}, {key_literal})):"
-                )
-                lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(arm.node)}")
-            if value_arms or default_arm is not None:
-                header = "else" if value_arms else "if True"
-                lines.append(f"{inner_prefix}{header}:")
-                target = default_arm.node if default_arm is not None else None
-                lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(target)}")
-            else:
-                lines.append(f"{inner_prefix}_flow = None")
+            lines.append(goto(inner_prefix, None))
     return lines
 
 

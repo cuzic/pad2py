@@ -16946,3 +16946,22 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
 - 割り切り（レビューの指摘）: `vb.nothing` は、変換が TODO にして代入を落とした変数の None の誤り（p022 の Read Range の後の
   `for row in dataTable` など）も型の点検から隠す。TODO のコメントは残る。接頭辞が `x:` でない値型（`doodc:Boolean`）は注釈は bool、
   値は前と同じ None（`_default_value_literal` が `x:` しか値型と見ない、前からの誤り）。
+
+## 知見378: package 形の根のフローチャートは節ごとにモジュール直下の関数にし、変数は `v`（`<名前>Vars`）で共有する
+
+- 依頼 3（C901 を 10 以下）。ruff の C901 は入れ子の関数を親の関数に数える（`def outer(): def a(): ...` で確かめた）ので、節を
+  入れ子の関数にしても親の複雑さは減らない。節はモジュール直下の `def _<名前>_<番号>(v: <名前>Vars) -> int | None:` にし、
+  次の節の番号を返す。`<名前>` の本体は `v = <名前>Vars()`、仮引数を `v.<名>` に移し、変数の初期化（`v.x = 値`）、
+  `_steps = (...)` と `while _flow is not None: _flow = _steps[_flow](v)`。Out の戻り値も `v.` から読む。
+- 書き換え（`_split_workflow`）: 本体（節の外）で束ねる名前と仮引数を共有の名前とし、本体と節の関数の `ast.Name` の位置に
+  `v.` を差し込む（文字列の位置で書くのでコメントは残る。col_offset は UTF-8 の byte）。宣言の `x: T = 値` は `v.x = 値` にし、
+  型はクラスの欄に置く。欄の `= vb.nothing` は basedpyright の reportUninitializedInstanceVariable のため（値は関数の先頭で入れる）。
+- 意味が変わりうる形は分けずに前の while の 1 関数で出す: 節の中で共有の名前を宣言する（VB の内側のスコープ。Python では
+  節の関数の全体でローカルになる）、lambda・内包・except・`:=` が共有の名前を束ねる、節の中の return（Return の活動）、
+  ループの外の break・continue、`v` という名前が既にある、global・nonlocal・yield。節の中のフローチャートは while のまま。
+- 例外の扱いは前と同じ: 節の途中で例外が出ても、それまでの `v.` への代入は残る（前の 1 関数のローカル変数と同じ）。
+- 1 ファイルの出力は変えない（コーパス 976 単位がバイト単位で同じ）。大きいシーケンス（コーパスの C901 の残り 4 件）はまだ。
+- 結果: JuchuTorikomi は vendor・package とも ruff 0 件・format の差分なし・basedpyright のエラーは pywin32 の
+  reportMissingModuleSource だけ（package 2・vendor 4）。コーパスの package 出力の ruff は C901 6 → 4（p39・p73 の Main が消えた）、
+  basedpyright のエラーは 57 → 57。分けた関数を while に戻し `v.` を外すと 1 ファイルと AST で同じ（126 same、うち分けたもの 10、
+  ~/tmp/r60/ast_eq2.py）。

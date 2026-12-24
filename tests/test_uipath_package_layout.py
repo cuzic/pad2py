@@ -372,3 +372,64 @@ def test_each_runtime_helper_brings_what_it_reads_into_the_single_file():
             checked += 1
             assert not reads(symtable.symtable(source, name, "exec")) - defined - set(dir(builtins)), name
     assert checked > 60
+
+
+def _flowchart_project(tmp_path, step_body=""):
+    """根が Flowchart の Main: In 引数 in_limit・Out 引数 out_count・変数 count。count を in_limit まで数えて記録する。
+    `step_body` は最初の節の Sequence に足す活動。"""
+    tmp_path.mkdir(exist_ok=True)
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_NS} x:Class="Main" this:Main.in_limit="3" xmlns:this="clr-namespace:"><x:Members>'
+        '<x:Property Name="in_limit" Type="InArgument(x:Int32)" />'
+        '<x:Property Name="out_count" Type="OutArgument(x:Int32)" />'
+        "</x:Members><Flowchart>"
+        '<Flowchart.Variables><Variable x:TypeArguments="x:Int32" Name="count" /></Flowchart.Variables>'
+        '<Flowchart.StartNode><FlowStep x:Name="__ReferenceID0"><Sequence>'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:Int32">[count]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:Int32">[count + 1]</InArgument></Assign.Value></Assign>'
+        f"{step_body}</Sequence>"
+        '<FlowStep.Next><FlowDecision x:Name="__ReferenceID1" Condition="[count &lt; in_limit]">'
+        "<FlowDecision.True><x:Reference>__ReferenceID0</x:Reference></FlowDecision.True>"
+        '<FlowDecision.False><FlowStep x:Name="__ReferenceID2"><Sequence>'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:Int32">[out_count]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:Int32">[count]</InArgument></Assign.Value></Assign>'
+        '<ui:LogMessage Level="Info" Message="[&quot;count=&quot; &amp; count.ToString]" />'
+        "</Sequence></FlowStep></FlowDecision.False></FlowDecision></FlowStep.Next></FlowStep>"
+        "</Flowchart.StartNode></Flowchart></Activity>",
+        encoding="utf-8",
+    )
+    (tmp_path / "project.json").write_text('{"main": "Main.xaml"}', encoding="utf-8")
+    return tmp_path
+
+
+def test_package_layout_splits_a_root_flowchart_into_step_functions(tmp_path):
+    """依頼 3: 根のフローチャートの節はモジュール直下の関数(入れ子の関数は ruff が親の C901 に数える)、変数は `v`。"""
+    project = _flowchart_project(tmp_path / "Flow")
+    main = generate_project_package(project, "pkg")["pkg/Main.py"]
+    assert "class MainVars:" in main and "    count: int = vb.nothing\n" in main
+    assert "    v = MainVars()\n    v.in_limit = in_limit\n" in main
+    assert "_steps = (_Main_0, _Main_1, _Main_2)" in main
+    assert "def _Main_1(v: MainVars) -> int | None:" in main
+    assert "while _flow is not None:\n        _flow = _steps[_flow](v)\n" in main
+    assert "return {\"out_count\": v.out_count}" in main
+    single = generate_project_from_json(project)
+    assert "_Main_0" not in single and "_flow == 1" in single  # 1 ファイルの出力は変えない
+    write_project_package(project, tmp_path / "out", "pkg")
+    (tmp_path / "single.py").write_text(single, encoding="utf-8")
+    runs = [
+        subprocess.run([sys.executable, str(tmp_path / "single.py")], capture_output=True, text=True, timeout=60),
+        subprocess.run([sys.executable, "-m", "pkg"], capture_output=True, text=True, timeout=60, cwd=tmp_path / "out"),
+    ]
+    for run in runs:
+        assert run.returncode == 0, run.stderr
+    assert [run.stderr.split(" INFO ", 1)[1] for run in runs] == ["count=3\n"] * 2
+
+
+def test_package_layout_keeps_the_while_when_a_step_declares_a_shared_name(tmp_path):
+    """節の中で同じ名前を宣言する(VB の内側のスコープ)形は、`v.` に書き換えると意味が変わるので while のまま。"""
+    inner = (
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="count" /></Sequence.Variables>'
+        '<ui:LogMessage Level="Info" Message="[&quot;inner&quot;]" /></Sequence>'
+    )
+    main = generate_project_package(_flowchart_project(tmp_path / "Flow", inner), "pkg")["pkg/Main.py"]
+    assert "MainVars" not in main and "_flow == 1" in main
