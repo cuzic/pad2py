@@ -4,4 +4,4 @@
 `vb`(標準ライブラリだけ)、`web`(playwright)、`excel`(openpyxl)、`credentials`(pywin32)。
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

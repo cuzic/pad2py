@@ -9,7 +9,7 @@ class _WorkbookUnconverted(BaseException):  # 生成した TryCatch(except Excep
     pass
 
 
-def _workbook_for_write(path, sheet):
+def _workbook_for_write(path: str, sheet: str):
     if os.path.exists(path):
         wb = openpyxl.load_workbook(path)
     elif "\\" in path and os.sep != "\\":
@@ -31,3 +31,8 @@ def _workbook_for_write(path, sheet):
     if sheet.lower() in (name.lower() for name in wb.sheetnames):
         raise _WorkbookUnconverted(f"Write Range/Write Cell: sheet name differs only in case (not measured): {sheet!r}")
     return wb, wb.create_sheet(sheet)
+
+
+# 公開の名前(生成コードは `from pad2py_runtime import excel` で `excel.<名前>` と使う)
+WorkbookUnconverted = _WorkbookUnconverted
+workbook_for_write = _workbook_for_write

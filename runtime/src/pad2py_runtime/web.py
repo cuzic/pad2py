@@ -8,14 +8,20 @@ import time as _web_time
 import warnings as _web_warnings
 from contextlib import contextmanager as _web_contextmanager
 from pathlib import Path as _web_path
+from typing import TYPE_CHECKING as _web_TYPE_CHECKING
 from typing import Any as _web_Any
+from typing import Literal as _web_Literal
+from typing import overload as _web_overload
+
+if _web_TYPE_CHECKING:
+    from playwright.sync_api import Page as _web_Page
 
 # NOTE: 自分で起動したブラウザーはスクリプト終了時に閉じる。Cookie は永続プロファイルに残る。
 _web_driver: _web_Any = None
 _web_contexts: _web_Any = None
 _web_engine = None
 _web_channels = {"Chrome": "chrome", "Edge": "msedge", "Firefox": "firefox"}
-_web_page = None
+_web_page: "_web_Page | None" = None
 _web_scopes = []
 
 
@@ -202,7 +208,7 @@ _web_parent_engine = """
 """
 
 
-def _web_selector_value(value):
+def _web_selector_value(value: _web_Any):
     if not value:
         # An empty value was not measured on UiPath; it could match an unrelated element.
         raise ValueError("Empty value in dynamic Web selector is unconfirmed")
@@ -213,7 +219,7 @@ def _web_selector_value(value):
     return value
 
 
-def _web_format_selector_value(value):
+def _web_format_selector_value(value: _web_Any):
     if type(value) is int:
         # Findings 322, 324: an Int32 argument became its decimal digits (-1 as '-1').
         value = str(value)
@@ -224,21 +230,21 @@ def _web_format_selector_value(value):
     return _web_selector_value(value)
 
 
-def _web_table_position(value):
+def _web_table_position(value: _web_Any):
     # Finding 324 compared these as text (02 did not match row 2); other shapes were not measured.
     if not _web_re.fullmatch("-?[0-9]+", value):
         raise ValueError("Unconfirmed tableRow or tableCol value in dynamic Web selector")
     return value
 
 
-def _web_title_value(value):
+def _web_title_value(value: _web_Any):
     # A backslash before a title wildcard may escape it on UiPath (unmeasured, finding 299).
     if chr(92) in value:
         raise ValueError("Backslash in a dynamic Web title with wildcards is unconfirmed")
     return value
 
 
-def _web_check_selector_concat(value, template, markers, values):
+def _web_check_selector_concat(value: _web_Any, template: _web_Any, markers: _web_Any, values: _web_Any):
     replacements = dict(zip(markers, values, strict=False))
     pattern = "|".join(map(_web_re.escape, markers))
     expected = _web_re.sub(pattern, lambda match: replacements[match[0]], template)
@@ -247,19 +253,19 @@ def _web_check_selector_concat(value, template, markers, values):
     return values
 
 
-def _web_css_string(value):
+def _web_css_string(value: _web_Any):
     if any(ord(char) == 0 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
         raise ValueError("Invalid code point in Web selector value")
     # Hex escapes with a terminator cannot end a CSS string or add a selector clause.
     return "".join(chr(92) + f"{ord(char):x} " for char in value)
 
 
-def _web_parent_selector(css, parent_id, type_value=None, conditions=()):
+def _web_parent_selector(css: _web_Any, parent_id: _web_Any, type_value: _web_Any = None, conditions: _web_Any = ()):
     payload = _web_json.dumps([css, parent_id, type_value, list(conditions)], ensure_ascii=True).encode("ascii").hex()
     return "pad2py_parentid=" + payload
 
 
-def _web_context(browser_type):
+def _web_context(browser_type: _web_Any):
     global _web_driver, _web_contexts, _web_engine
     endpoint = _web_os.environ.get("PAD2PY_WEB_CDP_ENDPOINT")
     engine = _web_channels.get(browser_type)
@@ -317,7 +323,7 @@ def _web_context(browser_type):
     return contexts
 
 
-def _web_cleanup(endpoint):
+def _web_cleanup(endpoint: _web_Any):
     try:
         if not endpoint:
             _web_contexts[0].close()
@@ -325,7 +331,7 @@ def _web_cleanup(endpoint):
         _web_driver.stop()
 
 
-def _web_open(url, browser_type):
+def _web_open(url: _web_Any, browser_type: _web_Any):
     global _web_page
     context = _web_context(browser_type)[0]
     startup_page = None
@@ -340,7 +346,7 @@ def _web_open(url, browser_type):
     return page
 
 
-def _web_url(url):
+def _web_url(url: _web_Any):
     # Chromium と同じく HTTP(S) のスキーム・ホストを小文字にし、空パスに / を補う。
     match = _web_re.fullmatch(r"(https?)://([^/?#\s]+)(.*)", url or "", flags=_web_re.IGNORECASE)
     if not match:
@@ -352,13 +358,13 @@ def _web_url(url):
     return f"{scheme.lower()}://{credentials}{separator}{host.lower()}{suffix}"
 
 
-def _web_matches_value(value, condition):
+def _web_matches_value(value: _web_Any, condition: _web_Any):
     if isinstance(condition, _web_re.Pattern):
         return condition.fullmatch(value) is not None
     return value == condition
 
 
-def _web_title(page, wait_ms=0):
+def _web_title(page: _web_Any, wait_ms: _web_Any = 0):
     # 知見363(推定): 移動の途中、新しい文書の <title> を読む前は空になる。ブラウザーのタブはその間も
     # 前の題を出すので、空なら DOMContentLoaded まで(wait_ms まで)待って読み直す。
     try:
@@ -374,7 +380,7 @@ def _web_title(page, wait_ms=0):
     return title
 
 
-def _web_matches(contexts, title, url, wait_deadline=None):
+def _web_matches(contexts: _web_Any, title: _web_Any, url: _web_Any, wait_deadline: _web_Any = None):
     def matches(page, wait_ms):
         return (title is None or _web_matches_value(_web_title(page, wait_ms), title)) and (
             url is None or _web_matches_value(_web_url(page.url), url)
@@ -392,12 +398,12 @@ def _web_matches(contexts, title, url, wait_deadline=None):
     return found
 
 
-def _web_deadline(timeout):
+def _web_deadline(timeout: _web_Any):
     """ページ選択は期限が切れていても最初の照合を一度行う。"""
     return _web_time.monotonic() + max(1, 30000 if timeout is None else timeout) / 1000
 
 
-def _web_first_action_deadline(deadline):
+def _web_first_action_deadline(deadline: _web_Any):
     """知見297: 1 ms では IPC やフレーム待ちだけで期限切れになる。
 
     最初の操作の期限は、残り時間と150 msの長い方を採用する。
@@ -409,7 +415,7 @@ def _web_first_action_deadline(deadline):
     return max(deadline, now + 0.150)
 
 
-def _web_remaining(deadline):
+def _web_remaining(deadline: _web_Any):
     remaining = (deadline - _web_time.monotonic()) * 1000
     if remaining <= 0:
         raise TimeoutError("Web activity deadline expired")
@@ -420,7 +426,7 @@ class _WebPageNotFound(RuntimeError):
     pass
 
 
-def _web_check_browser_type(expected_browser_type):
+def _web_check_browser_type(expected_browser_type: _web_Any):
     if (
         expected_browser_type
         and _web_engine
@@ -430,7 +436,7 @@ def _web_check_browser_type(expected_browser_type):
         raise RuntimeError("html app disagrees with the active browser type")
 
 
-def _web_matches_until(contexts, title, url, deadline):
+def _web_matches_until(contexts: _web_Any, title: _web_Any, url: _web_Any, deadline: _web_Any):
     pages = []
     while not pages:
         remaining = deadline - _web_time.monotonic()
@@ -441,20 +447,54 @@ def _web_matches_until(contexts, title, url, deadline):
     return pages
 
 
+@_web_overload
 def _web_select(
-    title,
-    url,
-    browser_type,
+    title: _web_Any,
+    url: _web_Any,
+    browser_type: _web_Any,
     *,
-    expected_browser_type=None,
-    use_scope=False,
-    timeout=None,
-    deadline=None,
-    open_url=None,
-    open_url_unresolved=False,
-    probe=False,
-    track_open=False,
-):
+    expected_browser_type: _web_Any = None,
+    use_scope: bool = False,
+    timeout: _web_Any = None,
+    deadline: _web_Any = None,
+    open_url: _web_Any = None,
+    open_url_unresolved: bool = False,
+    probe: bool = False,
+    track_open: _web_Literal[False] = False,
+) -> "_web_Page": ...
+
+
+@_web_overload
+def _web_select(
+    title: _web_Any,
+    url: _web_Any,
+    browser_type: _web_Any,
+    *,
+    expected_browser_type: _web_Any = None,
+    use_scope: bool = False,
+    timeout: _web_Any = None,
+    deadline: _web_Any = None,
+    open_url: _web_Any = None,
+    open_url_unresolved: bool = False,
+    probe: bool = False,
+    track_open: _web_Literal[True],
+) -> "tuple[_web_Page, bool]": ...
+
+
+def _web_select(
+    title: _web_Any,
+    url: _web_Any,
+    browser_type: _web_Any,
+    *,
+    expected_browser_type: _web_Any = None,
+    use_scope: bool = False,
+    timeout: _web_Any = None,
+    deadline: _web_Any = None,
+    open_url: _web_Any = None,
+    open_url_unresolved: bool = False,
+    probe: bool = False,
+    track_open: bool = False,
+) -> "_web_Page | tuple[_web_Page, bool]":
     global _web_page
     if deadline is not None:
         _web_require_bound_scope()
@@ -489,7 +529,7 @@ def _web_require_bound_scope():
         raise RuntimeError("Modern Use Browser scope has no bound page")
 
 
-def _web_current():
+def _web_current() -> "_web_Page":
     _web_require_bound_scope()
     page = _web_scopes[-1] if _web_scopes else _web_page
     if page is None or page.is_closed():
@@ -497,14 +537,14 @@ def _web_current():
     return page
 
 
-def _web_action(find, method, *, timeout=None, **options):
+def _web_action(find: _web_Any, method: _web_Any, *, timeout: _web_Any = None, **options: _web_Any):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
 
 
-def _web_get_attribute(find, kind, key, *, timeout=None):
+def _web_get_attribute(find: _web_Any, kind: _web_Any, key: _web_Any, *, timeout: _web_Any = None):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
@@ -516,7 +556,13 @@ def _web_get_attribute(find, kind, key, *, timeout=None):
 
 
 def _web_click(
-    find, method, *, timeout=None, cursor=None, events=("mousemove", "mousedown", "mouseup", "click"), **options
+    find: _web_Any,
+    method: _web_Any,
+    *,
+    timeout: _web_Any = None,
+    cursor: _web_Any = None,
+    events: _web_Any = ("mousemove", "mousedown", "mouseup", "click"),
+    **options: _web_Any,
 ):
     if cursor is None:
         return _web_action(find, method, timeout=timeout, **options)
@@ -577,7 +623,7 @@ _web_special_keys = {
 }
 
 
-def _web_special_key_parts(text):
+def _web_special_key_parts(text: _web_Any):
     # Classic Type Into (finding 306): [k(x)] press, [d(x)] down, [u(x)] up, key names are
     # case-insensitive, "[[" is a literal "[", any other "[" or unknown key name is an error.
     parts, chars, i = [], [], 0
@@ -601,7 +647,7 @@ def _web_special_key_parts(text):
     return parts
 
 
-def _web_special_key(text, i):
+def _web_special_key(text: _web_Any, i: _web_Any):
     """`text[i:]` の先頭の [k(x)]・[d(x)]・[u(x)] を (種類, キー, 長さ) にする。"""
     match = _web_re.match(r"\[([kdu])\(([^()\[\]]*)\)\]", text[i:], _web_re.IGNORECASE)
     key = _web_special_keys.get(match[2].lower()) if match else None
@@ -616,7 +662,7 @@ def _web_special_key(text, i):
     return match[1].lower(), key, len(match[0])
 
 
-def _web_check_held_keys(parts):
+def _web_check_held_keys(parts: _web_Any):
     held = set()
     for kind, value in parts:
         if kind == "d":
@@ -630,7 +676,7 @@ def _web_check_held_keys(parts):
         raise ValueError("A key left held after Type Into is unsupported")
 
 
-def _web_type_keys(locator, parts, delay, deadline):
+def _web_type_keys(locator: _web_Any, parts: _web_Any, delay: _web_Any, deadline: _web_Any):
     locator.focus(timeout=_web_remaining(deadline))
     keyboard, held = locator.page.keyboard, []
     try:
@@ -641,7 +687,7 @@ def _web_type_keys(locator, parts, delay, deadline):
             keyboard.up(key)
 
 
-def _web_press_parts(keyboard, parts, delay, held):
+def _web_press_parts(keyboard: _web_Any, parts: _web_Any, delay: _web_Any, held: _web_Any):
     for kind, value in parts:
         if kind == "k":
             keyboard.press(value)
@@ -689,17 +735,17 @@ _web_simulate_type_js = """(element, [text, clearFirst]) => {
 
 
 def _web_type_into(
-    find,
-    text,
+    find: _web_Any,
+    text: _web_Any,
     *,
-    click_before=False,
-    clear=False,
-    delay=None,
-    timeout=None,
-    simulate=False,
-    special_keys=False,
-    literal_keys=False,
-    events=False,
+    click_before: _web_Any = False,
+    clear: _web_Any = False,
+    delay: _web_Any = None,
+    timeout: _web_Any = None,
+    simulate: _web_Any = False,
+    special_keys: _web_Any = False,
+    literal_keys: _web_Any = False,
+    events: _web_Any = False,
 ):
     if (
         (simulate or not special_keys)
@@ -730,7 +776,14 @@ def _web_type_into(
     locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
-def _web_get_text(find, *, timeout=None, content=False, trim=False, input_value=False):
+def _web_get_text(
+    find: _web_Any,
+    *,
+    timeout: _web_Any = None,
+    content: _web_Any = False,
+    trim: _web_Any = False,
+    input_value: _web_Any = False,
+):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
@@ -763,7 +816,7 @@ def _web_get_text(find, *, timeout=None, content=False, trim=False, input_value=
     return locator.inner_text(timeout=_web_remaining(deadline))
 
 
-def _web_browser_page(page):
+def _web_browser_page(page: _web_Any):
     # UiBrowser 変数(Browser 型)は 1 つのタブ = Playwright の Page を指す。
     if page is None or page.is_closed():
         raise RuntimeError("UiBrowser variable does not refer to an open page")
@@ -773,7 +826,7 @@ def _web_browser_page(page):
 _web_window_before_minimize = {}
 
 
-def _web_window_state(page, state):
+def _web_window_state(page: _web_Any, state: _web_Any):
     # Maximize/Minimize/Restore Window with Window=[browser.Element] (finding 323, UiPath on a real
     # machine): the browser window of the tab. Restore of a minimized window returns to the state
     # it had before minimizing, as UiPath did; a window minimized elsewhere is unconfirmed.
@@ -810,7 +863,7 @@ def _web_close_tab():
     _web_close_page(_web_current())
 
 
-def _web_close_page(page):
+def _web_close_page(page: _web_Any):
     global _web_page
     if not page.is_closed():
         page.close()
@@ -820,7 +873,7 @@ def _web_close_page(page):
         _web_page = pages[0] if len(pages) == 1 else None
 
 
-def _web_toggle(find, *, timeout=None):
+def _web_toggle(find: _web_Any, *, timeout: _web_Any = None):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
@@ -828,7 +881,7 @@ def _web_toggle(find, *, timeout=None):
     locator.set_checked(not checked, timeout=_web_remaining(deadline))
 
 
-def _web_extract_table(find, columns, *, timeout=None):
+def _web_extract_table(find: _web_Any, columns: _web_Any, *, timeout: _web_Any = None):
     """知見299: 1行のヘッダーと矩形の HTML 表だけを辞書行へ変換する。"""
     deadline = _web_deadline(timeout)
     locator = find(deadline)
@@ -951,7 +1004,14 @@ _web_extract_list_js = """(root, [spec, check, mark]) => {
 _web_extract_marks = iter(range(1, 1 << 62))
 
 
-def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None, previous=None):
+def _web_extract_data_page(
+    find: _web_Any,
+    names: _web_Any,
+    empty_columns: _web_Any,
+    deadline: _web_Any,
+    list_spec: _web_Any = None,
+    previous: _web_Any = None,
+):
     """Read one page. After Next, return None while nothing under the target changed since previous was read."""
     check = None if previous is None else previous["mark"]
     locator = find(deadline)
@@ -970,7 +1030,7 @@ def _web_extract_data_page(find, names, empty_columns, deadline, list_spec=None,
     return page
 
 
-def _web_extract_data_swallowed(error):
+def _web_extract_data_swallowed(error: _web_Any):
     # ContinueOnError hides what the robot reported in runs 17-18: a missing element or a timeout.
     if isinstance(error, (TimeoutError, _WebPageNotFound)):
         return True
@@ -980,18 +1040,18 @@ def _web_extract_data_swallowed(error):
 
 
 def _web_extract_data(
-    find,
-    previous,
+    find: _web_Any,
+    previous: _web_Any,
     *,
-    list_spec=None,
-    names=True,
-    empty_columns=True,
-    max_results=0,
-    next_link=None,
-    simulate_click=True,
-    delay_between_pages=None,
-    continue_on_error=False,
-    timeout=None,
+    list_spec: _web_Any = None,
+    names: _web_Any = True,
+    empty_columns: _web_Any = True,
+    max_results: _web_Any = 0,
+    next_link: _web_Any = None,
+    simulate_click: _web_Any = True,
+    delay_between_pages: _web_Any = None,
+    continue_on_error: _web_Any = False,
+    timeout: _web_Any = None,
 ):
     """Classic Extract Structured Data of an HTML table or a list (findings 315-318).
 
@@ -1027,7 +1087,9 @@ def _web_extract_data(
     return _web_extract_data_merge(previous, pages, max_results)
 
 
-def _web_extract_data_changed(find, names, empty_columns, list_spec, page, deadline):
+def _web_extract_data_changed(
+    find: _web_Any, names: _web_Any, empty_columns: _web_Any, list_spec: _web_Any, page: _web_Any, deadline: _web_Any
+):
     """次のページへ移ったあと、対象が変わるまで読み直す。"""
     while True:
         try:
@@ -1043,7 +1105,7 @@ def _web_extract_data_changed(find, names, empty_columns, list_spec, page, deadl
         _web_time.sleep(0.1)
 
 
-def _web_extract_data_merge(previous, pages, max_results):
+def _web_extract_data_merge(previous: _web_Any, pages: _web_Any, max_results: _web_Any):
     """読んだページの行を、前の DataTable に列の名前で足す。"""
     columns = [name for row in (previous or [])[:1] for name in row]
     for page in pages:
@@ -1059,7 +1121,7 @@ def _web_extract_data_merge(previous, pages, max_results):
     return rows[:max_results] if max_results else rows
 
 
-def _web_wait(find, state, *, timeout=None):
+def _web_wait(find: _web_Any, state: _web_Any, *, timeout: _web_Any = None):
     """知見298: 複数一致時の UiPath の規則は未確認。存在判定は1件以上とする。
 
     first は有無の判定にだけ使い、要素を操作しない。毎回ページから検索し、
@@ -1080,14 +1142,14 @@ def _web_wait(find, state, *, timeout=None):
         _web_time.sleep(min(0.05, remaining))
 
 
-def _web_find_element(find, *, continue_on_error=False, timeout=None):
+def _web_find_element(find: _web_Any, *, continue_on_error: _web_Any = False, timeout: _web_Any = None):
     # finding 321: hidden elements count; a missing one is an error after the timeout.
     if not _web_wait(find, "attached", timeout=timeout) and not continue_on_error:
         raise TimeoutError("Find Element: the element did not appear before the timeout")
 
 
 @_web_contextmanager
-def _web_scope(page, *, close=False, close_if_opened=False):
+def _web_scope(page: _web_Any, *, close: _web_Any = False, close_if_opened: _web_Any = False):
     if close_if_opened:
         page, close = page
     _web_scopes.append(page)
@@ -1097,3 +1159,53 @@ def _web_scope(page, *, close=False, close_if_opened=False):
             _web_close_page(page)
     finally:
         _web_scopes.pop()
+
+
+# 公開の名前(生成コードは `from pad2py_runtime import web` で `web.<名前>` と使う)
+selector_value = _web_selector_value
+format_selector_value = _web_format_selector_value
+table_position = _web_table_position
+title_value = _web_title_value
+check_selector_concat = _web_check_selector_concat
+css_string = _web_css_string
+parent_selector = _web_parent_selector
+context = _web_context
+cleanup = _web_cleanup
+open_browser = _web_open
+url = _web_url
+matches_value = _web_matches_value
+title = _web_title
+matches = _web_matches
+deadline = _web_deadline
+first_action_deadline = _web_first_action_deadline
+remaining = _web_remaining
+WebPageNotFound = _WebPageNotFound
+check_browser_type = _web_check_browser_type
+matches_until = _web_matches_until
+select = _web_select
+require_bound_scope = _web_require_bound_scope
+current = _web_current
+action = _web_action
+get_attribute = _web_get_attribute
+click = _web_click
+special_key_parts = _web_special_key_parts
+special_key = _web_special_key
+check_held_keys = _web_check_held_keys
+type_keys = _web_type_keys
+press_parts = _web_press_parts
+type_into = _web_type_into
+get_text = _web_get_text
+browser_page = _web_browser_page
+window_state = _web_window_state
+close_tab = _web_close_tab
+close_page = _web_close_page
+toggle = _web_toggle
+extract_table = _web_extract_table
+extract_data_page = _web_extract_data_page
+extract_data_swallowed = _web_extract_data_swallowed
+extract_data = _web_extract_data
+extract_data_changed = _web_extract_data_changed
+extract_data_merge = _web_extract_data_merge
+wait = _web_wait
+find_element = _web_find_element
+scope = _web_scope

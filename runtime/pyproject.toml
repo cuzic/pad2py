@@ -1,6 +1,6 @@
 [project]
 name = "pad2py-runtime"
-version = "0.1.0"  # src/pad2py_runtime/__init__.py の __version__ と同じにする
+version = "0.2.0"  # src/pad2py_runtime/__init__.py の __version__ と同じにする
 description = "pad2py が UiPath のワークフローから出力した Python の実行の部品"
 requires-python = ">=3.10"
 dependencies = []

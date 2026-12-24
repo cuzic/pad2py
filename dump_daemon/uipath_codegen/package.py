@@ -15,12 +15,13 @@ import subprocess
 import symtable
 import sys
 import tempfile
+import tokenize
 import unicodedata
 import warnings
 from pathlib import Path
 
 from . import _project_entry, _render_project
-from .runtime_source import module_source, runtime_version
+from .runtime_source import module_body, module_source, public_names, runtime_version
 
 RUNTIME = "pad2py_runtime"
 RUNTIME_DIST = "pad2py-runtime"
@@ -58,7 +59,7 @@ def generate_project_package(
     workflows = [(unicodedata.normalize("NFKC", name), imports, function) for name, imports, function in workflows]
     entry_name = unicodedata.normalize("NFKC", entry_name)
     functions = {name: function for name, _, function in workflows}
-    runtime_names = {module: _top_level_names(module_source(module)) for module in RUNTIME_MODULES}
+    runtime_names = {module: _top_level_names(module_body(module)) for module in RUNTIME_MODULES}
 
     files = {}
     for name, imports, function in workflows:
@@ -74,7 +75,7 @@ def generate_project_package(
     used_modules = [
         module
         for module in RUNTIME_MODULES
-        if any(f"from {RUNTIME}.{module} import " in source for source in files.values())
+        if any(re.search(rf"^from {RUNTIME} import .*\b{module}\b", source, re.MULTILINE) for source in files.values())
     ]
     version = runtime_version()
     dists = sorted(
@@ -140,22 +141,67 @@ def _module_source(
     functions: dict[str, list[str]],
     runtime_names: dict[str, set[str]],
 ) -> str:
-    used = _global_names(symtable.symtable("\n".join(function), name, "exec"))
+    table = symtable.symtable("\n".join(function), name, "exec")
+    used = _global_names(table)
+    renames: dict[str, str] = {}
+    modules = []
+    for module, names in runtime_names.items():
+        if not names & used - {"_web_re"}:
+            renames |= {"_web_re": "re"} if "_web_re" in used else {}
+            continue
+        # ワークフローの変数に同じ名前(`web` など)があれば、部品のモジュールは別の名前で読む
+        alias = module
+        while alias in _all_names(table):
+            alias += "_rt" if alias == module else "_"
+        modules.append(module if alias == module else f"{module} as {alias}")
+        for ref in names & used:
+            public = ref if not ref.startswith("_") else public_names(module).get(ref)
+            assert public, f"{module}.{ref} に公開の名前が無い(生成コードが部品の内部の名前を使っている)"
+            # shortcut: `re` という変数のあるワークフローでは `re.compile` が隠れる(`os` なども同じ)。コーパスには無い。
+            renames[ref] = "re" if ref == "_web_re" else f"{alias}.{public}"
+    if renames:
+        function = _rename(function, renames)
+        # Python 3.11 までの tokenize は f 文字列の中の名前を分けないので、書き換えが漏れる
+        left = set(renames) & _global_names(symtable.symtable("\n".join(function), name, "exec"))
+        assert not left, f"部品の名前 {sorted(left)} を書き換えられなかった(Python 3.12 以上で変換する)"
+        if "_web_re" in renames:
+            imports = [*imports, "import re"]
+            used.add("re")
+    used -= set(renames)
     head = sorted({item for item in imports if _is_import_line(item) and _bound_name(item) in used})
     blocks = ["\n".join(head)] if head else []
     used -= {_bound_name(item) for item in head}
-    runtime = [
-        f"from {RUNTIME}.{module} import {', '.join(sorted(names & used))}"
-        for module, names in runtime_names.items()
-        if names & used
-    ]
-    if runtime:
-        blocks.append("\n".join(runtime))
+    if modules:
+        blocks.append(f"from {RUNTIME} import {', '.join(modules)}")
     # shortcut: 呼び出しが輪になるワークフロー(A→B→A)は、先頭の import では読み込めない。コーパスには無い。
     calls = [f"from .{other} import {other}" for other in sorted(functions) if other != name and other in used]
     if calls:
         blocks.append("\n".join(calls))
     return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(_wrap_comments(function)) + "\n"
+
+
+def _rename(lines: list[str], renames: dict[str, str]) -> list[str]:
+    """名前のトークン(属性の `.x` でないもの)を置き換える。文字列やコメントの中は変えない。"""
+    out = [list(line) for line in lines]
+    prev = None
+    edits = []
+    for tok in tokenize.generate_tokens(iter(line + "\n" for line in lines).__next__):
+        if tok.type == tokenize.NAME and tok.string in renames and not (prev and prev.string == "."):
+            edits.append(tok)
+        if tok.type not in (tokenize.NL, tokenize.COMMENT):
+            prev = tok
+    for tok in reversed(edits):  # 同じ行の後ろから置き換えるので、前の位置はずれない
+        (row, col), (_, end) = tok.start, tok.end
+        out[row - 1][col:end] = renames[tok.string]
+    return ["".join(chars) for chars in out]
+
+
+def _all_names(table: symtable.SymbolTable) -> set[str]:
+    """関数(と中の lambda など)に現れる名前のすべて。"""
+    names = {s.get_name() for s in table.get_symbols()}
+    for child in table.get_children():
+        names |= _all_names(child)
+    return names
 
 
 def _wrap_comments(lines: list[str]) -> list[str]:

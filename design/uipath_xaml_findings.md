@@ -16876,3 +16876,31 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   ほとんどがワークフロー側（None で始まる変数、部品の戻り値の推論: `_web_select` が tuple か page を返す、など）。次の段階で部品に型を付ける。
 - 確かめたこと: UiPath のテスト 1904 件と Web（Playwright）のテスト 388 件（関数を分けた後）が通る。コーパスの 1 ファイルの出力 918 件が
   コンパイルできる（SyntaxWarning の 2 件は前から）。package 出力の点検（ok 69）、1 ファイルと package の関数の AST（126 件 same）。
+
+## 知見376: package 形の出力は部品を `from pad2py_runtime import vb, web` で読み、`vb.cstr(...)` と使う。部品に型を付ける
+
+- 依頼 1・4: 今までは `from pad2py_runtime.vb import _vb_cstr` と private な名前を直に import していた（basedpyright の
+  reportPrivateUsage、研修で読みにくい）。部品の各モジュールの末尾に公開の名前の並び（`cstr = _vb_cstr`）を置き、package 形の生成コードは
+  `vb.cstr(...)`・`web.select(...)`・`excel.workbook_for_write(...)` と書く。1 ファイルの出力は今までどおり private な名前のまま。
+  - 公開の名前は「先頭の `_` とモジュールの名前を外す」（`_vb_cstr` → `cstr`、`_TimeSpan` → `TimeSpan`）。予約語・組み込みと重なる
+    ものだけ別の名前: `_vb_and` → `and_`、`_vb_or` → `or_`、`_vb_bool` → `cbool`（VB の CBool）、`_web_open` → `open_browser`。
+    並びは `runtime_source.public_block` が作るものと一致することをテストで確かめる（部品を足したら末尾の並びも足す）。
+  - web.py は 1 ファイルの出力に丸ごと入る（`module_body`）ので、`# 公開の名前` の行から後ろは入れない。
+  - `_web_re`（web の中の `re` の別名）は `import re` の `re` にする。
+  - 書き換えは tokenize で名前のトークンだけ（文字列・コメント・属性の `.x` は変えない）。Python 3.11 までの tokenize は f 文字列の中を
+    分けないので漏れる（KillProcess の `f"{_vb_cstr(name)}.exe"`、レビューの指摘）。書き換えの後に残っていたら止める（3.12 以上で変換する）。
+  - ワークフローに `vb` という変数（や同じ名前のワークフロー）があれば、部品のモジュールは `vb as vb_rt` で読む（`vb_rt` も使われていれば
+    `vb_rt_`。レビューの指摘で、空いているかを見るようにした）。shortcut: `re` という変数があると `re.compile` が隠れる（`os` なども前から
+    同じ）。コーパスには無い。
+  - 公開の名前を足したので部品の版を 0.2.0 にした。`py.typed` を置いた（入れた部品の型を型の点検が読む）。
+- 型: 引数は VB の遅延束縛の値なので `Any`（web は `_web_Any`）。演算の部品（`_vb_num`・`_vb_add`・`_vb_div`・`_vb_mod`・`_vb_intdiv`・
+  `_vb_scalar`・`_vb_dt_cell`）の戻り値は `Any`、`_vb_cmp` は `tuple[Any, Any]`、型の決まるもの（`_vb_cstr -> str`、`_vb_bool -> bool`、
+  `_vb_cdbl -> float`、`_vb_dt_count -> int`、`_vb_split -> list[str]`、`_vb_dt_rows -> list[dict[str, Any]]` など）は具体的な型。
+  `_web_select` は track_open の有無で Page か (Page, bool) を返すので overload（Page は TYPE_CHECKING の中で import し、注釈は文字列）。
+  資格情報は `(target_name: str, cred_type: int)`、Excel は `(path: str, sheet: str)`。
+  - 1 ファイルの出力: 部品の定義が `Any` を使うときは先頭に `from typing import Any` を足す（注釈は定義のときに評価される）。
+- 結果（JuchuTorikomi、~/tmp/r57/check.sh）: basedpyright のエラーは package 95 → 24、vendor 97 → 26（`web.select(...).locator` の
+  54 件と演算の union の件が消えた）。残りはワークフロー側の None で始まる変数（reportOptional*）・DataTable のページを足す式・pywin32。
+- 確かめたこと: コーパスの 1 ファイルの出力 976 単位が、型の注釈・typing の import・overload・TYPE_CHECKING を除けば親（6c30ed0）と
+  AST で同じ（PYTHONPATH でワークツリーを分けて比べた）。`Any` の import が使う前にある（733 件）。package 出力の関数は公開の名前を
+  元に戻すと 1 ファイルの関数と同じ（126 same）、pkg_corpus ok 69。レビュー（独立した Opus）も 1 ファイルの出力の一致を別に確かめた。

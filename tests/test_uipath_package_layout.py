@@ -1,11 +1,25 @@
 """`--layout package`(ワークフロー 1 本を 1 モジュール、部品は pad2py_runtime)。"""
 
 import ast
+import builtins
+import keyword
 import subprocess
 import sys
 
 from dump_daemon.uipath_codegen import _render_project, generate_project_from_json
-from dump_daemon.uipath_codegen.package import generate_project_package, write_project_package
+from dump_daemon.uipath_codegen.package import (
+    RUNTIME_MODULES,
+    _top_level_names,
+    generate_project_package,
+    write_project_package,
+)
+from dump_daemon.uipath_codegen.runtime_source import (
+    PUBLIC_MARKER,
+    module_body,
+    module_source,
+    public_block,
+    public_names,
+)
 
 _NS = (
     'xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
@@ -69,14 +83,15 @@ def test_package_layout_keeps_function_bodies_and_imports_only_used_names(tmp_pa
         "pkg/__main__.py",
     ]  # Web を使わないので web.py は無い
     _, workflows = _render_project(project / "Main.xaml", project)
-    for name, _, function in workflows:  # 関数は 1 ファイルの出力と同じ(ruff format で書き方だけが変わる)
+    for name, _, function in workflows:  # 関数は 1 ファイルの出力の部品の名前を `vb.<公開の名前>` にしたもの
         module = ast.parse(files[f"pkg/{name}.py"])
-        assert ast.dump(module.body[-1]) == ast.dump(ast.parse("\n".join(function)).body[0])
+        expected = "\n".join(function).replace("_vb_cstr(", "vb.cstr(")
+        assert ast.dump(module.body[-1]) == ast.dump(ast.parse(expected).body[0])
     assert "def _vb_cstr(" in files["pad2py_runtime/vb.py"]
     assert files["pkg/Main.py"].startswith(
-        "import logging\n\nfrom pad2py_runtime.vb import _vb_cstr\n\nfrom .Sub import Sub\n"
+        "import logging\n\nfrom pad2py_runtime import vb\n\nfrom .Sub import Sub\n"
     )
-    assert files["pkg/Sub.py"].startswith("from pad2py_runtime.vb import _vb_cstr\n\n\ndef Sub(")
+    assert files["pkg/Sub.py"].startswith("from pad2py_runtime import vb\n\n\ndef Sub(")
     for source in files.values():
         compile(source, "<generated>", "exec")
 
@@ -123,6 +138,42 @@ def test_package_layout_does_not_import_a_workflow_shadowed_by_a_local_variable(
     _run_package(project, tmp_path / "out", "pkg")
 
 
+def test_package_layout_reads_the_runtime_under_another_name_when_a_variable_shadows_it(tmp_path):
+    """部品は `vb.cstr(...)` と使う。ワークフローに `vb` という変数があれば部品のモジュールは `vb_rt` で読む。"""
+    body = (
+        '<Sequence.Variables><Variable x:TypeArguments="x:String" Name="vb" /></Sequence.Variables>'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[vb]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:String">[vb &amp; CStr(1)]</InArgument></Assign.Value></Assign>'
+    )
+    project = _two_workflows(tmp_path / "p", "Report", body)
+    source = generate_project_package(project, "pkg")["pkg/Report.py"]
+    assert "from pad2py_runtime import vb as vb_rt\n" in source and "vb_rt.cstr(vb)" in source
+    _run_package(project, tmp_path / "out", "pkg")
+    both = body.replace("</Sequence.Variables>", '<Variable x:TypeArguments="x:String" Name="vb_rt" /></Sequence.Variables>')
+    both = both.replace("[vb &amp; CStr(1)]", "[vb &amp; vb_rt &amp; CStr(1)]")
+    source = generate_project_package(_two_workflows(tmp_path / "q", "Report", both), "pkg")["pkg/Report.py"]
+    assert "from pad2py_runtime import vb as vb_rt_\n" in source
+
+
+def test_package_layout_renames_runtime_names_inside_f_strings(tmp_path):
+    body = '<ui:KillProcess AppliesTo="{x:Null}" Process="{x:Null}" ProcessName="msedge" />'
+    source = generate_project_package(_two_workflows(tmp_path / "p", "Report", body), "pkg")["pkg/Report.py"]
+    assert "f\"{vb.cstr('msedge')}.exe\"" in source and "_vb_" not in source
+
+
+def test_runtime_modules_end_with_their_public_names():
+    """生成コードが使う部品の名前(`_vb_cstr`)には公開の名前(`vb.cstr`)がある。1 ファイルの出力には入れない。"""
+    for module in RUNTIME_MODULES:
+        names = public_names(module)
+        assert module_source(module).endswith("\n\n\n" + public_block(module)), f"{module}.py の末尾を直す"
+        assert len(set(names.values())) == len(names), module
+        top = {n.lstrip("_") for n in _top_level_names(module_body(module))} - set(names)
+        for name, public in names.items():
+            assert not keyword.iskeyword(public) and not hasattr(builtins, public) or public == "re", public
+            assert public not in top or public == name.lstrip("_"), (module, public)
+    assert PUBLIC_MARKER not in module_body("web")
+
+
 def test_package_layout_default_name_does_not_hide_the_standard_library(tmp_path):
     project = _two_workflows(tmp_path / "Selectors", "Sub")
     assert "selectors_/__main__.py" in generate_project_package(project)
@@ -140,7 +191,7 @@ def test_package_layout_is_tidied_by_ruff(tmp_path):
     project = _two_workflows(tmp_path / "p", "Sub", body)
     source = generate_project_package(project, "pkg")["pkg/Sub.py"]
     assert "# TODO:" in source and all(len(line) <= 120 for line in source.splitlines())
-    assert "subject = _vb_cstr(1)  # noqa: F841" in source
+    assert "subject = vb.cstr(1)  # noqa: F841" in source
     _run_package(project, tmp_path / "out", "pkg")
 
 

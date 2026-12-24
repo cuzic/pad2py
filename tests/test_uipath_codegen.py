@@ -11740,7 +11740,7 @@ def test_move_mail_x_finds_folder_and_moves():
         "_vb_cstr('UiPath Test'))" in code
     )
     assert "CurrentMail.Move(_folder)" in code
-    assert "def _outlook_find_folder(root, name):" in code
+    assert "def _outlook_find_folder(root: Any, name: Any):" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -11760,10 +11760,10 @@ def test_outlook_find_folder_helper_recurses_and_returns_none_when_missing():
         ]
     )
     code = generate_python(wf)
-    start = code.index("def _outlook_find_folder(root, name):")
+    start = code.index("def _outlook_find_folder(root: Any, name: Any):")
     end = code.index("\n\n", start)
     helper_source = code[start:end]
-    namespace: dict[str, object] = {}
+    namespace: dict[str, object] = {"Any": object}
     exec(helper_source, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     find_folder = namespace["_outlook_find_folder"]
 

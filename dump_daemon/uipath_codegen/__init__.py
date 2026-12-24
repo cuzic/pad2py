@@ -1029,6 +1029,9 @@ def _collect_imports(body: list[str]) -> list[str]:
         if append_lines[-1] not in imports and any(trigger in line for line in imports for trigger in triggers)
     ]:
         imports.extend(missing[0])
+    # 部品の型(VB の遅延束縛の値は Any)。定義より前に読み込む
+    if any(re.search(r"(: |-> |\[)Any\b", item) for item in imports if "\n" in item):
+        imports.insert(0, "from typing import Any")
     if _uses_web_page(body):
         imports.append(WEB_HELPER_SOURCE)
     return imports
