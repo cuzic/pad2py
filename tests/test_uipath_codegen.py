@@ -541,9 +541,9 @@ def test_convert_tobase64string_renders_as_base64_b64encode():
     _compiles(code)
 
 
-def test_path_getfilenamewithoutextension_renders_as_os_path_splitext():
+def test_path_getfilenamewithoutextension_renders_as_vb_path_stem():
     """知見130: `Path.GetFileNameWithoutExtension(path)`(同上の実機XAML
-    `path.GetFileNameWithoutExtension(...)`で発見)。"""
+    `path.GetFileNameWithoutExtension(...)`で発見)。知見368: splitext は .bashrc・... で .NET と違うのでヘルパーに。"""
     wf = _wrap(
         [
             AssignNode(
@@ -552,8 +552,8 @@ def test_path_getfilenamewithoutextension_renders_as_os_path_splitext():
         ]
     )
     code = generate_python(wf)
-    assert "x = os.path.splitext(os.path.basename(y))[0]" in code
-    assert "import os" in code
+    assert "x = _vb_path_stem(y)" in code
+    assert "def _vb_path_filename(" in code  # 使うヘルパーも足す
     assert "# TODO" not in code
     _compiles(code)
 
@@ -19048,3 +19048,27 @@ def test_string_remove_insert_in_a_generated_module():
             AssignNode(target=VbExpr(text="b"), value=VbExpr(text='d.Remove("k")'))]),
             arguments={"d": f"InArgument({decl})", "b": "OutArgument(x:Boolean)"})
         assert "# TODO" in generate_python(wf), decl
+
+
+def test_file_info_variable_like_corpus_take_screenshot(tmp_path):
+    """知見368: コーパスの TakeScreenshot.xaml と同じ形(si:FileInfo の変数に New FileInfo を入れ、DirectoryName を使う)。"""
+    target = tmp_path / "shots" / "s.png"
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} xmlns:si="clr-namespace:System.IO;assembly=System.Runtime" x:Class="Main">'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="si:FileInfo" Name="ScreenshotFileInfo" />'
+        "</Sequence.Variables>"
+        '<Assign><Assign.To><OutArgument x:TypeArguments="si:FileInfo">[ScreenshotFileInfo]</OutArgument></Assign.To>'
+        f'<Assign.Value><InArgument x:TypeArguments="si:FileInfo">[New FileInfo(&quot;{target}&quot;)]</InArgument>'
+        "</Assign.Value></Assign>"
+        '<ui:MessageBox Text="[ScreenshotFileInfo.Name &amp; &quot;|&quot; &amp; screenshotfileinfo.Extension]" />'
+        '<If Condition="[Not Directory.Exists(ScreenshotFileInfo.DirectoryName)]"><If.Then>'
+        '<ui:MessageBox Text="no folder" /></If.Then></If>'
+        '<ui:MessageBox Text="[ScreenshotFileInfo.Length.ToString]" />'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "ScreenshotFileInfo = _net_file_info(" in code
+    assert "_vb_path_dirname(ScreenshotFileInfo)" in code
+    assert code.count("# TODO") == 1 and "FileInfo.Length of a variable" in code  # 変数の Length は len にしない
+    _compiles(code)

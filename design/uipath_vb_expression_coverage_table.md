@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 95、一部 16、未対応 157、対象外 10、変換しない 8
+項目の数: 変換する 98、一部 16、未対応 154、対象外 10、変換しない 8
 
 ### 1. リテラル
 
@@ -310,9 +310,9 @@
 | 項目 | 例 | 状態 | コーパス | 変換の結果・理由 |
 |---|---|---|---:|---|
 | Path.Combine | `Path.Combine(s, "a.txt")` | 変換する | 18 | `Path.Combine(s, "a.txt")` → `os.path.join(s, 'a.txt')` |
-| Path.GetFileName | `Path.GetFileName(s)` | 未対応 | 5 | `Path.GetFileName(s)` → TODO: unsupported chained method call: .GetFileName(...) |
-| Path.GetFileNameWithoutExtension | `Path.GetFileNameWithoutExtension(s)` | 変換する | 3 | `Path.GetFileNameWithoutExtension(s)` → `os.path.splitext(os.path.basename(s))[0]` |
-| Path.GetExtension | `Path.GetExtension(s)` | 未対応 | 0 | `Path.GetExtension(s)` → TODO: unsupported chained method call: .GetExtension(...) |
+| Path.GetFileName | `Path.GetFileName(s)` | 変換する | 5 | `Path.GetFileName(s)` → `_vb_path_filename(s)` |
+| Path.GetFileNameWithoutExtension | `Path.GetFileNameWithoutExtension(s)` | 変換する | 3 | `Path.GetFileNameWithoutExtension(s)` → `_vb_path_stem(s)` |
+| Path.GetExtension | `Path.GetExtension(s)` | 変換する | 0 | `Path.GetExtension(s)` → `_vb_path_ext(s)` |
 | Path.GetDirectoryName | `Path.GetDirectoryName(s)` | 変換する | 1 | `Path.GetDirectoryName(s)` → `_vb_path_dirname(s)` |
 | Path.GetFullPath | `Path.GetFullPath(s)` | 変換する | 4 | `Path.GetFullPath(s)` → `_vb_full_path(s)` |
 | Path.GetTempPath | `Path.GetTempPath()` | 未対応 | 0 | `Path.GetTempPath()` → TODO: unsupported chained member access: .GetTempPath |
@@ -322,7 +322,7 @@
 | Directory.GetDirectories | `Directory.GetDirectories(s)` | 未対応 | 1 | `Directory.GetDirectories(s)` → TODO: unsupported chained method call: .GetDirectories(...) |
 | File.ReadAllText | `File.ReadAllText(s)` | 未対応 | 0 | `File.ReadAllText(s)` → TODO: unsupported chained method call: .ReadAllText(...) |
 | File.GetLastWriteTime | `File.GetLastWriteTime(s)` | 変換する | 0 | `File.GetLastWriteTime(s)` → `datetime.datetime.fromtimestamp(os.path.getmtime(s))` |
-| New FileInfo(…).Length など | `New FileInfo(s).Length` | 未対応 | 16 | `New FileInfo(s).Length` → TODO: New FileInfo(...) is not a confirmed-safe exception constructor — refusing to guess the... |
+| New FileInfo(…).Length など | `New FileInfo(s).Length` | 変換する | 16 | `New FileInfo(s).Length` → `_net_file_length(_net_file_info(s))` |
 | Environment.CurrentDirectory | `Environment.CurrentDirectory` | 変換する | 138 | `Environment.CurrentDirectory` → `os.getcwd()` |
 | Environment.NewLine | `Environment.NewLine` | 変換する | 79 | `Environment.NewLine` → `os.linesep` |
 | Environment.UserName・MachineName | `Environment.UserName` | 未対応 | 7 | `Environment.UserName` → TODO: unsupported static member: Environment.UserName<br>`Environment.MachineName` → TODO: unsupported static member: Environment.MachineName |

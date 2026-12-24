@@ -16658,3 +16658,42 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
       `IsLower("ª"c)` が True、`IsPunctuation("§"c)` が False など。実機では測っていない）。コード生成は targetFramework を見ていない
       ので、Char.IsX は .NET 10（Windows のプロジェクト）の結果に合わせている。コーパスで Char.IsX を使う 2 プロジェクトは Windows。
     - Object の変数に入れた Char（1 文字の str）を数と足す・比べると、.NET は InvalidCastException だが生成コードは計算する。
+
+## 知見368: Path.GetFileName・GetExtension・GetFileNameWithoutExtension と FileInfo（実機 run 57）（2026-12-24）
+
+証拠: design/evidence/uipath_path_probe/（gen57.py と paths.py が probe、run57.txt が Robot の出力、py57.txt は同じ VM の
+Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py にまとめた）を同じ作業フォルダーで動かした出力、cmp57.py が比べるスクリプト）。
+
+- 40 のパス（相対・末尾の . と空白・`C:\`・`.bashrc`・`a.`・UNC・`\\?\`・`C:a.txt`・`con`・`:stream`・`...`・`..`・空・空白だけ・Nothing など）で、
+  Robot（.NET 10.0.15）の `Path.GetFileName`・`GetExtension`・`GetFileNameWithoutExtension` と、`New FileInfo(p)` の
+  FullName・Name・DirectoryName・Extension・ToString を測った。
+- Path の 3 つは、次のヘルパーが全 40 件で .NET と同じだった:
+  - `_vb_path_filename(p)` = `ntpath.basename(p)`（Nothing は Nothing）。
+  - `_vb_path_ext(p)`: 後ろから見て、区切り（`\`・`/`）より先に . があればそこから。末尾の . は空。Nothing は Nothing。
+  - `_vb_path_stem(p)`: ファイル名の最後の . より前。前の `os.path.splitext(os.path.basename(p))[0]` は `.bashrc`（.NET は空）と
+    `...`（.NET は `..`）で違っていた。
+- FileInfo:
+  - Name は元のパスのファイル名で、FullName は GetFullPath の結果（run 47 の `_vb_full_path`）。Windows は末尾の . と空白を消すので、
+    `New FileInfo("C:\x\a.txt.")` は FullName が `C:\x\a.txt`、Name が `a.txt.`。`C:\x\con` は FullName が `\\.\con`、`C:\x\..` は Name が `..`。
+  - DirectoryName は FullName の `Path.GetDirectoryName`（run 47 の `_vb_path_dirname`）。Extension は FullName を後ろから見て、
+    区切りか `:` で止まり、末尾の . もそのまま返す（`\\?\C:\x\a.txt.` は `.`）。
+  - ToString は元のパス（`..\a.txt` のまま）。
+  - Length は大きさ。無いファイルもフォルダーも FileNotFoundException。
+  - Nothing は ArgumentNullException、空は ArgumentException、空白だけは ArgumentException（Python の GetFullPathNameW は OSError）。
+- 変換:
+  - FileInfo は前からの方針（ForEachFileX の項目、知見190）どおり FullName の文字列で持つ。`New FileInfo(p)`（`System.IO.` 付きも）は
+    `_net_file_info(p)`。元のパスのファイル名と FullName のファイル名が違うとき（上の `a.txt.`・`con`・`..`・`.` など）は、
+    Name を FullName から作れないので止める。
+  - 宣言型が FileInfo（`si:FileInfo`・`System.IO.FileInfo`、引数も）の変数を `ScopeInfo.file_info_vars` で追う。
+    `New FileInfo(p)` と、その変数のメンバー: FullName はそのまま、Name は `_vb_path_filename`、DirectoryName は `_vb_path_dirname`、
+    Extension は `_vb_path_ext(…, info=True)`。
+  - `New FileInfo(p).Length` は `_net_file_length`（フォルダーは FileNotFoundError、シンボリックリンクは測っていないので止める）。
+  - 変数の Length は TODO。.NET は最初に読んだ状態を Refresh まで持ち続けるので、ファイルが変わった後に読むと違う。測っていない。
+  - ToString・Exists などほかのメンバーは TODO。
+  - `Path.GetFileName`・`Path.GetExtension` を変換し、`Path.GetFileNameWithoutExtension` は `_vb_path_stem` にした。
+- 記録だけの制限:
+  - 相対パスの基準は、Robot はパッケージの content フォルダー（run 57 の Environment.CurrentDirectory）、生成コードはプロセスの作業フォルダー（前からの問題）。
+  - 空白だけのパスは、.NET の ArgumentException に対して Python は OSError（どちらも Exception の子なので Catch には同じように捕まる）。
+  - ForEachFileX の項目（`CurrentFile`）は file_info_vars に入れていない。`CurrentFile.Length` は今も `len()`（文字数）になる。
+    コーパスに `CurrentFile.Length` は 0 件。項目は `os.path.join(folder, 名前)` で、folder が相対なら FullName も相対になる（前からの問題）。
+  - FileInfo の配列（`si:FileInfo[]`）と ForEach の項目（`si:FileInfo`）は追っていない（作る変換が無い）。

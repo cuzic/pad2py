@@ -614,3 +614,94 @@ def test_chars_equals_and_unpaired_surrogate():
     for text in ("Char.ToUpper(c)", "System.Char.IsControl(c)", "s.Chars()", "s.Chars(1, 2)"):
         with pytest.raises(NotImplementedError):
             _render(text)
+
+
+# 知見368: 実機 run 57(.NET 10.0.15、Windows)の Path.GetFileName・GetExtension・GetFileNameWithoutExtension
+_RUN57_PATHS = [
+    ('a.txt', 'a.txt', '.txt', 'a'),
+    ('sub\\a.txt', 'a.txt', '.txt', 'a'),
+    ('..\\a.txt', 'a.txt', '.txt', 'a'),
+    ('C:\\x\\a.txt.', 'a.txt.', '', 'a.txt'),
+    ('C:\\x\\a.txt  ', 'a.txt  ', '.txt  ', 'a'),
+    ('C:\\x\\a.txt. .', 'a.txt. .', '', 'a.txt. '),
+    ('C:\\', '', '', ''),
+    ('C:\\x\\.bashrc', '.bashrc', '.bashrc', ''),
+    ('C:\\x\\a.', 'a.', '', 'a'),
+    ('C:\\x\\a.b.c', 'a.b.c', '.c', 'a.b'),
+    ('C:\\x\\dir\\', '', '', ''),
+    ('C:/x/y.txt', 'y.txt', '.txt', 'y'),
+    ('C:\\x\\a\\..\\b.txt', 'b.txt', '.txt', 'b'),
+    ('C:\\x\\.\\b.txt', 'b.txt', '.txt', 'b'),
+    ('\\\\server\\share\\f.txt', 'f.txt', '.txt', 'f'),
+    ('\\\\server\\share\\', '', '', ''),
+    ('\\\\server\\share', '', '', ''),
+    ('C:a.txt', 'a.txt', '.txt', 'a'),
+    ('\\a.txt', 'a.txt', '.txt', 'a'),
+    ('  ', '  ', '', '  '),
+    ('', '', '', ''),
+    (' a.txt', ' a.txt', '.txt', ' a'),
+    ('C:\\x\\a .txt', 'a .txt', '.txt', 'a '),
+    ('C:\\x\\dir.d\\file', 'file', '', 'file'),
+    ('\\\\?\\C:\\x\\a.txt.', 'a.txt.', '', 'a.txt'),
+    ('C:\\x\\con', 'con', '', 'con'),
+    ('C:\\x\\a.txt:stream', 'a.txt:stream', '.txt:stream', 'a'),
+    ('C:\\x\\a.b:s', 'a.b:s', '.b:s', 'a'),
+    ('C:\\x\\a*b.txt', 'a*b.txt', '.txt', 'a*b'),
+    ('...', '...', '', '..'),
+    ('C:\\x\\..', '..', '', '.'),
+    ('C:\\x\\...', '...', '', '..'),
+    ('.', '.', '', ''),
+    ('a..', 'a..', '', 'a.'),
+    ('C:.txt', '.txt', '.txt', ''),
+    ('C:\\x\\a.txt\\\\', '', '', ''),
+    ('x/y.z/w', 'w', '', 'w'),
+    ('C:\\x\\\\\\a.txt', 'a.txt', '.txt', 'a'),
+    ('a.TXT', 'a.TXT', '.TXT', 'a'),
+    (None, None, None, None),
+]
+
+
+@pytest.mark.parametrize(("path", "name", "ext", "stem"), _RUN57_PATHS)
+def test_path_parts_like_run57(path, name, ext, stem):
+    assert _ev("Path.GetFileName(p)", p=path) == name
+    assert _ev("System.IO.Path.GetExtension(p)", p=path) == ext
+    assert _ev("Path.GetFileNameWithoutExtension(p)", p=path) == stem
+
+
+def test_file_info_members(tmp_path):
+    f = tmp_path / "a.b.txt"
+    f.write_text("12345", encoding="utf-8")
+    p = str(f)
+    assert _ev("New FileInfo(p).FullName", p=p) == p
+    assert _ev("New FileInfo(p).Name", p=p) == "a.b.txt"
+    assert _ev("New FileInfo(p).DirectoryName", p=p).replace("\\", "/") == str(tmp_path)
+    assert _ev("New System.IO.FileInfo(p).Extension", p=p) == ".txt"
+    assert _ev("New FileInfo(p).Length", p=p) == 5
+    for missing in (str(tmp_path / "nope.txt"), str(tmp_path)):  # 無いファイルもフォルダーも FileNotFoundException(run 57)
+        with pytest.raises(FileNotFoundError):
+            _ev("New FileInfo(p).Length", p=missing)
+    with pytest.raises(TypeError):
+        _ev("New FileInfo(p).Name", p=None)
+    with pytest.raises(ValueError):
+        _ev("New FileInfo(p).Name", p="")
+    scope = ScopeInfo(file_info_vars=frozenset({"fi"}), canonical_names={"fi": "fi"})
+    full = _ev("New FileInfo(p)", p=p)
+    assert _ev("fi.DirectoryName", scope, fi=full).replace("\\", "/") == str(tmp_path)
+    assert _ev('fi.Extension = ".txt" Or fi.Extension = ".png"', scope, fi=full) is True
+    assert _ev("fi.Name.ToUpper", scope, fi=full) == "A.B.TXT"
+    assert _render("Directory.Exists(fi.DirectoryName)", scope) == "os.path.isdir(_vb_path_dirname(fi))"  # 区切りは \\ なので Windows で
+    # 変数の Length は .NET が最初の値を持ち続ける。ToString は元のパス(run 57)で FullName からは戻せない
+    for text in ("fi.Length", "fi.ToString", "fi.Exists", "New FileInfo(p).ToString", "fi.Length.ToString"):
+        with pytest.raises(NotImplementedError):
+            _render(text, scope)
+
+
+def test_file_info_name_that_differs_from_full_path_stops():
+    """Windows では a.txt. の FullName は a.txt(末尾の . を消す)だが Name は a.txt.(run 57)。違えば止める。"""
+    ns: dict[str, object] = {}
+    exec(render.VB_NET_HELPERS["_net_file_info"] + render.VB_NET_HELPERS["_vb_path_filename"], ns)  # noqa: S102
+    ns["_unresolved_vb_expr"] = _STOP_NS["_unresolved_vb_expr"]
+    ns["_vb_full_path"] = lambda p: "C:\\x\\" + p.rstrip(". ")
+    with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+        ns["_net_file_info"]("a.txt.")
+    assert ns["_net_file_info"]("a.txt") == "C:\\x\\a.txt"

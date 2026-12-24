@@ -103,6 +103,8 @@ class ScopeInfo:
     sequence_vars: frozenset[str] = frozenset()
     # sequence_vars のうち要素が DataRow のもの(DataRow[]・List(Of DataRow))。LINQ のラムダの引数を行として読む。
     data_row_sequence_vars: frozenset[str] = frozenset()
+    # 宣言型が FileInfo の変数・引数(小文字)。FileInfo は FullName の文字列で持つ(知見368)。
+    file_info_vars: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 
@@ -1613,6 +1615,8 @@ def _render_new_object(node: NewObject) -> str:
         raise NotImplementedError(f"New {node.class_name}(Of ...) is not a confirmed collection type")
     if key.removeprefix("system.") in _NET_EXCEPTION_CLASSES and len(node.args) == 1:
         return f"{_NET_EXCEPTION_CLASSES[key.removeprefix('system.')]}({_render_node(node.args[0])})"
+    if key in ("fileinfo", "system.io.fileinfo") and len(node.args) == 1:
+        return f"_net_file_info({_render_node(node.args[0])})"  # FullName の文字列(知見368)
     if key in _NEW_OBJECT_CLASSES and len(node.args) == 1:
         # Pythonの組込み`Exception`も.NETの`Exception`
         # と同じ「1引数=メッセージ文字列」のコンストラクタ形を持つため、
@@ -1850,7 +1854,7 @@ def _render_func_call(node: FuncCall) -> str:
             raise NotImplementedError(
                 "Path.GetFileNameWithoutExtension expects exactly 1 argument"
             )
-        return f"os.path.splitext(os.path.basename({args[0]}))[0]"
+        return f"_vb_path_stem({args[0]})"  # 実機 run 57 で .NET と同じ(知見368)。splitext は .bashrc・... で違う
     if key == "path.combine":
         # 知見134: `System.IO.Path.Combine(path1, path2, ...)`
         # (`Ray-Tel/CICDtest`の実機XAML`Path.Combine("Tests\Cache\",
@@ -2486,6 +2490,57 @@ def _vb_parse_exact(s, pattern):
         raise ValueError("String was not recognized as a valid DateTime (FormatException in .NET): " + repr(s))
     return _dt.datetime(int(m["y"]), int(m["M"]), int(m["d"]))
 ''',
+    # 実機 run 57(知見368)で .NET 10 の Path.GetFileName などと 40 のパスを比べて同じだったもの。
+    # 依存するヘルパー(_vb_full_path など)は後ろに置く(後ろのものだけ足される)。
+    "_net_file_length": """\
+def _net_file_length(full):
+    # New FileInfo(p).Length。無いファイル・フォルダーは FileNotFoundException(実機 run 57)
+    import os
+    import stat
+    if os.path.islink(full):
+        _unresolved_vb_expr("FileInfo.Length of a symbolic link")
+    st = os.stat(full)
+    if stat.S_ISDIR(st.st_mode):
+        raise FileNotFoundError(f"Could not find file '{full}'")
+    return st.st_size
+""",
+    "_net_file_info": """\
+def _net_file_info(path):
+    # New FileInfo(p) を FullName の文字列で持つ。Name は元のパスから取るので、違うものは止める(a.txt. など)
+    full = _vb_full_path(path)
+    if _vb_path_filename(full) != _vb_path_filename(path):
+        _unresolved_vb_expr("FileInfo whose Name differs from the file name of its full path")
+    return full
+""",
+    "_vb_path_stem": """\
+def _vb_path_stem(path):
+    # Path.GetFileNameWithoutExtension: ファイル名の最後の . より前
+    name = _vb_path_filename(path)
+    if name is None:
+        return None
+    i = name.rfind(".")
+    return name if i < 0 else name[:i]
+""",
+    "_vb_path_filename": """\
+def _vb_path_filename(path):
+    import ntpath
+    if path is None:
+        return None
+    return ntpath.basename(path)
+""",
+    "_vb_path_ext": """\
+def _vb_path_ext(path, info=False):
+    # Path.GetExtension(末尾の . は空)。info は FileInfo.Extension(: でも止まり、末尾の . もそのまま)
+    if path is None:
+        return None
+    for i in range(len(path) - 1, -1, -1):
+        ch = path[i]
+        if ch == ".":
+            return path[i:] if info or i != len(path) - 1 else ""
+        if ch in "\\\\/" or (info and ch == ":"):
+            break
+    return ""
+""",
     "_vb_path_dirname": '''\
 def _vb_path_dirname(path):
     # .NET(Windows)の Path.GetDirectoryName。区切りを \\\\ にそろえ、続く区切りを 1 つにし、ルートなら Nothing(実機 run 47)
@@ -2617,10 +2672,15 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 kind = "rowseq" if lower in scope.data_row_sequence_vars else "seq"
             elif scope is not None and lower in scope.data_row_vars:  # ほかの種類と重なる名前は前の扱い(レビュー)
                 kind = "row"
+            elif scope is not None and lower in scope.file_info_vars:
+                kind = "fileinfo"
             code = _render_node(head)
     elif isinstance(head, FuncCall) and head.name.lower() in ("datetime.parseexact", "system.datetime.parseexact"):
         code = _render_node(head)
         kind = "datetime"
+    elif isinstance(head, NewObject) and head.class_name.lower() in ("fileinfo", "system.io.fileinfo"):
+        code = _render_node(head)
+        kind = "fileinfo_new"
     else:
         code = _render_node(head)
         if isinstance(head, ArrayLiteral):
@@ -2628,7 +2688,9 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
     try:
         for member, args in steps[i:]:
             m = member.lower()
-            if kind == "table" and m == "rows" and args is not None and len(args) == 1:
+            if kind in ("fileinfo", "fileinfo_new"):
+                code, kind, special = _file_info_member(code, member, args, kind == "fileinfo_new"), "other", True
+            elif kind == "table" and m == "rows" and args is not None and len(args) == 1:
                 kind, code, special = "row", f"_vb_dt_row({code}, {_render_node(args[0])})", True
             elif kind == "table" and m == "asenumerable" and not args:
                 kind, code, lazy, special = "rowseq", f"_vb_dt_rows({code})", True, True
@@ -2710,6 +2772,28 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
     return (kind, code, lazy) if special else None
 
 
+def _file_info_member(code: str, member: str, args, new: bool) -> str:
+    """FileInfo(FullName の文字列)のメンバー。実機 run 57 で .NET 10 と同じと確かめたものだけ(知見368)。"""
+    m = member.lower()
+    if args:
+        raise _SpecialFormError(f"unsupported method of FileInfo: .{member}(...)")
+    if m == "fullname":
+        return code
+    if m == "name":
+        return f"_vb_path_filename({code})"
+    if m == "directoryname":
+        return f"_vb_path_dirname({code})"
+    if m == "extension":
+        return f"_vb_path_ext({code}, info=True)"
+    if m == "length" and new:
+        return f"_net_file_length({code})"
+    if m == "length":
+        # .NET は最初に読んだときの大きさを Refresh まで持ち続ける。変数を何度も読む形は測っていない
+        raise _SpecialFormError("FileInfo.Length of a variable (.NET caches it from the first access)")
+    # ToString は元のパス(run 57)で、FullName の文字列からは戻せない
+    raise _SpecialFormError(f"unsupported member of FileInfo: .{member}")
+
+
 # 遅延の列を使い切る(または最初の要素で止める)LINQ。First・Last は空なら InvalidOperationException(文書)。
 # Last(条件)・Where(…).Last は .NET の版によって IList を後ろから調べる(条件の評価の順が違う)ので変換しない。
 _LINQ_CONSUMERS = {"any": "any({})", "all": "all({})", "count": "sum(1 for _ in {})",
@@ -2751,6 +2835,7 @@ def _render_lambda_body(lam: Lambda, row: bool) -> str:
         data_row_vars=scope.data_row_vars | {lower} if row else scope.data_row_vars - {lower},
         datetime_vars=scope.datetime_vars - {lower}, data_table_vars=scope.data_table_vars - {lower},
         sequence_vars=scope.sequence_vars - {lower}, indexable_vars=scope.indexable_vars - {lower},
+        file_info_vars=scope.file_info_vars - {lower},
         canonical_names={**scope.canonical_names, lower: lam.param},  # 本体の r も R も引数の名前で書く
     )
     with use_scope(inner):
@@ -2780,6 +2865,10 @@ def _render_net_static_call(node: FuncCall) -> str | None:
     if key == "datetime.parseexact" and len(args) == 3 and isinstance(args[1], StringLiteral) \
             and isinstance(args[2], Ident) and args[2].name.lower() in _INVARIANT_CULTURE:
         return f"_vb_parse_exact({_render_node(args[0])}, {_parse_exact_pattern(args[1].value)!r})"
+    if key == "path.getfilename" and len(args) == 1:
+        return f"_vb_path_filename({_render_node(args[0])})"
+    if key == "path.getextension" and len(args) == 1:
+        return f"_vb_path_ext({_render_node(args[0])})"
     if key == "path.getdirectoryname" and len(args) == 1:
         return f"_vb_path_dirname({_render_node(args[0])})"
     if key == "path.getfullpath" and len(args) == 1:

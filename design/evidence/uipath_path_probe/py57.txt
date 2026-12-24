@@ -1,0 +1,280 @@
+gfn0=[a.txt]
+gext0=[.txt]
+gstem0=[a]
+fifull0=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\a.txt]
+finame0=[a.txt]
+fidir0=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content]
+fiext0=[.txt]
+gfn1=[a.txt]
+gext1=[.txt]
+gstem1=[a]
+fifull1=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\sub\a.txt]
+finame1=[a.txt]
+fidir1=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\sub]
+fiext1=[.txt]
+gfn2=[a.txt]
+gext2=[.txt]
+gstem2=[a]
+fifull2=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\a.txt]
+finame2=[a.txt]
+fidir2=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940]
+fiext2=[.txt]
+gfn3=[a.txt.]
+gext3=[]
+gstem3=[a.txt]
+fifull3 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame3 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir3 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext3 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn4=[a.txt  ]
+gext4=[.txt  ]
+gstem4=[a]
+fifull4 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame4 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir4 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext4 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn5=[a.txt. .]
+gext5=[]
+gstem5=[a.txt. ]
+fifull5 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame5 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir5 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext5 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn6=[]
+gext6=[]
+gstem6=[]
+fifull6=[C:\]
+finame6=[]
+fidir6=<null>
+fiext6=[]
+gfn7=[.bashrc]
+gext7=[.bashrc]
+gstem7=[]
+fifull7=[C:\x\.bashrc]
+finame7=[.bashrc]
+fidir7=[C:\x]
+fiext7=[.bashrc]
+gfn8=[a.]
+gext8=[]
+gstem8=[a]
+fifull8 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame8 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir8 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext8 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn9=[a.b.c]
+gext9=[.c]
+gstem9=[a.b]
+fifull9=[C:\x\a.b.c]
+finame9=[a.b.c]
+fidir9=[C:\x]
+fiext9=[.c]
+gfn10=[]
+gext10=[]
+gstem10=[]
+fifull10=[C:\x\dir\]
+finame10=[]
+fidir10=[C:\x\dir]
+fiext10=[]
+gfn11=[y.txt]
+gext11=[.txt]
+gstem11=[y]
+fifull11=[C:\x\y.txt]
+finame11=[y.txt]
+fidir11=[C:\x]
+fiext11=[.txt]
+gfn12=[b.txt]
+gext12=[.txt]
+gstem12=[b]
+fifull12=[C:\x\b.txt]
+finame12=[b.txt]
+fidir12=[C:\x]
+fiext12=[.txt]
+gfn13=[b.txt]
+gext13=[.txt]
+gstem13=[b]
+fifull13=[C:\x\b.txt]
+finame13=[b.txt]
+fidir13=[C:\x]
+fiext13=[.txt]
+gfn14=[f.txt]
+gext14=[.txt]
+gstem14=[f]
+fifull14=[\\server\share\f.txt]
+finame14=[f.txt]
+fidir14=[\\server\share]
+fiext14=[.txt]
+gfn15=[]
+gext15=[]
+gstem15=[]
+fifull15=[\\server\share\]
+finame15=[]
+fidir15=[\\server\share]
+fiext15=[]
+gfn16=[]
+gext16=[]
+gstem16=[]
+fifull16=[\\server\share]
+finame16=[]
+fidir16=<null>
+fiext16=[]
+gfn17=[a.txt]
+gext17=[.txt]
+gstem17=[a]
+fifull17=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\a.txt]
+finame17=[a.txt]
+fidir17=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content]
+fiext17=[.txt]
+gfn18=[a.txt]
+gext18=[.txt]
+gstem18=[a]
+fifull18=[C:\a.txt]
+finame18=[a.txt]
+fidir18=[C:\]
+fiext18=[.txt]
+gfn19=[  ]
+gext19=[]
+gstem19=[  ]
+fifull19 ERR OSError [WinError 123] The filename, directory name, or volume label
+finame19 ERR OSError [WinError 123] The filename, directory name, or volume label
+fidir19 ERR OSError [WinError 123] The filename, directory name, or volume label
+fiext19 ERR OSError [WinError 123] The filename, directory name, or volume label
+gfn20=[]
+gext20=[]
+gstem20=[]
+fifull20 ERR ValueError The path is empty (ArgumentException in .NET)
+finame20 ERR ValueError The path is empty (ArgumentException in .NET)
+fidir20 ERR ValueError The path is empty (ArgumentException in .NET)
+fiext20 ERR ValueError The path is empty (ArgumentException in .NET)
+gfn21=[ a.txt]
+gext21=[.txt]
+gstem21=[ a]
+fifull21=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\ a.txt]
+finame21=[ a.txt]
+fidir21=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content]
+fiext21=[.txt]
+gfn22=[a .txt]
+gext22=[.txt]
+gstem22=[a ]
+fifull22=[C:\x\a .txt]
+finame22=[a .txt]
+fidir22=[C:\x]
+fiext22=[.txt]
+gfn23=[file]
+gext23=[]
+gstem23=[file]
+fifull23=[C:\x\dir.d\file]
+finame23=[file]
+fidir23=[C:\x\dir.d]
+fiext23=[]
+gfn24=[a.txt.]
+gext24=[]
+gstem24=[a.txt]
+fifull24 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame24 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir24 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext24 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn25=[con]
+gext25=[]
+gstem25=[con]
+fifull25 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame25 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir25 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext25 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn26=[a.txt:stream]
+gext26=[.txt:stream]
+gstem26=[a]
+fifull26=[C:\x\a.txt:stream]
+finame26=[a.txt:stream]
+fidir26=[C:\x]
+fiext26=[]
+gfn27=[a.b:s]
+gext27=[.b:s]
+gstem27=[a]
+fifull27=[C:\x\a.b:s]
+finame27=[a.b:s]
+fidir27=[C:\x]
+fiext27=[]
+gfn28=[a*b.txt]
+gext28=[.txt]
+gstem28=[a*b]
+fifull28=[C:\x\a*b.txt]
+finame28=[a*b.txt]
+fidir28=[C:\x]
+fiext28=[.txt]
+gfn29=[...]
+gext29=[]
+gstem29=[..]
+fifull29 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame29 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir29 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext29 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn30=[..]
+gext30=[]
+gstem30=[.]
+fifull30 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame30 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir30 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext30 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn31=[...]
+gext31=[]
+gstem31=[..]
+fifull31 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame31 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir31 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext31 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn32=[.]
+gext32=[]
+gstem32=[]
+fifull32 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame32 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir32 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext32 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn33=[a..]
+gext33=[]
+gstem33=[a.]
+fifull33 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+finame33 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fidir33 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+fiext33 ERR RuntimeError STOP FileInfo whose Name differs from the file name of its f
+gfn34=[.txt]
+gext34=[.txt]
+gstem34=[]
+fifull34=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\.txt]
+finame34=[.txt]
+fidir34=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content]
+fiext34=[.txt]
+gfn35=[]
+gext35=[]
+gstem35=[]
+fifull35=[C:\x\a.txt\]
+finame35=[]
+fidir35=[C:\x\a.txt]
+fiext35=[]
+gfn36=[w]
+gext36=[]
+gstem36=[w]
+fifull36=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\x\y.z\w]
+finame36=[w]
+fidir36=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\x\y.z]
+fiext36=[]
+gfn37=[a.txt]
+gext37=[.txt]
+gstem37=[a]
+fifull37=[C:\x\a.txt]
+finame37=[a.txt]
+fidir37=[C:\x]
+fiext37=[.txt]
+gfn38=[a.TXT]
+gext38=[.TXT]
+gstem38=[a]
+fifull38=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content\a.TXT]
+finame38=[a.TXT]
+fidir38=[C:\Users\tomoya_kaw\.nuget\packages\pad2py_path_probe57\1.0.704940\content]
+fiext38=[.TXT]
+gfn39=<null>
+gext39=<null>
+gstem39=<null>
+fifull39 ERR TypeError Path.GetFullPath of Nothing (ArgumentNullException in .NET)
+finame39 ERR TypeError Path.GetFullPath of Nothing (ArgumentNullException in .NET)
+fidir39 ERR TypeError Path.GetFullPath of Nothing (ArgumentNullException in .NET)
+fiext39 ERR TypeError Path.GetFullPath of Nothing (ArgumentNullException in .NET)
