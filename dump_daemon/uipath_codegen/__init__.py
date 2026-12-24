@@ -337,6 +337,8 @@ from .render import (
     VB_TIMESPAN_TOTAL_HELPER_NAME,
     VB_TIMESPAN_TOTAL_HELPER_SOURCE,
     VB_NET_HELPERS,
+    NET_EXCEPTION_CLASSES_SOURCE,
+    VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE,
     VB_DIV_HELPER_NAME,
     VB_DIV_HELPER_SOURCE,
     VB_MOD_HELPER_NAME,
@@ -880,6 +882,8 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_DIV_HELPER_NAME}(",), (VB_DIV_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_cdbl`(`CDbl`のNothing/桁区切り文字列強制先、知見52)。
         ((f"{VB_CDBL_HELPER_NAME}(",), (VB_CDBL_HELPER_SOURCE.rstrip("\n"),)),
+        (("ApplicationException(", "SystemException(", "ArgumentException("), (NET_EXCEPTION_CLASSES_SOURCE.rstrip("\n"),)),
+        (("_vb_exception_type_name(",), (VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE.rstrip("\n"),)),
         (
             (f"{BUSINESS_RULE_EXCEPTION_NAME}(", f"except {BUSINESS_RULE_EXCEPTION_NAME}"),
             (BUSINESS_RULE_EXCEPTION_SOURCE.rstrip("\n"),),

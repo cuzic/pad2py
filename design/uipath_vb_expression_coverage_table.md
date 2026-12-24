@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 88、一部 10、未対応 174、対象外 10、変換しない 3
+項目の数: 変換する 88、一部 12、未対応 170、対象外 10、変換しない 5
 
 ### 1. リテラル
 
@@ -79,7 +79,7 @@
 |---|---|---|---:|---|
 | New Exception(…) | `New Exception("x")` | 変換する | 72 | `New Exception("x")` → `Exception('x')` |
 | New BusinessRuleException(…) | `New BusinessRuleException("x")` | 変換する | 91 | `New BusinessRuleException("x")` → `BusinessRuleException('x')` |
-| New ApplicationException・ArgumentException など | `New ArgumentException("x")` | 未対応 | 118 | `New ArgumentException("x")` → TODO: New ArgumentException(...) is not a confirmed-safe exception constructor — refusing to ... |
+| New ApplicationException・ArgumentException など | `New ArgumentException("x")` | 一部 | 118 | `New ArgumentException("x")` → `ArgumentException('x')`<br>`New SystemException("x")` → `SystemException('x')`<br>`New WebException("x")` → TODO: New WebException(...) is not a confirmed-safe exception constructor — refusing to guess...<br>メッセージ 1 つの ApplicationException・SystemException・ArgumentException だけ(知見358)。コーパスでほかは ExcelException・WebException の数件 |
 | New List(Of T) | `New List(Of String)` | 変換する | 329 | `New List(Of String)` → `[]` |
 | New Dictionary(Of K, V) | `New Dictionary(Of String, Object)` | 変換する | 56 | `New Dictionary(Of String, Object)` → `{}` |
 | New DataTable | `New DataTable` | 変換しない | 38 | `New DataTable` → TODO: VB expression failed to parse: New DataTable<br>生成コードの DataTable は辞書行のリストで、空のリストは列を持てない(後の AddDataColumn・AddDataRow の意味が変わる)。Extract Structured Data の出力先の既定値だけ [] にする(知見357) |
@@ -344,9 +344,9 @@
 |---|---|---|---:|---|
 | .Message | `ex.Message` | 変換する | 431 | `ex.Message` → `str(ex)` |
 | .Source | `ex.Source` | 変換しない | 170 | `ex.Source` → TODO: unsupported member access: .Source<br>例外を投げたアプリ・アセンブリの名前(.NET の文書)。Python の例外に相当する値が無い |
-| ex.GetType.Name など | `ex.GetType.Name` | 未対応 | 28 | `ex.GetType.Name` → TODO: unsupported member access: .GetType |
-| .InnerException | `ex.InnerException` | 未対応 | 0 | `ex.InnerException` → TODO: unsupported member access: .InnerException |
-| .StackTrace | `ex.StackTrace` | 未対応 | 1 | `ex.StackTrace` → TODO: unsupported member access: .StackTrace |
+| ex.GetType.Name など | `ex.GetType.Name` | 一部 | 28 | `ex.GetType.Name` → `_vb_exception_type_name(ex)`<br>`ex.GetType().Name` → `_vb_exception_type_name(ex)`<br>`ex.GetType.FullName` → TODO: unsupported member access: .GetType<br>例外の変数の Name だけ。New ArgumentException などで作った例外と BusinessRuleException の時に名前を返し、Python の例外(活動・ヘルパーが投げたもの)は実行時に止める(知見358) |
+| .InnerException | `ex.InnerException` | 変換しない | 0 | `ex.InnerException` → TODO: unsupported member access: .InnerException<br>内側の例外を渡すコンストラクタを変換しないので、生成コードの例外は内側の例外を持たない。活動の例外の内側は .NET の実装しだいで分からない(知見358) |
+| .StackTrace | `ex.StackTrace` | 変換しない | 1 | `ex.StackTrace` → TODO: unsupported member access: .StackTrace<br>.NET の呼び出し履歴の文(at 名前空間.型.メソッド ...)で、Python の traceback と対応しない(知見358) |
 
 ### 15. JSON・その他の .NET
 

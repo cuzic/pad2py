@@ -264,7 +264,7 @@ def test_finding356_no_passthrough_of_unconfirmed_members():
                       variable_names=frozenset({"ex", "d", "lst", "arr", "dict", "row"}),
                       exception_vars=frozenset({"ex"}), datetime_vars=frozenset({"d"}),
                       sequence_vars=frozenset({"lst", "arr"}))
-    for expr in ("ex.Source", "ex.StackTrace", "ex.InnerException", "ex.GetType.Name", "arr.First", "dict.Keys",
+    for expr in ("ex.Source", "ex.StackTrace", "ex.InnerException", "ex.GetType.FullName", "arr.First", "dict.Keys",
                  "lst.Max", "row.ItemArray", "d.DayOfWeek", "Timer", 'lst.IndexOf("a")', "CultureInfo.InvariantCulture",
                  "DBNull.Value", "x.Foo.Bar"):
         with pytest.raises(NotImplementedError):

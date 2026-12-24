@@ -796,6 +796,9 @@ def _render_node_uncached(node: ExprNode) -> str:
         # ため従来通り(無変換でそのまま)の挙動を変えない、安全な追加
         # (ただし先頭が .NET の型名の静的メンバーは、下の _DOTNET_STATIC_TYPES で TODO にする)。
         if "." in node.name:
+            exc_type = _render_exception_type_name(node.name)
+            if exc_type is not None:
+                return exc_type
             # 知見140: `Environment.CurrentDirectory`(`E5Prasanth/Acme`
             # の実機XAMLで発見)のような、呼び出しを伴わない**静的クラス
             # プロパティ**の全体一致は、末尾セグメントだけを見る下記の
@@ -1111,6 +1114,10 @@ def _render_chained_access(node: ChainedAccess) -> str:
             "result has a statically-unknown runtime type (JSON container "
             "vs. scalar) — refusing to guess between json.dumps() and str()"
         )
+    if isinstance(node.target, FuncCall) and not node.target.args and node.args is None and len(node.members) == 1:
+        exc_type = _render_exception_type_name(f"{node.target.name}().{node.members[0]}")
+        if exc_type is not None:
+            return exc_type
     credential = _render_network_credential_password(node)
     if credential is not None:
         return credential
@@ -1479,9 +1486,55 @@ def _vb_cbool_of_string_literal(text: str) -> bool:
 _NEW_OBJECT_CLASSES = {
     "exception",
     "system.exception",
-    "applicationexception",
-    "system.applicationexception",
 }
+
+# 知見358: 1 引数(メッセージ)のコンストラクタで作る .NET の例外。Message はその文字列(Microsoft Learn の各クラスの
+# コンストラクタ。ArgumentException は ParamName が Nothing なら Message に足さない)。型の名前(GetType.Name)を
+# 保つため Exception に潰さず同じ名前のクラスにする。継承は .NET と同じ。
+_NET_EXCEPTION_CLASSES = {
+    "applicationexception": "ApplicationException",
+    "systemexception": "SystemException",
+    "argumentexception": "ArgumentException",
+}
+NET_EXCEPTION_CLASSES_SOURCE = """\
+class _VbException(Exception):
+    def __init__(self, message):
+        if not isinstance(message, str):  # Nothing なら .NET は既定の文(Exception of type ... was thrown.)
+            raise NotImplementedError("New " + type(self).__name__ + " with a message that is not a String")
+        super().__init__(message)
+
+
+class ApplicationException(_VbException):
+    pass
+
+
+class SystemException(_VbException):
+    pass
+
+
+class ArgumentException(SystemException):
+    pass
+"""
+
+# 型の名前を返してよい例外: 上のクラスと BusinessRuleException。Python の組み込みの例外は、生成コードの活動
+# (Verify Expression など)や変換したヘルパーが投げたもので、.NET の型と対応しない。
+VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE = """\
+def _vb_exception_type_name(ex):
+    name = type(ex).__name__
+    if name not in ("ApplicationException", "SystemException", "ArgumentException", "BusinessRuleException") \\
+            or type(ex).__module__ != __name__:
+        raise NotImplementedError("GetType.Name of a " + name + " (no matching .NET exception type)")
+    return name
+"""
+
+
+def _render_exception_type_name(name: str) -> str | None:
+    """例外の変数の `ex.GetType.Name`・`ex.GetType().Name`(知見358)。"""
+    head, _, rest = name.partition(".")
+    scope = _ACTIVE_SCOPE.get()
+    if scope is None or head.lower() not in scope.exception_vars or rest.lower() not in ("gettype.name", "gettype().name"):
+        return None
+    return f"_vb_exception_type_name({_canonical_name(head)})"
 
 
 # 引数無しの総称コレクション構築。空の dict / list と同じ意味。
@@ -1510,6 +1563,8 @@ def _render_new_object(node: NewObject) -> str:
         if key in _NEW_EMPTY_COLLECTIONS:
             return _NEW_EMPTY_COLLECTIONS[key]
         raise NotImplementedError(f"New {node.class_name}(Of ...) is not a confirmed collection type")
+    if key.removeprefix("system.") in _NET_EXCEPTION_CLASSES and len(node.args) == 1:
+        return f"{_NET_EXCEPTION_CLASSES[key.removeprefix('system.')]}({_render_node(node.args[0])})"
     if key in _NEW_OBJECT_CLASSES and len(node.args) == 1:
         # Pythonの組込み`Exception`も.NETの`Exception`/`ApplicationException`
         # と同じ「1引数=メッセージ文字列」のコンストラクタ形を持つため、

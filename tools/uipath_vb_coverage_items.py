@@ -102,8 +102,10 @@ func(S, "NameOf", "NameOf(s)")
 S = "4. New(オブジェクトの生成)"
 add(S, "New Exception(…)", 'New Exception("x")', pattern=r"New (System\.)?Exception\b")
 add(S, "New BusinessRuleException(…)", 'New BusinessRuleException("x")', pattern=r"New (UiPath\.Core\.Activities\.)?BusinessRuleException")
-add(S, "New ApplicationException・ArgumentException など", 'New ArgumentException("x")',
-    pattern=r"New (System\.)?(?!Exception\b|BusinessRuleException\b)\w*Exception\b")
+add(S, "New ApplicationException・ArgumentException など", 'New ArgumentException("x")', 'New SystemException("x")',
+    'New WebException("x")', pattern=r"New (System\.)?(?!Exception\b|BusinessRuleException\b)\w*Exception\b",
+    note="メッセージ 1 つの ApplicationException・SystemException・ArgumentException だけ(知見358)。コーパスでほかは"
+         " ExcelException・WebException の数件")
 add(S, "New List(Of T)", "New List(Of String)", pattern=r"New (System\.Collections\.Generic\.)?List\(Of")
 add(S, "New Dictionary(Of K, V)", "New Dictionary(Of String, Object)", pattern=r"New (System\.Collections\.Generic\.)?Dictionary\(Of")
 add(S, "New DataTable", "New DataTable", pattern=r"New (System\.Data\.)?DataTable", fixed="refuse",
@@ -320,9 +322,14 @@ S = "14. 例外"
 method(S, ".Message", "ex.Message")
 method(S, ".Source", "ex.Source", fixed="refuse",
        note="例外を投げたアプリ・アセンブリの名前(.NET の文書)。Python の例外に相当する値が無い")
-add(S, "ex.GetType.Name など", "ex.GetType.Name", pattern=r"\.GetType\b")
-method(S, ".InnerException", "ex.InnerException")
-method(S, ".StackTrace", "ex.StackTrace")
+add(S, "ex.GetType.Name など", "ex.GetType.Name", "ex.GetType().Name", "ex.GetType.FullName", pattern=r"\.GetType\b",
+    note="例外の変数の Name だけ。New ArgumentException などで作った例外と BusinessRuleException の時に名前を返し、"
+         "Python の例外(活動・ヘルパーが投げたもの)は実行時に止める(知見358)")
+method(S, ".InnerException", "ex.InnerException", fixed="refuse",
+       note="内側の例外を渡すコンストラクタを変換しないので、生成コードの例外は内側の例外を持たない。"
+            "活動の例外の内側は .NET の実装しだいで分からない(知見358)")
+method(S, ".StackTrace", "ex.StackTrace", fixed="refuse",
+       note=".NET の呼び出し履歴の文(at 名前空間.型.メソッド ...)で、Python の traceback と対応しない(知見358)")
 
 # ---- 15. JSON・その他の .NET ----
 S = "15. JSON・その他の .NET"

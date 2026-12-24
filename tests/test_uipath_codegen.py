@@ -14315,6 +14315,49 @@ def test_throw_new_exception_renders_as_raise():
     _compiles(code)
 
 
+@pytest.mark.parametrize(("new", "expected"), [
+    ('New ArgumentException("bad")', "ArgumentException:bad"),
+    ('New System.SystemException("bad")', "SystemException:bad"),
+    ('New ApplicationException("bad")', "ApplicationException:bad"),
+    ('New BusinessRuleException("bad")', "BusinessRuleException:bad"),
+])
+def test_throw_net_exception_keeps_its_type_name_and_message(new, expected):
+    """知見358: 1 引数の New ArgumentException など。Catch の ex.GetType.Name・ex.Message が .NET と同じ。"""
+    wf = _wrap([TryCatchNode(
+        try_body=[ThrowNode(exception=VbExpr(text=new))],
+        catches=[CatchArm(exception_type="s:Exception", var_name="ex",
+                          body=[MessageBoxNode(text=VbExpr(text='ex.GetType().Name + ":" + ex.Message'))])],
+    )])
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        ns["Test"]()
+    assert out.getvalue() == expected + "\n"
+
+
+def test_exception_type_name_stops_for_python_exceptions():
+    """組み込みの Exception(Verify Expression などが投げる)・Python の例外は .NET の型の名前が分からない。"""
+    wf = _wrap([TryCatchNode(
+        try_body=[ThrowNode(exception=VbExpr(text='New Exception("bad")'))],
+        catches=[CatchArm(exception_type="s:Exception", var_name="ex",
+                          body=[MessageBoxNode(text=VbExpr(text="ex.GetType.Name"))])],
+    )])
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(generate_python(wf), ns)  # noqa: S102 - テスト対象は自作のコード
+    with pytest.raises(NotImplementedError):
+        ns["Test"]()
+    for text in ('New ArgumentException("x", "p")', "New ArgumentException(Nothing)"):
+        code = generate_python(_wrap([ThrowNode(exception=VbExpr(text=text))]))
+        if "# TODO" not in code:  # Nothing は変換時に分からないので実行時に止める
+            ns = {"__name__": "generated"}
+            exec(code, ns)  # noqa: S102
+            with pytest.raises(NotImplementedError):
+                ns["Test"]()
+
+
 def test_throw_display_name_becomes_a_comment():
     wf = _wrap(
         [ThrowNode(exception=VbExpr(text='New Exception("boom")'), display_name="Boom")]

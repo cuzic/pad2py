@@ -16328,3 +16328,22 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   `x.AddDays(1)` が定義の無い `VB_ADD_DAYS_HELPER_NAME` で変換時に NameError(`_vb_add_days` にして直した)。未対応: 列名の分からない
   AddDataRow が ArrayRow のリストをコピーせずに追加する、Excel の Read Range の読み始めの位置(A1 か使われている
   範囲の先頭か)を実機で確かめていない。
+
+## 知見358: New ArgumentException などの例外と ex.GetType.Name(2026-12-24)
+
+- `New ApplicationException(msg)`・`New SystemException(msg)`・`New ArgumentException(msg)`(System. 付きも)を同じ名前の
+  クラスで作る。継承は .NET と同じ(ArgumentException は SystemException の子、どれも Exception の子)。Message は
+  渡した文字列(Microsoft Learn の各コンストラクタ。ArgumentException は ParamName が Nothing なら Message に足さない)。
+  - 以前は ApplicationException を組み込みの Exception に潰し、ほかは TODO だった。Catch の型の表(`_EXCEPTION_TYPE_MAP`)は
+    変えていない(System.Exception と BusinessRuleException だけ)。これらの型の Catch は前と同じく TODO。
+  - メッセージが Nothing なら .NET は既定の文(Exception of type ... was thrown.)なので、実行時に NotImplementedError。
+    ヘルパーの NotImplementedError は XAML の System.Exception の Catch に捕まる(知見の既知の違いと同じ)。
+  - 2 引数(paramName つき)・内側の例外つきのコンストラクタ、ExcelException・WebException は TODO のまま。
+- 例外の変数(Catch の変数・Exception 型の変数)の `ex.GetType.Name`・`ex.GetType().Name` を `_vb_exception_type_name(ex)`
+  で描く。上の 3 つと BusinessRuleException(同じモジュールで定義したもの)の時だけ名前を返す。組み込みの Exception
+  (`New Exception`、Verify Expression・Should Stop などの活動の失敗)や Python の例外(ヘルパーの ValueError など)は
+  .NET の型が分からないので止める。FullName・ToString は名前空間を確かめていないので TODO。
+- 変換しない(表に `fixed="refuse"`): `ex.InnerException`(内側の例外を渡すコンストラクタを変換しないので生成コードの例外は
+  内側を持たない。活動の例外の内側は .NET の実装しだい)、`ex.StackTrace`(.NET の呼び出し履歴の文で Python の traceback と
+  対応しない)。
+- 表: 一部 10 → 12、未対応 174 → 170、変換しない 3 → 5。指標: done 170 → 173、todo 748 → 745。
