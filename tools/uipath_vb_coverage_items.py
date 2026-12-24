@@ -120,7 +120,9 @@ add(S, "New DateTime(…)", "New DateTime(2026, 1, 5)", pattern=r"New (System\.)
 add(S, "New TimeSpan(…)", "New TimeSpan(0, 0, 5)", pattern=r"New (System\.)?TimeSpan\(")
 add(S, "New String(c, n)", 'New String("-"c, 3)', pattern=r"New String\(")
 add(S, "New Random", "New Random().Next(1, 10)", pattern=r"New Random")
-add(S, "コレクション初期化子 From {…}", 'New List(Of String) From {"a"}', pattern=r"\bFrom\s*\{")
+add(S, "コレクション初期化子 From {…}", 'New List(Of String) From {"a"}', pattern=r"\bFrom\s*\{",
+    note="知見371: List・Dictionary だけ。項目が要素の型のまま入ると字面で分かるもの(Object、String のリテラル・変数、"
+         "Boolean・整数のリテラル)と、重ならないリテラルのキーだけ")
 add(S, "オブジェクト初期化子 With {…}・匿名型", "New With {.A = 1}", pattern=r"\bWith\s*\{")
 add(S, "New SecureString・NetworkCredential", 'New System.Net.NetworkCredential("", s).Password', pattern=r"New (System\.Net\.)?NetworkCredential")
 

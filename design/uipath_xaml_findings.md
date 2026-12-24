@@ -16755,3 +16755,16 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   - 記録だけ: Decimal・Single は変数の既定値と同じく float。コーパス全体の出力差分は 85 ファイル 326 行で、すべて
     `'0'`→`0`・`'False'`→`False`・`'0'`→`0.0` の形だった。
 - 属性形（`Timeout="3000"`）と `_in_argument_property_expr` の形は、活動ごとに値を見ているので変えていない（コーパスに型付きの例が無い）。
+
+## 知見371: コレクション初期化子 `New List(Of T) From {…}`・`New Dictionary(Of K, V) From {{k, v}, …}`
+
+- 前は文法に無く、コーパスの 13 件はすべて「構文を読めない」だった。文法に `_FROM`（`From\b`、LALR の文脈つき字句解析なので
+  `From` という名前の変数はそのまま）を足し、`NewObject.from_items` に項目を持たせる。
+- VB の初期化子は項目ごとに Add を呼ぶ（言語仕様のコレクション初期化子）。List は `[a, b]`、Dictionary は `{k: v}`。
+  - 変換するのは、項目が要素の型のまま入ると字面から分かるものだけ: Object は何でも、String は文字列・Char のリテラル・Nothing・
+    String とだけ宣言された変数、Boolean は True・False、整数の型は型文字の無い範囲内の整数のリテラル（単項の `-` も）。
+    それ以外（`List(Of String) From {1}` は Option Strict Off なら "1" に変わる、`List(Of Int64) From {x}` は x の型が分からない）は TODO。
+  - Dictionary.Add は同じキーで ArgumentException、Nothing のキーで ArgumentNullException。Python の dict は上書きするので、
+    キーは重ならないリテラル（String・整数）だけにする。
+  - 入れ子の型引数（`List(Of Dictionary(Of String, Object))`）は文法に無いので、今も「構文を読めない」。HashSet などは TODO。
+- 指標は変わらない（変換されるようになった式の単位にほかの TODO がある）。表は「変換する」99。

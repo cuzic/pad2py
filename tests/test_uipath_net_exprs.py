@@ -747,3 +747,26 @@ def test_string_variable_index_is_chars():
     w_scope = ScopeInfo(string_vars=frozenset({"w"}), canonical_names={"w": "w"})
     with pytest.raises(NotImplementedError):
         _render('{"ab"}.Select(Function(w) w(0)).ToList', w_scope)
+
+
+def test_collection_initializer_from():
+    """知見371: `New List(Of T) From {…}`・`New Dictionary(Of K, V) From {{k, v}}`。項目の型が字面で分かるものだけ。"""
+    assert _ev('New List(Of String) From {"a", "b"c, Nothing}') == ["a", "b", None]
+    assert _ev("New List(Of Integer) From {1, -2}") == [1, -2]
+    assert _ev('New Dictionary(Of String, Object) From {{"a", 1}, {"b", x}}', x=[3]) == {"a": 1, "b": [3]}
+    assert _ev("New Dictionary(Of String, String) From {  }") == {}
+    assert _ev('New Dictionary(Of String, Boolean) From {{"k", True}}') == {"k": True}
+    s_scope = ScopeInfo(string_vars=frozenset({"s"}), canonical_names={"s": "s"})
+    assert _ev('New Dictionary(Of String, String) From {{"k", s}}', s_scope, s="v") == {"k": "v"}
+    assert _ev("From + 1", From=1) == 2  # 変数名の From はそのまま
+    for text in ['New List(Of String) From {1}',  # Option Strict Off なら "1" に変わる
+                 "New List(Of Int64) From {x}",  # x の型が分からない
+                 "New List(Of Byte) From {1, 300}",
+                 "New List(Of Integer) From {1L}",
+                 'New Dictionary(Of String, Object) From {{"a", 1}, {"a", 2}}',  # .NET は ArgumentException
+                 "New Dictionary(Of String, Object) From {{k, 1}}",
+                 'New Dictionary(Of String, Object) From {{Nothing, 1}}',
+                 'New Dictionary(Of String, Object) From {"a"}',
+                 'New HashSet(Of String) From {"a"}']:
+        with pytest.raises(NotImplementedError):
+            render_expr(VbExpr(text))

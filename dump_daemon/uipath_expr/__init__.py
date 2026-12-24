@@ -135,6 +135,7 @@ comp_op: EQ | NE | LE | GE | LT | GT | IS | ISNOT
      | _NEW IDENT "(" ")" "{" arglist "}" -> new_array_lit
      | _NEW IDENT "(" expr ("," expr)* ")" -> new_object
      | _NEW IDENT "(" _OF IDENT ("," IDENT)* ")" -> new_generic
+     | _NEW IDENT "(" _OF IDENT ("," IDENT)* ")" _FROM "{" arglist "}" -> new_generic_from
 
 arglist: [expr ("," expr)*]
 
@@ -168,6 +169,7 @@ FALSE.2: /False\b/i
 NOTHING.2: /Nothing\b/i
 _NEW.2: /New\b/i
 _OF.2: /Of\b/i
+_FROM.2: /From\b/i
 _FUNCTION.3: /Function\b/i
 
 INTERP_STRING.3: /\$"([^"]|"")*"/
@@ -328,6 +330,8 @@ class NewObject:
     args: tuple["ExprNode", ...]
     # `New Dictionary(Of String, Object)` の型引数(引数無しの総称型構築)。
     type_args: tuple[str, ...] = ()
+    # コレクション初期化子 `From {a, b}` の項目(知見371)。None は `From` 無し
+    from_items: tuple["ExprNode", ...] | None = None
 
 
 ExprNode = Union[
@@ -436,6 +440,11 @@ class _ExprTransformer(Transformer):
     def new_generic(self, children: list) -> NewObject:
         class_name_tok, *type_toks = children
         return NewObject(class_name=str(class_name_tok), args=(), type_args=tuple(map(str, type_toks)))
+
+    def new_generic_from(self, children: list) -> NewObject:
+        class_name_tok, *type_toks, items = children
+        return NewObject(class_name=str(class_name_tok), args=(), type_args=tuple(map(str, type_toks)),
+                         from_items=tuple(items))
 
     def func_call(self, children: list) -> FuncCall:
         name_tok, args = children

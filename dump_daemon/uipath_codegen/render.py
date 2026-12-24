@@ -1612,10 +1612,62 @@ class BusinessRuleException(Exception):
 """
 
 
+_INT_RANGES = {"byte": (0, 255), "short": (-2**15, 2**15 - 1), "int16": (-2**15, 2**15 - 1),
+               "integer": (-2**31, 2**31 - 1), "int32": (-2**31, 2**31 - 1),
+               "long": (-2**63, 2**63 - 1), "int64": (-2**63, 2**63 - 1)}
+
+
+def _initializer_item_fits(item: ExprNode, type_name: str) -> bool:
+    """項目が要素の型のまま入る(変換が要らない)と字面から分かるか(知見371)。分からない項目は変換しない。"""
+    t = type_name.lower().removeprefix("system.")
+    if t == "object":
+        return True
+    if t == "string":
+        scope = get_active_scope()
+        return isinstance(item, (StringLiteral, NothingLiteral)) or (
+            isinstance(item, Ident) and scope is not None and item.name.lower() in scope.string_vars)
+    if t == "boolean":
+        return isinstance(item, BoolLiteral)
+    if t in _INT_RANGES:
+        lo, hi = _INT_RANGES[t]
+        if isinstance(item, UnaryOp) and item.op == "-" and isinstance(item.operand, NumberLiteral):
+            item = NumberLiteral(-item.operand.value, item.operand.type_char)
+        return (isinstance(item, NumberLiteral) and not item.type_char and isinstance(item.value, int)
+                and lo <= item.value <= hi)
+    return False
+
+
+def _render_collection_initializer(node: NewObject, key: str) -> str:
+    """`New List(Of T) From {a, b}` → `[a, b]`、`New Dictionary(Of K, V) From {{k, v}}` → `{k: v}`(知見371)。
+    初期化子は項目ごとに Add を呼ぶ。Dictionary.Add は同じキーで例外なので、キーは重ならないリテラルだけにする。"""
+    items = node.from_items
+    if key in ("list", "system.collections.generic.list") and len(node.type_args) == 1:
+        if not all(_initializer_item_fits(i, node.type_args[0]) for i in items):
+            raise NotImplementedError(f"New List(Of {node.type_args[0]}) From {{...}} with an item whose type is not known")
+        return "[" + ", ".join(_render_node(i) for i in items) + "]"
+    if key in ("dictionary", "system.collections.generic.dictionary") and len(node.type_args) == 2:
+        k_type, v_type = node.type_args
+        pairs, seen = [], set()
+        for i in items:
+            if not (isinstance(i, ArrayLiteral) and len(i.items) == 2):
+                raise NotImplementedError("New Dictionary(...) From {...} with an item that is not {key, value}")
+            k, v = i.items
+            if isinstance(k, NothingLiteral) or not isinstance(k, (StringLiteral, NumberLiteral)) or k.value in seen \
+                    or not _initializer_item_fits(k, k_type) or not _initializer_item_fits(v, v_type):
+                raise NotImplementedError("New Dictionary(...) From {...} with a key that is not a distinct literal, "
+                                          "or a value whose type is not known")
+            seen.add(k.value)
+            pairs.append(f"{_render_node(k)}: {_render_node(v)}")
+        return "{" + ", ".join(pairs) + "}"
+    raise NotImplementedError(f"New {node.class_name}(Of ...) From {{...}} is not a confirmed collection type")
+
+
 def _render_new_object(node: NewObject) -> str:
     key = node.class_name.lower()
     if key in ("businessruleexception", "uipath.core.activities.businessruleexception") and len(node.args) == 1:
         return f"{BUSINESS_RULE_EXCEPTION_NAME}({_render_node(node.args[0])})"
+    if node.from_items is not None:
+        return _render_collection_initializer(node, key)
     if node.type_args:
         if key in _NEW_EMPTY_COLLECTIONS:
             return _NEW_EMPTY_COLLECTIONS[key]

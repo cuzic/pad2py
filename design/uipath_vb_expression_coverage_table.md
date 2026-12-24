@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 98、一部 16、未対応 154、対象外 10、変換しない 8
+項目の数: 変換する 99、一部 16、未対応 153、対象外 10、変換しない 8
 
 ### 1. リテラル
 
@@ -88,7 +88,7 @@
 | New TimeSpan(…) | `New TimeSpan(0, 0, 5)` | 未対応 | 0 | `New TimeSpan(0, 0, 5)` → TODO: New TimeSpan(...) is not a confirmed-safe exception constructor — refusing to guess the... |
 | New String(c, n) | `New String("-"c, 3)` | 未対応 | 13 | `New String("-"c, 3)` → TODO: New String(...) is not a confirmed-safe exception constructor — refusing to guess the s... |
 | New Random | `New Random().Next(1, 10)` | 未対応 | 8 | `New Random().Next(1, 10)` → TODO: VB expression failed to parse: New Random().Next(1, 10) |
-| コレクション初期化子 From {…} | `New List(Of String) From {"a"}` | 未対応 | 14 | `New List(Of String) From {"a"}` → TODO: VB expression failed to parse: New List(Of String) From {"a"} |
+| コレクション初期化子 From {…} | `New List(Of String) From {"a"}` | 変換する | 14 | `New List(Of String) From {"a"}` → `['a']`<br>知見371: List・Dictionary だけ。項目が要素の型のまま入ると字面で分かるもの(Object、String のリテラル・変数、Boolean・整数のリテラル)と、重ならないリテラルのキーだけ |
 | オブジェクト初期化子 With {…}・匿名型 | `New With {.A = 1}` | 未対応 | 6 | `New With {.A = 1}` → TODO: VB expression failed to parse: New With {.A = 1} |
 | New SecureString・NetworkCredential | `New System.Net.NetworkCredential("", s).Password` | 変換する | 15 | `New System.Net.NetworkCredential("", s).Password` → `_vb_cstr(s)` |
 
