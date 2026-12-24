@@ -2159,15 +2159,15 @@ def _vb_add_days(d, n):
             raise TypeError("AddDays of a value that is not a DateTime: " + type(d).__name__)
         d = _dt.datetime.combine(d, _dt.time())
     if isinstance(n, bool) or not isinstance(n, (int, float)) or n != int(n):
-        raise NotImplementedError("DateTime.AddDays with a value that is not a whole number (rounding is unmeasured)")
+        _unresolved_vb_expr("DateTime.AddDays with a value that is not a whole number (rounding is unmeasured)")
     return d + _dt.timedelta(days=int(n))
 ''',
     "_vb_dt_row": '''\
 def _vb_dt_row(table, index):
     if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
-        raise NotImplementedError("DataTable.Rows(i) of a DataTable that is not a list of dict rows")
+        _unresolved_vb_expr("DataTable.Rows(i) of a DataTable that is not a list of dict rows")
     if isinstance(index, bool) or not isinstance(index, int):
-        raise NotImplementedError("DataTable.Rows(i) with an index that is not an Integer")
+        _unresolved_vb_expr("DataTable.Rows(i) with an index that is not an Integer")
     if not 0 <= index < len(table):
         raise IndexError("There is no row at position %d." % index)
     return table[index]
@@ -2175,7 +2175,7 @@ def _vb_dt_row(table, index):
     "_vb_dt_rows": '''\
 def _vb_dt_rows(table):
     if not (isinstance(table, list) and all(isinstance(row, dict) for row in table)):
-        raise NotImplementedError("DataTable.AsEnumerable() of a DataTable that is not a list of dict rows")
+        _unresolved_vb_expr("DataTable.AsEnumerable() of a DataTable that is not a list of dict rows")
     return table
 ''',
     "_vb_split": '''\
@@ -2183,7 +2183,7 @@ def _vb_split(s, separators, remove_empty):
     import re
     separators = [x for x in separators if x]  # 空の区切りは使われない(実機 run 47 の sp6)
     if not separators:
-        raise NotImplementedError("String.Split with no non-empty separator")
+        _unresolved_vb_expr("String.Split with no non-empty separator")
     # 同じ位置では配列の先の区切りが使われる(実機 run 47 の sp9)。正規表現の選択も左から試す
     parts = re.split("|".join(re.escape(x) for x in separators), s)
     return [x for x in parts if x] if remove_empty else parts
@@ -2191,27 +2191,27 @@ def _vb_split(s, separators, remove_empty):
     "_vb_scalar": '''\
 def _vb_scalar(x):
     if isinstance(x, (list, tuple, dict)):  # 配列・DataRow の ToString は型名(System.String[] など)。再現しない
-        raise NotImplementedError("String.Format/String.Join of an array, list or DataRow")
+        _unresolved_vb_expr("String.Format/String.Join of an array, list or DataRow")
     return x
 ''',
     "_vb_distinct": '''\
 def _vb_distinct(xs):
     xs = list(xs)  # Where の結果(ジェネレーター)も受ける
     if not all(isinstance(x, str) for x in xs):  # Python の == は 1 と 1.0 と True を同じとみなす(.NET は別)
-        raise NotImplementedError("Distinct of values that are not all strings")
+        _unresolved_vb_expr("Distinct of values that are not all strings")
     return list(dict.fromkeys(xs))
 ''',
     "_vb_first": '''\
-def _vb_first(xs):
+def _vb_first(xs, message="Sequence contains no elements"):
     for x in xs:
         return x
-    raise ValueError("Sequence contains no elements (InvalidOperationException in .NET)")
+    raise ValueError(message)  # .NET は InvalidOperationException
 ''',
     "_vb_last": '''\
 def _vb_last(xs):
     xs = list(xs)
     if not xs:
-        raise ValueError("Sequence contains no elements (InvalidOperationException in .NET)")
+        raise ValueError("Sequence contains no elements")  # .NET は InvalidOperationException
     return xs[-1]
 ''',
     "_vb_dt_cell": '''\
@@ -2223,7 +2223,7 @@ def _vb_dt_cell(row, column):
             raise IndexError("Cannot find column %d." % column)
         return row[column]
     if not (isinstance(row, dict) and isinstance(column, str) and column in row):
-        raise NotImplementedError("DataRow column %r is not a column name of this row" % (column,))
+        _unresolved_vb_expr("DataRow column %r is not a column name of this row" % (column,))
     return row[column]
 ''',
     "_vb_dt_column": '''\
@@ -2245,7 +2245,7 @@ class _vb_dt_column:
 def _vb_fmt_item(x, format_date):
     import datetime as _dt
     if isinstance(x, (list, tuple, dict)):
-        raise NotImplementedError("String.Format item of an array, list or DataRow")
+        _unresolved_vb_expr("String.Format item of an array, list or DataRow")
     if x is None:
         return ""
     if isinstance(x, str):  # String は書式を無視する(実機 run 47 の fm10)
@@ -2254,7 +2254,7 @@ def _vb_fmt_item(x, format_date):
         return format_date(x)
     if isinstance(x, _dt.date):
         return format_date(_dt.datetime.combine(x, _dt.time()))
-    raise NotImplementedError("String.Format item with a format string for a " + type(x).__name__)
+    _unresolved_vb_expr("String.Format item with a format string for a " + type(x).__name__)
 ''',
     "_vb_parse_exact": '''\
 def _vb_parse_exact(s, pattern):
@@ -2275,7 +2275,7 @@ def _vb_path_dirname(path):
     if path is None or path == "":
         return None
     if path.startswith(("\\\\\\\\?\\\\", "\\\\\\\\.\\\\", "//?/", "//./")) or re.match(r"[\\\\/]{3}", path):
-        raise NotImplementedError("Path.GetDirectoryName of a device path")
+        _unresolved_vb_expr("Path.GetDirectoryName of a device path")
     p = path.replace("/", "\\\\")
     head = "\\\\\\\\" if p.startswith("\\\\\\\\") else ""
     p = head + re.sub(r"\\\\{2,}", r"\\\\", p[len(head):])
@@ -2373,7 +2373,7 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
     kind, code, lazy = "other", None, False
     # fresh: code が新しいリスト(Select・Distinct の結果)。eager: 遅延でなく先に全部を評価した
     # (Select・Distinct)ので、途中で止まる First・Any などを .NET と同じ回数の評価にできない
-    fresh = eager = False
+    fresh = eager = filtered = False
     i = 0
     if isinstance(head, Ident):
         lower = head.name.lower()
@@ -2426,13 +2426,14 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 code, lazy, special = f"_vb_distinct({code})", True, True
                 fresh, eager = kind == "seq", True
             elif kind in ("seq", "rowseq") and m == "where" and args is not None and len(args) == 1 \
-                    and isinstance(args[0], Lambda):
+                    and isinstance(args[0], Lambda) and not eager:  # Select の後は .NET が要素ごとに交互に評価する
                 # Enumerable.Where は遅延で、使う側が取り出した要素の分だけ条件を評価する(ジェネレーター)
                 param = args[0].param
                 body = _render_lambda_body(args[0], row=kind == "rowseq")
                 code = f"({param} for {param} in {code} if {VB_BOOL_HELPER_NAME}({body}))"
-                lazy, special, fresh = True, True, False
+                lazy, special, fresh, filtered = True, True, False, True
             elif kind in ("seq", "rowseq") and m in _LINQ_CONSUMERS and not eager and (m != "count" or lazy or args) \
+                    and not (m == "last" and filtered) \
                     and (not args or (len(args) == 1 and isinstance(args[0], Lambda) and m != "last")):
                 if args:
                     param = args[0].param
@@ -2442,6 +2443,8 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 else:
                     items = "(True for _ in " + code + ")" if m == "any" else code
                 code = _LINQ_CONSUMERS[m].format(items)
+                if m == "first" and args:
+                    code = code[:-1] + f", {_LINQ_NO_MATCH})"
                 kind = "row" if kind == "rowseq" and m in ("first", "last") else "other"
                 lazy, special = False, True
             elif kind in ("seq", "rowseq") and m in ("tolist", "toarray") and not args:
@@ -2489,9 +2492,10 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
 
 
 # 遅延の列を使い切る(または最初の要素で止める)LINQ。First・Last は空なら InvalidOperationException(文書)。
-# Last(条件) は .NET の版によって IList を後ろから調べる(条件の評価の回数が違う)ので変換しない。
+# Last(条件)・Where(…).Last は .NET の版によって IList を後ろから調べる(条件の評価の順が違う)ので変換しない。
 _LINQ_CONSUMERS = {"any": "any({})", "all": "all({})", "count": "sum(1 for _ in {})",
                    "first": "_vb_first({})", "last": "_vb_last({})"}
+_LINQ_NO_MATCH = "'Sequence contains no matching element'"  # 条件つきの First が見つけられないときの .NET の文
 
 
 def _split_separators(node: ExprNode) -> str | None:
@@ -2511,8 +2515,15 @@ def _split_separators(node: ExprNode) -> str | None:
     return "[" + ", ".join(items) + "]"
 
 
+# 生成コードが import して使う名前。ラムダの引数がこれらを隠すと本体の os.path などが壊れる(知見359 のレビュー)
+_GENERATED_MODULE_NAMES = frozenset("""
+    base64 calendar csv datetime decimal docx email getpass glob imaplib io json logging math nt ntpath openpyxl os platform poplib pptx psutil pymupdf pypdf pyperclip pytesseract pywinauto pywintypes re requests shutil smtplib sqlite3 subprocess time win32cred winsound zipfile
+""".split())
+
+
 def _render_lambda_body(lam: Lambda, row: bool) -> str:
-    if keyword.iskeyword(lam.param) or lam.param in dir(builtins) or lam.param.startswith("_"):
+    if keyword.iskeyword(lam.param) or lam.param in dir(builtins) or lam.param.startswith("_") \
+            or lam.param in _GENERATED_MODULE_NAMES:
         raise NotImplementedError(f"lambda parameter {lam.param} clashes with a Python name")
     scope = _ACTIVE_SCOPE.get() or ScopeInfo()
     lower = lam.param.lower()

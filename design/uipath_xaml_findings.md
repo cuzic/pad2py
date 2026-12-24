@@ -16379,3 +16379,13 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   カルチャの規則で、Python の文字コード順と違う。
 - 表: 変換する 88 → 90、一部 12 → 14、未対応 170 → 165、変換しない 5 → 6。指標: done 173 → 174、todo 745 → 744
   (コーパスの Where の多くは同じ式の ItemArray.Any か、同じ単位の別の式で止まる)。
+- レビュー(独立した Opus。コーパスの全式・全 XAML を前のコミットと比べて退行 0)への対応:
+  - VB_NET_HELPERS のヘルパー(`_vb_distinct`・`_vb_scalar`・`_vb_dt_cell`・`_vb_dt_rows` など 11 か所)が「確かめていない形」で
+    NotImplementedError を投げ、生成した外側の `except Exception` に捕まって Catch が走っていた(Where で届く式が増えた)。
+    `_unresolved_vb_expr`(BaseException の子 UnresolvedVbExpression)で止める。ヘルパーが使うヘルパーも足すよう、
+    `_build_imports` のトリガーは前に足したヘルパーのソースも見る。
+  - ラムダの引数が生成コードの import する名前(os・datetime・re など)を隠すと本体が壊れるので TODO にする。
+  - `.Where(…).Last` は .NET 9 で後ろから調べる実装がある(レビューの記憶、未確認)ので Last(条件) と同じく TODO。
+    Select の後の Where は .NET が要素ごとに交互に評価するので TODO。
+  - 空の列の例外の文を .NET と同じにする(条件つきの First は `Sequence contains no matching element`)。
+  - 残したもの: ToList・ToArray の後は行の列でなくなる(`rows.ToList.First()("a")` は TODO、取りこぼしで誤りではない)。

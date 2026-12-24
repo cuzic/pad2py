@@ -952,7 +952,7 @@ def test_for_each_row_assigns_a_column_only_when_the_row_has_it():
     ns["Test"]()
     assert dt == [{"A": "x", "Status": "x!"}, {"A": 1, "Status": "1!"}]
     ns["dt"] = [{"A": "x"}]
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(BaseException, match="not a column name"):
         ns["Test"]()
 
 
@@ -18915,3 +18915,25 @@ def test_linq_where_on_datarow_array_argument_reads_rows():
     exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
     rows = [{"Name": "a", "ID": 1}, {"Name": " ", "ID": 2}, {"Name": "b", "ID": 3}, {"Name": "a", "ID": 4}]
     assert ns["Test"](rows) == {"n": ["a", "b"], "f": 3}
+
+
+def test_linq_helpers_stop_through_an_outer_try_catch():
+    """知見359 のレビュー: ヘルパーが止める(確かめていない形)ときは外側の Catch(System.Exception)に入らない。"""
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[TryCatchNode(
+            try_body=[AssignNode(target=VbExpr(text="o"),
+                                 value=VbExpr(text='String.Join(",", rows.Where(Function(r) r("ID").ToString <> "")'
+                                                   '.Select(Function(r) r("ID")).Distinct().ToArray)'))],
+            catches=[CatchArm(exception_type="s:Exception", var_name="ex",
+                              body=[AssignNode(target=VbExpr(text="o"), value=VbExpr(text='"CAUGHT"'))])],
+        )]),
+        arguments={"rows": "InArgument(scg:List(sd:DataRow))", "o": "OutArgument(x:String)"},
+    )
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    with pytest.raises(BaseException, match="not all strings") as info:
+        ns["Test"]([{"ID": 1}, {"ID": 2}])  # .NET の Distinct は数も扱う(測っていないので止める)
+    assert not isinstance(info.value, Exception)

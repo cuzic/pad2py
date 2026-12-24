@@ -6,9 +6,14 @@ import os
 
 import pytest
 
-from dump_daemon.uipath_codegen import render
+from dump_daemon.uipath_codegen import _UNRESOLVED_EXPR_HELPER_SOURCE, render
 from dump_daemon.uipath_codegen.render import ScopeInfo, render_expr, use_scope
 from dump_daemon.uipath_dsl.types import VbExpr
+
+_STOP_NS: dict[str, object] = {}
+exec(_UNRESOLVED_EXPR_HELPER_SOURCE, _STOP_NS)  # noqa: S102
+# 変換時の TODO(NotImplementedError)か、実行時に止める(外側の Catch に捕まらない BaseException の子、知見359)
+_STOPS = (NotImplementedError, _STOP_NS["UnresolvedVbExpression"])
 
 
 def _render(text: str, scope: ScopeInfo | None = None) -> str:
@@ -22,6 +27,7 @@ def _ev(text: str, scope: ScopeInfo | None = None, **variables):
     for source in (render.VB_CSTR_HELPER_SOURCE, render.VB_ADD_HELPER_SOURCE, render.VB_NUM_HELPER_SOURCE,
                    render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_CMP_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, render.NET_TO_INT32_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
         exec(source, ns)  # noqa: S102 - テスト対象は自作のコード
+    ns["_unresolved_vb_expr"] = _STOP_NS["_unresolved_vb_expr"]  # _STOPS と同じクラスを投げる
     ns.update(variables)
     return eval(code, ns)  # noqa: S307
 
@@ -52,7 +58,7 @@ def test_parse_exact_other_forms_stay_todo():
                  'DateTime.ParseExact(s, "yyyy/M/d", CultureInfo.InvariantCulture)',
                  'DateTime.ParseExact(s, "yyyy/MM/dd", CultureInfo.CurrentCulture)',
                  'DateTime.ParseExact(s, fmt, CultureInfo.InvariantCulture)'):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr)
 
 
@@ -85,13 +91,13 @@ def test_split_select_distinct_join_like_run47(expr, expected):
 
 
 def test_linq_needs_a_materializing_call_and_confirmed_sources():
-    with pytest.raises(NotImplementedError, match="deferred"):
+    with pytest.raises(_STOPS, match="deferred"):
         _render('"a,b".Split(","c).Select(Function(s) s.Trim)')
     for expr in ('xs.Select(Function(s) s.Trim).ToList',  # 型の分からない変数
                  '"a b".Split({"", Nothing}, StringSplitOptions.None)',  # 区切りが空だけ(実機 run 47 の sp7 は割らない)
                  '"a".Split({sep}, StringSplitOptions.None)',
                  'xs.Where(Function(s) s <> "").ToList'):  # 型の分からない変数
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr)
     scope = ScopeInfo(sequence_vars=frozenset({"xs"}))
     assert _ev("xs.Select(Function(s) s.Trim).ToList", scope, xs=[" a ", "b "]) == ["a", "b"]
@@ -114,10 +120,10 @@ def test_datarow_cells_and_as_enumerable():
         _ev('dt.Rows(3)("取引先")', scope, dt=dt)
     with pytest.raises(IndexError):
         _ev('dt.Rows(-1)("取引先")', scope, dt=dt)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('dt.Rows(0)("取引先")', scope, dt=[["T001"]])  # 辞書の行でない表
     for expr in ('other.Rows(0)("x")', 'dt.Select("a = 1").CopyToDataTable', 'f(1)(2)'):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr, scope)
 
 
@@ -141,10 +147,10 @@ def test_datarow_variable_cells_go_through_the_column_check():
     # 型の分からない受け手の AddDays(前は定義の無い名前で NameError になっていた)
     assert _ev('obj.AddDays(1)', obj=datetime.datetime(2026, 1, 5)) == datetime.datetime(2026, 1, 6)
     for value, expr in ((row, 'row(0)'), (row, 'row("取引")'), (["a"], 'row("a")'), (row, 'row(True)')):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _ev(expr, scope, row=value)
     for expr in ('row.Item("a", 1)', 'row.Delete', 'row.Table'):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr, scope)
 
 
@@ -157,9 +163,9 @@ def test_datetime_today_add_days_and_to_string():
     assert _ev('d.ToString("yyyy/MM/dd")', scope, d=datetime.datetime(2026, 1, 5, 13, 4, 5)) == "2026/01/05"
     assert _ev('d.ToString("yyyyMMdd")', scope, d=datetime.date(2026, 1, 5)) == "20260105"
     assert _ev('"x: " + d.ToString("yyyy/MM/dd")', scope, d=datetime.datetime(2026, 1, 5)) == "x: 2026/01/05"
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev("d.AddDays(1/3)", scope, d=datetime.datetime(2026, 1, 1))  # 端数の丸めは測っていない
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _render('d.ToString("MMM")', scope)
 
 
@@ -174,7 +180,7 @@ def test_datetime_today_add_days_and_to_string():
 ])
 def test_string_format_like_run47(expr, expected):
     if expected is None:
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr)
         return
     assert _ev(expr, s=datetime.timedelta(hours=1, minutes=2, seconds=3)) == expected
@@ -185,11 +191,11 @@ def test_string_format_dates_and_refusals():
     assert _ev('String.Format("{0:yyyy/MM/dd} 分{1}{2}", d, Environment.NewLine, 3)', scope,
                d=datetime.datetime(2026, 1, 5, 13, 4, 5)) == "2026/01/05 分" + os.linesep + "3"
     assert _ev('String.Format("{0:yyyy/MM/dd}", d)', d=datetime.date(2026, 1, 5)) == "2026/01/05"
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('String.Format("{0:D3}", 5)')  # 数値の書式は変換しない(実行時に止める)
     for expr in ('String.Format("{0} {1}", "only")', 'String.Format("a}b", 1)', 'String.Format("[{0}]", Nothing)',
                  'String.Format("{0,5}", 1)', 'String.Format(fmt, 1)', 'String.Format("{ 0}", 1)'):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr)
 
 
@@ -232,23 +238,23 @@ def test_review_e236666_followups():
     dt = [{"k": "x"}, {"k": "x"}, {"k": "y"}]
     rows = _ev("dt.AsEnumerable().ToList", scope, dt=dt)
     assert rows == dt and rows is not dt
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('String.Format("{0}", x.Split(","c))', x="a,b")
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('String.Format("{0}{1}", xs, 1)', xs=["a"])
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('String.Join(",", dt.AsEnumerable())', scope, dt=dt)
     for expr in ('Convert.ToInt32("5"c)', 'CInt("5"c)'):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev("String.Join(\",\", xs.Distinct.ToList)", ScopeInfo(sequence_vars=frozenset({"xs"})), xs=[1, 1.0, True])
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('dt.Rows(0)(0)', scope, dt=dt)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev('dt.Rows(0)("K")', scope, dt=dt)
     assert _ev('String.Join(",", dt.AsEnumerable.Select(Function(R) r("k").ToString))', scope, dt=dt) == "x,x,y"
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(_STOPS):
         _ev("Path.GetDirectoryName(p)", p="\\\\\\a\\b")
     expr = "a"
     for _ in range(16):
@@ -267,7 +273,7 @@ def test_finding356_no_passthrough_of_unconfirmed_members():
     for expr in ("ex.Source", "ex.StackTrace", "ex.InnerException", "ex.GetType.FullName", "arr.FirstOrDefault", "dict.Keys",
                  "lst.Max", "row.ItemArray", "d.DayOfWeek", "Timer", 'lst.IndexOf("a")', "CultureInfo.InvariantCulture",
                  "DBNull.Value", "x.Foo.Bar"):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr, scope)
     assert _render('arr.Contains("a")', scope) == "('a') in (arr)"
     assert _ev("vbNewLine & vbNullString & vbNullChar") == "\r\n\0"
@@ -291,7 +297,7 @@ def test_review_fd3c481_followups():
     for expr in ("Convert.ToInt32(ChrW(53))", "lst.ToString", "arr.ToString()", 's.Split(","c).ToString',
                  's.Split(","c).ToList.IndexOf("a")', 's.Split(","c).ToList.LastIndexOf("a")', "lst.Equals(arr)",
                  "vbObjectError", "FreeFile", "arr.Select(Function(len) len.Length).ToList"):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr, scope)
     assert _ev("lst.Count()", scope, lst=["a", "b"]) == 2
     assert _ev("lst.Count().ToString", scope, lst=["a", "b"]) == "2"
@@ -317,11 +323,12 @@ def test_linq_where_any_all_first_last_count():
     assert _ev('arr.All(Function(a) a <> "")', scope, arr=[]) is True
     assert _ev("arr.First", scope, arr=arr) == "a" and _ev("arr.Last()", scope, arr=arr) == "bc"
     assert _ev('arr.First(Function(a) a.Length = 2)', scope, arr=arr) == "bc"
-    assert _ev('arr.Where(Function(a) a <> "").Last', scope, arr=arr) == "bc"
     assert _ev('arr.Count(Function(a) a = "")', scope, arr=arr) == 1
     assert _ev('arr.Where(Function(a) a = "z").Count() = 0', scope, arr=arr) is True
-    for expr in ('arr.First', 'arr.Last', 'arr.First(Function(a) a = "z")', 'arr.Where(Function(a) a = "z").First()'):
-        with pytest.raises(ValueError, match="InvalidOperationException"):  # 空の列の First・Last
+    for expr, message in (('arr.First', "no elements"), ('arr.Last', "no elements"),
+                          ('arr.First(Function(a) a = "z")', "no matching element"),
+                          ('arr.Where(Function(a) a = "z").First()', "no elements")):
+        with pytest.raises(ValueError, match=message):  # 空の列の First・Last(.NET は InvalidOperationException)
             _ev(expr, scope, arr=arr if "z" in expr else [])
     # Where は遅延: First は見つかったところで止まり、後ろの要素の条件を評価しない
     assert _ev('arr.Where(Function(a) 1 \\ a.Length = 1).First', scope, arr=["a", ""]) == "a"
@@ -338,8 +345,10 @@ def test_linq_forms_left_as_todo():
     scope = ScopeInfo(sequence_vars=frozenset({"arr"}))
     for expr in ('arr.Select(Function(a) a.Trim).First',  # Select を全部先に評価するので途中で止まらない
                  'arr.Select(Function(a) a.Trim).Any(Function(a) a = "")',
-                 'arr.Last(Function(a) a = "")',  # .NET の版で後ろから調べる
+                 'arr.Last(Function(a) a = "")', 'arr.Where(Function(a) a = "").Last',  # .NET の版で後ろから調べる
+                 'arr.Select(Function(a) a.Trim).Where(Function(a) a = "").ToList',  # .NET は要素ごとに交互に評価する
+                 'arr.Any(Function(os) os = "")',  # 生成コードのモジュール名を隠す
                  'arr.Where(Function(a) a <> "")',  # 遅延のまま
                  'arr.FirstOrDefault', 'arr.OrderBy(Function(a) a).ToList'):
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(_STOPS):
             _render(expr, scope)

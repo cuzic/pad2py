@@ -990,7 +990,8 @@ def _collect_imports(body: list[str]) -> list[str]:
             imports.append(import_line)
     imports.sort()
     for triggers, append_lines in helper_triggers:
-        if any(trigger in line for line in body for trigger in triggers):
+        # 前に足したヘルパーが使うヘルパー(_unresolved_vb_expr など。後ろにあるもの)も足す
+        if any(trigger in line for line in [*body, *imports] for trigger in triggers):
             imports.extend(append_lines)
     if _uses_web_page(body):
         imports.append(WEB_HELPER_SOURCE)
