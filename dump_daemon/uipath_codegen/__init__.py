@@ -1080,6 +1080,13 @@ def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     呼び出し側は値用と同じく「todoが1件でもあれば代入文を作らない」規約に従う。"""
     target = _render_value_or_todo(expr, prefix, todo_lines)
     try:
+        call = ast.parse(target, mode="eval").body
+    except SyntaxError:
+        call = None
+    if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "_vb_dt_cell":
+        # DataRow の列への代入(知見357)。列があるかを確かめてから書く(.NET は無い列なら ArgumentException)
+        target = f"_vb_dt_column({ast.unparse(call.args[0])}, {ast.unparse(call.args[1])}).value"
+    try:
         assignable = isinstance(
             ast.parse(f"{target} = None").body[0].targets[0], (ast.Name, ast.Attribute, ast.Subscript)
         )

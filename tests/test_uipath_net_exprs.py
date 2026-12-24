@@ -130,8 +130,16 @@ def test_datarow_variable_cells_go_through_the_column_check():
     assert _ev('Row.Item("入数").ToString', scope, row=row) == "12"
     assert _ev('row(1)', scope, row=["a", "b"]) == "b"
     assert _ev('row.Item(0).ToString.Trim', scope, row=[" a "]) == "a"
-    with pytest.raises(IndexError):
-        _ev('row(2)', scope, row=["a", "b"])
+    for index in (2, -1):
+        with pytest.raises(IndexError):
+            _ev(f'row({index})', scope, row=["a", "b"])
+    rows = ScopeInfo(data_table_vars=frozenset({"dt"}))
+    assert _ev('String.Join(",", dt.AsEnumerable.Select(Function(r) r.Item("a")))', rows, dt=[{"a": "x"}]) == "x"
+    # ほかの種類の変数と重なる名前は前の扱い(DateTime の Year など)
+    both = ScopeInfo(data_row_vars=frozenset({"row"}), datetime_vars=frozenset({"row"}), canonical_names={"row": "row"})
+    assert _ev('row.Year', both, row=datetime.datetime(2026, 1, 5)) == 2026
+    # 型の分からない受け手の AddDays(前は定義の無い名前で NameError になっていた)
+    assert _ev('obj.AddDays(1)', obj=datetime.datetime(2026, 1, 5)) == datetime.datetime(2026, 1, 6)
     for value, expr in ((row, 'row(0)'), (row, 'row("取引")'), (["a"], 'row("a")'), (row, 'row(True)')):
         with pytest.raises(NotImplementedError):
             _ev(expr, scope, row=value)

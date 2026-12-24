@@ -1203,7 +1203,7 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         method = {"trim": "strip", "trimend": "rstrip", "trimstart": "lstrip"}[last_lower]
         return f"({base}).{method}({chars!r})"
     if last_lower == "adddays" and len(args) == 1:
-        return f"{VB_ADD_DAYS_HELPER_NAME}({base}, {args[0]})"
+        return f"_vb_add_days({base}, {args[0]})"
     if last_lower == "split" and len(args) == 1 and _is_single_char_literal(args[0]):
         # `String.Split(c)` は空要素も残す。`str.split(c)` と同じ。複数文字の文字列を
         # 渡すと VB は先頭1文字に暗黙変換するなど意味が変わるため、1文字リテラルだけ対応する。
@@ -2149,6 +2149,21 @@ def _vb_dt_cell(row, column):
         raise NotImplementedError("DataRow column %r is not a column name of this row" % (column,))
     return row[column]
 ''',
+    "_vb_dt_column": '''\
+class _vb_dt_column:
+    # 代入先の DataRow の列。読むときと同じ列だけ書く(無い列は .NET では ArgumentException)
+    def __init__(self, row, column):
+        _vb_dt_cell(row, column)
+        self.row, self.column = row, column
+
+    @property
+    def value(self):
+        return _vb_dt_cell(self.row, self.column)
+
+    @value.setter
+    def value(self, x):
+        self.row[self.column] = x
+''',
     "_vb_fmt_item": '''\
 def _vb_fmt_item(x, format_date):
     import datetime as _dt
@@ -2297,12 +2312,12 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 kind = "datetime"
             elif scope is not None and lower in scope.data_table_vars:
                 kind = "table"
-            elif scope is not None and lower in scope.data_row_vars:
-                kind = "row"
             elif scope is not None and lower in scope.datetime_vars:
                 kind = "datetime"
             elif scope is not None and lower in scope.sequence_vars:
                 kind = "seq"
+            elif scope is not None and lower in scope.data_row_vars:  # ほかの種類と重なる名前は前の扱い(レビュー)
+                kind = "row"
             code = _render_node(head)
     elif isinstance(head, FuncCall) and head.name.lower() in ("datetime.parseexact", "system.datetime.parseexact"):
         code = _render_node(head)

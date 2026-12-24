@@ -16304,7 +16304,13 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
 - ForEachRow の項目・ラムダの `r` など DataRow と分かる変数(data_row_vars)の `row("列")`・`row.Item("列")`・`row(i)` を
   `_vb_dt_cell(row, 列)` で描く。以前は `row['列']`・`row[i]` で、`row.Item("列")` は TODO だった。
   - 辞書行(Extract Structured Data・列の分かる AddDataRow など)は列名がそのままある時だけ読む。リスト行(列名の
-    分からない AddDataRow の行)は列の番号で読み、範囲外は IndexError(.NET は IndexOutOfRangeException)。
+    分からない AddDataRow の行、Excel の Read Range の AddHeaders=False)は列の番号で読み、範囲外・負の番号は
+    IndexError(.NET は IndexOutOfRangeException。前は `row[-1]` で末尾を黙って返していた)。
+  - Assign などの左辺の `row("列")` は `_vb_dt_column(row, "列").value = 値` で書く。読むときと同じ列だけ書き、無い列は
+    止める(.NET は ArgumentException。前は `row['列'] = 値` で辞書にキーを足していた)。型のある列への値の変換は
+    前と同じくしない。
+  - 知見356 で残した「ラムダの中の `r("A")` の列名を確かめない」はこれで解消。
+  - 同じ名前の変数が DateTime・配列などとしても宣言されているときは、メンバーの連鎖(`row.Year` など)は前の扱い。
   - 辞書行を番号で読む形、大文字小文字の違う列名は .NET では読めるが、辞書の順と列の順が同じかを活動ごとに
     確かめていないので NotImplementedError で止める(黙って違う値にはならない)。
   - `row.Item("a", 1)`・`row.Delete`・`row.Table` などほかのメンバーは TODO。
@@ -16315,4 +16321,10 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
 - 残した課題: `.Columns(i).ColumnName`(70)・`.ItemArray`(22)・`.Columns.Count` は、行の無い表の列や辞書の順と列の
   順の一致が分からないと描けない。コーパスの `.Columns(i).ColumnName` は BuildDataTable・Excel Read Range の表に使われて
   いる。列を持つ DataTable の表現(行のリスト + 列名のリスト)を入れるなら活動ごとの出力をそろえる大きな変更になる。
-- 表: 変換する 87 → 88、一部 11 → 10、未対応 176 → 174、変換しない 1 → 3。指標: done 168 → 169、todo 750 → 749。
+- 表: 変換する 87 → 88、一部 11 → 10、未対応 176 → 174、変換しない 1 → 3。指標: done 168 → 170、todo 750 → 748
+  (左辺の `row("列")` の TODO は 45 → 43 単位)。
+- レビュー(独立した Opus)で、最初の版が左辺の `row("列")` を `_vb_dt_cell(...)` と描いて代入できず TODO にしていた
+  (コーパスで 184 か所)のが分かり、上の `_vb_dt_column` にした。前からある問題として指摘されたもの: 型の分からない
+  `x.AddDays(1)` が定義の無い `VB_ADD_DAYS_HELPER_NAME` で変換時に NameError(`_vb_add_days` にして直した)。未対応: 列名の分からない
+  AddDataRow が ArrayRow のリストをコピーせずに追加する、Excel の Read Range の読み始めの位置(A1 か使われている
+  範囲の先頭か)を実機で確かめていない。

@@ -929,6 +929,33 @@ def test_for_each_row_subscript_disambiguation_is_case_insensitive():
     _compiles(code)
 
 
+def test_for_each_row_assigns_a_column_only_when_the_row_has_it():
+    """知見357(レビュー): Assign の左辺の row("列") は列を確かめてから書く。無い列は止める
+    (.NET は ArgumentException。前は辞書にキーを足していた)。"""
+    wf = _wrap(
+        [
+            ForEachNode(
+                item_var="row",
+                values=VbExpr(text="dt"),
+                type_arguments="sd:DataRow",
+                body=[AssignNode(target=VbExpr(text='row("Status")'), value=VbExpr(text='row("A").ToString + "!"'))],
+            )
+        ]
+    )
+    code = generate_python(wf)
+    assert "_vb_dt_column(row, 'Status').value = " in code
+    assert "# TODO" not in code
+    ns: dict[str, object] = {}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    dt = [{"A": "x", "Status": ""}, {"A": 1, "Status": None}]
+    ns["dt"] = dt
+    ns["Test"]()
+    assert dt == [{"A": "x", "Status": "x!"}, {"A": 1, "Status": "1!"}]
+    ns["dt"] = [{"A": "x"}]
+    with pytest.raises(NotImplementedError):
+        ns["Test"]()
+
+
 def test_bare_subscript_without_data_row_scope_still_declines():
     """知見203: `ScopeInfo`が`row`をDataRow型と確認できない場合
     (`ForEachRow`の反復変数ではない通常の`ForEach`等)は、従来通り
