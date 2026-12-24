@@ -1210,6 +1210,8 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     if last_lower == "adddays" and len(args) == 1:
         return f"_vb_add_days({base}, {args[0]})"
     if last_lower == "tostring" and len(args) == 1 and _NUM_FORMAT.fullmatch(_str_literal_value(args[0]) or ""):
+        if base.lower() in (_ACTIVE_SCOPE.get() or ScopeInfo()).datetime_vars:  # "D"・"d" は日付の標準の書式
+            raise NotImplementedError("DateTime.ToString with a standard date format")
         # 数値の ToString(書式)(実機 run 54、ja-JP と Invariant で同じ書式だけ)。値の型はヘルパーが実行時に調べる
         return f"_vb_num_format({base}, {args[0]})"
     if last_lower == "split" and len(args) == 1 and _is_single_char_literal(args[0]):
@@ -2264,7 +2266,16 @@ def _vb_num_format(x, fmt):
         digits = int(fmt[1:])
         if integral:  # 大きな整数を float にしない
             return format(x, ",") + ("." + "0" * digits if digits else "")
-        return format(x, ",.%df" % digits)  # Double は 2 進の値そのままを偶数丸め(2.5 は 2、0.125 は 0.12)
+        text = format(x, ",.%df" % digits)  # Double は 2 進の値そのままを偶数丸め(2.5 は 2、0.125 は 0.12)
+        # Decimal・Single の変数も float で持つ。Decimal は書いた値を 0 から遠い方へ丸める(2.5D は 3)。
+        # どちらの規則でも同じ結果のときだけ返す。負の 0 は Decimal で測っていない
+        # shortcut: Single は 7 桁を超える値で float32 の丸めがずれうる。型を追うようになったら Single は止める
+        import decimal
+        with decimal.localcontext(prec=100):
+            away = decimal.Decimal(repr(x)).quantize(decimal.Decimal(1).scaleb(-digits), decimal.ROUND_HALF_UP)
+        if format(away, ",f") != text or text.startswith("-") and not away:
+            _unresolved_vb_expr("ToString(N) of a value whose rounding differs between Double and Decimal")
+        return text
     if not integral:  # D は整数だけ(Double は FormatException)。0 のカスタム書式は Double を 0 から遠い方へ丸める(未対応)
         _unresolved_vb_expr("ToString(format) of a value that is not an Integer/Long (or a finite Double for N)")
     width = len(fmt) if fmt[0] == "0" else int(fmt[1:] or 0)

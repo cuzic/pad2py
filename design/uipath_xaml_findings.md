@@ -16533,3 +16533,16 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
   測っていない。
 - コーパス 44 件のうち変換するのは `D3`・`D9`・`"0000000000"`・`N0` など。受け手の型が分からない変数に `ToString("d")`
   （日付の短い書式）を使うと、前は変換時の TODO、今は実行時に止まる。
+- レビュー対応（c128fd5 の独立レビュー）:
+  - Decimal・Single の変数・引数も生成コードでは float で持つ（`_render_default_value`）。そのため Decimal の N0 が偶数丸め
+    （2.5 → 2、.NET は 3）になっていた。float の N は、Double の規則（2 進の値を偶数丸め）と Decimal の規則（書いた値
+    `repr` を 0 から遠い方へ）の両方で計算し、同じ結果のときだけ返す。違うとき・結果が負の 0 のとき（Decimal で
+    測っていない）は止める。2.5 N0・0.125 N2・1.005 N2 などのちょうど半分の値と、2^53 を超える大きな値は止まる。
+    TotalSeconds の N0 のような普通の値はそのまま。Single は 7 桁を超える値で float32 の丸めとずれうる（shortcut）。
+  - DateTime と分かっている変数の `ToString("D")` は、変換時の TODO に戻した（日付の標準の書式）。
+  - 残る制限: .NET で Double になる値が Python では int のとき（`2 ^ 3`、Double の変数に整数を Assign）、`D` は
+    FormatException にならず数字を返す。生成コードは数値の型を追っていない。D を Double に付ける形は元のワークフローでも
+    必ず例外になるので、実際のワークフローには無いと見て記録だけにした。
+  - 前からの問題: `CInt(s)` の変換（`round(_vb_cdbl(s))`）は Int32 の範囲を調べない（10 桁の口座番号で .NET は
+    OverflowException、生成コードは数字を返す）。この変更で `CInt(…).ToString("0000000000")` が変換されるようになり、
+    その経路に届くようになった。

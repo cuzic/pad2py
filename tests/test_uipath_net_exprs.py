@@ -437,9 +437,7 @@ def test_string_search_nothing():
     (5, "d3", "005"), (5, "D0", "5"), (-5, "D9", "-000000005"), (-2147483648, "D9", "-2147483648"),
     (5, "000", "005"), (-5, "0000000000", "-0000000005"), (1234567, "000", "1234567"), (0, "0000000000", "0000000000"),
     (1234567, "N0", "1,234,567"), (-5, "N2", "-5.00"), (123456789012, "N1", "123,456,789,012.0"), (5, "n0", "5"),
-    (2.5, "N0", "2"), (3.5, "N0", "4"), (-2.5, "N0", "-2"), (0.5, "N0", "0"), (-0.4, "N0", "-0"), (-0.0, "N2", "-0.00"),
-    (1234567.5, "N0", "1,234,568"), (1.005, "N2", "1.00"), (2.675, "N2", "2.67"), (0.125, "N2", "0.12"),
-    (2.675, "N1", "2.7"), (5.0, "N2", "5.00"), (123456789012345678901.0, "N0", "123,456,789,012,345,683,968"),
+    (3.5, "N0", "4"), (1234567.5, "N0", "1,234,568"), (2.675, "N1", "2.7"), (5.0, "N2", "5.00"), (12.3456, "N0", "12"), (-1234.5678, "N2", "-1,234.57"), (0.0, "N1", "0.0"),
 ])
 def test_number_to_string_format_like_run54(x, fmt, expected):
     assert _ev(f'x.ToString("{fmt}")', x=x) == expected
@@ -448,9 +446,15 @@ def test_number_to_string_format_like_run54(x, fmt, expected):
 def test_number_to_string_format_stops_where_unmeasured():
     # D の Double は FormatException、0 のカスタム書式の Double は 0 から遠い方へ丸める、NaN・∞、Decimal(2.5D の N0 は 3)
     for x, fmt in [(2.0, "D3"), (2.5, "000"), (float("nan"), "N0"), (float("inf"), "N2"), (True, "D3"), ("5", "D3"),
-                   (__import__("decimal").Decimal("2.5"), "N0"), (datetime.datetime(2026, 1, 5), "D3")]:
+                   (__import__("decimal").Decimal("2.5"), "N0"), (datetime.datetime(2026, 1, 5), "D3"),
+                   # Double の偶数丸め(run 54: 2.5→2、0.125→0.12、1.005→1.00、-0.4→-0)と Decimal(2.5D→3、1.005D→1.01)が
+                   # 違う値・負の 0。Decimal の変数も生成コードでは float なので止める
+                   (2.5, "N0"), (-2.5, "N0"), (0.5, "N0"), (1.005, "N2"), (0.125, "N2"),
+                   (2.675, "N2"), (-0.4, "N0"), (-0.0, "N2"), (123456789012345678901.0, "N0")]:
         with pytest.raises(_STOPS):
             _ev(f'x.ToString("{fmt}")', x=x)
     for fmt in ("N", "N3", "0.00", "#,##0", "D100", "C0", "P1", "E2", "F2", "X4"):  # 桁の無い N は ja-JP が 3 桁
         with pytest.raises(_STOPS):
             _render(f'x.ToString("{fmt}")')
+    with pytest.raises(_STOPS):  # 日付と分かっている変数の "D" は日付の標準の書式
+        _render('d.ToString("D")', ScopeInfo(datetime_vars=frozenset({"d"})))
