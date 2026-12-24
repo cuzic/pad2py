@@ -1062,9 +1062,16 @@ def _todo_value(prefix: str, expr_desc: str) -> list[str]:
 
 
 def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
-    if isinstance(expr, Literal) and expr.type_arguments and expr.type_arguments.lower() not in ("x:string", "x:object"):
-        # 知見370: 要素形の型付きリテラル(`x:Int32` の `0`・`x:Boolean` の `False`)は変数の既定値と同じく型どおりに読む
-        return _render_default_value(expr.type_arguments, expr, "literal", prefix, todo_lines)
+    tag = expr.type_arguments.lower() if isinstance(expr, Literal) and expr.type_arguments else ""
+    if tag in _SWITCH_NUMERIC_TYPES or tag in _BOOLEAN_TYPES or tag.endswith(":timespan"):
+        # 知見370: 要素形の型付きリテラル(`x:Int32` の `0`・`x:Boolean` の `False`)は変数の既定値と同じく型どおりに読む。
+        # 読めない形(`+5`・`&H10`・`NaN`)は型の既定値で進まず、評価すると止まる呼び出しを置く(レビュー)
+        own: list[str] = []
+        value = _render_default_value(expr.type_arguments, expr, "Assign value or argument", prefix, own)
+        if not own:
+            return value
+        todo_lines.extend(own)
+        return f"{_UNRESOLVED_EXPR_HELPER_NAME}({f'literal {expr.value!r} of type {expr.type_arguments} not converted'!r})"
     try:
         return render_expr(expr)
     except NotImplementedError as e:
@@ -2212,11 +2219,11 @@ def _render_default_value(type_arguments: str, default, name: str, prefix: str, 
         ):
             return "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
         return _render_value_or_todo(default, prefix, todo)
-    text = default.value.strip()
+    text = default.value.strip(" \t\n\v\f\r")  # .NET の数の書式が飛ばす空白だけ(全角の空白・数字は読まない、知見370)
     if type_tag in {"x:double", "x:single", "x:decimal"}:
-        if re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I) and _in_float_range(type_tag, float(text)):
+        if re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I | re.A) and _in_float_range(type_tag, float(text)):
             return repr(float(text))
-    elif type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text) and _in_int_range(type_tag, int(text)):
+    elif type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text, re.A) and _in_int_range(type_tag, int(text)):
         return str(int(text))
     if type_tag in _BOOLEAN_TYPES and text.lower() in ("true", "false"):
         return "True" if text.lower() == "true" else "False"

@@ -16745,5 +16745,13 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
 - XAML の `InArgument<T>` の文字列は変数の既定値（`Default="0"`）と同じく T の型変換器で読まれる。`Literal` に `type_arguments` を持たせ
   （比較・repr には出さない）、`_render_value_or_todo` で変数の既定値と同じ `_render_default_value` を通す。
   整数は範囲内の `-?\d+`、Double・Single・Decimal は小数の形、Boolean は True・False（大文字小文字を問わない）だけを変換する。
-  読めない形（`1,000`・`+5`・範囲外）は TODO を付けて型の既定値にする（変数の既定値と同じ扱い）。
+  対象は整数・小数・Boolean・TimeSpan の型だけ。Char・GenericValue・DateTime・列挙などは前と同じく文字列のまま。
+- レビュー（703be00、dotnet 10 の TypeConverter と InvariantCulture で確かめた。WF の InArgument<T> の文字列が型変換器を
+  通ることは Linux では確かめられず、変数の既定値と同じ仕組みと見なしている）への対応:
+  - 読めない形（`1,000`・範囲外、それに .NET は読むがここでは変換しない `+5`・`&H10`・`0x10`・`NaN`・`Infinity`）は、
+    型の既定値（`0`）で進まず、TODO を付けて評価すると止まる `_unresolved_vb_expr(...)` を置く。
+  - 数字と前後の空白は ASCII だけを読む（Python の `\d`・`strip()` は全角の数字・空白を通すが、.NET は読まない）。
+    変数の既定値にも効く。
+  - 記録だけ: Decimal・Single は変数の既定値と同じく float。コーパス全体の出力差分は 85 ファイル 326 行で、すべて
+    `'0'`→`0`・`'False'`→`False`・`'0'`→`0.0` の形だった。
 - 属性形（`Timeout="3000"`）と `_in_argument_property_expr` の形は、活動ごとに値を見ているので変えていない（コーパスに型付きの例が無い）。

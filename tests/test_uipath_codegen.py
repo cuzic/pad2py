@@ -19110,27 +19110,39 @@ def test_typed_element_literal_is_read_by_type():
     from dump_daemon.uipath_dsl.xaml_tree import parse_activity
 
     ns = ('xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
-          'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"')
+          'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+          'xmlns:scg="clr-namespace:System.Collections.Generic;assembly=mscorlib"')
 
     def assign(ty, text):
         xml = (f'<Assign {ns}><Assign.To><OutArgument x:TypeArguments="{ty}">[v]</OutArgument></Assign.To>'
                f'<Assign.Value><InArgument x:TypeArguments="{ty}">{text}</InArgument></Assign.Value></Assign>')
-        return generate_python(_wrap([parse_activity(_et.fromstring(xml))]))
+        lines = generate_python(_wrap([parse_activity(_et.fromstring(xml))])).splitlines()
+        return [ln.strip() for ln in lines if ln.strip().startswith(("v = ", "# TODO"))]
 
-    assert "v = False" in assign("x:Boolean", "False")
-    assert "v = True" in assign("x:Boolean", "True")
-    assert "v = 0" in assign("x:Int32", "0")
-    assert "v = 1.5" in assign("x:Double", "1.5")
-    assert "v = 'abc'" in assign("x:String", "abc")
-    code = assign("x:Int32", "1,000")  # 読めない形は型の既定値ではなく TODO が付く
-    assert "# TODO: literal default '1,000' of type x:Int32" in code
-    code = assign("x:Int32", "99999999999")
-    assert "# TODO" in code
+    assert assign("x:Boolean", "False") == ["v = False"]
+    assert assign("x:Boolean", " true ") == ["v = True"]
+    assert assign("x:Int32", "0") == ["v = 0"]
+    assert assign("x:Int32", "-5") == ["v = -5"]
+    assert assign("x:Double", "1.5") == ["v = 1.5"]
+    assert assign("x:String", "abc") == ["v = 'abc'"]
+    # 変換の対象でない型は前と同じく文字列のまま(Char・GenericValue は生成コードでも str)
+    assert assign("x:Char", "a") == ["v = 'a'"]
+    assert assign("ui:GenericValue", "abc") == ["v = 'abc'"]
+    # 読めない形は型の既定値で進まず、評価すると止まる(.NET は +5・&H10 を読むが、ここでは変換しない)
+    for ty, text in [("x:Int32", "1,000"), ("x:Int32", "+5"), ("x:Int32", "&amp;H10"), ("x:Int32", "99999999999"),
+                     ("x:Double", "NaN"), ("x:Int32", "\uff15")]:
+        got = assign(ty, text)
+        assert len(got) == 2 and got[0].startswith("# TODO") and got[1].startswith("v = _unresolved_vb_expr("), (ty, text, got)
 
-    xml = (f'<ui:InvokeWorkflowFile {ns} xmlns:ui="http://schemas.uipath.com/workflow/activities" '
-           'WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>'
+    xml = (f'<ui:MultipleAssign {ns}><ui:MultipleAssign.AssignOperations><scg:List x:TypeArguments="ui:AssignOperation">'
+           '<ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:Single">[f]</OutArgument>'
+           '</ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:Single">2</InArgument>'
+           '</ui:AssignOperation.Value></ui:AssignOperation></scg:List></ui:MultipleAssign.AssignOperations></ui:MultipleAssign>')
+    assert "    f = 2.0\n" in generate_python(_wrap([parse_activity(_et.fromstring(xml))]))
+
+    xml = (f'<ui:InvokeWorkflowFile {ns} WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>'
            '<InArgument x:TypeArguments="x:Int32" x:Key="n">5</InArgument>'
            '<InArgument x:TypeArguments="x:String" x:Key="s">5</InArgument>'
            '</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>')
-    args = parse_activity(_et.fromstring(xml)).arguments
-    assert args["n"].type_arguments == "x:Int32" and args["s"].type_arguments == "x:String"
+    code = generate_python(_wrap([parse_activity(_et.fromstring(xml))]), invoke_resolver={"Sub.xaml": "Sub"})
+    assert "Sub(n=5, s='5')" in code, code
