@@ -123,6 +123,8 @@ def use_scope(scope: ScopeInfo | None):
 
 # 生成中の位置から見える `<Variable>` の小文字名(Sequence・TryCatch・Flowchart が積む)。
 _VARS_IN_SCOPE: ContextVar[frozenset[str]] = ContextVar("uipath_codegen_vars_in_scope", default=frozenset())
+# 代入先を描いている間だけ真。FileInfo の変数をそのまま(メンバー無しで)描いてよいのはここだけ(知見368 のレビュー)
+FILE_INFO_TARGET: ContextVar[bool] = ContextVar("uipath_codegen_file_info_target", default=False)
 
 
 @contextlib.contextmanager
@@ -922,6 +924,9 @@ def _render_node_uncached(node: ExprNode) -> str:
                 return vb_constant
             if name_lower in _VB_UNTRANSLATED_BUILTINS and not _is_declared(node.name) and not _is_argument(node.name):
                 raise NotImplementedError(f"unsupported Visual Basic built-in: {node.name}")
+            if scope_info is not None and name_lower in scope_info.file_info_vars and not FILE_INFO_TARGET.get():
+                # 文字列にすると .NET は元のパス(ToString、run 57)だが、生成コードは FullName を持つ
+                raise NotImplementedError(f"FileInfo {node.name} used as a value (only its members are converted)")
             return _canonical_name(node.name)
         head = node.name.partition(".")[0]
         if head.lower() in _DOTNET_STATIC_TYPES and not _is_declared(head):
@@ -2492,13 +2497,19 @@ def _vb_parse_exact(s, pattern):
 ''',
     # 実機 run 57(知見368)で .NET 10 の Path.GetFileName などと 40 のパスを比べて同じだったもの。
     # 依存するヘルパー(_vb_full_path など)は後ろに置く(後ろのものだけ足される)。
+    "_net_fi": """\
+def _net_fi(value):
+    if value is None:
+        raise AttributeError("FileInfo is Nothing (NullReferenceException in .NET)")
+    return value
+""",
     "_net_file_length": """\
 def _net_file_length(full):
     # New FileInfo(p).Length。無いファイル・フォルダーは FileNotFoundException(実機 run 57)
     import os
     import stat
-    if os.path.islink(full):
-        _unresolved_vb_expr("FileInfo.Length of a symbolic link")
+    if os.path.islink(full) or full.endswith(("\\\\", "/")):  # 末尾の区切りは測っていない
+        _unresolved_vb_expr("FileInfo.Length of a symbolic link or a path ending with a separator")
     st = os.stat(full)
     if stat.S_ISDIR(st.st_mode):
         raise FileNotFoundError(f"Could not find file '{full}'")
@@ -2526,6 +2537,8 @@ def _vb_path_filename(path):
     import ntpath
     if path is None:
         return None
+    if path.startswith("\\\\??\\\\") or (path[1:2] == ":" and not (path[:1].isascii() and path[:1].isalpha())):
+        _unresolved_vb_expr("Path.GetFileName of a path whose root ntpath reads differently")  # .NET のドライブは A〜Z だけ
     return ntpath.basename(path)
 """,
     "_vb_path_ext": """\
@@ -2674,7 +2687,7 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 kind = "row"
             elif scope is not None and lower in scope.file_info_vars:
                 kind = "fileinfo"
-            code = _render_node(head)
+            code = f"_net_fi({_canonical_name(head.name)})" if kind == "fileinfo" else _render_node(head)
     elif isinstance(head, FuncCall) and head.name.lower() in ("datetime.parseexact", "system.datetime.parseexact"):
         code = _render_node(head)
         kind = "datetime"

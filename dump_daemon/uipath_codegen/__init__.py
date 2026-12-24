@@ -310,6 +310,7 @@ from ..uipath_selector import (
 )
 from ..uipath_selector.dynamic import web_selector_template
 from .render import (
+    FILE_INFO_TARGET,
     VB_ADD_HELPER_NAME,
     VB_ADD_HELPER_SOURCE,
     VB_AND_HELPER_NAME,
@@ -1095,7 +1096,11 @@ def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     """代入先用の`_render_value_or_todo`。描画結果が`None`・関数呼び出し等の
     代入できない式なら(`None = ...`のような構文エラーを作らず)`# TODO`へ倒す。
     呼び出し側は値用と同じく「todoが1件でもあれば代入文を作らない」規約に従う。"""
-    target = _render_value_or_todo(expr, prefix, todo_lines)
+    token = FILE_INFO_TARGET.set(True)
+    try:
+        target = _render_value_or_todo(expr, prefix, todo_lines)
+    finally:
+        FILE_INFO_TARGET.reset(token)
     try:
         call = ast.parse(target, mode="eval").body
     except SyntaxError:

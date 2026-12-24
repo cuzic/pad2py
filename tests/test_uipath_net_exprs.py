@@ -689,7 +689,7 @@ def test_file_info_members(tmp_path):
     assert _ev("fi.DirectoryName", scope, fi=full).replace("\\", "/") == str(tmp_path)
     assert _ev('fi.Extension = ".txt" Or fi.Extension = ".png"', scope, fi=full) is True
     assert _ev("fi.Name.ToUpper", scope, fi=full) == "A.B.TXT"
-    assert _render("Directory.Exists(fi.DirectoryName)", scope) == "os.path.isdir(_vb_path_dirname(fi))"  # 区切りは \\ なので Windows で
+    assert _render("Directory.Exists(fi.DirectoryName)", scope) == "os.path.isdir(_vb_path_dirname(_net_fi(fi)))"  # 区切りは \\ なので Windows で
     # 変数の Length は .NET が最初の値を持ち続ける。ToString は元のパス(run 57)で FullName からは戻せない
     for text in ("fi.Length", "fi.ToString", "fi.Exists", "New FileInfo(p).ToString", "fi.Length.ToString"):
         with pytest.raises(NotImplementedError):
@@ -705,3 +705,24 @@ def test_file_info_name_that_differs_from_full_path_stops():
     with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
         ns["_net_file_info"]("a.txt.")
     assert ns["_net_file_info"]("a.txt") == "C:\\x\\a.txt"
+
+
+def test_file_info_review_followups(tmp_path):
+    """知見368 のレビュー: Nothing の変数のメンバーは .NET では NullReferenceException。暗黙の文字列化(元のパス)は TODO。"""
+    scope = ScopeInfo(file_info_vars=frozenset({"fi"}), canonical_names={"fi": "fi"})
+    for member in ("Name", "Extension", "DirectoryName", "FullName"):
+        with pytest.raises(AttributeError):
+            _ev(f"fi.{member}", scope, fi=None)
+    for text in ("fi", 'String.Format("{0}", fi)', '$"x{fi}"', "fi Is Nothing"):
+        with pytest.raises(NotImplementedError):
+            _render(text, scope)
+    # ラムダの引数が同じ名前を隠すときは、その引数(String)
+    assert _ev('String.Join(",", {"a", "b"}.Select(Function(fi) fi.ToUpper))', scope) == "A,B"
+    # .NET のドライブは A〜Z だけ。ntpath は 1: もドライブと読むので止める(\??\ も)
+    for path in ("1:x", "\\??\\a"):
+        with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+            _ev("Path.GetFileName(p)", p=path)
+    f = tmp_path / "a.txt"
+    f.write_text("x", encoding="utf-8")
+    with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):  # 末尾の区切りの Length は測っていない
+        _ev("New FileInfo(p).Length", p=str(f) + "/")

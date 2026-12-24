@@ -16697,3 +16697,17 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   - ForEachFileX の項目（`CurrentFile`）は file_info_vars に入れていない。`CurrentFile.Length` は今も `len()`（文字数）になる。
     コーパスに `CurrentFile.Length` は 0 件。項目は `os.path.join(folder, 名前)` で、folder が相対なら FullName も相対になる（前からの問題）。
   - FileInfo の配列（`si:FileInfo[]`）と ForEach の項目（`si:FileInfo`）は追っていない（作る変換が無い）。
+- レビュー（9aeed95）への対応:
+  - FileInfo の変数を文字列にする形（`String.Format("{0}", fi)`・`$"x{fi}"`・Object の引数）は、.NET では元のパス（ToString）だが
+    生成コードは FullName になっていた。FileInfo の変数をメンバー無しで使う式は TODO にした（代入先だけは描く。`fi Is Nothing` も TODO）。
+    `String.Format("{0}", New FileInfo(p))` のように New をそのまま文字列にする形は残した（コーパスに 0 件）。
+  - Nothing の FileInfo の変数の Name・Extension・DirectoryName・FullName は、.NET では NullReferenceException だが None を返していた。
+    `_net_fi(fi)` で AttributeError にする。
+  - `Path.GetFileName("1:x")` は .NET では `1:x`（ドライブは A〜Z だけ）だが、ntpath は `1:` をドライブと読んで `x` を返していた。
+    2 文字目が `:` で 1 文字目が ASCII の英字でないパスと、`\??\` で始まるパスは止める（レビューが .NET の GetRootLength を写して総当たりで比べた）。
+  - `New FileInfo("C:\x\a.txt\").Length`（末尾の区切り）は Name が空で検査を通り、Windows では os.stat が失敗するはず。.NET は
+    区切りを除いて読むらしいが測っていないので止める。
+  - 記録だけ:
+    - 名前はワークフロー全体で集めるので、別のスコープで同じ名前の String の変数の `x.Length` などが TODO になる（コーパスに 0 件）。
+    - ForEachFileX の `CurrentFile` などを FileInfo の変数に入れると、folder が相対なら DirectoryName も相対になる（前からの問題）。
+    - `_vb_path_dirname`（run 47）も ntpath.splitdrive を使うので、`1:x` のようなパスで同じずれがあるかもしれない（確かめていない）。

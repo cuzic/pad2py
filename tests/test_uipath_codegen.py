@@ -19055,8 +19055,10 @@ def test_file_info_variable_like_corpus_take_screenshot(tmp_path):
     target = tmp_path / "shots" / "s.png"
     (tmp_path / "Main.xaml").write_text(
         f'<Activity {_OUT_PROBE_NS} xmlns:si="clr-namespace:System.IO;assembly=System.Runtime" x:Class="Main">'
+        '<x:Members><x:Property Name="in_Fi" Type="InArgument(si:FileInfo)" /></x:Members>'
         '<Sequence><Sequence.Variables><Variable x:TypeArguments="si:FileInfo" Name="ScreenshotFileInfo" />'
-        "</Sequence.Variables>"
+        '<Variable x:TypeArguments="System.IO.FileInfo" Name="other" /></Sequence.Variables>'
+        '<ui:MessageBox Text="[in_Fi.Extension &amp; other.Extension]" />'
         '<Assign><Assign.To><OutArgument x:TypeArguments="si:FileInfo">[ScreenshotFileInfo]</OutArgument></Assign.To>'
         f'<Assign.Value><InArgument x:TypeArguments="si:FileInfo">[New FileInfo(&quot;{target}&quot;)]</InArgument>'
         "</Assign.Value></Assign>"
@@ -19069,6 +19071,7 @@ def test_file_info_variable_like_corpus_take_screenshot(tmp_path):
     )
     code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
     assert "ScreenshotFileInfo = _net_file_info(" in code
-    assert "_vb_path_dirname(ScreenshotFileInfo)" in code
+    assert "_vb_path_dirname(_net_fi(ScreenshotFileInfo))" in code
+    assert "_vb_path_ext(_net_fi(in_Fi), info=True)" in code and "_vb_path_ext(_net_fi(other), info=True)" in code
     assert code.count("# TODO") == 1 and "FileInfo.Length of a variable" in code  # 変数の Length は len にしない
     _compiles(code)
