@@ -25,7 +25,8 @@ def _ev(text: str, scope: ScopeInfo | None = None, **variables):
     code = _render(text, scope)
     ns: dict[str, object] = {"datetime": datetime, "os": os}
     for source in (render.VB_CSTR_HELPER_SOURCE, render.VB_ADD_HELPER_SOURCE, render.VB_NUM_HELPER_SOURCE,
-                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_CMP_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, render.NET_TO_INT32_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
+                   render.VB_CDBL_HELPER_SOURCE, render.VB_BOOL_HELPER_SOURCE, render.VB_CMP_HELPER_SOURCE, render.VB_DIV_HELPER_SOURCE, render.NET_TO_INT32_HELPER_SOURCE,
+                   render.VB_MOD_HELPER_SOURCE, render.VB_AND_HELPER_SOURCE, render.VB_OR_HELPER_SOURCE, *render.VB_NET_HELPERS.values()):
         exec(source, ns)  # noqa: S102 - テスト対象は自作のコード
     ns["_unresolved_vb_expr"] = _STOP_NS["_unresolved_vb_expr"]  # _STOPS と同じクラスを投げる
     ns.update(variables)
@@ -528,6 +529,11 @@ def test_timespan_with_today_and_division():
     # 知見366: 指数の付いたリテラルは Double、整数の型文字は整数、R は Double(VB の言語仕様)
     ("1E3", 1000.0), ("1.5e-3", 0.0015), ("2E+2", 200.0), ("10L", 10), ("5UI", 5), ("7s", 7), ("3R", 3.0),
     ("CStr(1E3)", "1000"), ("CStr(3R)", "3"), ("10L \\ 3", 3), ("TimeSpan.FromSeconds(1E3)", datetime.timedelta(seconds=1000)),
+    ("5Ui", 5), ("1E-400", 0.0), ("ChrW(65L)", "A"),
+    # レビュー 4949746: 数字の直後の演算子は分ける。大きい Long の Mod・\ は float の割り算を経由しない
+    ("3And 1", 1), ("10Mod 3", 1), ("1Or 2", 3), ("9223372036854775807L Mod 10L", 7), ("-7 Mod 3", -1), ("7 Mod -3", 1),
+    ("9223372036854775807L \\ 10L", 922337203685477580), ("67 \\ -3", -22), ("-7.5 \\ 2", -4), ("7.5 \\ 2", 4),
+    ("1E20 Mod 3", 1.0), ("-5.5 Mod 2", -1.5),
 ])
 def test_number_literal_exponent_and_type_char(text, expected):
     value = _ev(text)
@@ -535,9 +541,13 @@ def test_number_literal_exponent_and_type_char(text, expected):
 
 
 def test_number_literal_decimal_single_and_invalid():
-    for text in ("1.5D", "10d", "2.5F", "1E3D"):  # Decimal・Single は float で持つので変換しない
-        with pytest.raises(NotImplementedError, match="Decimal/Single"):
+    # Decimal・Single は float で持つので変換しない。ULong は単項マイナスで Decimal になる(レビュー 4949746)
+    for text in ("1.5D", "10d", "2.5F", "1E3D", "-1UL / 3", "5uL"):
+        with pytest.raises(NotImplementedError, match="Decimal/Single/ULong"):
             _render(text)
+    for text in ("CStr(1E15)", "CStr(1E-5)", '"a" & 1E21'):  # %g の指数表記は .NET と違う
+        with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+            _ev(text)
     for text in ("1.5L", "1E3I", "1E400", "10Lx"):  # VB でもコンパイルエラー → 解析しない
         with pytest.raises(NotImplementedError, match="failed to parse"):
             _render(text)

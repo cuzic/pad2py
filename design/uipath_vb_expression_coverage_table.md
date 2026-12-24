@@ -11,7 +11,7 @@
 | 整数 | `123` | 変換する | 1334 | `123` → `123` |
 | 小数・指数 | `1.5` | 変換する | 17 | `1.5` → `1.5`<br>`1E3` → `1000.0` |
 | 型文字の付いた数値(L・S・I・R・UI など) | `10L` | 変換する | 3 | `10L` → `10`<br>`5UI` → `5`<br>`3R` → `3.0` |
-| 型文字 D・F(Decimal・Single)の数値 | `1.5D` | 変換しない | 0 | `1.5D` → TODO: Decimal/Single literal: 1.5D<br>`2.5F` → TODO: Decimal/Single literal: 2.5F<br>生成コードは Decimal・Single を float で持つので、Decimal の桁(1.50D は "1.50")や Single の丸めを再現できない(知見366)。記号の型文字(% & @ ! #)は解析しない |
+| 型文字 D・F・UL(Decimal・Single・ULong)の数値 | `1.5D` | 変換しない | 1 | `1.5D` → TODO: Decimal/Single/ULong literal: 1.5D<br>`2.5F` → TODO: Decimal/Single/ULong literal: 2.5F<br>`-1UL` → TODO: Decimal/Single/ULong literal: 1UL<br>生成コードは Decimal・Single を float で持つので、Decimal の桁(1.50D は "1.50")や Single の丸めを再現できない。ULong は単項マイナスで Decimal になる(知見366)。記号の型文字(% & @ ! #)は解析しない |
 | 16 進・8 進・2 進(&H・&O・&B) | `&HFF` | 未対応 | 0 | `&HFF` → TODO: VB expression failed to parse: &HFF<br>`&O17` → TODO: VB expression failed to parse: &O17 |
 | 日付のリテラル #…# | `#2026-01-05#` | 未対応 | 5 | `#2026-01-05#` → TODO: VB expression failed to parse: #2026-01-05# |
 | True・False | `True` | 変換する | 132 | `True` → `True`<br>`False` → `False` |
@@ -27,7 +27,7 @@
 | +(数値の加算・文字列の連結) | `n + 1` | 変換する | 1780 | `n + 1` → `_vb_add(n, 1)`<br>`s + "a"` → `_vb_add(s, 'a')` |
 | & (連結) | `s & n` | 変換する | 60 | `s & n` → `_vb_cstr(s) + _vb_cstr(n)` |
 | - * / | `n - 1` | 変換する | 429 | `n - 1` → `_vb_num(n) - _vb_num(1)`<br>`x * 2` → `_vb_num(x) * _vb_num(2)`<br>`x / 3` → `_vb_div(x, 3)` |
-| \ (整数除算) | `n \ 2` | 変換する | 342 | `n \ 2` → `int((round(_vb_num(n))) / (round(_vb_num(2))))` |
+| \ (整数除算) | `n \ 2` | 変換する | 342 | `n \ 2` → `_vb_intdiv(round(_vb_num(n)), round(_vb_num(2)))` |
 | Mod | `n Mod 2` | 変換する | 13 | `n Mod 2` → `_vb_mod(n, 2)` |
 | ^ (累乗) | `x ^ 2` | 変換する | 10 | `x ^ 2` → `(float('nan') if ((_vb_num(x)) < 0 and (_vb_num(2)) != int(_vb_num(2))) else ((_vb_num(...` |
 | 単項 - + | `-n` | 変換する | 6 | `-n` → `-_vb_num(n)` |

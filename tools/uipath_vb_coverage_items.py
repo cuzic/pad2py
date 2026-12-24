@@ -51,9 +51,9 @@ add(S, '文字列の "" ', '"a""b"', pattern=r'""[^"]')
 add(S, "Char の \"x\"c", '"a"c', pattern=r'"[^"]"c\b')
 add(S, "整数", "123", pattern=r"(?<![\w.])\d+(?![\w.])")
 add(S, "小数・指数", "1.5", "1E3", pattern=r"\d\.\d|\dE[+-]?\d")
-add(S, "型文字の付いた数値(L・S・I・R・UI など)", "10L", "5UI", "3R", pattern=r"\b\d+(\.\d+)?([eE][+-]?\d+)?(L|S|I|R|UI|UL|US)\b")
-add(S, "型文字 D・F(Decimal・Single)の数値", "1.5D", "2.5F", pattern=r"\b\d+(\.\d+)?([eE][+-]?\d+)?(D|F|@|!)\b", fixed="refuse",
-    note="生成コードは Decimal・Single を float で持つので、Decimal の桁(1.50D は \"1.50\")や Single の丸めを再現できない(知見366)。記号の型文字(% & @ ! #)は解析しない")
+add(S, "型文字の付いた数値(L・S・I・R・UI など)", "10L", "5UI", "3R", pattern=r"\b\d+(\.\d+)?([eE][+-]?\d+)?(L|S|I|R|UI|US)\b")
+add(S, "型文字 D・F・UL(Decimal・Single・ULong)の数値", "1.5D", "2.5F", "-1UL", pattern=r"\b\d+(\.\d+)?([eE][+-]?\d+)?(D\b|F\b|UL\b|@|!)", fixed="refuse",
+    note="生成コードは Decimal・Single を float で持つので、Decimal の桁(1.50D は \"1.50\")や Single の丸めを再現できない。ULong は単項マイナスで Decimal になる(知見366)。記号の型文字(% & @ ! #)は解析しない")
 add(S, "16 進・8 進・2 進(&H・&O・&B)", "&HFF", "&O17", pattern=r"&[HOB][0-9A-F]")
 add(S, "日付のリテラル #…#", "#2026-01-05#", pattern=r"#\d")
 add(S, "True・False", "True", "False", pattern=r"\b(True|False)\b")

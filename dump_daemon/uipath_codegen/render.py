@@ -334,7 +334,10 @@ def _vb_cstr(x, g=False):
             return "Infinity"
         if x == float("-inf"):
             return "-Infinity"
-        return "%.15g" % x
+        s = "%.15g" % x
+        if "e" in s:  # .NET は大文字の E で、指数にする桁の境も %g と違う(レビュー 4949746)
+            _unresolved_vb_expr("String of a Double in exponent notation")
+        return s
     return str(x)
 """
 
@@ -636,7 +639,12 @@ def _vb_mod(a, b):
         if isinstance(a, float) or isinstance(b, float):
             return float("nan")
         raise ZeroDivisionError("Mod by zero (VB would raise DivideByZeroException)")
-    return a - (b * int(a / b))
+    # 余りの符号は被除数。float の割り算を経由すると大きい Long でずれる(レビュー 4949746)
+    if isinstance(a, float) or isinstance(b, float):
+        import math
+        return math.fmod(a, b)
+    r = abs(a) % abs(b)
+    return -r if a < 0 else r
 """
 
 # `And`/`Or`/`Xor`の`Nothing`オペランド処理(知見58の「でっち上げず
@@ -930,9 +938,9 @@ def _render_node_uncached(node: ExprNode) -> str:
     if isinstance(node, StringLiteral):
         return repr(node.value)
     if isinstance(node, NumberLiteral):
-        if node.type_char in ("D", "F"):
+        if node.type_char in ("D", "F", "UL"):  # UL: 単項マイナスで Decimal になる(レビュー 4949746)
             # 生成コードは Decimal・Single を float で持つので、桁(1.50D の "1.50")や Single の丸めを再現できない(知見366)。
-            raise NotImplementedError(f"Decimal/Single literal: {node.value}{node.type_char}")
+            raise NotImplementedError(f"Decimal/Single/ULong literal: {node.value}{node.type_char}")
         return repr(node.value)
     if isinstance(node, BoolLiteral):
         return "True" if node.value else "False"
@@ -2120,7 +2128,7 @@ def _render_bin_op(node: BinOp) -> str:
         # 送出するため、この点は無変換のままで既に一致している。
         a = f"round({VB_NUM_HELPER_NAME}({left}))"
         b = f"round({VB_NUM_HELPER_NAME}({right}))"
-        return f"int(({a}) / ({b}))"
+        return f"_vb_intdiv({a}, {b})"
     if op == "*":
         return f"{VB_NUM_HELPER_NAME}({left}) * {VB_NUM_HELPER_NAME}({right})"
     if op == "/":
@@ -2292,6 +2300,12 @@ def _vb_str_range(method, s, start, count):
     # 違いが出たのは: ja-JP の全角と半角(Ａ と A)、無視される文字(U+00AD・制御文字・U+200B など)、結合文字、
     # Kelvin 記号(U+212A)のように正準分解で ASCII になる文字。BMP の外の文字は .NET の位置(UTF-16)がずれる
     # 実機 run 55(Convert.ToDouble(String) は NumberStyles.Float と桁区切り。ja-JP と Invariant で同じ書き方だけ)
+    # `\` の 0 の方向への切り捨てを整数で(float の割り算は大きい Long でずれる、レビュー 4949746)
+    "_vb_intdiv": '''\
+def _vb_intdiv(a, b):
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q
+''',
     "_net_to_double": '''\
 def _net_to_double(x):
     import re
