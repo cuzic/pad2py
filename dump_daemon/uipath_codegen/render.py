@@ -2257,7 +2257,12 @@ def _vb_str_search_char_safe(c):
     import unicodedata
     if " " <= c <= "~" or c in "\\t\\n\\r":
         return True
-    if c < "\\x80" or c > "\\uffff" or unicodedata.category(c)[0] in "MC":
+    if c == "\\xa0":  # NBSP は空白と区別する(実機 run 49)
+        return True
+    # 数字(N)は ICU がほかの文字体系の数字を ASCII の数字と同じとみなす(〇 と 0、๑ と 1)。タトウィールなどは無視され、
+    # 半角の濁点などは前の文字と結合する(レビューで ICU 78 を全文字で試して見つけた)
+    if c < "\\x80" or c > "\\uffff" or unicodedata.category(c)[0] in "MCN" \\
+            or c in "\\u0640\\u07fa\\u0d4e\\u180a\\u1cd3\\ufe73\\uff9e\\uff9f":
         return False
     d = unicodedata.normalize("NFKD", c)
     if all(x >= "\\x80" for x in d):
