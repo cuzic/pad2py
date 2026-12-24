@@ -16298,3 +16298,21 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
     `len(len)` になっていた)。
   - 残したもの(前から。値は黙って違わず実行時の例外になる): `Len(vbNullString)` → `len(None)`(.NET は 0)、ラムダの中の
     `r("A")` の列名を確かめない。
+
+## 知見357: DataRow と分かる変数の列アクセスを列の確認つきで読む(2026-12-24)
+
+- ForEachRow の項目・ラムダの `r` など DataRow と分かる変数(data_row_vars)の `row("列")`・`row.Item("列")`・`row(i)` を
+  `_vb_dt_cell(row, 列)` で描く。以前は `row['列']`・`row[i]` で、`row.Item("列")` は TODO だった。
+  - 辞書行(Extract Structured Data・列の分かる AddDataRow など)は列名がそのままある時だけ読む。リスト行(列名の
+    分からない AddDataRow の行)は列の番号で読み、範囲外は IndexError(.NET は IndexOutOfRangeException)。
+  - 辞書行を番号で読む形、大文字小文字の違う列名は .NET では読めるが、辞書の順と列の順が同じかを活動ごとに
+    確かめていないので NotImplementedError で止める(黙って違う値にはならない)。
+  - `row.Item("a", 1)`・`row.Delete`・`row.Table` などほかのメンバーは TODO。
+- 変換しない(表に `fixed="refuse"`):
+  - `New DataTable`: 生成コードの DataTable は辞書行のリストで、空のリストは列を持てない。後の AddDataColumn・
+    AddDataRow(列の数の確認)の意味が変わる。Extract Structured Data の出力先の既定値だけ `[]` にする(前から)。
+  - `dt.Select("フィルター")`: DataTable の式の比較規則(大文字小文字・かな・幅)を確かめていない。
+- 残した課題: `.Columns(i).ColumnName`(70)・`.ItemArray`(22)・`.Columns.Count` は、行の無い表の列や辞書の順と列の
+  順の一致が分からないと描けない。コーパスの `.Columns(i).ColumnName` は BuildDataTable・Excel Read Range の表に使われて
+  いる。列を持つ DataTable の表現(行のリスト + 列名のリスト)を入れるなら活動ごとの出力をそろえる大きな変更になる。
+- 表: 変換する 87 → 88、一部 11 → 10、未対応 176 → 174、変換しない 1 → 3。指標: done 168 → 169、todo 750 → 749。

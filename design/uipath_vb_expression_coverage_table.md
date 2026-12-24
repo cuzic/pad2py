@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 87、一部 11、未対応 176、対象外 10、変換しない 1
+項目の数: 変換する 88、一部 10、未対応 174、対象外 10、変換しない 3
 
 ### 1. リテラル
 
@@ -82,7 +82,7 @@
 | New ApplicationException・ArgumentException など | `New ArgumentException("x")` | 未対応 | 118 | `New ArgumentException("x")` → TODO: New ArgumentException(...) is not a confirmed-safe exception constructor — refusing to ... |
 | New List(Of T) | `New List(Of String)` | 変換する | 329 | `New List(Of String)` → `[]` |
 | New Dictionary(Of K, V) | `New Dictionary(Of String, Object)` | 変換する | 56 | `New Dictionary(Of String, Object)` → `{}` |
-| New DataTable | `New DataTable` | 未対応 | 38 | `New DataTable` → TODO: VB expression failed to parse: New DataTable |
+| New DataTable | `New DataTable` | 変換しない | 38 | `New DataTable` → TODO: VB expression failed to parse: New DataTable<br>生成コードの DataTable は辞書行のリストで、空のリストは列を持てない(後の AddDataColumn・AddDataRow の意味が変わる)。Extract Structured Data の出力先の既定値だけ [] にする(知見357) |
 | New DateTime(…) | `New DateTime(2026, 1, 5)` | 未対応 | 0 | `New DateTime(2026, 1, 5)` → TODO: New DateTime(...) is not a confirmed-safe exception constructor — refusing to guess the... |
 | New TimeSpan(…) | `New TimeSpan(0, 0, 5)` | 未対応 | 0 | `New TimeSpan(0, 0, 5)` → TODO: New TimeSpan(...) is not a confirmed-safe exception constructor — refusing to guess the... |
 | New String(c, n) | `New String("-"c, 3)` | 未対応 | 13 | `New String("-"c, 3)` → TODO: New String(...) is not a confirmed-safe exception constructor — refusing to guess the s... |
@@ -98,7 +98,7 @@
 | Function(x) 式(Select の引数) | `arr.Select(Function(a) a.Trim).ToList` | 変換する | 96 | `arr.Select(Function(a) a.Trim).ToList` → `[_vb_trim(a) for a in arr]` |
 | Sub(x) ラムダ・複数行のラムダ | `` | 対象外 | 0 | 式の中の Sub ラムダは値を返さず、UiPath の式では使い道がない(Invoke Code で書く) |
 | クエリ式 From … In … Where … Select | `From a In arr Where a <> "" Select a` | 未対応 | 6 | `From a In arr Where a <> "" Select a` → TODO: VB expression failed to parse: From a In arr Where a <> "" Select a |
-| .AsEnumerable | `dt.AsEnumerable().Select(Function(r) r("a").ToString).ToList` | 変換する | 32 | `dt.AsEnumerable().Select(Function(r) r("a").ToString).ToList` → `[_vb_cstr(r['a'], g=True) for r in _vb_dt_rows(dt)]` |
+| .AsEnumerable | `dt.AsEnumerable().Select(Function(r) r("a").ToString).ToList` | 変換する | 32 | `dt.AsEnumerable().Select(Function(r) r("a").ToString).ToList` → `[_vb_cstr(_vb_dt_cell(r, 'a'), g=True) for r in _vb_dt_rows(dt)]` |
 | .Select(LINQ) | `arr.Select(Function(a) a.Trim).ToArray` | 一部 | 47 | `arr.Select(Function(a) a.Trim).ToArray` → `[_vb_trim(a) for a in arr]`<br>`arr.Select(Function(a) a.Trim)` → TODO: LINQ result used without ToList/ToArray/String.Join (deferred execution)<br>ToList・ToArray・String.Join で使うときだけ(遅延のまま使う形は TODO) |
 | .Where | `arr.Where(Function(a) a <> "").ToList` | 未対応 | 67 | `arr.Where(Function(a) a <> "").ToList` → TODO: lambda (Function ...) outside a confirmed LINQ call |
 | .Distinct | `arr.Distinct().ToList` | 変換する | 35 | `arr.Distinct().ToList` → `_vb_distinct(arr)` |
@@ -279,11 +279,11 @@
 | dt.Columns.Count | `dt.Columns.Count` | 未対応 | 0 | `dt.Columns.Count` → TODO: unsupported chained member access: .Columns<br>Extract Structured Data の出力だけ(ほかは列の表し方が確かめられない) |
 | dt.Rows(i)("列") | `dt.Rows(0)("a")` | 変換する | 35 | `dt.Rows(0)("a")` → `_vb_dt_cell(_vb_dt_row(dt, 0), 'a')`<br>`dt.Rows(i)("a").ToString` → `_vb_cstr(_vb_dt_cell(_vb_dt_row(dt, i), 'a'), g=True)` |
 | dt.Rows(i).Item("列") | `dt.Rows(0).Item("a")` | 変換する | 14 | `dt.Rows(0).Item("a")` → `_vb_dt_cell(_vb_dt_row(dt, 0), 'a')` |
-| row("列")・row.Item("列") | `row("a")` | 一部 | 512 | `row("a")` → `row['a']`<br>`row.Item("a")` → TODO: unsupported chained method call: .Item(...)<br>ForEachRow の項目など、DataRow と分かる変数 |
-| row(0)(列の番号) | `row(0)` | 変換する | 107 | `row(0)` → `row[0]` |
+| row("列")・row.Item("列") | `row("a")` | 変換する | 512 | `row("a")` → `_vb_dt_cell(row, 'a')`<br>`row.Item("a")` → `_vb_dt_cell(row, 'a')`<br>ForEachRow の項目など、DataRow と分かる変数。辞書行の列名・リスト行の番号だけ読む(知見357) |
+| row(0)(列の番号) | `row(0)` | 変換する | 107 | `row(0)` → `_vb_dt_cell(row, 0)` |
 | .Field(Of T) | `row.Field(Of String)("a")` | 未対応 | 2 | `row.Field(Of String)("a")` → TODO: VB expression failed to parse: row.Field(Of String)("a") |
 | .ItemArray | `row.ItemArray` | 未対応 | 22 | `row.ItemArray` → TODO: unsupported member access: .ItemArray |
-| .Select(フィルターの式) | `dt.Select("a = 'x'")` | 未対応 | 18 | `dt.Select("a = 'x'")` → TODO: unsupported chained method call: .Select(...)<br>DataTable の式の比較規則(大文字小文字・かな・幅)を確かめていない |
+| .Select(フィルターの式) | `dt.Select("a = 'x'")` | 変換しない | 18 | `dt.Select("a = 'x'")` → TODO: unsupported chained method call: .Select(...)<br>DataTable の式の比較規則(大文字小文字・かな・幅)を確かめていない(知見357) |
 | .CopyToDataTable | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` | 未対応 | 15 | `dt.AsEnumerable().Where(Function(r) r("a").ToString = "x").CopyToDataTable` → TODO: unsupported member .Where here |
 | .Copy・.Clone | `dt.Copy` | 一部 | 4 | `dt.Copy` → `[dict(_r) for _r in dt]`<br>`dt.Clone` → TODO: unsupported chained member access: .Clone |
 | .DefaultView.ToTable | `dt.DefaultView.ToTable(True)` | 未対応 | 0 | `dt.DefaultView.ToTable(True)` → TODO: unsupported chained member access: .DefaultView |

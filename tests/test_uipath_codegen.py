@@ -904,7 +904,7 @@ def test_for_each_row_subscript_disambiguates_as_column_access():
         ]
     )
     code = generate_python(wf)
-    assert "row['E-Mail']" in code
+    assert "_vb_dt_cell(row, 'E-Mail')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -924,7 +924,7 @@ def test_for_each_row_subscript_disambiguation_is_case_insensitive():
         ]
     )
     code = generate_python(wf)
-    assert "keyRow['Status']" in code
+    assert "_vb_dt_cell(keyRow, 'Status')" in code
     assert "# TODO" not in code
     _compiles(code)
 

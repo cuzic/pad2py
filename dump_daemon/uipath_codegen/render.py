@@ -1838,6 +1838,8 @@ def _render_func_call(node: FuncCall) -> str:
             or node.name.lower() in scope.indexable_vars
         )
     ):
+        if node.name.lower() in scope.data_row_vars:
+            return f"_vb_dt_cell({_canonical_name(node.name)}, {args[0]})"
         return f"{_canonical_name(node.name)}[{args[0]}]"
     if (
         "." in node.name
@@ -2137,7 +2139,13 @@ def _vb_distinct(xs):
 ''',
     "_vb_dt_cell": '''\
 def _vb_dt_cell(row, column):
-    if not isinstance(column, str) or column not in row:  # 列の番号・大文字小文字の違う名前は .NET では読める
+    # 辞書行は列名、リスト行(列名の分からない AddDataRow の行)は列の番号で読む。辞書行の番号・
+    # 大文字小文字の違う列名は .NET では読めるが、辞書の順と列の順が同じかを確かめていない
+    if isinstance(row, list) and isinstance(column, int) and not isinstance(column, bool):
+        if not 0 <= column < len(row):
+            raise IndexError("Cannot find column %d." % column)
+        return row[column]
+    if not (isinstance(row, dict) and isinstance(column, str) and column in row):
         raise NotImplementedError("DataRow column %r is not a column name of this row" % (column,))
     return row[column]
 ''',
@@ -2289,6 +2297,8 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
                 kind = "datetime"
             elif scope is not None and lower in scope.data_table_vars:
                 kind = "table"
+            elif scope is not None and lower in scope.data_row_vars:
+                kind = "row"
             elif scope is not None and lower in scope.datetime_vars:
                 kind = "datetime"
             elif scope is not None and lower in scope.sequence_vars:
@@ -2309,7 +2319,7 @@ def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | No
             elif kind == "table" and m == "asenumerable" and not args:
                 kind, code, lazy, special = "rowseq", f"_vb_dt_rows({code})", True, True
             elif kind == "row" and m in ("", "item") and args is not None and len(args) == 1:
-                kind, code = "other", f"_vb_dt_cell({code}, {_render_node(args[0])})"
+                kind, code, special = "other", f"_vb_dt_cell({code}, {_render_node(args[0])})", True
             elif kind in ("seq", "rowseq") and m == "select" and args is not None and len(args) == 1 \
                     and isinstance(args[0], Lambda):
                 param = args[0].param

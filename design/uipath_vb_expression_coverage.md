@@ -62,26 +62,26 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 
 ## 3. 集計
 
-知見356(素通しの修正)のあと。
+知見357(DataRow の列アクセス)のあと。
 
 | 区分 | 変換する | 一部 | 未対応 | 対象外 | 変換しない |
 |---|---:|---:|---:|---:|---:|
 | 1. リテラル | 8 | 2 | 3 | 0 | 0 |
 | 2. 演算子 | 13 | 0 | 9 | 1 | 0 |
 | 3. 型の変換 | 5 | 0 | 16 | 0 | 0 |
-| 4. New(オブジェクトの生成) | 5 | 0 | 8 | 0 | 0 |
+| 4. New(オブジェクトの生成) | 5 | 0 | 7 | 0 | 1 |
 | 5. ラムダ・LINQ | 5 | 2 | 15 | 1 | 0 |
 | 6. Microsoft.VisualBasic の関数 | 7 | 0 | 60 | 7 | 0 |
 | 7. String | 17 | 1 | 8 | 0 | 0 |
 | 8. 数値・Math・Convert | 2 | 1 | 11 | 0 | 0 |
 | 9. DateTime・TimeSpan | 5 | 3 | 10 | 0 | 0 |
-| 10. DataTable・DataRow | 4 | 2 | 9 | 0 | 0 |
+| 10. DataTable・DataRow | 5 | 1 | 8 | 0 | 1 |
 | 11. Dictionary・List・配列 | 4 | 0 | 4 | 0 | 0 |
 | 12. パス・ファイル・環境 | 10 | 0 | 9 | 0 | 0 |
 | 13. 正規表現 | 1 | 0 | 4 | 0 | 0 |
 | 14. 例外 | 1 | 0 | 3 | 0 | 1 |
 | 15. JSON・その他の .NET | 0 | 0 | 7 | 1 | 0 |
-| 合計(285) | 87 | 11 | 176 | 10 | 1 |
+| 合計(285) | 88 | 10 | 174 | 10 | 3 |
 
 素通し・誤りは 0(知見356 の前は素通し 24・誤り 1)。
 
@@ -92,26 +92,23 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。また `lst.IndexOf("a")` を文字列の
 `.find` にしていた。いまはどれも TODO か変換(vbNewLine・DateTime の Year など)になる。指標は done 186 → 168。
 
-## 5. コーパスで多い未対応・一部(上位。知見356 の前の表から、変換したものを除いた)
+## 5. コーパスで多い未対応・一部(上位。知見357 までに変換したもの・変換しないと決めたものを除いた)
 
 | 項目 | 状態 | コーパス | 区分 |
 |---|---|---:|---|
-| row("列")・row.Item("列") | 一部(row.Item が未対応) | 512 | DataTable・DataRow |
 | .ToString(日付の書式) | 一部(MMM・ddd などは変換しない) | 151 | DateTime |
 | New ApplicationException・ArgumentException など | 未対応 | 118 | New |
-| .Columns(i).ColumnName | 未対応 | 70 | DataTable |
+| .Columns(i).ColumnName | 未対応(列を持つ DataTable の表現が要る、知見357) | 70 | DataTable |
 | .Where | 未対応 | 67 | LINQ |
 | .Split | 一部(Split の結果の添字) | 58 | String |
 | .Select(LINQ) | 一部(遅延のまま使う形) | 47 | LINQ |
 | 数値の ToString(書式) | 未対応 | 44 | 数値 |
-| New DataTable | 未対応 | 38 | New |
 | ex.GetType.Name など | 未対応 | 28 | 例外 |
 | .Any | 未対応 | 27 | LINQ |
 | GetType | 未対応 | 25 | 型の変換 |
 | .Insert・.Remove | 未対応 | 25 | String |
 | .First・.Last | 未対応 | 24 | LINQ |
 | .ItemArray | 未対応 | 22 | DataTable |
-| .Select(フィルターの式) | 未対応 | 18 | DataTable |
 | 小数・指数(1E3) | 一部 | 17 | リテラル |
 | New FileInfo(…).Length など | 未対応 | 16 | ファイル |
 | JObject の添字 | 未対応 | 15 | JSON |

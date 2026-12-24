@@ -121,6 +121,25 @@ def test_datarow_cells_and_as_enumerable():
             _render(expr, scope)
 
 
+def test_datarow_variable_cells_go_through_the_column_check():
+    """ForEachRow の項目など DataRow と分かる変数の row("列")・row.Item("列")・row(i)。辞書行は列名、
+    列名の分からない AddDataRow のリスト行は列の番号で読み、ほかは止める。"""
+    scope = ScopeInfo(data_row_vars=frozenset({"row"}), canonical_names={"row": "row"})
+    row = {"取引先": "T001", "入数": 12}
+    assert _ev('row("取引先")', scope, row=row) == "T001"
+    assert _ev('Row.Item("入数").ToString', scope, row=row) == "12"
+    assert _ev('row(1)', scope, row=["a", "b"]) == "b"
+    assert _ev('row.Item(0).ToString.Trim', scope, row=[" a "]) == "a"
+    with pytest.raises(IndexError):
+        _ev('row(2)', scope, row=["a", "b"])
+    for value, expr in ((row, 'row(0)'), (row, 'row("取引")'), (["a"], 'row("a")'), (row, 'row(True)')):
+        with pytest.raises(NotImplementedError):
+            _ev(expr, scope, row=value)
+    for expr in ('row.Item("a", 1)', 'row.Delete', 'row.Table'):
+        with pytest.raises(NotImplementedError):
+            _render(expr, scope)
+
+
 def test_datetime_today_add_days_and_to_string():
     scope = ScopeInfo(datetime_vars=frozenset({"d"}))
     today = datetime.date.today()
