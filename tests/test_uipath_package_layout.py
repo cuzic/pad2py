@@ -508,3 +508,12 @@ def test_package_layout_splits_a_long_sequence_into_part_functions(tmp_path):
         capture_output=True, text=True, timeout=60,
     )
     assert lint.returncode == 0, lint.stdout
+
+
+def test_split_workflow_refuses_a_part_reading_the_except_name():
+    """except の名前は `v.` に移らないので、それを読むかたまりは分けない(レビュー)。"""
+    body = ["    try:", "        x: int = 1 // 0", "    except Exception as exception:", "        _M_0(v)"]
+    part = [["    print(exception)"]]
+    assert _split_workflow("M", [], body, part, {"x": "int"}, returns="None", v_uses=1, steps_uses=0) is None
+    part = [["    print(x)"]]
+    assert _split_workflow("M", [], body, part, {"x": "int"}, returns="None", v_uses=1, steps_uses=0) is not None

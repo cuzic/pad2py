@@ -16985,3 +16985,10 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   分けても減らない（Switch を表で引く形に変える話で、意味の確認が要る。研修の題材には無い）。basedpyright のエラーは 57 → 57。
   分けた関数を戻すと 1 ファイルと AST で同じ（126 same、うち分けたもの 14、~/tmp/r60/ast_eq2.py）。1 ファイルの出力は変わらない。
   JuchuTorikomi は Main 以外が 10 以下なので変わらない。
+- レビュー（独立した Opus）の後: Catch の本体が例外の変数を読むのにその本体をかたまりに移すと NameError になった（except の
+  名前は `ast.Name` でないので `v.` に移らない）。`_split_workflow` で、節・かたまりが本体の except の名前を読む形と、本体が
+  節・かたまりでだけ束ねた名前を読む形を断るようにした。一時の変数を読む大きい文（RetryScope の `for _retry_attempt in
+  range(_retry_max)`・RangeNumbered）は、その一時の変数を束ねる文と一緒に本体に残して中に降りる。break・continue も本体に残す。
+  分けても本体が 10 を超える（11 分岐の Switch）なら分けない（コーパスの分けたものは 14 → 13、p27 BookingTrain は前と同じ形）。
+- 割り切り: 共有に入ったループの変数（ForEach の項目、`_retry_attempt`）は欄の型が Any（reportAny の警告が増える。エラーは
+  増えない）。Catch の本体が例外の変数を読み、かつ大きい形・ループの中の break を含むかたまりは、分けずに C901 が残る。

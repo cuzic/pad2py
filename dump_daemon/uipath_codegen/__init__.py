@@ -797,6 +797,7 @@ def _split_workflow(
         if (loads - step_stores[i] - shared.keys()) & others:
             return None
     annotation_names = {id(n) for a in ast.walk(tree) if isinstance(a, ast.AnnAssign) for n in ast.walk(a.annotation)}
+    handler_names = {h.name for h in ast.walk(functions[0]) if isinstance(h, ast.ExceptHandler) and h.name}
     edits: list[tuple[int, int, int, str]] = []  # (source の行, 始まりの byte, 終わりの byte, 入れる文字)
     for index, function in enumerate(functions):
         for node in ast.walk(function):
@@ -817,6 +818,12 @@ def _split_workflow(
                 edits.append((node.lineno, node.target.end_col_offset, node.value.col_offset, " = "))
             if isinstance(node, ast.Name) and node.id in shared and id(node) not in annotation_names:
                 edits.append((node.lineno, node.col_offset, node.col_offset, "v."))
+        # except の名前(`ast.Name` でない)を節が読む・本体が節でだけ束ねた名前を読むと NameError(レビュー)
+        loads = {n.id for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        if index and (loads - step_stores[index - 1]) & handler_names:
+            return None
+        if not index and (loads - shared.keys()) & set().union(*step_stores):
+            return None
         if index and not _flow_step_exits_ok(function.body):
             return None
     lines = source.split("\n")
@@ -849,7 +856,8 @@ _MAX_COMPLEXITY = 10  # 研修のテンプレートの ruff(mccabe)の上限
 
 
 def _complexity(node: ast.AST) -> int:
-    """ruff の C901 と同じ数え方の、文の中の分かれ道の数(if・elif・for・while・except・match の case)。"""
+    """文の中の分かれ道の数(if・elif・for・while・except・match の case)。ruff の C901 と、生成コードが出す形では同じ
+    (try の else・入れ子の def と class・`case _` は数え方が違うが、生成コードは出さない)。"""
     count = 0
     for child in ast.iter_child_nodes(node):
         if isinstance(child, ast.If | ast.For | ast.While | ast.AsyncFor | ast.ExceptHandler | ast.match_case):
@@ -890,20 +898,29 @@ def _sequence_parts(name: str, body: list[str]) -> tuple[list[str], list[list[st
                 chunks.append((start, run[-1].end_lineno or run[-1].lineno, run[0].col_offset))
             run, weight = [], 0
 
+        chain_start = 0  # `temps` を束ねた最初の文の、かたまりの中の位置
         temps: set[str] = set()  # かたまりの中で束ねた一時の変数(`_wb` など)。読む文とは切り離さない
         for stmt in suite:
             cost = own(stmt) + _complexity(stmt)
-            # 変数の宣言と Out の戻り値(`return {...}`)は本体に残す。`_rows: list[Any] = ...` は活動の一時の変数
-            if isinstance(stmt, ast.Return) or (isinstance(stmt, ast.AnnAssign) and not _is_temp(stmt.target)):
+            # 変数の宣言と Out の戻り値(`return {...}`)・break・continue は本体に残す。`_rows: list[Any] = ...` は活動の一時の変数
+            if isinstance(stmt, ast.Return | ast.Break | ast.Continue) or (
+                isinstance(stmt, ast.AnnAssign) and not _is_temp(stmt.target)
+            ):
                 close()
                 continue
             loads = {n.id for n in ast.walk(stmt) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
-            if run and loads & temps:
+            if run and loads & temps and cost > _MAX_COMPLEXITY - 1:
+                # 一時の変数を読む大きい文(RetryScope の for など)は、その一時の変数を束ねる文と一緒に本体に残して降りる
+                run = run[:chain_start]
+                temps = set()
+            elif run and loads & temps:
                 run.append(stmt)
                 weight += cost
                 temps |= _stored_temps(stmt)
                 continue
-            temps = set()
+            else:
+                temps = set()
+                chain_start = len(run)
             if cost > _MAX_COMPLEXITY - 1:
                 close()
                 if isinstance(stmt, ast.With | ast.Try | ast.If | ast.For | ast.While):
@@ -944,6 +961,8 @@ def _sequence_parts(name: str, body: list[str]) -> tuple[list[str], list[list[st
     for k in sorted(range(len(chunks)), key=lambda k: chunks[k][0], reverse=True):
         start, end, col = chunks[k]
         lines[start - 1:end] = [f"{' ' * col}_{name}_{numbers[k]}(v)"]
+    if 1 + _complexity(ast.parse("\n".join(lines)).body[0]) > _MAX_COMPLEXITY:
+        return None  # 分けても減らない(11 分岐の Switch など)。分けずに出す
     return lines[1:-1], [parts[k] for k in order]
 
 
