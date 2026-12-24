@@ -1497,10 +1497,14 @@ _NET_EXCEPTION_CLASSES = {
     "argumentexception": "ArgumentException",
 }
 NET_EXCEPTION_CLASSES_SOURCE = """\
+class _VbUnconverted(BaseException):  # 生成した TryCatch(except Exception)に捕まらずに止める(知見358 のレビュー)
+    pass
+
+
 class _VbException(Exception):
     def __init__(self, message):
-        if not isinstance(message, str):  # Nothing なら .NET は既定の文(Exception of type ... was thrown.)
-            raise NotImplementedError("New " + type(self).__name__ + " with a message that is not a String")
+        if not isinstance(message, str):  # Nothing なら .NET は既定の文(Exception of type ... was thrown.)。測っていない
+            raise _VbUnconverted("New " + type(self).__name__ + " with a message that is not a String")
         super().__init__(message)
 
 
@@ -1520,10 +1524,12 @@ class ArgumentException(SystemException):
 # (Verify Expression など)や変換したヘルパーが投げたもので、.NET の型と対応しない。
 VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE = """\
 def _vb_exception_type_name(ex):
+    class _VbUnconvertedTypeName(BaseException):  # Catch の中で呼ぶので、外側の TryCatch に捕まらずに止める
+        pass
     name = type(ex).__name__
     if name not in ("ApplicationException", "SystemException", "ArgumentException", "BusinessRuleException") \\
             or type(ex).__module__ != __name__:
-        raise NotImplementedError("GetType.Name of a " + name + " (no matching .NET exception type)")
+        raise _VbUnconvertedTypeName("GetType.Name of a " + name + " (no matching .NET exception type)")
     return name
 """
 
@@ -1566,7 +1572,7 @@ def _render_new_object(node: NewObject) -> str:
     if key.removeprefix("system.") in _NET_EXCEPTION_CLASSES and len(node.args) == 1:
         return f"{_NET_EXCEPTION_CLASSES[key.removeprefix('system.')]}({_render_node(node.args[0])})"
     if key in _NEW_OBJECT_CLASSES and len(node.args) == 1:
-        # Pythonの組込み`Exception`も.NETの`Exception`/`ApplicationException`
+        # Pythonの組込み`Exception`も.NETの`Exception`
         # と同じ「1引数=メッセージ文字列」のコンストラクタ形を持つため、
         # 直接対応する。
         return f"Exception({_render_node(node.args[0])})"

@@ -102,6 +102,7 @@ AttributeError・NameError。TODO の印が無いので指標は「変換し終�
 | .Split | 一部(Split の結果の添字) | 58 | String |
 | .Select(LINQ) | 一部(遅延のまま使う形) | 47 | LINQ |
 | 数値の ToString(書式) | 未対応 | 44 | 数値 |
+| ex.GetType.Name など | 一部(Name だけ変換。コーパスは GetType Is・ToString・FullName で、変換した形は 0 件) | 28 | 例外 |
 | .Any | 未対応 | 27 | LINQ |
 | GetType | 未対応 | 25 | 型の変換 |
 | .Insert・.Remove | 未対応 | 25 | String |

@@ -4679,7 +4679,7 @@ class ThrowNode:
     実機で`[New Exception("message")]`という、知見148で新規対応した
     `New ClassName(arg)`構文が使われていた(`Manyakarthik/
     210701152-CS19P21-ARPA`)。`Exception`は`Expr`として保持し、確認済み
-    の安全なクラス名(`render.py`の`_NEW_OBJECT_CLASSES`)の場合のみ
+    の安全なクラス名(`render.py`の`_render_new_object`、知見358)の場合のみ
     Pythonの`raise`文へ変換する——未確認のクラス名の場合は`# TODO`へ
     倒す(`raise`しないことで本来即座に停止するはずの制御フローが継続
     してしまう既知の限界だが、架空の例外クラスをでっち上げるよりは

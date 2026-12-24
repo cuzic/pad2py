@@ -16347,3 +16347,14 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   内側を持たない。活動の例外の内側は .NET の実装しだい)、`ex.StackTrace`(.NET の呼び出し履歴の文で Python の traceback と
   対応しない)。
 - 表: 一部 10 → 12、未対応 174 → 170、変換しない 3 → 5。指標: done 170 → 173、todo 748 → 745。
+- レビュー(独立した Opus)への対応:
+  - 止めるつもりのヘルパーの NotImplementedError が外側の TryCatch(`except Exception`)に捕まり、別の Catch が走っていた
+    (`ex.GetType.Name` は必ず Catch の本体で呼ばれるので、外側に Catch があれば必ずそうなる。メッセージが Nothing の
+    New ArgumentException も同じ)。どちらも BaseException の子を投げて本当に止める。
+  - コーパスの「GetType」28 件は `in_TransactionItem.GetType Is GetType(QueueItem)` 25 件と ToString・FullName で、
+    `ex.GetType.Name` の形は 0 件(この変換で減った TODO は無い)。
+  - 残したもの: 生成するクラス(ArgumentException など)と同じ名前の変数があると、その変数を呼んでしまう(REFramework の
+    Main.xaml は `SystemException` という変数を持つ。コーパスで New と両方あるファイルは 0 件。BusinessRuleException も
+    前から同じ)。`ex.GetType().Name.ToString`・`.Contains` などの連鎖は TODO。前からある問題: `ex.ToString` が Message だけ
+    (.NET は `型名: Message` と呼び出し履歴)、Catch の変数名が `Exception` だと `except Exception as Exception:` になり
+    UnboundLocalError(例: OrchestratorManager の DeleteUser.xaml)。

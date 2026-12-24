@@ -14345,17 +14345,25 @@ def test_exception_type_name_stops_for_python_exceptions():
         catches=[CatchArm(exception_type="s:Exception", var_name="ex",
                           body=[MessageBoxNode(text=VbExpr(text="ex.GetType.Name"))])],
     )])
-    ns: dict[str, object] = {"__name__": "generated"}
-    exec(generate_python(wf), ns)  # noqa: S102 - テスト対象は自作のコード
-    with pytest.raises(NotImplementedError):
+    # 外側の TryCatch(System.Exception)に捕まって別の Catch に進まず止まる(レビュー)
+    outer = _wrap([TryCatchNode(try_body=wf.root.body, catches=[
+        CatchArm(exception_type="s:Exception", var_name="e2", body=[MessageBoxNode(text=VbExpr(text="e2.Message"))])])])
+    for workflow in (wf, outer):
+        ns: dict[str, object] = {"__name__": "generated"}
+        exec(generate_python(workflow), ns)  # noqa: S102 - テスト対象は自作のコード
+        with pytest.raises(BaseException) as info:
+            ns["Test"]()
+        assert not isinstance(info.value, Exception)
+    assert "# TODO" in generate_python(_wrap([ThrowNode(exception=VbExpr(text='New ArgumentException("x", "p")'))]))
+    # メッセージが Nothing(実行時に分かる)も外側の Catch に入らずに止まる
+    code = generate_python(_wrap([TryCatchNode(
+        try_body=[ThrowNode(exception=VbExpr(text="New ArgumentException(Nothing)"))],
+        catches=[CatchArm(exception_type="s:Exception", var_name="e2", body=[MessageBoxNode(text=VbExpr(text="e2.Message"))])])]))
+    ns = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102
+    with pytest.raises(BaseException) as info:
         ns["Test"]()
-    for text in ('New ArgumentException("x", "p")', "New ArgumentException(Nothing)"):
-        code = generate_python(_wrap([ThrowNode(exception=VbExpr(text=text))]))
-        if "# TODO" not in code:  # Nothing は変換時に分からないので実行時に止める
-            ns = {"__name__": "generated"}
-            exec(code, ns)  # noqa: S102
-            with pytest.raises(NotImplementedError):
-                ns["Test"]()
+    assert not isinstance(info.value, Exception)
 
 
 def test_throw_display_name_becomes_a_comment():
