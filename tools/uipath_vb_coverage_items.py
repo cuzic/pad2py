@@ -211,7 +211,7 @@ method(S, ".Insert・.Remove", 's.Insert(1, "a")', "s.Remove(1)", "s.Remove(1, 2
        note="範囲の外は ArgumentOutOfRangeException。Remove(Length) は .NET の版で違うので実行時に止める(知見359)")
 method(S, ".Length", "s.Length")
 method(S, ".Chars・s(i)", "s.Chars(0)", "s(0)",
-       note="s.Chars(i) は変換する(実機 run 56)。s(i) は String の変数の型を追っていないので TODO(知見367)")
+       note="s.Chars(i) は変換する(実機 run 56)。s(i) は String とだけ宣言された変数・引数なら変換する(知見369)。この表の例はスコープが無いので TODO")
 method(S, ".Equals", 's.Equals("a")')
 method(S, ".CompareTo", 's.CompareTo("a")')
 method(S, ".ToCharArray", "s.ToCharArray")

@@ -105,6 +105,8 @@ class ScopeInfo:
     data_row_sequence_vars: frozenset[str] = frozenset()
     # 宣言型が FileInfo の変数・引数(小文字)。FileInfo は FullName の文字列で持つ(知見368)。
     file_info_vars: frozenset[str] = frozenset()
+    # 宣言型が String だけの変数・引数(小文字。ほかの型でも宣言された名前は除く)。`s(i)` を Chars として読む。
+    string_vars: frozenset[str] = frozenset()
     web_workflow_functions: frozenset[str] | None = None
 
 
@@ -1969,6 +1971,9 @@ def _render_func_call(node: FuncCall) -> str:
         if node.name.lower() in scope.data_row_vars:
             return f"_vb_dt_cell({_canonical_name(node.name)}, {args[0]})"
         return f"{_canonical_name(node.name)}[{args[0]}]"
+    if scope is not None and len(args) == 1 and node.name.lower() in scope.string_vars:
+        # String の既定のプロパティ Chars(VB の言語仕様)。実機 run 56 の Chars と同じ
+        return f"_vb_str_chars({_canonical_name(node.name)}, {args[0]})"
     if (
         "." in node.name
         and node.name.rsplit(".", 1)[1].lower() == "tostring"
@@ -2848,7 +2853,7 @@ def _render_lambda_body(lam: Lambda, row: bool) -> str:
         data_row_vars=scope.data_row_vars | {lower} if row else scope.data_row_vars - {lower},
         datetime_vars=scope.datetime_vars - {lower}, data_table_vars=scope.data_table_vars - {lower},
         sequence_vars=scope.sequence_vars - {lower}, indexable_vars=scope.indexable_vars - {lower},
-        file_info_vars=scope.file_info_vars - {lower},
+        file_info_vars=scope.file_info_vars - {lower}, string_vars=scope.string_vars - {lower},
         canonical_names={**scope.canonical_names, lower: lam.param},  # 本体の r も R も引数の名前で書く
     )
     with use_scope(inner):

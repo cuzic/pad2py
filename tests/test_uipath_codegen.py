@@ -19075,3 +19075,30 @@ def test_file_info_variable_like_corpus_take_screenshot(tmp_path):
     assert "_vb_path_ext(_net_fi(in_Fi), info=True)" in code and "_vb_path_ext(_net_fi(other), info=True)" in code
     assert code.count("# TODO") == 1 and "FileInfo.Length of a variable" in code  # 変数の Length は len にしない
     _compiles(code)
+
+
+def test_string_variable_index_like_corpus(tmp_path):
+    """コーパスの ExtraireNumeroSocietaire.xaml と同じ形。ほかの型でも宣言された名前は String と決めない。"""
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main">'
+        '<x:Members><x:Property Name="in_Address" Type="InArgument(x:String)" /></x:Members>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:String" Name="input" Default="A1x" />'
+        '<Variable x:TypeArguments="x:String" Name="mixed" /></Sequence.Variables>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="mixed" /></Sequence.Variables></Sequence>'
+        '<If Condition="[(Char.IsUpper(input(0)) OrElse Char.IsDigit(input(0))) AndAlso '
+        '(Char.IsUpper(input(1)) OrElse Char.IsDigit(input(1)))]">'
+        '<If.Then><ui:MessageBox Text="[in_Address(0).ToString]" /></If.Then></If>'
+        '<ui:MessageBox Text="[mixed(0).ToString]" />'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "_vb_str_chars(input, 0)" in code and "_vb_str_chars(in_Address, 0)" in code
+    assert code.count("# TODO") == 1 and "mixed" in code.split("# TODO", 1)[1].splitlines()[0]
+    _compiles(code)
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["Main"](in_Address="Zz")
+    assert stdout.getvalue().splitlines() == ["Z", ""]  # TODO の MessageBox は前からの作りで空を出す

@@ -524,6 +524,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     sequence_vars: set[str] = set()
     data_row_sequence_vars: set[str] = set()
     file_info_vars: set[str] = set()
+    declared_types: dict[str, set[str]] = {}  # 小文字の名前 → 宣言型(小文字、In/OutArgument を外したもの)
 
     def register_declared_type(name: str, type_text: str) -> None:
         if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
@@ -539,6 +540,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         inner_type = (inner.group(1) if inner else type_text).strip().lower()
         if re.fullmatch(r"(?:\w+:)?datetime", inner_type):
             datetime_vars.add(name.lower())
+        declared_types.setdefault(name.lower(), set()).add(inner_type)
         if re.fullmatch(r"(?:\w+:|system\.io\.)?fileinfo", inner_type):
             file_info_vars.add(name.lower())
         if inner_type.endswith("[]") or re.match(r"scg\d*:list\(", inner_type):  # scg1: などの接頭辞もある
@@ -617,6 +619,10 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         sequence_vars=frozenset(sequence_vars),
         data_row_sequence_vars=frozenset(data_row_sequence_vars),
         file_info_vars=frozenset(file_info_vars),
+        string_vars=frozenset(
+            name for name, types in declared_types.items()
+            if all(re.fullmatch(r"(?:\w+:|system\.)?string", t) for t in types) and name not in other_declared_names
+        ),
     )
 
 

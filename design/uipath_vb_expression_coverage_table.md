@@ -217,7 +217,7 @@
 | .PadLeft・.PadRight | `s.PadLeft(5, "0"c)` | 未対応 | 2 | `s.PadLeft(5, "0"c)` → TODO: unsupported chained method call: .PadLeft(...)<br>`s.PadRight(5)` → TODO: unsupported chained method call: .PadRight(...) |
 | .Insert・.Remove | `s.Insert(1, "a")` | 変換する | 25 | `s.Insert(1, "a")` → `_vb_str_insert(s, 1, 'a')`<br>`s.Remove(1)` → `_vb_str_remove(s, 1)`<br>`s.Remove(1, 2)` → `_vb_str_remove(s, 1, 2)`<br>範囲の外は ArgumentOutOfRangeException。Remove(Length) は .NET の版で違うので実行時に止める(知見359) |
 | .Length | `s.Length` | 変換する | 41 | `s.Length` → `len(s)` |
-| .Chars・s(i) | `s.Chars(0)` | 一部 | 6 | `s.Chars(0)` → `_vb_str_chars(s, 0)`<br>`s(0)` → TODO: unsupported function call (not in the confirmed Tier1 set): s(...)<br>s.Chars(i) は変換する(実機 run 56)。s(i) は String の変数の型を追っていないので TODO(知見367) |
+| .Chars・s(i) | `s.Chars(0)` | 一部 | 6 | `s.Chars(0)` → `_vb_str_chars(s, 0)`<br>`s(0)` → TODO: unsupported function call (not in the confirmed Tier1 set): s(...)<br>s.Chars(i) は変換する(実機 run 56)。s(i) は String とだけ宣言された変数・引数なら変換する(知見369)。この表の例はスコープが無いので TODO |
 | .Equals | `s.Equals("a")` | 変換する | 67 | `s.Equals("a")` → `_vb_equals(s, 'a')` |
 | .CompareTo | `s.CompareTo("a")` | 未対応 | 0 | `s.CompareTo("a")` → TODO: unsupported chained method call: .CompareTo(...) |
 | .ToCharArray | `s.ToCharArray` | 未対応 | 8 | `s.ToCharArray` → TODO: unsupported member access: .ToCharArray |

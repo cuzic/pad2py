@@ -726,3 +726,18 @@ def test_file_info_review_followups(tmp_path):
     f.write_text("x", encoding="utf-8")
     with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):  # 末尾の区切りの Length は測っていない
         _ev("New FileInfo(p).Length", p=str(f) + "/")
+
+
+def test_string_variable_index_is_chars():
+    """String の変数の `s(i)` は既定のプロパティ Chars(VB の言語仕様)。値は実機 run 56 の Chars と同じ。"""
+    scope = ScopeInfo(string_vars=frozenset({"input"}), canonical_names={"input": "input"})
+    assert _render("input(0)", scope) == "_vb_str_chars(input, 0)"
+    assert _ev("Char.IsUpper(input(0)) OrElse Char.IsDigit(input(1))", scope, input="aB") is False
+    assert _ev("input(2).ToString", scope, input="abc") == "c"
+    with pytest.raises(IndexError):
+        _ev("input(3)", scope, input="abc")
+    with pytest.raises(NotImplementedError):  # Char.Equals(String) は .NET では偽(知見367)
+        _render('input(0).Equals("a")', scope)
+    # ラムダの引数が隠すときは String の変数ではない
+    with pytest.raises(NotImplementedError):
+        _render('{"a"}.Select(Function(input) input(0)).ToList', scope)

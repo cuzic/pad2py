@@ -16711,3 +16711,14 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
     - 名前はワークフロー全体で集めるので、別のスコープで同じ名前の String の変数の `x.Length` などが TODO になる（コーパスに 0 件）。
     - ForEachFileX の `CurrentFile` などを FileInfo の変数に入れると、folder が相対なら DirectoryName も相対になる（前からの問題）。
     - `_vb_path_dirname`（run 47）も ntpath.splitdrive を使うので、`1:x` のようなパスで同じずれがあるかもしれない（確かめていない）。
+
+## 知見369: String の変数の `s(i)` を Chars として読む（2026-12-24）
+
+- VB の言語仕様では、String の既定のプロパティは Chars なので、String の変数・引数の `s(i)` は `s.Chars(i)` と同じ。
+  `s.Chars(i)` は知見367（実機 run 56）で `_vb_str_chars(s, i)` に変換している。
+- 宣言型が String（`x:String`・`s:String`・`System.String`、`InArgument(x:String)` などの引数も）の名前を `ScopeInfo.string_vars` で追う。
+  名前はワークフロー全体で集めるので、ほかの型（Int32 など）でも宣言された名前と、ForEach の項目・Catch の変数と同じ名前は入れない（TODO のまま）。
+  ラムダの引数が同じ名前を隠すときも入れない。
+- `s(i)` は `_vb_str_chars(s, i)`。範囲の外・Nothing・Char.Equals の扱いは知見367 と同じ（`s(0).Equals("a")` は TODO）。
+- コーパスの 2 件（PercentageOfDataMatched.xaml の `in_AddressToMatch(index)`、ExtraireNumeroSocietaire.xaml の `Char.IsUpper(input(0))` など）が変換される。
+  どちらの単位にもほかの TODO があるので、指標（done）は変わらない。
