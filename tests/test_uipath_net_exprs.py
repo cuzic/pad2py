@@ -522,3 +522,22 @@ def test_timespan_with_today_and_division():
     with pytest.raises(OverflowError):  # .NET は OverflowException
         _ev("TimeSpan.FromSeconds(1) / x", x=0)
     assert _ev("TimeSpan.FromSeconds(3) / TimeSpan.FromSeconds(2)") == 1.5
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    # 知見366: 指数の付いたリテラルは Double、整数の型文字は整数、R は Double(VB の言語仕様)
+    ("1E3", 1000.0), ("1.5e-3", 0.0015), ("2E+2", 200.0), ("10L", 10), ("5UI", 5), ("7s", 7), ("3R", 3.0),
+    ("CStr(1E3)", "1000"), ("CStr(3R)", "3"), ("10L \\ 3", 3), ("TimeSpan.FromSeconds(1E3)", datetime.timedelta(seconds=1000)),
+])
+def test_number_literal_exponent_and_type_char(text, expected):
+    value = _ev(text)
+    assert value == expected and type(value) is type(expected)
+
+
+def test_number_literal_decimal_single_and_invalid():
+    for text in ("1.5D", "10d", "2.5F", "1E3D"):  # Decimal・Single は float で持つので変換しない
+        with pytest.raises(NotImplementedError, match="Decimal/Single"):
+            _render(text)
+    for text in ("1.5L", "1E3I", "1E400", "10Lx"):  # VB でもコンパイルエラー → 解析しない
+        with pytest.raises(NotImplementedError, match="failed to parse"):
+            _render(text)

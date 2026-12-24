@@ -56,6 +56,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Union
 
@@ -172,7 +173,8 @@ _FUNCTION.3: /Function\b/i
 INTERP_STRING.3: /\$"([^"]|"")*"/
 CHAR.2: /"([^"]|"")"[cC](?![A-Za-z0-9_])/
 STRING.1: /"([^"]|"")*"/
-NUMBER.1: /\d+\.\d+|\d+/
+// 知見366: 指数(1E3)と型文字(10L・3R・1.5D など)。記号の型文字(% & @ ! #)は `&` 演算子と紛れるので扱わない。
+NUMBER.1: /(\d+\.\d+|\d+)([eE][+-]?\d+)?(UI|UL|US|ui|ul|us|[SILDFRsildfr])?(?![A-Za-z0-9_])/
 IDENT.0: /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/
 
 %import common.WS
@@ -284,6 +286,8 @@ class InterpolatedString:
 @dataclass(frozen=True)
 class NumberLiteral:
     value: float | int
+    # 型文字(大文字に揃えたもの)。"" は無し。D(Decimal)・F(Single)は生成コードに同じ型が無いので描画で止める。
+    type_char: str = ""
 
 
 @dataclass(frozen=True)
@@ -383,9 +387,18 @@ class _ExprTransformer(Transformer):
 
     def number_lit(self, children: list) -> NumberLiteral:
         (tok,) = children
-        text = str(tok)
-        value: float | int = float(text) if "." in text else int(text)
-        return NumberLiteral(value=value)
+        m = re.fullmatch(r"([\d.]+(?:[eE][+-]?\d+)?)([A-Za-z]*)", str(tok))
+        digits, type_char = m.group(1), m.group(2).upper()
+        is_float = "." in digits or "e" in digits.lower()
+        if type_char in ("S", "I", "L", "US", "UI", "UL"):
+            if is_float:
+                # VB では整数の型文字を小数・指数に付けられない(コンパイルエラー)。
+                raise ValueError(f"integral type character on a floating literal: {tok}")
+            return NumberLiteral(value=int(digits), type_char=type_char)
+        value: float | int = float(digits) if is_float or type_char == "R" else int(digits)
+        if value == float("inf"):
+            raise ValueError(f"literal overflows Double: {tok}")
+        return NumberLiteral(value=value, type_char=type_char)
 
     def true_lit(self, children: list) -> BoolLiteral:
         return BoolLiteral(value=True)
@@ -547,7 +560,7 @@ def render_expr(node: ExprNode) -> str:
     if isinstance(node, InterpolatedString):
         return node.raw
     if isinstance(node, NumberLiteral):
-        return str(node.value)
+        return str(node.value) + node.type_char
     if isinstance(node, BoolLiteral):
         return "True" if node.value else "False"
     if isinstance(node, NothingLiteral):

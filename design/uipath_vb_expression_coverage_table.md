@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 92、一部 16、未対応 160、対象外 10、変換しない 7
+項目の数: 変換する 94、一部 15、未対応 159、対象外 10、変換しない 8
 
 ### 1. リテラル
 
@@ -9,8 +9,9 @@
 | 文字列の ""  | `"a""b"` | 変換する | 71 | `"a""b"` → `'a"b'` |
 | Char の "x"c | `"a"c` | 変換する | 21 | `"a"c` → `'a'` |
 | 整数 | `123` | 変換する | 1334 | `123` → `123` |
-| 小数・指数 | `1.5` | 一部 | 17 | `1.5` → `1.5`<br>`1E3` → TODO: VB expression failed to parse: 1E3 |
-| 型文字の付いた数値(L・S・D・F・R・UI など) | `10L` | 未対応 | 3 | `10L` → TODO: VB expression failed to parse: 10L<br>`1.5D` → TODO: VB expression failed to parse: 1.5D<br>`2.5F` → TODO: VB expression failed to parse: 2.5F |
+| 小数・指数 | `1.5` | 変換する | 17 | `1.5` → `1.5`<br>`1E3` → `1000.0` |
+| 型文字の付いた数値(L・S・I・R・UI など) | `10L` | 変換する | 3 | `10L` → `10`<br>`5UI` → `5`<br>`3R` → `3.0` |
+| 型文字 D・F(Decimal・Single)の数値 | `1.5D` | 変換しない | 0 | `1.5D` → TODO: Decimal/Single literal: 1.5D<br>`2.5F` → TODO: Decimal/Single literal: 2.5F<br>生成コードは Decimal・Single を float で持つので、Decimal の桁(1.50D は "1.50")や Single の丸めを再現できない(知見366)。記号の型文字(% & @ ! #)は解析しない |
 | 16 進・8 進・2 進(&H・&O・&B) | `&HFF` | 未対応 | 0 | `&HFF` → TODO: VB expression failed to parse: &HFF<br>`&O17` → TODO: VB expression failed to parse: &O17 |
 | 日付のリテラル #…# | `#2026-01-05#` | 未対応 | 5 | `#2026-01-05#` → TODO: VB expression failed to parse: #2026-01-05# |
 | True・False | `True` | 変換する | 132 | `True` → `True`<br>`False` → `False` |

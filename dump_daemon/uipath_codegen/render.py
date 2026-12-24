@@ -930,6 +930,9 @@ def _render_node_uncached(node: ExprNode) -> str:
     if isinstance(node, StringLiteral):
         return repr(node.value)
     if isinstance(node, NumberLiteral):
+        if node.type_char in ("D", "F"):
+            # 生成コードは Decimal・Single を float で持つので、桁(1.50D の "1.50")や Single の丸めを再現できない(知見366)。
+            raise NotImplementedError(f"Decimal/Single literal: {node.value}{node.type_char}")
         return repr(node.value)
     if isinstance(node, BoolLiteral):
         return "True" if node.value else "False"

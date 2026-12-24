@@ -16598,3 +16598,22 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
     - Char の変数（値は 1 文字の str）の `Convert.ToDouble`・`Convert.ToInt32` は、.NET では InvalidCastException だが
       止まらない（リテラルの Char だけ止める）。
     - `Convert.ToDouble("1,5")` は fr-FR などでは 1.5。生成コードは ja-JP か Invariant を前提にしている。
+
+## 知見366: 数値リテラルの指数と型文字（2026-12-24）
+
+根拠: Visual Basic の言語仕様（Integer literals・Floating-point literals、Type characters）。実機では測っていない。
+
+- VB の数値リテラル:
+  - 指数（`1E3`・`1.5e-3`・`2E+2`）の付いたものは、小数点が無くても Double。
+  - 型文字: `S`（Short）・`I`（Integer）・`L`（Long）・`US`・`UI`・`UL`（符号なし）は整数、`R` は Double、`D` は Decimal、
+    `F` は Single。大文字小文字は区別しない。整数の型文字を小数・指数に付けるとコンパイルエラー。
+  - 記号の型文字（`%`・`&`・`@`・`!`・`#`）もあるが、`&` は文字列の連結と紛れるので解析しない。
+- 変換（uipath_expr の NUMBER トークン、`NumberLiteral.type_char`）:
+  - 指数付き・`R` は float、整数の型文字は int。
+  - `D`・`F` は変換時に TODO（項目は `fixed="refuse"`）。生成コードは Decimal・Single を float で持つので、
+    Decimal の桁（`1.50D` の ToString は "1.50"）や Single の丸めを再現できない。
+  - Double の範囲を超えるリテラル（`1E400`、VB ではコンパイルエラー）と、整数の型文字を小数・指数に付けたものは解析しない（TODO）。
+- コーパス: 型文字・指数のリテラルは文字列の中に現れるだけで、式としての使用は無かった。テストで `TimeSpan.FromSeconds(1E15)`
+  のような式を書けるようにするのが主な目的。
+- 記録だけの制限: 整数の型文字の範囲（Short の 32767 など）を検査しない（CInt の Int32 の範囲を検査しないのと同じ）。
+  `2 ^ 1E3` の float の `**` は OverflowError（.NET は Infinity）。`^` の前からの問題で、指数のリテラルで書きやすくなっただけ。
