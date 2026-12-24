@@ -16853,3 +16853,26 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   - 記録だけ: 部品の中身と版を結び付ける仕組みは無い（部品を直したら `__version__` と runtime/pyproject.toml を手で上げる）。
   - 前の「976 単位がバイト単位で同じ」の比べ方は、どちらも editable の新しいコードを読んでいた（`sys.path[0]` がスクリプトの場所）。
     PYTHONPATH にワークツリーを入れ、読み込んだ場所を確かめて比べ直した（レビューも同じやり方で同じと確かめた）。
+
+## 知見375: 同梱する部品 pad2py_runtime を研修のテンプレートの ruff・ruff format・basedpyright に通す
+
+- ruff（E/F/I/B/UP/C90、行 120、複雑さ 10）: `%` 書式は f-string（`%d` は整数だけに使っていたので `{x:d}`）、`zip` に `strict=False`、
+  長いコメントと JS の行は折り返し、空白の文字の表（`_vb_trim` など）は文字列を 2 つに分けた。複雑さ 10 を超える 8 関数を分けた:
+  - `_vb_cstr` → `_vb_cstr_date`・`_vb_cstr_timespan`・`_vb_cstr_double`。`_vb_cmp` → `_vb_cmp_nothing`（相手の型の Nothing。前の
+    2 つの if の連なりと同じ結果になる: 片方だけが None のとき、もう片方の型で決まる）・`_vb_cmp_s2d`・`_vb_cmp_dates`。
+    `_vb_div` → `_vb_timespan_div`。1 ファイルの出力では範囲でまとめて取り出す（`runtime_block` に名前を全部並べる）。
+  - `_vb_cmp`・`_vb_add`・`_vb_div`・`_vb_mod` がそれぞれ中に持っていた `_s2f`（&H・&O も読む文字列 → Double）と、Boolean → -1・0、
+    算術の項（Nothing → 0、文字列 → Double）は、独立した部品 `_vb_s2f`・`_vb_from_bool`・`_vb_arith_operand` にした（VB_NET_HELPERS に
+    登録し、知見374 の「足りない部品を見直す」で 1 ファイルの出力に入る）。
+  - web.py: `_web_select`（ブラウザーの種類の照合・期限まで探し直す）、`_web_special_key_parts`（1 つの特殊キー・押したままの点検）、
+    `_web_extract_data`（次のページで変わるまで読み直す・前の DataTable に足す）。
+- basedpyright: `_unresolved_vb_expr` に `-> NoReturn`（止める関数だと伝わる。1 ファイルの出力にも `from typing import NoReturn` を
+  部品と一緒に足す）。web のモジュール変数 `_web_driver`・`_web_contexts` は `Any`。`datetime(*ymd, *hms)` は引数を明示、新しいブックの
+  `wb.remove(wb.active)` は `wb.worksheets[0]`、`_vb_str_insert` は assert で str と伝える。VB の遅延束縛の `+`・`/` と
+  `nt._getfullpathname` は理由付きの `# pyright: ignore[...]`。
+- 結果（JuchuTorikomi、点検用の環境に変換結果の `uv add` の行どおり openpyxl・pillow・playwright を入れて測った）:
+  vendor・package とも ruff はワークフローの C901 1 件だけ、format の差分なし。部品の basedpyright のエラーは Linux に pywin32 が
+  入らないことによる 2 件（reportMissingModuleSource。Windows では解決する見込み、未確認）。全体のエラーは vendor 97・package 95で、
+  ほとんどがワークフロー側（None で始まる変数、部品の戻り値の推論: `_web_select` が tuple か page を返す、など）。次の段階で部品に型を付ける。
+- 確かめたこと: UiPath のテスト 1904 件と Web（Playwright）のテスト 388 件（関数を分けた後）が通る。コーパスの 1 ファイルの出力 918 件が
+  コンパイルできる（SyntaxWarning の 2 件は前から）。package 出力の点検（ok 69）、1 ファイルと package の関数の AST（126 件 same）。

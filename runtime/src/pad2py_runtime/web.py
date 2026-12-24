@@ -8,10 +8,11 @@ import time as _web_time
 import warnings as _web_warnings
 from contextlib import contextmanager as _web_contextmanager
 from pathlib import Path as _web_path
+from typing import Any as _web_Any
 
 # NOTE: 自分で起動したブラウザーはスクリプト終了時に閉じる。Cookie は永続プロファイルに残る。
-_web_driver = None
-_web_contexts = None
+_web_driver: _web_Any = None
+_web_contexts: _web_Any = None
 _web_engine = None
 _web_channels = {"Chrome": "chrome", "Edge": "msedge", "Firefox": "firefox"}
 _web_page = None

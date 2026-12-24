@@ -19,7 +19,7 @@ def _workbook_for_write(path, sheet):
     elif path.lower().endswith(".xlsx"):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         wb = openpyxl.Workbook()
-        wb.remove(wb.active)
+        wb.remove(wb.worksheets[0])  # 新しいブックの唯一のシート(active)
     elif path.lower().endswith((".xlsm", ".xltx", ".xltm")):
         raise _WorkbookUnconverted(
             f"Write Range/Write Cell: creating a workbook other than .xlsx is not supported: {path!r}"

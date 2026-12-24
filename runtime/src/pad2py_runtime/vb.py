@@ -3,6 +3,7 @@
 import os
 import re
 import time
+from typing import NoReturn
 
 
 def _vb_cdbl(x):
@@ -182,7 +183,7 @@ def _vb_cmp_s2d(s):
         raise NotImplementedError(f"CDate({s!r}) under ja-JP is not reproduced for this form")
     ymd = [int(m.group(i)) for i in (1, 2, 3)] if m.group(1) else [1, 1, 1]
     hms = [int(m.group(4)), int(m.group(5)), int(m.group(6) or 0)] if m.group(4) else [0, 0, 0]
-    return _dt.datetime(*ymd, *hms)
+    return _dt.datetime(ymd[0], ymd[1], ymd[2], hms[0], hms[1], hms[2])
 
 
 def _vb_cmp_dates(a, b):
@@ -232,7 +233,7 @@ def _vb_add(a, b):
         b = _vb_s2f(b)
     elif isinstance(a, str) and isinstance(b, (int, float)):
         a = _vb_s2f(a)
-    return a + b
+    return a + b  # pyright: ignore[reportOperatorIssue]  # VB の遅延束縛の +(型は実行時に決まる)
 
 
 def _vb_num(x):
@@ -277,8 +278,8 @@ def _vb_div(a, b):
     if b == 0:
         if a == 0:
             return float("nan")
-        return float("inf") if a > 0 else float("-inf")
-    return a / b
+        return float("inf") if a > 0 else float("-inf")  # pyright: ignore[reportOperatorIssue]
+    return a / b  # pyright: ignore[reportOperatorIssue]  # VB の遅延束縛の /(型は実行時に決まる)
 
 
 def _vb_mod(a, b):
@@ -436,7 +437,7 @@ class UnresolvedVbExpression(BaseException):
     pass
 
 
-def _unresolved_vb_expr(message):
+def _unresolved_vb_expr(message: str) -> NoReturn:
     raise UnresolvedVbExpression("unresolved VB expression: " + message)
 
 
@@ -719,6 +720,7 @@ def _vb_str_insert(s, start, value):
     if s is not None and value is None:  # .NET は値の Nothing を位置より先に調べる
         raise TypeError("Value cannot be null. (ArgumentNullException in .NET)")
     start, _ = _vb_str_range("Insert", s, start, 0)
+    assert isinstance(s, str)  # _vb_str_range が確かめた(型の検査に伝える)
     if not isinstance(value, str):
         _unresolved_vb_expr("String.Insert of a value that is not a String")
     return s[:start] + value + s[start:]
@@ -1050,6 +1052,6 @@ def _vb_full_path(path):
     if os.name == "nt":  # .NET と同じ GetFullPathNameW(末尾の区切りを残し、末尾の . と空白を消す。実機 run 47)
         import nt
 
-        return nt._getfullpathname(path)
+        return nt._getfullpathname(path)  # pyright: ignore[reportAttributeAccessIssue]  # 型の定義に無い
     full = os.path.abspath(path)  # .NET の Unix 版と同じく、末尾の区切りは残す
     return full + os.sep if path.endswith("/") and not full.endswith(os.sep) else full

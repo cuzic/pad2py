@@ -930,7 +930,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         # `_vb_bool`(`AndAlso`/`OrElse`のBoolean変換先、知見60)。
         ((f"{VB_BOOL_HELPER_NAME}(",), (VB_BOOL_HELPER_SOURCE.rstrip("\n"),)),
         # 変換できなかった条件・反復対象の置き場(知見344)。
-        ((f"{_UNRESOLVED_EXPR_HELPER_NAME}(",), (_UNRESOLVED_EXPR_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{_UNRESOLVED_EXPR_HELPER_NAME}(",), ("from typing import NoReturn", _UNRESOLVED_EXPR_HELPER_SOURCE.rstrip("\n"))),
         # `_pywinauto_type_keys_escape`(`TypeInto`→`type_keys()`の特殊
         # 文字エスケープ先、知見110)。
         (
