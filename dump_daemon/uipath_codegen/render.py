@@ -1209,6 +1209,9 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         # 連鎖で使われていた)はPythonの`in`演算子と同じ意味論
         # (部分文字列の包含判定、順序が逆になる点に注意)。
         return f"({args[0]}) in ({base})"
+    if last_lower == "chars" and len(args) == 1:
+        # String.Chars(i)(実機 run 56: 範囲の外は IndexOutOfRangeException、Nothing は NullReferenceException)
+        return f"_vb_str_chars({base}, {args[0]})"
     if last_lower == "substring" and len(args) in (1, 2):
         # 知見144・359: String.Substring(startIndex[, length])。範囲の外は .NET が ArgumentOutOfRangeException
         # (Python のスライスは黙って切り詰め、負の位置は後ろから数えるので使わない)
@@ -1640,6 +1643,11 @@ def _vb_math_floor(value):
 """
 
 
+# Char.IsX(c) の Unicode の分類(Microsoft Learn、実機 run 56 で BMP の全文字を .NET 10 と比べた)。IsWhiteSpace は下の制御文字も
+_CHAR_IS = frozenset({"char.isupper", "char.islower", "char.isdigit", "char.isletter", "char.isletterordigit", "char.isnumber",
+                      "char.ispunctuation", "char.iswhitespace"})
+
+
 # TimeSpan.FromX(Double) の 1 単位の tick(100 ns)の数(実機 run 55)
 _TIMESPAN_TICKS = {"timespan.fromdays": 864_000_000_000, "timespan.fromhours": 36_000_000_000,
                    "timespan.fromminutes": 600_000_000, "timespan.fromseconds": 10_000_000, "timespan.frommilliseconds": 10_000}
@@ -1650,7 +1658,7 @@ def _render_func_call(node: FuncCall) -> str:
     # `System.IO.File.Exists` / `System.Convert.ToInt32` を短縮形と同じ表で引く。
     for qualifier in ("system.io.", "system."):
         if key.startswith(qualifier) and key[len(qualifier):].split(".")[0] in (
-            "file", "directory", "path", "convert", "timespan"
+            "file", "directory", "path", "convert", "timespan", "char"
         ):
             key = key[len(qualifier):]
             break
@@ -1673,6 +1681,8 @@ def _render_func_call(node: FuncCall) -> str:
         return f"{NET_TO_BOOLEAN_HELPER_NAME}({args[0]})"
     if key == "convert.todouble" and len(args) == 1:
         return f"_net_to_double({args[0]})"
+    if key in _CHAR_IS and len(args) == 1:
+        return f"_net_char_is({node.name.rpartition('.')[2]!r}, {args[0]})"
     if key in _TIMESPAN_TICKS and len(args) == 1:
         return f"_vb_timespan_from({args[0]}, {_TIMESPAN_TICKS[key]})"
     if key == "file.exists" and len(args) == 1:
@@ -2300,6 +2310,35 @@ def _vb_str_range(method, s, start, count):
     # 違いが出たのは: ja-JP の全角と半角(Ａ と A)、無視される文字(U+00AD・制御文字・U+200B など)、結合文字、
     # Kelvin 記号(U+212A)のように正準分解で ASCII になる文字。BMP の外の文字は .NET の位置(UTF-16)がずれる
     # 実機 run 55(Convert.ToDouble(String) は NumberStyles.Float と桁区切り。ja-JP と Invariant で同じ書き方だけ)
+    "_vb_str_chars": '''\
+def _vb_str_chars(s, i):
+    if s is None:
+        raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
+    # .NET の位置は UTF-16 の単位なので、BMP の外の文字があると Python の位置とずれる
+    if not isinstance(s, str) or type(i) is not int or len(s.encode("utf-16-le")) != 2 * len(s):
+        _unresolved_vb_expr("String.Chars of a value that is not a String, with a position that is not an Integer, "
+                            "or of a string with characters outside the BMP")
+    if not 0 <= i < len(s):
+        raise IndexError("Index was outside the bounds of the array. (IndexOutOfRangeException in .NET)")
+    return s[i]
+''',
+    # 実機 run 56: .NET 10(Unicode 16)の Char.IsX は UnicodeCategory どおり。Python の unicodedata と違うのは、片方で
+    # 未割り当ての文字(Python 3.13 は Unicode 15.1)と Unicode 17 で変わった文字(下の集合)だけだった
+    "_net_char_is": '''\
+def _net_char_is(kind, c):
+    import unicodedata
+    if not isinstance(c, str) or len(c) != 1 or ord(c) > 0xFFFF:  # Char は UTF-16 の 1 単位
+        _unresolved_vb_expr("Char." + kind + " of a value that is not a single BMP character")
+    cat = unicodedata.category(c)
+    if cat == "Cn" or c in "\\u0295\\u088f\\u0c5c\\u0cdc\\ua7ce\\ua7cf\\ua7d2\\ua7d4\\ua7f1" \\
+            or tuple(map(int, unicodedata.unidata_version.split("."))) > (17, 0, 0):
+        _unresolved_vb_expr("Char." + kind + " of a character whose Unicode category may differ from .NET 10")
+    letter = cat in ("Lu", "Ll", "Lt", "Lm", "Lo")
+    return {"isupper": cat == "Lu", "islower": cat == "Ll", "isdigit": cat == "Nd", "isletter": letter,
+            "isletterordigit": letter or cat == "Nd", "isnumber": cat in ("Nd", "Nl", "No"),
+            "ispunctuation": cat[0] == "P",
+            "iswhitespace": cat in ("Zs", "Zl", "Zp") or c in "\\t\\n\\v\\f\\r\\x85"}[kind.lower()]
+''',
     # `\` の 0 の方向への切り捨てを整数で(float の割り算は大きい Long でずれる、レビュー 4949746)
     "_vb_intdiv": '''\
 def _vb_intdiv(a, b):

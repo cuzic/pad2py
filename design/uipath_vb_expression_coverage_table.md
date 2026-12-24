@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 94、一部 15、未対応 159、対象外 10、変換しない 8
+項目の数: 変換する 95、一部 16、未対応 157、対象外 10、変換しない 8
 
 ### 1. リテラル
 
@@ -217,7 +217,7 @@
 | .PadLeft・.PadRight | `s.PadLeft(5, "0"c)` | 未対応 | 2 | `s.PadLeft(5, "0"c)` → TODO: unsupported chained method call: .PadLeft(...)<br>`s.PadRight(5)` → TODO: unsupported chained method call: .PadRight(...) |
 | .Insert・.Remove | `s.Insert(1, "a")` | 変換する | 25 | `s.Insert(1, "a")` → `_vb_str_insert(s, 1, 'a')`<br>`s.Remove(1)` → `_vb_str_remove(s, 1)`<br>`s.Remove(1, 2)` → `_vb_str_remove(s, 1, 2)`<br>範囲の外は ArgumentOutOfRangeException。Remove(Length) は .NET の版で違うので実行時に止める(知見359) |
 | .Length | `s.Length` | 変換する | 41 | `s.Length` → `len(s)` |
-| .Chars・s(i) | `s.Chars(0)` | 未対応 | 6 | `s.Chars(0)` → TODO: unsupported chained method call: .Chars(...) |
+| .Chars・s(i) | `s.Chars(0)` | 一部 | 6 | `s.Chars(0)` → `_vb_str_chars(s, 0)`<br>`s(0)` → TODO: unsupported function call (not in the confirmed Tier1 set): s(...)<br>s.Chars(i) は変換する(実機 run 56)。s(i) は String の変数の型を追っていないので TODO(知見367) |
 | .Equals | `s.Equals("a")` | 変換する | 67 | `s.Equals("a")` → `_vb_equals(s, 'a')` |
 | .CompareTo | `s.CompareTo("a")` | 未対応 | 0 | `s.CompareTo("a")` → TODO: unsupported chained method call: .CompareTo(...) |
 | .ToCharArray | `s.ToCharArray` | 未対応 | 8 | `s.ToCharArray` → TODO: unsupported member access: .ToCharArray |
@@ -357,7 +357,7 @@
 | JsonConvert.SerializeObject | `JsonConvert.SerializeObject(obj)` | 未対応 | 0 | `JsonConvert.SerializeObject(obj)` → TODO: unsupported chained method call: .SerializeObject(...) |
 | CultureInfo | `CultureInfo.InvariantCulture` | 未対応 | 3 | `CultureInfo.InvariantCulture` → TODO: unsupported member access: .InvariantCulture<br>`New CultureInfo("ja-JP")` → TODO: New CultureInfo(...) is not a confirmed-safe exception constructor — refusing to guess ... |
 | Guid.NewGuid | `Guid.NewGuid.ToString` | 未対応 | 2 | `Guid.NewGuid.ToString` → TODO: unsupported static member: Guid.NewGuid |
-| Char.IsDigit など | `Char.IsDigit(s(0))` | 未対応 | 9 | `Char.IsDigit(s(0))` → TODO: unsupported function call (not in the confirmed Tier1 set): s(...) |
+| Char.IsDigit など | `Char.IsDigit(s.Chars(0))` | 変換する | 9 | `Char.IsDigit(s.Chars(0))` → `_net_char_is('IsDigit', _vb_str_chars(s, 0))`<br>`Char.IsUpper(c)` → `_net_char_is('IsUpper', c)`<br>`Char.IsWhiteSpace(c)` → `_net_char_is('IsWhiteSpace', c)`<br>IsUpper・IsLower・IsDigit・IsLetter・IsLetterOrDigit・IsNumber・IsPunctuation・IsWhiteSpace は Unicode の分類(実機 run 56、知見367)。IsControl・IsSymbol・IsSeparator・2 引数の形は TODO |
 | Encoding.UTF8 など | `Encoding.UTF8.GetBytes(s)` | 未対応 | 0 | `Encoding.UTF8.GetBytes(s)` → TODO: unsupported chained member access: .UTF8 |
 | Process.GetProcessesByName など | `Process.GetProcessesByName("excel")` | 未対応 | 0 | `Process.GetProcessesByName("excel")` → TODO: unsupported chained method call: .GetProcessesByName(...) |
 | XML リテラル・軸のプロパティ | `` | 対象外 | 2 | UiPath の XAML の属性の中では使わない(式に < > をそのまま書けない) |

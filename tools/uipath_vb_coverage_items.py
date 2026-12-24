@@ -210,7 +210,8 @@ method(S, ".PadLeft・.PadRight", 's.PadLeft(5, "0"c)', "s.PadRight(5)")
 method(S, ".Insert・.Remove", 's.Insert(1, "a")', "s.Remove(1)", "s.Remove(1, 2)",
        note="範囲の外は ArgumentOutOfRangeException。Remove(Length) は .NET の版で違うので実行時に止める(知見359)")
 method(S, ".Length", "s.Length")
-method(S, ".Chars・s(i)", "s.Chars(0)")
+method(S, ".Chars・s(i)", "s.Chars(0)", "s(0)",
+       note="s.Chars(i) は変換する(実機 run 56)。s(i) は String の変数の型を追っていないので TODO(知見367)")
 method(S, ".Equals", 's.Equals("a")')
 method(S, ".CompareTo", 's.CompareTo("a")')
 method(S, ".ToCharArray", "s.ToCharArray")
@@ -356,7 +357,9 @@ add(S, "JObject の添字 jobj(\"k\")", 'jobj("k").ToString', pattern=r"JObject|
 func(S, "JsonConvert.SerializeObject", "JsonConvert.SerializeObject(obj)")
 add(S, "CultureInfo", "CultureInfo.InvariantCulture", 'New CultureInfo("ja-JP")', pattern=r"CultureInfo")
 add(S, "Guid.NewGuid", "Guid.NewGuid.ToString", pattern=r"Guid\.NewGuid")
-add(S, "Char.IsDigit など", "Char.IsDigit(s(0))", pattern=r"Char\.Is")
+add(S, "Char.IsDigit など", "Char.IsDigit(s.Chars(0))", "Char.IsUpper(c)", "Char.IsWhiteSpace(c)", pattern=r"Char\.Is",
+    note="IsUpper・IsLower・IsDigit・IsLetter・IsLetterOrDigit・IsNumber・IsPunctuation・IsWhiteSpace は Unicode の分類(実機 run 56、"
+         "知見367)。IsControl・IsSymbol・IsSeparator・2 引数の形は TODO")
 add(S, "Encoding.UTF8 など", "Encoding.UTF8.GetBytes(s)", pattern=r"Encoding\.")
 add(S, "Process.GetProcessesByName など", 'Process.GetProcessesByName("excel")', pattern=r"Process\.Get")
 add(S, "XML リテラル・軸のプロパティ", "", pattern=r"<\w+>.*</\w+>", fixed="out",

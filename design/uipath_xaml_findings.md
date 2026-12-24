@@ -16625,3 +16625,24 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
     "1000000000000000"、`CStr(1E-5)` は "1E-05"）。指数表記になる値は実行時に止める。
   - `Mod` と `\` が float の割り算を経由していたので、大きい Long でずれた（`9223372036854775807L Mod 10L` が -513）。
     整数は整数の演算（余りの符号は被除数、商は 0 の方向へ切り捨て）、float の Mod は `math.fmod` にした。
+
+## 知見367: Char.IsX と String.Chars（実機 run 56）（2026-12-24）
+
+証拠: design/evidence/uipath_charis_probe/（gen56.py、run56.txt は真になる文字コードを範囲にまとめたもの、cmp56.py は Python と比べるスクリプト）。
+
+- `Char.IsUpper` など 8 つを、BMP の全文字（0〜FFFF）について Robot（.NET 10.0.15）で調べた。どれも Microsoft Learn どおり
+  UnicodeCategory で決まる: IsUpper は Lu、IsLower は Ll、IsDigit は Nd、IsLetter は L*、IsLetterOrDigit は L* と Nd、
+  IsNumber は Nd・Nl・No、IsPunctuation は P*、IsWhiteSpace は Zs・Zl・Zp と U+0009〜000D・U+0085。サロゲート（U+D800〜DFFF）はどれも偽。
+- Python の `unicodedata.category` との違いは、Unicode の版の違いだけだった:
+  - Python 3.13（Unicode 15.1）: .NET 10（Unicode 16）で追加された文字（U+1C89・U+A7CB など）が Python では Cn。
+  - Python 3.15 相当（Unicode 17）: Unicode 17 で追加された文字（U+088F・U+A7CE など 8 文字）と、分類が Ll から変わった U+0295。
+- `"abc".Chars(-1)`・`Chars(3)` は IndexOutOfRangeException、Nothing の Chars は NullReferenceException。
+- この probe の project.json は Option Strict On で、`Char.IsUpper(CStr("ab"))` のような String → Char の暗黙の変換はコンパイルエラーだった
+  （最初の run は発行できなかった）。
+- 変換:
+  - `Char.IsX(c)`（`System.` 付きも）は `_net_char_is("IsX", c)`。値が 1 文字の str（BMP）でなければ止める。Python 側で Cn の文字、
+    上の Unicode 17 の 9 文字、Python の Unicode が 17 より新しいときも止める。
+  - `s.Chars(i)` は `_vb_str_chars(s, i)`。範囲の外は IndexError（Python のように後ろから数えない）、None は AttributeError。
+    str でない値・int でない位置・BMP の外の文字を含む文字列は止める。
+  - `s(i)`（String の変数の添字）は、変数が String だと分かる仕組みが無いので TODO のまま（コーパスに 2 件）。
+  - IsControl・IsSymbol・IsSeparator と、2 引数の `Char.IsDigit(s, i)` は TODO。

@@ -551,3 +551,34 @@ def test_number_literal_decimal_single_and_invalid():
     for text in ("1.5L", "1E3I", "1E400", "10Lx"):  # VB でもコンパイルエラー → 解析しない
         with pytest.raises(NotImplementedError, match="failed to parse"):
             _render(text)
+
+
+@pytest.mark.parametrize(("c", "flags"), [
+    # 知見367(実機 run 56): IsUpper, IsLower, IsDigit, IsLetter, IsLetterOrDigit, IsNumber, IsPunctuation, IsWhiteSpace
+    ("A", (1, 0, 0, 1, 1, 0, 0, 0)), ("a", (0, 1, 0, 1, 1, 0, 0, 0)), ("5", (0, 0, 1, 0, 1, 1, 0, 0)),
+    ("ǅ", (0, 0, 0, 1, 1, 0, 0, 0)), ("٣", (0, 0, 1, 0, 1, 1, 0, 0)), ("²", (0, 0, 0, 0, 0, 1, 0, 0)),
+    ("Ⅻ", (0, 0, 0, 0, 0, 1, 0, 0)), ("　", (0, 0, 0, 0, 0, 0, 0, 1)), ("\x85", (0, 0, 0, 0, 0, 0, 0, 1)),
+    ("\t", (0, 0, 0, 0, 0, 0, 0, 1)), ("、", (0, 0, 0, 0, 0, 0, 1, 0)), ("ª", (0, 0, 0, 1, 1, 0, 0, 0)),
+    ("ｱ", (0, 0, 0, 1, 1, 0, 0, 0)), ("Ａ", (1, 0, 0, 1, 1, 0, 0, 0)), ("５", (0, 0, 1, 0, 1, 1, 0, 0)),
+    ("$", (0, 0, 0, 0, 0, 0, 0, 0)), ("\ud800", (0, 0, 0, 0, 0, 0, 0, 0)),
+])
+def test_char_is_like_run56(c, flags):
+    names = ("IsUpper", "IsLower", "IsDigit", "IsLetter", "IsLetterOrDigit", "IsNumber", "IsPunctuation", "IsWhiteSpace")
+    assert tuple(int(_ev(f"Char.{n}(c)", c=c)) for n in names) == flags
+    assert _ev("System.Char.IsUpper(s.Chars(1))", s="aB") is True
+
+
+def test_char_is_and_chars_stop_or_raise():
+    # 片方で未割り当て・Unicode 17 で分類が変わった文字、1 文字でない値、BMP の外の文字は止める
+    for c in ("͸", "꟎", "ʕ", "ab", "", "\U0001d400", None, 5):
+        with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+            _ev("Char.IsLetter(c)", c=c)
+    assert _ev('"abc".Chars(0)') == "a" and _ev("s.Chars(2)", s="abc") == "c"
+    for i in (-1, 3):  # .NET は IndexOutOfRangeException(Python のように後ろから数えない)
+        with pytest.raises(IndexError):
+            _ev("s.Chars(i)", s="abc", i=i)
+    with pytest.raises(AttributeError):  # NullReferenceException
+        _ev("s.Chars(0)", s=None)
+    for s, i in (("abc", 1.0), ("abc", True), ("\U0001d400a", 1), (["a"], 0)):
+        with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+            _ev("s.Chars(i)", s=s, i=i)
