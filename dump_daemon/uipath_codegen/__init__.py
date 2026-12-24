@@ -1062,6 +1062,9 @@ def _todo_value(prefix: str, expr_desc: str) -> list[str]:
 
 
 def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
+    if isinstance(expr, Literal) and expr.type_arguments and expr.type_arguments.lower() not in ("x:string", "x:object"):
+        # 知見370: 要素形の型付きリテラル(`x:Int32` の `0`・`x:Boolean` の `False`)は変数の既定値と同じく型どおりに読む
+        return _render_default_value(expr.type_arguments, expr, "literal", prefix, todo_lines)
     try:
         return render_expr(expr)
     except NotImplementedError as e:

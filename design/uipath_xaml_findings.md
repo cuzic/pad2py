@@ -16735,3 +16735,15 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
     - `CInt(s(0))` 以外にも、`s(0) + 1`・`s(0) > 5`・`s(0).Length` など VB ではコンパイルエラーの式を値にする（実在の XAML には出ない）。
     - PercentageOfDataMatched.xaml の `<InArgument x:TypeArguments="x:Int32">0</InArgument>` が `'0'`（文字列）になるので、
       `_vb_str_chars(in_AddressToMatch, index)` は実行時に「位置が Integer でない」で止まる（前からの問題）。
+
+## 知見370: 要素形の型付きリテラル（`<InArgument x:TypeArguments="x:Int32">0</InArgument>`）は型どおりに読む
+
+- 前は Assign・MultipleAssign の値と InvokeWorkflowFile・InvokeCode の引数の角括弧の無いリテラルを、型にかかわらず文字列にしていた。
+  コーパスに String・Object 以外が 244 件（Assign の Boolean 96・Int32 86、MultipleAssign の Int32 23・Double 3・Single 2・Boolean 2、
+  InvokeWorkflowFile の Int32 18・Boolean 8、InvokeCode 1。InvokeMethod の 2 件は活動ごと未対応）。
+  `out_new = 'False'` は Python では真なので、分岐が逆になっていた（Silamir-RPA__PerformerProjet1LRE の getIntValue.xaml など）。
+- XAML の `InArgument<T>` の文字列は変数の既定値（`Default="0"`）と同じく T の型変換器で読まれる。`Literal` に `type_arguments` を持たせ
+  （比較・repr には出さない）、`_render_value_or_todo` で変数の既定値と同じ `_render_default_value` を通す。
+  整数は範囲内の `-?\d+`、Double・Single・Decimal は小数の形、Boolean は True・False（大文字小文字を問わない）だけを変換する。
+  読めない形（`1,000`・`+5`・範囲外）は TODO を付けて型の既定値にする（変数の既定値と同じ扱い）。
+- 属性形（`Timeout="3000"`）と `_in_argument_property_expr` の形は、活動ごとに値を見ているので変えていない（コーパスに型付きの例が無い）。

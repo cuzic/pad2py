@@ -41,9 +41,13 @@ class Literal:
     以外の単純型の場合、属性値やテキストノードがVB式ではなく生のリテラルとして
     そのまま直列化される——例: `<InArgument x:TypeArguments="x:String">case1
     </InArgument>`の`case1`)。
+
+    `type_arguments` は要素形の `<InArgument x:TypeArguments="x:Int32">0</InArgument>` の型
+    (知見370: Int32・Boolean などは型どおりに読む。比較には使わない)。
     """
 
     value: str
+    type_arguments: str | None = field(default=None, compare=False, repr=False)
 
 
 Expr = VbExpr | Literal | None

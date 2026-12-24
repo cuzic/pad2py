@@ -19102,3 +19102,35 @@ def test_string_variable_index_like_corpus(tmp_path):
     with contextlib.redirect_stdout(stdout):
         namespace["Main"](in_Address="Zz")
     assert stdout.getvalue().splitlines() == ["Z", ""]  # TODO の MessageBox は前からの作りで空を出す
+
+
+def test_typed_element_literal_is_read_by_type():
+    """知見370: `<InArgument x:TypeArguments="x:Boolean">False</InArgument>` は文字列 'False'(真)ではなく False。"""
+    from lxml import etree as _et
+    from dump_daemon.uipath_dsl.xaml_tree import parse_activity
+
+    ns = ('xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+          'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"')
+
+    def assign(ty, text):
+        xml = (f'<Assign {ns}><Assign.To><OutArgument x:TypeArguments="{ty}">[v]</OutArgument></Assign.To>'
+               f'<Assign.Value><InArgument x:TypeArguments="{ty}">{text}</InArgument></Assign.Value></Assign>')
+        return generate_python(_wrap([parse_activity(_et.fromstring(xml))]))
+
+    assert "v = False" in assign("x:Boolean", "False")
+    assert "v = True" in assign("x:Boolean", "True")
+    assert "v = 0" in assign("x:Int32", "0")
+    assert "v = 1.5" in assign("x:Double", "1.5")
+    assert "v = 'abc'" in assign("x:String", "abc")
+    code = assign("x:Int32", "1,000")  # 読めない形は型の既定値ではなく TODO が付く
+    assert "# TODO: literal default '1,000' of type x:Int32" in code
+    code = assign("x:Int32", "99999999999")
+    assert "# TODO" in code
+
+    xml = (f'<ui:InvokeWorkflowFile {ns} xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+           'WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>'
+           '<InArgument x:TypeArguments="x:Int32" x:Key="n">5</InArgument>'
+           '<InArgument x:TypeArguments="x:String" x:Key="s">5</InArgument>'
+           '</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>')
+    args = parse_activity(_et.fromstring(xml)).arguments
+    assert args["n"].type_arguments == "x:Int32" and args["s"].type_arguments == "x:String"

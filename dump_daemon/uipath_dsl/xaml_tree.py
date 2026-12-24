@@ -360,7 +360,7 @@ def _is_property_element(local_name: str) -> bool:
     return "." in local_name
 
 
-def _parse_expr(raw: str | None) -> Expr:
+def _parse_expr(raw: str | None, type_arguments: str | None = None) -> Expr:
     """属性値/テキストノードをIRの`Expr`に変換する(知見13: `[...]`角括弧なら
     VB式、それ以外は生リテラル、`{x:Null}`/`None`は未設定)。
 
@@ -389,7 +389,12 @@ def _parse_expr(raw: str | None) -> Expr:
         return Literal(value=raw[1:])
     if stripped.startswith("[") and stripped.endswith("]"):
         return VbExpr(text=stripped[1:-1])
-    return Literal(value=raw)
+    return Literal(value=raw, type_arguments=type_arguments)
+
+
+def _arg_type(arg: etree._Element | None) -> str | None:
+    """`<InArgument x:TypeArguments="…">` の型(知見370)。"""
+    return None if arg is None else _attr(arg, "TypeArguments", X_NS) or _attr(arg, "TypeArguments")
 
 
 def _attr(elem: etree._Element, name: str, ns: str | None = None) -> str | None:
@@ -583,11 +588,16 @@ def _argument_text(prop_elem: etree._Element | None) -> str | None:
     return text
 
 
+def _value_arg_type(prop_elem: etree._Element | None) -> str | None:
+    children = _direct_children(prop_elem) if prop_elem is not None else []
+    return _arg_type(children[0]) if children else None
+
+
 def _parse_assign(elem: etree._Element) -> AssignNode:
     to_elem = _find_property_element(elem, "To")
     value_elem = _find_property_element(elem, "Value")
     target = _parse_expr(_argument_text(to_elem))
-    value = _parse_expr(_argument_text(value_elem))
+    value = _parse_expr(_argument_text(value_elem), _value_arg_type(value_elem))
     return AssignNode(target=target, value=value)
 
 
@@ -604,7 +614,7 @@ def _parse_multiple_assign(elem: etree._Element) -> MultipleAssignNode:
                 to_elem = _find_property_element(op_elem, "To")
                 value_elem = _find_property_element(op_elem, "Value")
                 target = _parse_expr(_argument_text(to_elem))
-                value = _parse_expr(_argument_text(value_elem))
+                value = _parse_expr(_argument_text(value_elem), _value_arg_type(value_elem))
                 assignments.append(AssignNode(target=target, value=value))
     return MultipleAssignNode(assignments=assignments, display_name=_attr(elem, "DisplayName"))
 
@@ -3449,7 +3459,7 @@ def _parse_invoke_workflow_file(elem: etree._Element) -> InvokeWorkflowFileNode:
         for arg in _direct_children(args_elem):
             key = _attr(arg, "Key", X_NS) or _attr(arg, "Key")
             if key:
-                args[key] = _parse_expr(arg.text)
+                args[key] = _parse_expr(arg.text, _arg_type(arg))
     return InvokeWorkflowFileNode(
         workflow_file=_attr(elem, "WorkflowFileName") or "",
         arguments=args,
@@ -3712,7 +3722,7 @@ def _parse_invoke_code(elem: etree._Element) -> InvokeCodeNode:
         for arg in _direct_children(args_elem):
             key = _attr(arg, "Key", X_NS) or _attr(arg, "Key")
             if key:
-                args[key] = _parse_expr(arg.text)
+                args[key] = _parse_expr(arg.text, _arg_type(arg))
     return InvokeCodeNode(code=_attr(elem, "Code") or "", arguments=args)
 
 
