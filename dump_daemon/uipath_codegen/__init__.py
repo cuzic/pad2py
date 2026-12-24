@@ -357,6 +357,7 @@ from .render import (
     use_scope,
     vars_in_scope,
 )
+from .runtime_source import runtime_block
 from .web import WEB_HELPER_SOURCE
 
 
@@ -1094,14 +1095,7 @@ def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
 
 _UNRESOLVED_EXPR_HELPER_NAME = "_unresolved_vb_expr"
 # BaseException の子にする: 生成した TryCatch(`except Exception`)・RetryScope に捕まって進まないように。
-_UNRESOLVED_EXPR_HELPER_SOURCE = '''\
-class UnresolvedVbExpression(BaseException):
-    pass
-
-
-def _unresolved_vb_expr(message):
-    raise UnresolvedVbExpression("unresolved VB expression: " + message)
-'''
+_UNRESOLVED_EXPR_HELPER_SOURCE = runtime_block("vb", "UnresolvedVbExpression", "_unresolved_vb_expr")
 
 
 def _render_control_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
@@ -3849,11 +3843,7 @@ def _generate_activate_body(node: ActivateNode, indent: int) -> list[str]:
 # `2=indeterminate`)を使い、現在の状態が目的の状態と異なる場合のみ
 # `toggle()`するヘルパーを経由する。
 _SET_TOGGLE_STATE_HELPER_NAME = "_pywinauto_set_toggle_state"
-_SET_TOGGLE_STATE_HELPER_SOURCE = '''\
-def _pywinauto_set_toggle_state(elem, checked):
-    if (elem.get_toggle_state() == 1) != checked:
-        elem.toggle()
-'''
+_SET_TOGGLE_STATE_HELPER_SOURCE = runtime_block("vb", "_pywinauto_set_toggle_state")
 _CHECK_ACTION_CHECKED = {"check": True, "uncheck": False}
 
 
@@ -4376,15 +4366,7 @@ def _generate_get_password_body(node: GetPasswordNode, indent: int) -> list[str]
 # ことをWebSearch経由で独立に確認済み(`GetSecureCredentialNode`の
 # docstring参照)——この例外を`None`へ変換するヘルパーを注入する。
 _WIN32_CRED_READ_HELPER_NAME = "_win32_cred_read"
-_WIN32_CRED_READ_HELPER_SOURCE = '''\
-def _win32_cred_read(target_name, cred_type):
-    try:
-        return win32cred.CredRead(Type=cred_type, TargetName=target_name)
-    except pywintypes.error as e:
-        if e.winerror == 1168:
-            return None
-        raise
-'''
+_WIN32_CRED_READ_HELPER_SOURCE = runtime_block("credentials", "_win32_cred_read")
 
 _CREDENTIAL_TYPE_CONSTANTS = {"Generic": "win32cred.CRED_TYPE_GENERIC"}
 _PERSISTANCE_TYPE_CONSTANTS = {"Enterprise": "win32cred.CRED_PERSIST_ENTERPRISE"}
@@ -4557,12 +4539,7 @@ def _generate_request_credential_body(node: RequestCredentialNode, indent: int) 
 # `.Password`のドット記法アクセスを可能にする薄いラッパー
 # (`_ImapMailMessage`(知見250)と同じ判断クラス)。
 _WIN32_CREDENTIAL_HELPER_NAME = "_Win32Credential"
-_WIN32_CREDENTIAL_HELPER_SOURCE = '''\
-class _Win32Credential:
-    def __init__(self, cred):
-        self.Username = cred["UserName"]
-        self.Password = cred["CredentialBlob"].decode("utf-16-le")
-'''
+_WIN32_CREDENTIAL_HELPER_SOURCE = runtime_block("vb", "_Win32Credential")
 
 
 def _generate_get_username_password_x(node: GetUsernamePasswordXNode, indent: int) -> list[str]:
@@ -6276,12 +6253,7 @@ def _generate_execute_xpath_body(node: ExecuteXPathNode, indent: int) -> list[st
 # `ExecuteXPath`(知見228)と同じ既存の確認済み依存)の各ペアをラップ
 # する。
 _XATTRIBUTE_HELPER_NAME = "_XAttribute"
-_XATTRIBUTE_HELPER_SOURCE = '''\
-class _XAttribute:
-    def __init__(self, name, value):
-        self.Name = name
-        self.Value = value
-'''
+_XATTRIBUTE_HELPER_SOURCE = runtime_block("vb", "_XAttribute")
 
 
 def _generate_get_xml_node_attributes(
@@ -6652,16 +6624,7 @@ def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
 # 知見343: `type_keys()` は既定で空白・タブ・`\n` を捨てる。UiPath の Type Into(既定の入力方式)は
 # 空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter のキーを送るので、同じキーにする。
 _TYPE_KEYS_ESCAPE_HELPER_NAME = "_pywinauto_type_keys_escape"
-_TYPE_KEYS_ESCAPE_HELPER_SOURCE = '''\
-def _pywinauto_type_keys_escape(s):
-    out = []
-    for ch in s:
-        if ch in "~^%+(){}":
-            out.append("{" + ch + "}")
-        else:
-            out.append({" ": "{SPACE}", "\\t": "{TAB}", "\\r": "{ENTER}", "\\n": "^{ENTER}"}.get(ch, ch))
-    return "".join(out)
-'''
+_TYPE_KEYS_ESCAPE_HELPER_SOURCE = runtime_block("vb", "_pywinauto_type_keys_escape")
 
 
 def _literal_str(expr: Expr) -> str | None:
@@ -10346,15 +10309,7 @@ def _generate_insert_slide_body(node: InsertSlideNode, indent: int) -> list[str]
 # (知見263)と同じ「高レベルAPIに無い操作をOOXML直接操作で補う」設計
 # 判断クラス)を注入ヘルパー関数として実装する。
 _PPTX_DELETE_SLIDE_HELPER_NAME = "_pptx_delete_slide"
-_PPTX_DELETE_SLIDE_HELPER_SOURCE = '''\
-def _pptx_delete_slide(prs, index):
-    ns_r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    xml_slides = prs.slides._sldIdLst
-    slides = list(xml_slides)
-    rid = slides[index].get("{%s}id" % ns_r)
-    prs.part.drop_rel(rid)
-    xml_slides.remove(slides[index])
-'''
+_PPTX_DELETE_SLIDE_HELPER_SOURCE = runtime_block("vb", "_pptx_delete_slide")
 
 
 def _generate_delete_slide(node: DeleteSlideNode, indent: int) -> list[str]:
@@ -10652,28 +10607,7 @@ def _generate_word_insert_data_table_in_scope(
 # 属性)を注入ヘルパー関数として実装する。公式ドキュメント確認済みの
 # 「一致するすべての画像を置換する」(1件目限定ではない)を再現する。
 _WORD_REPLACE_PICTURE_HELPER_NAME = "_word_replace_picture"
-_WORD_REPLACE_PICTURE_HELPER_SOURCE = '''\
-def _word_replace_picture(doc, alt_text, picture_path):
-    ns_wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-    ns_a = "http://schemas.openxmlformats.org/drawingml/2006/main"
-    ns_pic = "http://schemas.openxmlformats.org/drawingml/2006/picture"
-    ns_r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    with open(picture_path, "rb") as f:
-        new_blob = f.read()
-    for shape in doc.inline_shapes:
-        docPr = shape._inline.find("{%s}docPr" % ns_wp)
-        if (docPr.get("descr") or "").lower() != alt_text.lower():
-            continue
-        blip = (
-            shape._inline.find("{%s}graphic" % ns_a)
-            .find("{%s}graphicData" % ns_a)
-            .find("{%s}pic" % ns_pic)
-            .find("{%s}blipFill" % ns_pic)
-            .find("{%s}blip" % ns_a)
-        )
-        rid = blip.get("{%s}embed" % ns_r)
-        doc.part.rels[rid].target_part._blob = new_blob
-'''
+_WORD_REPLACE_PICTURE_HELPER_SOURCE = runtime_block("vb", "_word_replace_picture")
 
 
 def _generate_word_replace_picture_in_scope(
@@ -10963,12 +10897,7 @@ _LOG_LEVEL_METHODS = {
 # 後方互換ガード)、関数ローカル`_log_fields`辞書の現在の内容を` | k=v,
 # ...`形のサフィックスへ変換してメッセージに付加する。
 _LOG_FIELDS_SUFFIX_HELPER_NAME = "_log_fields_suffix"
-_LOG_FIELDS_SUFFIX_HELPER_SOURCE = '''\
-def _log_fields_suffix(fields):
-    if not fields:
-        return ""
-    return " | " + ", ".join(f"{k}={v}" for k, v in fields.items())
-'''
+_LOG_FIELDS_SUFFIX_HELPER_SOURCE = runtime_block("vb", "_log_fields_suffix")
 
 
 def _generate_log_message(node: LogMessageNode, indent: int) -> list[str]:
@@ -11644,47 +11573,7 @@ def _generate_get_outlook_mail_messages_body(
 # ことで両方の意味(新規/再起動)を1つのコードパスで満たす——`_Timer()`
 # の初期状態自体が「ゼロから計測開始中」のため。
 _TIMER_HELPER_NAME = "_Timer"
-_TIMER_HELPER_SOURCE = '''\
-class _TimeSpan:
-    def __init__(self, seconds):
-        self._seconds = seconds
-
-    @property
-    def TotalSeconds(self):
-        return self._seconds
-
-
-class _Timer:
-    def __init__(self):
-        self._elapsed = 0.0
-        self._start = time.monotonic()
-
-    def stop(self):
-        if self._start is not None:
-            self._elapsed += time.monotonic() - self._start
-            self._start = None
-
-    def reset(self):
-        self._elapsed = 0.0
-        self._start = None
-
-    def resume(self):
-        if self._start is None:
-            self._start = time.monotonic()
-
-    def _current_seconds(self):
-        if self._start is not None:
-            return self._elapsed + (time.monotonic() - self._start)
-        return self._elapsed
-
-    @property
-    def Elapsed(self):
-        return _TimeSpan(self._current_seconds())
-
-    @property
-    def ElapsedMilliseconds(self):
-        return self._current_seconds() * 1000.0
-'''
+_TIMER_HELPER_SOURCE = runtime_block("vb", "_TimeSpan", "_Timer")
 
 
 def _generate_start_timer(node: StartTimerNode, indent: int) -> list[str]:
@@ -11752,28 +11641,7 @@ def _generate_beep(node: BeepNode, indent: int) -> list[str]:
 # の`Mail.Attachments.Any`という別の下流利用(知見250で発見)にも
 # 対応する土台になる(`.Any`自体のレンダリング対応は対象外)。
 _IMAP_MAIL_MESSAGE_HELPER_NAME = "_ImapMailMessage"
-_IMAP_MAIL_MESSAGE_HELPER_SOURCE = '''\
-class _ImapMailMessage:
-    def __init__(self, msg):
-        self._msg = msg
-
-    @property
-    def Subject(self):
-        return self._msg.get("Subject", "")
-
-    @property
-    def Attachments(self):
-        result = []
-        for part in self._msg.walk():
-            disposition = part.get_content_disposition()
-            if disposition not in ("attachment", "inline"):
-                continue
-            filename = part.get_filename()
-            if not filename:
-                continue
-            result.append((filename, disposition, part))
-        return result
-'''
+_IMAP_MAIL_MESSAGE_HELPER_SOURCE = runtime_block("vb", "_ImapMailMessage")
 
 _IMAP_SECURE_CONNECTION_VALUES = (None, "Auto")
 _IMAP_ORDER_BY_DATE_VALUES = (None, "NewestFirst", "OldestFirst")
@@ -12142,17 +12010,7 @@ def _generate_delete_mail_x_body(node: DeleteMailXNode, indent: int) -> list[str
 
 
 _OUTLOOK_FIND_FOLDER_HELPER_NAME = "_outlook_find_folder"
-_OUTLOOK_FIND_FOLDER_HELPER_SOURCE = '''\
-def _outlook_find_folder(root, name):
-    for f in root.Folders:
-        if f.Name == name:
-            return f
-    for f in root.Folders:
-        found = _outlook_find_folder(f, name)
-        if found is not None:
-            return found
-    return None
-'''
+_OUTLOOK_FIND_FOLDER_HELPER_SOURCE = runtime_block("vb", "_outlook_find_folder")
 
 
 def _generate_move_mail_x(node: MoveMailXNode, indent: int) -> list[str]:
@@ -12271,44 +12129,10 @@ _AUTO_RENAME_PATH_HELPER_NAME = "_auto_rename_path"
 # (openpyxl は .xlsm などの形式で新しいブックを書けない)。大文字小文字だけ違うシート名は測っていない。
 # Windows 以外で \ を含むパスは、作らずに止める(別の名前のファイルを作ってしまうため)。
 _WORKBOOK_FOR_WRITE_HELPER_NAME = "_workbook_for_write"
-_WORKBOOK_FOR_WRITE_HELPER_SOURCE = '''\
-class _WorkbookUnconverted(BaseException):  # 生成した TryCatch(except Exception)に捕まらずに止める
-    pass
+_WORKBOOK_FOR_WRITE_HELPER_SOURCE = runtime_block("excel", "_WorkbookUnconverted", "_workbook_for_write")
 
 
-def _workbook_for_write(path, sheet):
-    if os.path.exists(path):
-        wb = openpyxl.load_workbook(path)
-    elif "\\\\" in path and os.sep != "\\\\":
-        raise _WorkbookUnconverted(f"Write Range/Write Cell: Windows path on this OS, not creating a workbook: {path!r}")
-    elif path.lower().endswith(".xlsx"):
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        wb = openpyxl.Workbook()
-        wb.remove(wb.active)
-    elif path.lower().endswith((".xlsm", ".xltx", ".xltm")):
-        raise _WorkbookUnconverted(f"Write Range/Write Cell: creating a workbook other than .xlsx is not supported: {path!r}")
-    else:
-        raise ValueError(f"Extension of {path!r} is not supported")  # UiPath は ArgumentException
-    if sheet in wb.sheetnames:
-        return wb, wb[sheet]
-    if sheet.lower() in (name.lower() for name in wb.sheetnames):
-        raise _WorkbookUnconverted(f"Write Range/Write Cell: sheet name differs only in case (not measured): {sheet!r}")
-    return wb, wb.create_sheet(sheet)
-'''
-
-
-_AUTO_RENAME_PATH_HELPER_SOURCE = '''\
-def _auto_rename_path(path):
-    if not os.path.exists(path):
-        return path
-    base, ext = os.path.splitext(path)
-    n = 1
-    while True:
-        candidate = f"{base} ({n}){ext}"
-        if not os.path.exists(candidate):
-            return candidate
-        n += 1
-'''
+_AUTO_RENAME_PATH_HELPER_SOURCE = runtime_block("vb", "_auto_rename_path")
 
 
 def _generate_download_file_from_url(

@@ -1,0 +1,29 @@
+"""Excel の部品(openpyxl)。"""
+
+import os
+
+import openpyxl
+
+
+class _WorkbookUnconverted(BaseException):  # 生成した TryCatch(except Exception)に捕まらずに止める
+    pass
+
+
+def _workbook_for_write(path, sheet):
+    if os.path.exists(path):
+        wb = openpyxl.load_workbook(path)
+    elif "\\" in path and os.sep != "\\":
+        raise _WorkbookUnconverted(f"Write Range/Write Cell: Windows path on this OS, not creating a workbook: {path!r}")
+    elif path.lower().endswith(".xlsx"):
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
+    elif path.lower().endswith((".xlsm", ".xltx", ".xltm")):
+        raise _WorkbookUnconverted(f"Write Range/Write Cell: creating a workbook other than .xlsx is not supported: {path!r}")
+    else:
+        raise ValueError(f"Extension of {path!r} is not supported")  # UiPath は ArgumentException
+    if sheet in wb.sheetnames:
+        return wb, wb[sheet]
+    if sheet.lower() in (name.lower() for name in wb.sheetnames):
+        raise _WorkbookUnconverted(f"Write Range/Write Cell: sheet name differs only in case (not measured): {sheet!r}")
+    return wb, wb.create_sheet(sheet)

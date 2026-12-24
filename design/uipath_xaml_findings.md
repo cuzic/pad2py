@@ -16818,3 +16818,23 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   - ruff が 0 以外で終わる（構文エラーなど）と生成ごと失敗していた。警告に stderr を出し、整えずに返す。
   - コメントの折り返しを、ruff と同じく全角を 2 桁で数えるようにした（前は字数で数え、日本語のコメントに noqa が付くだけだった）。
     空白の無い長い語は字の途中で切る。幅は最低 40。
+
+## 知見374: 実行の部品を実ファイルのパッケージ `runtime/`（pad2py-runtime）にし、`--runtime vendor|package` を選べるようにする
+
+- 部品の正を `runtime/src/pad2py_runtime/` の実ファイルにした（自前の `runtime/pyproject.toml`、配布の名前 `pad2py-runtime`、
+  版は `__init__.py` の `__version__` と pyproject の version を同じにする。テストで照らし合わせる）。モジュールは要るライブラリで分けた:
+  `vb`（標準ライブラリだけ）、`web`（playwright。関数の中で import）、`excel`（openpyxl: `_workbook_for_write`）、
+  `credentials`（pywin32: `_win32_cred_read`）。`vb` を import するだけで pywin32 などを要求しないため。
+- 1 ファイルの出力で使う `*_SOURCE` 定数（72 個）は `runtime_source.runtime_block(module, first, last)` で実ファイルから取り出す
+  （定義の行と、すぐ上のコメントの行）。`WEB_HELPER_SOURCE` は web.py の docstring を除いた本体で、既定のプロファイルの場所だけを
+  1 ファイル向け（`globals().get("__file__", ...)`）に戻す。72 個の値が HEAD と同じこと、コーパス 976 単位の 1 ファイルの出力が
+  バイト単位で HEAD と同じことを確かめた。
+- `--layout package --runtime vendor`（既定）は使うモジュールのファイルをそのまま同梱し、`--runtime package` は同梱しない。
+  ワークフローの import はどちらも同じ。ただし vendor の部品は src の中に入るので、テンプレートの ruff は first-party と見る。
+  整えるときに vendor では `known-first-party = ['pad2py_runtime']` にした（package では third-party）。vendor から package に移ると
+  import の並びの空行が 1 つ変わる（`ruff check --fix` で直る）。
+- 変換結果のパッケージの `__init__.py` に、部品の版（`PAD2PY_RUNTIME_VERSION`）と、要るライブラリの `uv add` の 1 行を残す。
+  ライブラリは、ワークフローの import のうち標準でないもの（import 名 → 配布の名前の表: PIL → pillow、win32* → pywin32 など）と、
+  使う部品のモジュールが要るもの。package では先頭に `pad2py-runtime==<版>`。
+- JuchuTorikomi: package は前と同じ（ruff C901 1、format 差分なし、basedpyright エラー 97）。vendor は同梱した部品の分が増える
+  （ruff 50: E501 20・UP031 19・C901 8・B905 2・I001 1、format の差分 3 ファイル、basedpyright エラー 120）。部品を点検に通すのは次の段階。

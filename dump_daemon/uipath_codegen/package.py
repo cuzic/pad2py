@@ -1,9 +1,8 @@
-"""`--layout package`: ワークフロー 1 本を 1 モジュールにし、実行の部品を `pad2py_runtime` に出す。
+"""`--layout package`: ワークフロー 1 本を 1 モジュールにし、実行の部品は `pad2py_runtime` から import する。
 
-部品の正は今までどおり `render.py`・`web.py` の文字列。プロジェクトで使われた部品だけを
-`pad2py_runtime/vb.py`・`web.py` に書き、各モジュールは使う名前だけを import する。
-1 ファイルの出力では部品がワークフローごとに重ねて定義され、後の定義が残っていた。ここでは 1 つだけ定義する
-(部品の文字列はワークフローによらず同じなので、意味は変わらない)。
+部品の正は `runtime/src/pad2py_runtime/*.py`。`--runtime vendor` は使うモジュールのファイルをそのまま同梱し(研修用)、
+`--runtime package` は同梱せず `uv add` で入れたものを使う(本番用)。import はどちらも同じなので、
+vendor から package へはフォルダを消して `uv add` するだけで移れる。
 """
 
 from __future__ import annotations
@@ -20,18 +19,35 @@ import unicodedata
 import warnings
 from pathlib import Path
 
-from . import WEB_HELPER_SOURCE, _collect_imports, _project_entry, _render_project
+from . import _project_entry, _render_project
+from .runtime_source import module_source, runtime_version
 
 RUNTIME = "pad2py_runtime"
+RUNTIME_DIST = "pad2py-runtime"
+RUNTIME_MODULES = ("vb", "web", "excel", "credentials")
 LINE_LENGTH = 120  # 研修のテンプレートの ruff の設定
+# 部品のモジュールが中で import するライブラリ(web は関数の中で import するので、ここに書く)
+_RUNTIME_MODULE_DISTS = {"web": ["playwright"], "excel": ["openpyxl"], "credentials": ["pywin32; sys_platform == 'win32'"]}
+# import の名前と配布の名前が違うもの
+_DISTS = {
+    "PIL": "pillow", "docx": "python-docx", "pptx": "python-pptx", "dateutil": "python-dateutil", "yaml": "pyyaml",
+    **dict.fromkeys(
+        ["win32com", "win32cred", "pywintypes", "win32api", "win32con", "win32gui", "win32clipboard"],
+        "pywin32; sys_platform == 'win32'",
+    ),
+}
 
 
-def generate_project_package(project_dir: str | Path, package: str | None = None) -> dict[str, str]:
+def generate_project_package(
+    project_dir: str | Path, package: str | None = None, runtime: str = "vendor"
+) -> dict[str, str]:
     """`project.json` のプロジェクトを、相対パス → ソースの辞書にする。
 
     `package` はワークフローのモジュールを入れるパッケージの名前(既定はプロジェクトのフォルダ名を小文字にしたもの)。
-    入口は `python -m <package>` で動く。
+    入口は `python -m <package>` で動く。`runtime` は "vendor"(部品を同梱)か "package"(同梱しない)。
     """
+    if runtime not in ("vendor", "package"):
+        raise ValueError(f"runtime must be 'vendor' or 'package': {runtime!r}")
     project_dir = Path(project_dir)
     if not package:
         package = re.sub(r"\W", "_", project_dir.resolve().name).lower().lstrip("_0123456789") or "workflows"
@@ -42,40 +58,11 @@ def generate_project_package(project_dir: str | Path, package: str | None = None
     workflows = [(unicodedata.normalize("NFKC", name), imports, function) for name, imports, function in workflows]
     entry_name = unicodedata.normalize("NFKC", entry_name)
     functions = {name: function for name, _, function in workflows}
-    uses_web = any(WEB_HELPER_SOURCE in imports for _, imports, _ in workflows)
+    runtime_names = {module: _top_level_names(module_source(module)) for module in RUNTIME_MODULES}
 
-    # 部品の定義は、全ワークフローの関数をまとめて `_collect_imports` に通すと、登録の順に 1 つずつ並ぶ。
-    helpers = [
-        item
-        for item in _collect_imports([line for _, _, function in workflows for line in function])
-        if item != WEB_HELPER_SOURCE and not _is_import_line(item)
-    ]
-    helper_lines = "\n\n\n".join(helpers).splitlines()
-    vb_imports = sorted(
-        {
-            item
-            for _, imports, _ in workflows
-            for item in [*imports, *_collect_imports(helper_lines)]
-            if _is_import_line(item)
-        }
-    )
-    vb_source = "\n".join(vb_imports) + "\n\n\n" + "\n\n\n".join(helpers) + "\n" if helpers else ""
-    vb_names = _top_level_names(vb_source)
-    web_names = _top_level_names(WEB_HELPER_SOURCE) if uses_web else set()
-
-    files = {f"{RUNTIME}/__init__.py": '"""pad2py が出力した実行の部品。"""\n'}
-    if helpers:
-        files[f"{RUNTIME}/vb.py"] = '"""VB.NET の規則の部品。"""\n\n' + vb_source
-    if uses_web:
-        # 既定のプロファイルは 1 ファイルの出力と同じく、動かしたスクリプト(ここでは `__main__`)の隣に置く。
-        files[f"{RUNTIME}/web.py"] = '"""Web 操作の部品(Playwright)。"""\n' + _replace_once(
-            WEB_HELPER_SOURCE,
-            'globals().get("__file__", "workflow.py")',
-            'getattr(__import__("sys").modules.get("__main__"), "__file__", None) or "workflow.py"',
-        )
-    files[f"{package}/__init__.py"] = '"""pad2py が UiPath のプロジェクトから出力したワークフロー。"""\n'
+    files = {}
     for name, imports, function in workflows:
-        files[f"{package}/{name}.py"] = _module_source(name, imports, function, functions, vb_names, web_names)
+        files[f"{package}/{name}.py"] = _module_source(name, imports, function, functions, runtime_names)
     # 知見362: 入口。ロボットの既定は Info 以上を記録する(知見341、Trace は記録されない)。
     files[f"{package}/__main__.py"] = (
         "import logging\n\n"
@@ -84,13 +71,57 @@ def generate_project_package(project_dir: str | Path, package: str | None = None
         '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
         f"    {entry_name}()\n"
     )
-    return files | _ruff_tidy({rel: source for rel, source in files.items() if rel.startswith(f"{package}/")})
+    used_modules = [
+        module
+        for module in RUNTIME_MODULES
+        if any(f"from {RUNTIME}.{module} import " in source for source in files.values())
+    ]
+    version = runtime_version()
+    dists = sorted(
+        {dist for module in used_modules for dist in _RUNTIME_MODULE_DISTS.get(module, [])}
+        | {dist for source in files.values() for dist in _third_party_dists(source, package)}
+    )
+    if runtime == "package":
+        dists.insert(0, f"{RUNTIME_DIST}=={version}")
+    files[f"{package}/__init__.py"] = (
+        '"""pad2py が UiPath のプロジェクトから出力したワークフロー。\n\n'
+        f"実行の部品: {RUNTIME} {version}"
+        + ("(このフォルダの隣に同梱。本番では消して uv add で入れる)" if runtime == "vendor" else "(uv add で入れる)")
+        + "\n"
+        + (f"要るライブラリ: {uv_add_line(dists)}\n" if dists else "")
+        + '"""\n\n'
+        f'PAD2PY_RUNTIME_VERSION = "{version}"\n'
+    )
+    # vendor の部品はワークフローと同じ src の中にあるので、ruff は first-party と見る
+    files = _ruff_tidy(files, first_party=runtime == "vendor")
+    if runtime == "vendor":
+        files[f"{RUNTIME}/__init__.py"] = module_source("__init__")
+        files |= {f"{RUNTIME}/{module}.py": module_source(module) for module in used_modules}
+    return files
 
 
-def write_project_package(project_dir: str | Path, out_dir: str | Path, package: str | None = None) -> list[Path]:
+def uv_add_line(dists: list[str]) -> str:
+    return "uv add " + " ".join(f'"{dist}"' if " " in dist else dist for dist in dists)
+
+
+def _third_party_dists(source: str, package: str) -> set[str]:
+    """モジュールの import のうち、標準のライブラリ・部品・同じパッケージでないものの配布の名前。"""
+    tops = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            tops.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            tops.add(node.module.split(".")[0])
+    tops -= {RUNTIME, package, *sys.stdlib_module_names}
+    return {_DISTS.get(top, top) for top in tops}
+
+
+def write_project_package(
+    project_dir: str | Path, out_dir: str | Path, package: str | None = None, runtime: str = "vendor"
+) -> list[Path]:
     """`generate_project_package` の結果を `out_dir` に書き、書いたパスを返す。"""
     written = []
-    for rel, source in generate_project_package(project_dir, package).items():
+    for rel, source in generate_project_package(project_dir, package, runtime).items():
         path = Path(out_dir) / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source, encoding="utf-8")
@@ -103,8 +134,7 @@ def _module_source(
     imports: list[str],
     function: list[str],
     functions: dict[str, list[str]],
-    vb_names: set[str],
-    web_names: set[str],
+    runtime_names: dict[str, set[str]],
 ) -> str:
     used = _global_names(symtable.symtable("\n".join(function), name, "exec"))
     head = sorted({item for item in imports if _is_import_line(item) and _bound_name(item) in used})
@@ -112,7 +142,7 @@ def _module_source(
     used -= {_bound_name(item) for item in head}
     runtime = [
         f"from {RUNTIME}.{module} import {', '.join(sorted(names & used))}"
-        for module, names in (("vb", vb_names), ("web", web_names))
+        for module, names in runtime_names.items()
         if names & used
     ]
     if runtime:
@@ -160,7 +190,7 @@ def _wrap(text: str, width: int) -> list[str]:
     return lines
 
 
-def _ruff_tidy(files: dict[str, str]) -> dict[str, str]:
+def _ruff_tidy(files: dict[str, str], first_party: bool = False) -> dict[str, str]:
     """import の並び・余分な括弧・`zip(..., strict=False)`・ruff format を ruff に任せる。
     使わない変数と、折り返せない長い行(文字列のデータ)には `# noqa` を付ける。
 
@@ -174,6 +204,8 @@ def _ruff_tidy(files: dict[str, str]) -> dict[str, str]:
         warnings.warn("ruff が見つからないので、出力を整えない", stacklevel=2)
         return files
     common = ["--isolated", f"--line-length={LINE_LENGTH}", "--target-version=py312", "--quiet"]
+    if first_party:
+        common.append(f"--config=lint.isort.known-first-party = ['{RUNTIME}']")
     with tempfile.TemporaryDirectory() as tmp:
         for rel, source in files.items():
             (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -200,11 +232,6 @@ def _global_names(table: symtable.SymbolTable) -> set[str]:
     return names
 
 
-def _replace_once(text: str, old: str, new: str) -> str:
-    assert text.count(old) == 1, old
-    return text.replace(old, new)
-
-
 def _is_import_line(item: str) -> bool:
     return "\n" not in item and item.startswith(("import ", "from "))
 
@@ -223,5 +250,5 @@ def _top_level_names(source: str) -> set[str]:
         elif isinstance(node, ast.Assign):
             names.update(t.id for t in node.targets if isinstance(t, ast.Name))
         elif isinstance(node, (ast.Import, ast.ImportFrom)):  # 生成コードは `_web_re` なども直に使う
-            names.update(a.asname or a.name.split(".")[0] for a in node.names)
+            names.update(a.asname for a in node.names if a.asname and a.asname.startswith("_"))
     return names

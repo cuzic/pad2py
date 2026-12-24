@@ -156,3 +156,32 @@ def test_ruff_failure_keeps_the_untidied_source():
     broken = {"pkg/A.py": "def A():\n    x = (\n"}
     with pytest.warns(UserWarning, match="ruff"):
         assert _ruff_tidy(broken) == broken
+
+
+def test_runtime_package_mode_does_not_vendor_and_records_the_version(tmp_path):
+    """`--runtime package` は部品を同梱しない。入れた部品(ここでは PYTHONPATH)で同じに動く。版と uv add の行を残す。"""
+    import os
+    import tomllib
+    from pathlib import Path
+
+    from dump_daemon.uipath_codegen.runtime_source import RUNTIME_DIR, runtime_version
+
+    project = _project(tmp_path / "Demo-Proj")
+    files = generate_project_package(project, "pkg", runtime="package")
+    assert not any(rel.startswith("pad2py_runtime/") for rel in files)
+    version = runtime_version()
+    assert version == tomllib.loads((RUNTIME_DIR.parents[1] / "pyproject.toml").read_text())["project"]["version"]
+    assert f'PAD2PY_RUNTIME_VERSION = "{version}"' in files["pkg/__init__.py"]
+    assert f"uv add pad2py-runtime=={version}\n" in files["pkg/__init__.py"]
+    # vendor は部品のファイルをそのまま同梱する。import は同じ
+    vendored = generate_project_package(project, "pkg")
+    assert vendored["pad2py_runtime/vb.py"] == (RUNTIME_DIR / "vb.py").read_text(encoding="utf-8")
+    assert vendored["pkg/Sub.py"] == files["pkg/Sub.py"]
+    write_project_package(project, tmp_path / "out", "pkg", runtime="package")
+    env = {**os.environ, "PYTHONPATH": str(RUNTIME_DIR.parent)}
+    run = subprocess.run(
+        [sys.executable, "-m", "pkg"], capture_output=True, text=True, timeout=60, cwd=tmp_path / "out", env=env
+    )
+    assert run.returncode == 0, run.stderr
+    assert run.stderr.split(" INFO ", 1)[1] == "got abc12\n"
+    assert not Path(tmp_path / "out/pad2py_runtime").exists()
