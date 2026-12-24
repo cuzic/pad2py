@@ -652,6 +652,22 @@ def generate_python(
     Out は仮引数にせず型の既定値から始める(呼ぶ側の値は渡らず、代入しなければ既定値が戻る)。
     `out_arg_resolver` は `invoke_resolver` と同じキーで、呼び出し先の Out/InOut 引数の
     名前→型文字列を渡す(`generate_project_python()` が作る。省略すると呼ぶ側は書き戻さない)。"""
+    imports, function = _workflow_parts(
+        workflow, invoke_resolver, func_name, out_arg_resolver, web_workflow_functions=web_workflow_functions
+    )
+    lines = [*imports, ""] if imports else []
+    lines.extend(function)
+    return "\n".join(lines) + "\n"
+
+
+def _workflow_parts(
+    workflow: WorkflowFile,
+    invoke_resolver: dict[str, str] | None = None,
+    func_name: str | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
+    *, web_workflow_functions: frozenset[str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """`generate_python` の中身。(import と部品の定義, 関数の行) を分けて返す(`--layout package` が使う)。"""
     # 知見342: Out は呼ぶ側の値を受け取らず、型の既定値から始まる。仮引数にはしない。
     out_only = {n: t for n, t in ((n, _out_only_type(t)) for n, t in workflow.arguments.items()) if t is not None}
     # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
@@ -696,10 +712,7 @@ def generate_python(
             *body,
         ]
     body = _ensure_nonempty_suite(body, indent=1)
-    imports = _collect_imports(body)
-    lines = [*imports, ""] if imports else []
-    lines.extend([header, *body])
-    return "\n".join(lines) + "\n"
+    return _collect_imports(body), [header, *body]
 
 
 def _safe_func_name(class_name: str) -> str:
@@ -12643,6 +12656,27 @@ def generate_project_python(
     呼び出しは対応する関数呼び出しへ変換される(到達できなかった参照は
     `generate_python()`単体呼び出しと同じく`# TODO`に倒れる)。
     """
+    entry_name, workflows = _render_project(entry_path, project_dir)
+    parts = []
+    for _, imports, function in workflows:
+        own = [line for line in imports if line != WEB_HELPER_SOURCE]
+        parts.append("\n".join([*([*own, ""] if imports else []), *function]).rstrip("\n"))
+    if any(WEB_HELPER_SOURCE in imports for _, imports, _ in workflows):
+        parts.insert(0, WEB_HELPER_SOURCE)
+    # 知見362: 入口。ロボットの既定は Info 以上を記録する(知見341、Trace は記録されない)。
+    parts.append(
+        'if __name__ == "__main__":\n'
+        "    import logging\n"
+        '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
+        f"    {entry_name}()"
+    )
+    return "\n\n\n".join(parts) + "\n"
+
+
+def _render_project(
+    entry_path: str | Path, project_dir: str | Path | None = None
+) -> tuple[str, list[tuple[str, list[str], list[str]]]]:
+    """入口の関数名と、ワークフローごとの (関数名, import と部品の定義, 関数の行) を発見順に返す。"""
     entry = Path(entry_path).resolve()
     root = Path(project_dir).resolve() if project_dir is not None else next(
         (parent for parent in entry.parents if (parent / "project.json").is_file()),
@@ -12655,18 +12689,18 @@ def generate_project_python(
 
     resolvers = {p: _build_invoke_resolver(cache[p], func_names, root) for p in order}
 
-    def render_file(p: Path, web_functions: frozenset[str]) -> str:
-        return generate_python(
+    def render_file(p: Path, web_functions: frozenset[str]) -> tuple[list[str], list[str]]:
+        return _workflow_parts(
             cache[p],
             invoke_resolver=resolvers[p],
             func_name=func_names[p],
             out_arg_resolver=_build_out_arg_resolver(cache[p], func_names, root, cache),
             web_workflow_functions=web_functions,
-        ).rstrip("\n")
+        )
 
     rendered = {p: render_file(p, frozenset()) for p in order}
     # 呼び出しだけを含むカードも、呼び出し先が Web を操作するならページが必要。
-    web_functions = {func_names[p] for p, part in rendered.items() if WEB_HELPER_SOURCE in part}
+    web_functions = {func_names[p] for p, (imports, _) in rendered.items() if WEB_HELPER_SOURCE in imports}
     while True:
         callers = {
             func_names[p] for p, resolver in resolvers.items()
@@ -12675,26 +12709,20 @@ def generate_project_python(
         if callers <= web_functions:
             break
         web_functions.update(callers)
-    parts = []
-    for p, part in rendered.items():
+    for p in order:
         if func_names[p] in callers:
-            part = render_file(p, frozenset(web_functions))
-        parts.append(part.replace(WEB_HELPER_SOURCE + "\n", "", 1))
-    if web_functions:
-        parts.insert(0, WEB_HELPER_SOURCE)
-    # 知見362: 入口。ロボットの既定は Info 以上を記録する(知見341、Trace は記録されない)。
-    parts.append(
-        'if __name__ == "__main__":\n'
-        "    import logging\n"
-        '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
-        f"    {func_names[entry]}()"
-    )
-    return "\n\n\n".join(parts) + "\n"
+            rendered[p] = render_file(p, frozenset(web_functions))
+    return func_names[entry], [(func_names[p], *rendered[p]) for p in order]
 
 
 def generate_project_from_json(project_dir: str | Path) -> str:
+    """`project.json` の入口から `generate_project_python()` を呼ぶ便利関数(入口の読み方は `_project_entry`)。"""
+    return generate_project_python(_project_entry(project_dir), project_dir=project_dir)
+
+
+def _project_entry(project_dir: str | Path) -> Path:
     """`project.json`からエントリポイント(`"main"`フィールド、知見27)を
-    読み取り、`generate_project_python()`を呼ぶ便利関数。
+    読み取り、入口の `.xaml` のパスを返す。
 
     v1スコープ(design/uipath_transpiler_roadmap.md Phase 1)はProcess
     プロジェクトのみのため、`designOptions.outputType`が`"Process"`以外
@@ -12721,4 +12749,4 @@ def generate_project_from_json(project_dir: str | Path) -> str:
     entry = project_dir / main
     if not entry.is_file():
         raise FileNotFoundError(f"project.json 'main' entry file not found: {entry}")
-    return generate_project_python(entry, project_dir=project_dir)
+    return entry

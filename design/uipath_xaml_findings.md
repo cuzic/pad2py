@@ -16777,3 +16777,18 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
     - Object のコレクションでは Char と String、1 と 1.0 と True が Python では等しい（`.Contains`）。生成コードの値の持ち方の問題。
     - `uipath_expr.render_expr`（VB に戻す描画、テストだけが使う）は From の項目を落とす。
   - コーパスの出力差分は 6 ファイル（3 つが変換、3 つは TODO の理由が「構文を読めない」から具体的な理由に変わった）。
+
+## 知見372: `--layout package`（ワークフロー 1 本を 1 モジュール、実行の部品は `pad2py_runtime`）
+
+研修の依頼（点検を通す形の出力）の段階 1 の土台。`python -m dump_daemon.uipath_codegen PROJECT --layout package -o OUT`。
+- 出力: `OUT/pad2py_runtime/{__init__,vb,web}.py` と `OUT/<package>/{__init__,<ワークフロー>,__main__}.py`。入口は `python -m <package>`。
+  `<package>` の既定はプロジェクトのフォルダ名を小文字にしたもの。1 ファイルの出力（既定の `--layout file`）はバイト単位で今と同じ。
+- 部品の正は今までどおり `render.py`・`web.py` の文字列。プロジェクトで使われた部品だけを `vb.py` に 1 つずつ書く。
+  1 ファイルの出力では部品がワークフローごとに重ねて定義され、後のものが残っていた（F811 の元）。文字列は同じなので意味は変わらない。
+  例外のクラス（BusinessRuleException など）も 1 つになるが、前も最後の定義が全関数から見えていたので同じ。
+- 各モジュールは関数の中で読まれる名前（ast の Name の Load）だけを import する。Web の部品の `_web_re` なども生成コードが直に使うので、
+  部品のモジュールの import で束ねた名前も import できる。ほかのワークフローは `from .X import X`。
+  呼び出しが輪になるプロジェクト（A→B→A）は先頭の import では読めないが、コーパスの 69 プロジェクトには無い。
+- JuchuTorikomi をテンプレートの設定で点検（部品は依存として src の外に置いた）: ruff 327 → 197（E402・F811・F821 は 0。
+  残りは E501 150、UP031・I001・C901・F841・B905）、basedpyright のエラー 152 → 97。残りのエラーは部品の型が無いことから来る
+  （`_web_select` の戻り値の推論が tuple、Optional など）。import の並び（I001）と行の長さは ruff format・`--fix` で直す予定。
