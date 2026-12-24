@@ -582,3 +582,35 @@ def test_char_is_and_chars_stop_or_raise():
     for s, i in (("abc", 1.0), ("abc", True), ("\U0001d400a", 1), (["a"], 0)):
         with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
             _ev("s.Chars(i)", s=s, i=i)
+
+
+def test_char_is_whole_bmp_like_run56(monkeypatch):
+    # 知見367: 止めない文字は、run 56(.NET 10)の結果とすべて同じ
+    import pathlib
+    import re
+    import unicodedata
+    text = (pathlib.Path(__file__).parent.parent / "design/evidence/uipath_charis_probe/run56.txt").read_text(encoding="utf-8")
+    ns = {"_unresolved_vb_expr": _STOP_NS["_unresolved_vb_expr"]}
+    exec(render.VB_NET_HELPERS["_net_char_is"], ns)  # noqa: S102
+    char_is = ns["_net_char_is"]
+    for name, ranges in re.findall(r"ci_(\w+)=([0-9A-F,-]*)", text):
+        expected = {i for r in ranges.split(",") if r for a, _, b in [r.partition("-")]
+                    for i in range(int(a, 16), int(b or a, 16) + 1)}
+        for i in range(0x10000):
+            try:
+                assert char_is(name, chr(i)) == (i in expected), (name, hex(i))
+            except _STOP_NS["UnresolvedVbExpression"]:
+                pass
+    monkeypatch.setattr(unicodedata, "unidata_version", "18.0.0")  # 測っていない新しい Unicode では止める
+    with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+        char_is("IsUpper", "A")
+
+
+def test_chars_equals_and_unpaired_surrogate():
+    # レビュー b2cdacc: Char.Equals(String) は .NET では偽(Equals(Object))。対になっていないサロゲートで例外にしない
+    with pytest.raises(NotImplementedError, match="Char.Equals"):
+        _render('s.Chars(0).Equals("a")')
+    assert _ev("s.Chars(0)", s="\ud800b") == "\ud800"  # .NET も UTF-16 の 1 単位をそのまま返す
+    for text in ("Char.ToUpper(c)", "System.Char.IsControl(c)", "s.Chars()", "s.Chars(1, 2)"):
+        with pytest.raises(NotImplementedError):
+            _render(text)

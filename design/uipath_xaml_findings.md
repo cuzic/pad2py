@@ -16646,3 +16646,15 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
     str でない値・int でない位置・BMP の外の文字を含む文字列は止める。
   - `s(i)`（String の変数の添字）は、変数が String だと分かる仕組みが無いので TODO のまま（コーパスに 2 件）。
   - IsControl・IsSymbol・IsSeparator と、2 引数の `Char.IsDigit(s, i)` は TODO。
+- レビュー（b2cdacc）への対応:
+  - `s.Chars(0).Equals("a")` は .NET では偽（String は Char に暗黙に変換できないので Equals(Object) が選ばれ、型が違う）。
+    生成コードは Char を 1 文字の str で持つので真になっていた。受け手が `.Chars(i)` の `.Equals` は TODO にした。
+    `"a"c.Equals("a")` も同じ問題があるが、描画した文字列からは Char のリテラルと区別できないので残した（前からの問題）。
+  - `_vb_str_chars` は BMP の外の文字を `encode("utf-16-le")` で調べていて、対になっていないサロゲートで UnicodeEncodeError
+    になった。文字コードで調べるようにした（.NET もその 1 単位を返す）。
+  - テスト: run56.txt を読み、BMP の全文字で「止めないなら .NET 10 と同じ値」を確かめる。Unicode 17 より新しいときに止めることも。
+  - 記録だけの制限:
+    - Legacy（.NET Framework）のプロジェクト（コーパスの 115 のうち 28）では分類の表が違う（referencesource の Latin-1 の表で
+      `IsLower("ª"c)` が True、`IsPunctuation("§"c)` が False など。実機では測っていない）。コード生成は targetFramework を見ていない
+      ので、Char.IsX は .NET 10（Windows のプロジェクト）の結果に合わせている。コーパスで Char.IsX を使う 2 プロジェクトは Windows。
+    - Object の変数に入れた Char（1 文字の str）を数と足す・比べると、.NET は InvalidCastException だが生成コードは計算する。

@@ -1200,6 +1200,9 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     """
     last_lower = last.lower()
     if last_lower == "equals" and len(args) == 1:
+        if base.startswith("_vb_str_chars("):
+            # Char.Equals(String) は Equals(Object) が選ばれて常に偽。生成コードは Char を 1 文字の str で持つので区別できない(レビュー b2cdacc)
+            raise NotImplementedError("Char.Equals")
         # Today は date(.NET では 0 時の DateTime)。datetime と date の == は常に False なので揃える(レビュー fd3c481)
         return f"_vb_equals({base}, {args[0]})"
     if last_lower == "contains" and len(args) == 1:
@@ -2315,7 +2318,8 @@ def _vb_str_chars(s, i):
     if s is None:
         raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
     # .NET の位置は UTF-16 の単位なので、BMP の外の文字があると Python の位置とずれる
-    if not isinstance(s, str) or type(i) is not int or len(s.encode("utf-16-le")) != 2 * len(s):
+    # encode は対になっていないサロゲートで UnicodeEncodeError になるので、文字コードで調べる(レビュー b2cdacc)
+    if not isinstance(s, str) or type(i) is not int or any(ord(ch) > 0xFFFF for ch in s):
         _unresolved_vb_expr("String.Chars of a value that is not a String, with a position that is not an Integer, "
                             "or of a string with characters outside the BMP")
     if not 0 <= i < len(s):
