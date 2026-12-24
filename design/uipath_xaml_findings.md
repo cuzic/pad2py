@@ -17000,7 +17000,8 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   - `_vb_dt_count(t, "Rows")` → `vb.count(t)`（部品に `_vb_count` を足した。Columns は前のまま）。
   - 比較の lambda と `_vb_cmp` → `vb.eq/ne/lt/le/gt/ge(a, b)`（部品の中で `_vb_cmp` してから比べる。意味は前と同じ）。
     両方が数（int・float の定数、`vb.count`・`vb.dt_count`・`len`）なら `_vb_cmp` は何も変えないので素の演算子 `a > b`。
-  - Not の lambda → `vb.not_(x)`。x が必ず bool の式（比較・not・bool の式だけの and/or・`vb.eq` など）なら `not x`。
+  - Not の lambda → `vb.not_(x)`。x が必ず bool の式（比較・not・bool の式だけの and/or・`vb.eq` など）なら `not x`、
+    x が `not y` なら `bool(y)`。
   - `_vb_bool(x)` は x が必ず bool の式なら外す。
   - 演算子の式に変わるものは、置く場所（文・引数・and/or・not・条件式・リスト・タプル以外、例えば `-(...)`・`(...) == y`）で
     括弧に包む。and/or を and/or・not の中に置くときも包む。
@@ -17010,3 +17011,6 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   コーパスの比較の lambda は 0 になった（vb.eq 43・vb.gt 4・vb.ne 1・vb.count 8）。ruff・basedpyright は前と同じ
   （C901 1・B023 2・B904 1、エラー 57）。1 ファイルの出力はコーパス全体でバイト単位で同じ。JuchuTorikomi は vendor・package とも
   ruff 0 件・format 差分なし・basedpyright のエラーは pywin32 だけ。
+- レビュー（独立した Opus）の後: 文字列を継ぐとき、`not(...)`・`if(...)else` のように空白なしで続いていた所では
+  `not1 < 2` になった（今の生成器は出さない形）。前後が名前・数の文字どうしなら空白を挟む。`not not x` は `bool(x)` にした。
+  部品の版（0.3.0）は未公開なので上げていない。公開した版に部品を足すときは版を上げる（古い版では `vb.eq` が無い）。

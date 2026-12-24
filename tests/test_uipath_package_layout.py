@@ -534,6 +534,9 @@ def test_dsl_calls_rewrites_runtime_calls_into_readable_ones():
         "x = " + not_.format("1 < n and n < 9"): "x = not (1 < n and n < 9)",
         "x = c or " + not_.format(cmp.format("<", "1", "2")): "x = c or not 1 < 2",
         "x = _vb_bool(n > y) + 1": "x = (n > y) + 1",
+        "x = not" + cmp.format("<", "1", "2"): "x = not 1 < 2",
+        "x = 1 if" + cmp.format("<", "1", "2") + "else 2": "x = 1 if 1 < 2 else 2",
+        "x = _vb_bool(" + not_.format("not (a or b)") + ")": "x = bool(a or b)",
         "x = _vb_bool(b)": "x = _vb_bool(b)",
         'x = _vb_dt_count(t, "Columns")': 'x = _vb_dt_count(t, "Columns")',
     }

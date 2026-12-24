@@ -184,7 +184,7 @@ def _module_source(
 _CMP_NAMES = {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}
 _NOT_LAMBDA = "lambda _x: not _x if isinstance(_x, bool) else ~round(_vb_num(_x))"
 # 値が必ず bool の部品(`_vb_bool` で包まなくてよい)
-_BOOL_CALLS = {"_vb_bool", "isinstance", *(f"_vb_{n}" for n in _CMP_NAMES.values())}
+_BOOL_CALLS = {"_vb_bool", "bool", "isinstance", *(f"_vb_{n}" for n in _CMP_NAMES.values())}
 # 値が bool でない数(int・float)の部品。`_vb_cmp` は数どうしを変えないので、素の演算子で比べてよい
 _NUMBER_CALLS = {"_vb_count", "_vb_dt_count", "len"}
 
@@ -218,8 +218,15 @@ def _dsl_calls(lines: list[str]) -> list[str]:
         for row, col, end_row, end_col, new in sorted(edits, reverse=True):  # 後ろから(入れ子は無い)
             head = out[row - 1].encode()[:col].decode()
             tail = out[end_row - 1].encode()[end_col:].decode()
+            # `not(...)`・`if(...)else` のように空白なしで続いていた所に名前・数が来るなら空白を挟む
+            head += " " if _word(head[-1:]) and _word(new[:1]) else ""
+            tail = (" " if _word(new[-1:]) and _word(tail[:1]) else "") + tail
             out[row - 1 : end_row] = [head + new + tail]
         lines = "\n".join(out).split("\n")
+
+
+def _word(char: str) -> bool:
+    return char.isalnum() or char == "_"
 
 
 def _tokens(lines: list[str]) -> list[tokenize.TokenInfo]:
@@ -235,6 +242,9 @@ def _dsl_call(node: ast.AST, source: str) -> tuple[str, type[ast.expr] | None] |
     if callee == "_vb_dt_count" and len(node.args) == 2 and _is_const(node.args[1], "Rows"):
         return f"_vb_count({seg[0]})", None
     if callee == _NOT_LAMBDA and len(node.args) == 1:  # VB の Not は Boolean なら論理の否定
+        arg = node.args[0]
+        if isinstance(arg, ast.UnaryOp) and isinstance(arg.op, ast.Not):  # `not not x` は `bool(x)`
+            return f"bool({ast.get_source_segment(source, arg.operand)})", None
         return (f"not {_operand(node.args[0], seg[0])}", ast.UnaryOp) if _is_bool(node.args[0]) else (f"_vb_not({seg[0]})", None)
     if callee == "_vb_bool" and len(node.args) == 1 and _is_bool(node.args[0]):
         arg = node.args[0]
