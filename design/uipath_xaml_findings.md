@@ -17014,3 +17014,9 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
 - レビュー（独立した Opus）の後: 文字列を継ぐとき、`not(...)`・`if(...)else` のように空白なしで続いていた所では
   `not1 < 2` になった（今の生成器は出さない形）。前後が名前・数の文字どうしなら空白を挟む。`not not x` は `bool(x)` にした。
   部品の版（0.3.0）は未公開なので上げていない。公開した版に部品を足すときは版を上げる（古い版では `vb.eq` が無い）。
+
+## 知見381: pywin32 の reportMissingModuleSource は Linux では可とする（依頼元の判断、2026-12-24）
+
+- JuchuTorikomi の点検（jan27/template の pyproject の設定のまま）で、basedpyright のエラーとして残るのは reportMissingModuleSource だけ（package 形 2 件・vendor 形 4 件）。どれも pywin32（win32cred・pywintypes）が Linux に入らないために出る。
+- 依頼元の判断: (b)「Linux では pywin32 が入らないため」と記録して可とする。受講者は Windows に pywin32 を入れて動かすので、そこでは出ない想定。Windows での確認は、依頼元の VM での通しの試しのときにする。テンプレート側の設定でこのルールを下げること（c）はしない。テンプレートの点検は緩めない方針。
+- これで完了条件のうち basedpyright の部分は満たした扱い。残りは模擬システムでの同じ結果の確認（VM 待ち）。
