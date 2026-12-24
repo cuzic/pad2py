@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 91、一部 15、未対応 163、対象外 10、変換しない 6
+項目の数: 変換する 92、一部 16、未対応 160、対象外 10、変換しない 7
 
 ### 1. リテラル
 
@@ -70,7 +70,7 @@
 | CType | `CType(obj, String)` | 変換する | 21 | `CType(obj, String)` → `obj` |
 | DirectCast | `DirectCast(obj, String)` | 未対応 | 1 | `DirectCast(obj, String)` → TODO: unsupported function call (not in the confirmed Tier1 set): DirectCast(...) |
 | TryCast | `TryCast(obj, String)` | 未対応 | 2 | `TryCast(obj, String)` → TODO: unsupported function call (not in the confirmed Tier1 set): TryCast(...) |
-| GetType | `GetType(String)` | 未対応 | 25 | `GetType(String)` → TODO: unsupported function call (not in the confirmed Tier1 set): GetType(...) |
+| GetType | `GetType(String)` | 変換しない | 25 | `GetType(String)` → TODO: unsupported function call (not in the confirmed Tier1 set): GetType(...)<br>コーパスの 25 件のほとんどは REFramework の `in_TransactionItem.GetType Is GetType(QueueItem)`。生成コードには Orchestrator のキュー(QueueItem)を表すものが無く(Get Transaction Item を変換しない)、.NET の型を Python の型に対応させる表も無いので変換しない(知見365) |
 | NameOf | `NameOf(s)` | 未対応 | 0 | `NameOf(s)` → TODO: unsupported function call (not in the confirmed Tier1 set): NameOf(...) |
 
 ### 4. New(オブジェクトの生成)
@@ -242,7 +242,7 @@
 | Math.Abs・Math.Max・Math.Min | `Math.Abs(x)` | 未対応 | 5 | `Math.Abs(x)` → TODO: unsupported chained method call: .Abs(...)<br>`Math.Max(n, i)` → TODO: unsupported chained method call: .Max(...) |
 | Math.Pow・Math.Sqrt | `Math.Pow(x, 2)` | 未対応 | 0 | `Math.Pow(x, 2)` → TODO: unsupported chained method call: .Pow(...) |
 | Convert.ToInt32 | `Convert.ToInt32(s)` | 変換する | 18 | `Convert.ToInt32(s)` → `_net_to_int32(s)` |
-| Convert.ToDouble・ToDecimal | `Convert.ToDouble(s)` | 未対応 | 15 | `Convert.ToDouble(s)` → TODO: unsupported chained method call: .ToDouble(...) |
+| Convert.ToDouble・ToDecimal | `Convert.ToDouble(s)` | 一部 | 15 | `Convert.ToDouble(s)` → `_net_to_double(s)`<br>`Convert.ToDecimal(s)` → TODO: unsupported chained method call: .ToDecimal(...)<br>ToDouble は数値・Boolean・Nothing と、ASCII の数字・桁区切り・指数の文字列だけ(実機 run 55、知見365)。ToDecimal は生成コードが Decimal を float で持つので変換しない |
 | Convert.ToString | `Convert.ToString(n)` | 未対応 | 7 | `Convert.ToString(n)` → TODO: unsupported chained method call: .ToString(...) |
 | Convert.ToBoolean | `Convert.ToBoolean(s)` | 変換する | 30 | `Convert.ToBoolean(s)` → `_net_to_boolean(s)` |
 | Convert.ToDateTime | `Convert.ToDateTime(s)` | 未対応 | 1 | `Convert.ToDateTime(s)` → TODO: Convert.ToDateTime(value) depends on the current culture's date format, which cannot be... |
@@ -267,7 +267,7 @@
 | DateTime.DaysInMonth | `DateTime.DaysInMonth(2026, 2)` | 未対応 | 0 | `DateTime.DaysInMonth(2026, 2)` → TODO: unsupported chained method call: .DaysInMonth(...) |
 | .Subtract・日付の差 d - d2 | `d.Subtract(d2)` | 一部 | 0 | `d.Subtract(d2)` → TODO: unsupported chained method call: .Subtract(...)<br>`d - d2` → `_vb_num(d) - _vb_num(d2)` |
 | .ToShortDateString など | `d.ToShortDateString` | 未対応 | 0 | `d.ToShortDateString` → TODO: unsupported member access: .ToShortDateString |
-| TimeSpan.FromSeconds など | `TimeSpan.FromSeconds(5)` | 未対応 | 11 | `TimeSpan.FromSeconds(5)` → TODO: unsupported chained method call: .FromSeconds(...)<br>`TimeSpan.FromMinutes(1)` → TODO: unsupported chained method call: .FromMinutes(...) |
+| TimeSpan.FromSeconds など | `TimeSpan.FromSeconds(5)` | 変換する | 11 | `TimeSpan.FromSeconds(5)` → `_vb_timespan_from(5, 10000000)`<br>`TimeSpan.FromMinutes(1)` → `_vb_timespan_from(1, 600000000)`<br>Integer・Double の値だけ。1 マイクロ秒より細かい値は実行時に止める(実機 run 55、知見365)。Delay の Duration が式のときは活動の側で TODO のまま |
 | .TotalSeconds など | `ts.TotalSeconds` | 変換する | 10 | `ts.TotalSeconds` → `_vb_timespan_total(ts, 'Seconds')`<br>`ts.TotalMinutes` → `_vb_timespan_total(ts, 'Minutes')` |
 | .Seconds・.Minutes など(TimeSpan の部分) | `ts.Seconds` | 未対応 | 3 | `ts.Seconds` → TODO: unsupported member access: .Seconds |
 

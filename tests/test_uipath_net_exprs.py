@@ -458,3 +458,48 @@ def test_number_to_string_format_stops_where_unmeasured():
             _render(f'x.ToString("{fmt}")')
     with pytest.raises(_STOPS):  # 日付と分かっている変数の "D" は日付の標準の書式
         _render('d.ToString("D")', ScopeInfo(datetime_vars=frozenset({"d"})))
+
+
+# 知見365: Convert.ToDouble と TimeSpan.FromX。期待値は実機 run 55(design/evidence/uipath_todouble_probe/run55.txt)
+@pytest.mark.parametrize(("x", "expected"), [
+    ("1,234.5", 1234.5), (" 12 ", 12.0), ("1e3", 1000.0), ("1E+3", 1000.0), ("-1.5", -1.5), ("1.", 1.0), (".5", 0.5),
+    ("1,2,3", 123.0), ("+5", 5.0), ("1e400", float("inf")), ("1e-400", 0.0), ("0.1", 0.1), ("\t3\n", 3.0),
+    ("1,,2", 12.0), ("123456789012345678901234567890", 1.2345678901234568e29),
+    (None, 0.0), (True, 1.0), (False, 0.0), (3, 3.0), (123456789012345678, 1.2345678901234568e17), (2.5, 2.5),
+])
+def test_convert_to_double_like_run55(x, expected):
+    result = _ev("Convert.ToDouble(x)", x=x)
+    assert type(result) is float and result == expected
+    assert str(_ev("Convert.ToDouble(x)", x="-0")) == "-0.0"
+
+
+def test_convert_to_double_stops_where_unmeasured():
+    # run 55 で FormatException のもの・カルチャで変わる Infinity・NaN・型の違うもの
+    for x in ["(1)", "$1", "１２", "1_0", "", " ", "&H10", ",5", "1 000", "0x10", "−5", "1.5e", "5-", "1.5.",
+              "　3　", "1.234,5", "1d", "Infinity", "NaN", "∞", __import__("decimal").Decimal("2.5"),
+              datetime.datetime(2026, 1, 5), ["1"]]:
+        with pytest.raises(_STOPS):
+            _ev("Convert.ToDouble(x)", x=x)
+
+
+@pytest.mark.parametrize(("expr", "ticks"), [
+    ("TimeSpan.FromSeconds(1.5)", 15000000), ("TimeSpan.FromSeconds(10)", 100000000),
+    ("TimeSpan.FromMilliseconds(-1.5)", -15000), ("TimeSpan.FromMinutes(0.1)", 60000000), ("TimeSpan.FromDays(1)", 864000000000),
+    ("TimeSpan.FromMilliseconds(1500)", 15000000), ("System.TimeSpan.FromSeconds(0.1 + 0.2)", 3000000),
+    ("TimeSpan.FromSeconds(-0.00000005)", 0), ("TimeSpan.FromMilliseconds(0.00001)", 0), ("TimeSpan.FromHours(1)", 36000000000),
+])
+def test_timespan_from_like_run55(expr, ticks):
+    assert _ev(expr) == datetime.timedelta(microseconds=ticks // 10)
+
+
+def test_timespan_from_stops_or_raises():
+    # 1 マイクロ秒より細かい値(0.5 ms は 5000 tick で表せるが 1.23456789 ms は 12345 tick)
+    for expr, x in (("TimeSpan.FromMilliseconds(1.23456789)", 0), ("TimeSpan.FromSeconds(x)", 1e-7),
+                    ("TimeSpan.FromHours(1.000000001)", 0), ("TimeSpan.FromSeconds(x)", "2"), ("TimeSpan.FromSeconds(x)", True)):
+        with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+            _ev(expr, x=x)
+    assert _ev("TimeSpan.FromMilliseconds(0.5)") == datetime.timedelta(microseconds=500)
+    with pytest.raises(OverflowError):  # .NET は OverflowException
+        _ev("TimeSpan.FromSeconds(x)", x=1e15)
+    with pytest.raises(ValueError):  # .NET は ArgumentException
+        _ev("TimeSpan.FromSeconds(x)", x=float("nan"))

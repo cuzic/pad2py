@@ -1607,12 +1607,17 @@ def _vb_math_floor(value):
 """
 
 
+# TimeSpan.FromX(Double) の 1 単位の tick(100 ns)の数(実機 run 55)
+_TIMESPAN_TICKS = {"timespan.fromdays": 864_000_000_000, "timespan.fromhours": 36_000_000_000,
+                   "timespan.fromminutes": 600_000_000, "timespan.fromseconds": 10_000_000, "timespan.frommilliseconds": 10_000}
+
+
 def _render_func_call(node: FuncCall) -> str:
     key = node.name.lower()
     # `System.IO.File.Exists` / `System.Convert.ToInt32` を短縮形と同じ表で引く。
     for qualifier in ("system.io.", "system."):
         if key.startswith(qualifier) and key[len(qualifier):].split(".")[0] in (
-            "file", "directory", "path", "convert"
+            "file", "directory", "path", "convert", "timespan"
         ):
             key = key[len(qualifier):]
             break
@@ -1633,6 +1638,10 @@ def _render_func_call(node: FuncCall) -> str:
         return f"{NET_TO_INT32_HELPER_NAME}({args[0]})"
     if key == "convert.toboolean" and len(args) == 1:
         return f"{NET_TO_BOOLEAN_HELPER_NAME}({args[0]})"
+    if key == "convert.todouble" and len(args) == 1:
+        return f"_net_to_double({args[0]})"
+    if key in _TIMESPAN_TICKS and len(args) == 1:
+        return f"_vb_timespan_from({args[0]}, {_TIMESPAN_TICKS[key]})"
     if key == "file.exists" and len(args) == 1:
         # .NET は null / 空文字 / ディレクトリで False。`or ""` で None を TypeError にしない。
         return f'os.path.isfile({args[0]} or "")'
@@ -2257,6 +2266,36 @@ def _vb_str_range(method, s, start, count):
     # 知見361: カルチャの規則の比較(.NET 10・ICU、Invariant と ja-JP を実機で測った)が文字コードの比較と同じになる場合だけ変換する。
     # 違いが出たのは: ja-JP の全角と半角(Ａ と A)、無視される文字(U+00AD・制御文字・U+200B など)、結合文字、
     # Kelvin 記号(U+212A)のように正準分解で ASCII になる文字。BMP の外の文字は .NET の位置(UTF-16)がずれる
+    # 実機 run 55(Convert.ToDouble(String) は NumberStyles.Float と桁区切り。ja-JP と Invariant で同じ書き方だけ)
+    "_net_to_double": '''\
+def _net_to_double(x):
+    import re
+    if x is None:
+        return 0.0
+    if type(x) in (bool, int, float):  # True は 1(CDbl の -1 とは違う)
+        return float(x)
+    # 前後の空白は ASCII の空白だけ。桁区切りは数字の間ならいくつでも("1,,2" は 12)。全角数字・NaN・Infinity は扱わない
+    m = isinstance(x, str) and re.fullmatch(
+        r"[\\t\\n\\v\\f\\r ]*([+-]?(?:[0-9]+(?:,+[0-9]+)*(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[\\t\\n\\v\\f\\r ]*", x)
+    if not m:
+        _unresolved_vb_expr("Convert.ToDouble of a value that is not a plain number string, number, Boolean or Nothing")
+    return float(m.group(1).replace(",", ""))  # 1e400 は inf(.NET も Infinity)
+''',
+    "_vb_timespan_from": '''\
+def _vb_timespan_from(value, ticks_per_unit):
+    import datetime as _dt
+    if type(value) not in (int, float):  # Object(文字列など)からの暗黙の変換は測っていない
+        _unresolved_vb_expr("TimeSpan.FromX of a value that is not an Integer or Double")
+    if value != value:
+        raise ValueError("TimeSpan does not accept floating point Not-a-Number values.")  # .NET は ArgumentException
+    ticks = value * ticks_per_unit  # .NET も Double の掛け算
+    if not -2.0 ** 63 <= ticks <= 2.0 ** 63:
+        raise OverflowError("TimeSpan overflowed because the duration is too long.")
+    ticks = int(ticks)  # 0 の方向へ切り捨て(-0.5 tick は 0)
+    if ticks % 10:  # timedelta はマイクロ秒(10 tick)まで
+        _unresolved_vb_expr("TimeSpan finer than a microsecond")
+    return _dt.timedelta(microseconds=ticks // 10)
+''',
     # 実機 run 54(ToString(書式) と ToString(書式, ja-JP) が同じ結果の書式だけ。tests の test_vb_num_format に結果を写した)
     "_vb_num_format": '''\
 def _vb_num_format(x, fmt):

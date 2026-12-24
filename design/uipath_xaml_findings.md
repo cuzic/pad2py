@@ -16546,3 +16546,37 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
   - 前からの問題: `CInt(s)` の変換（`round(_vb_cdbl(s))`）は Int32 の範囲を調べない（10 桁の口座番号で .NET は
     OverflowException、生成コードは数字を返す）。この変更で `CInt(…).ToString("0000000000")` が変換されるようになり、
     その経路に届くようになった。
+
+## 知見365: Convert.ToDouble・TimeSpan.FromX（実機 run 55）と GetType（変換しない）（2026-12-24）
+
+証拠: design/evidence/uipath_todouble_probe/（gen55.py・run55.txt）。文字列は `ChrW(…)` を `&` でつないで作った
+（XAML の属性の中のタブ・改行は空白に変わるため）。そのため 1 文字の文字列は VB では Char になり、`cs12`（∞）・`cs14`（空白）・
+`cs41`（アラビア数字）の `_cur` が InvalidCastException になった。これは probe の作り方による結果で、String の結果ではない。
+
+- `Convert.ToDouble(String)`（ja-JP を明示した結果と現在のカルチャ＝Invariant の結果は、Infinity の書き方を除いて同じ）:
+  - 受け付ける書き方: 前後の ASCII の空白（タブ・改行を含む）、先頭の `+`・`-`、`1.`・`.5`、指数（`1e3`・`1E+3`）。
+    桁区切りの `,` は数字の間ならいくつでも（`1,2,3` → 123、`1,,2` → 12）。
+  - 範囲を超える値: `1e400` は Infinity、`1e-400` は 0、`-0` は -0。
+  - FormatException になるもの: `(1)`、`$1`、全角数字、`1_0`、空・空白だけ、`&H10`、`,5`、`1 000`、`0x10`、U+2212 の負号、
+    `1.5e`、`5-`、`1.5.`、全角の空白、`1.234,5`、`1d`。
+  - カルチャで変わるもの: `NaN` は ja-JP でも NaN。`Infinity` は ja-JP だと FormatException、Invariant だと Infinity。
+- `Convert.ToDouble(Object)`:
+  - Nothing は 0、True は **1**（CDbl の -1 とは違う）、Integer・Long・Decimal は数値。
+  - DateTime・Char は InvalidCastException。
+- `TimeSpan.FromSeconds` など（Robot は .NET 10）:
+  - 値 × 1 単位の tick（100 ns）を Double で掛け、0 の方向へ切り捨てる（1.23456789 ms → 12345 tick、-0.5 tick → 0）。
+    .NET Framework のようにミリ秒へは丸めない（0.5 ms は 5000 tick）。
+  - NaN は ArgumentException、1E15 秒は OverflowException。
+- 変換:
+  - `Convert.ToDouble(x)`（`System.` 付きも）は `_net_to_double`。数値・bool・None と、上の書き方の文字列（正規表現、ASCII の
+    数字だけ）を扱う。ほかは止める（FormatException になるはずの文字列も止める。止めるほうが安全なので）。
+  - `TimeSpan.FromDays/Hours/Minutes/Seconds/Milliseconds(x)` は `_vb_timespan_from(x, tick の数)` で timedelta にする。
+    int・float だけを受け、文字列（Object からの暗黙の変換）・bool は止める。
+  - timedelta の単位はマイクロ秒なので、tick が 10 で割り切れないときは止める。
+  - NaN は ValueError、範囲外は OverflowError を投げる（どちらも Catch に捕まる。.NET も例外）。
+- 変換しないもの:
+  - `Convert.ToDecimal`: Decimal を float で持つので、知見364 と同じ理由で変換しない。
+  - `GetType(…)`: refuse。コーパスの 25 件はほとんど REFramework の `in_TransactionItem.GetType Is GetType(QueueItem)`。
+    Orchestrator のキュー（Get Transaction Item）を変換していないし、.NET の型を Python の型に対応させる表も無い。
+- 次の候補: Delay の Duration が式のとき（`[TimeSpan.FromSeconds(10)]`）は、活動の側（`_generate_delay_body`）でまだ TODO。
+  負の Duration の扱いを測ってから、`time.sleep(…total_seconds())` にできる。

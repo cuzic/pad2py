@@ -95,7 +95,10 @@ for name, form in [("CStr", "CStr(n)"), ("CInt", 'CInt("5")'), ("CDbl", 'CDbl("1
                    ("CType", "CType(obj, String)"), ("DirectCast", "DirectCast(obj, String)"),
                    ("TryCast", "TryCast(obj, String)")]:
     func(S, name, form)
-func(S, "GetType", "GetType(String)")
+func(S, "GetType", "GetType(String)", fixed="refuse",
+     note="コーパスの 25 件のほとんどは REFramework の `in_TransactionItem.GetType Is GetType(QueueItem)`。"
+          "生成コードには Orchestrator のキュー(QueueItem)を表すものが無く(Get Transaction Item を変換しない)、"
+          ".NET の型を Python の型に対応させる表も無いので変換しない(知見365)")
 func(S, "NameOf", "NameOf(s)")
 
 # ---- 4. オブジェクトの生成 ----
@@ -233,7 +236,9 @@ func(S, "Math.Floor・Math.Ceiling", "Math.Floor(x)", "Math.Ceiling(x)")
 func(S, "Math.Abs・Math.Max・Math.Min", "Math.Abs(x)", "Math.Max(n, i)")
 func(S, "Math.Pow・Math.Sqrt", "Math.Pow(x, 2)")
 func(S, "Convert.ToInt32", "Convert.ToInt32(s)")
-func(S, "Convert.ToDouble・ToDecimal", "Convert.ToDouble(s)")
+func(S, "Convert.ToDouble・ToDecimal", "Convert.ToDouble(s)", "Convert.ToDecimal(s)",
+     note="ToDouble は数値・Boolean・Nothing と、ASCII の数字・桁区切り・指数の文字列だけ(実機 run 55、知見365)。"
+          "ToDecimal は生成コードが Decimal を float で持つので変換しない")
 func(S, "Convert.ToString", "Convert.ToString(n)")
 func(S, "Convert.ToBoolean", "Convert.ToBoolean(s)")
 func(S, "Convert.ToDateTime", "Convert.ToDateTime(s)")
@@ -260,7 +265,9 @@ func(S, "DateTime.TryParse・TryParseExact", "DateTime.TryParse(s, d)")
 func(S, "DateTime.DaysInMonth", "DateTime.DaysInMonth(2026, 2)")
 method(S, ".Subtract・日付の差 d - d2", "d.Subtract(d2)", "d - d2")
 method(S, ".ToShortDateString など", "d.ToShortDateString")
-add(S, "TimeSpan.FromSeconds など", "TimeSpan.FromSeconds(5)", "TimeSpan.FromMinutes(1)", pattern=r"TimeSpan\.From")
+add(S, "TimeSpan.FromSeconds など", "TimeSpan.FromSeconds(5)", "TimeSpan.FromMinutes(1)", pattern=r"TimeSpan\.From",
+    note="Integer・Double の値だけ。1 マイクロ秒より細かい値は実行時に止める(実機 run 55、知見365)。"
+         "Delay の Duration が式のときは活動の側で TODO のまま")
 method(S, ".TotalSeconds など", "ts.TotalSeconds", "ts.TotalMinutes")
 method(S, ".Seconds・.Minutes など(TimeSpan の部分)", "ts.Seconds")
 
