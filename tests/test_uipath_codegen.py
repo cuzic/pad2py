@@ -13784,6 +13784,48 @@ def test_write_cell_with_dynamic_cell_expression_resolves_via_openpyxl_exec(tmp_
     assert wb2.active["D5"].value == "Alice"
 
 
+def test_workbook_write_range_and_write_cell_create_missing_workbook_and_sheet_exec(tmp_path):
+    """知見362(実機 run 50): 無いブックは指定のシートだけで作り(無いフォルダも作る)、
+    有るブックの無いシートは末尾に足し、既存のセルは消さずに上書きする。"""
+    import openpyxl
+
+    def run(node, *args):
+        code = generate_python(_wrap([node]))
+        assert "# TODO" not in code
+        _compiles(code)
+        ns: dict[str, object] = {}
+        exec(code.replace("def Test():", "def Test(dt):"), ns)  # noqa: S102 - 自作コード
+        ns["Test"](*args)
+
+    dt = [{"名前": "x", "数": "1"}, {"名前": "y", "数": "2"}]
+    book = str(tmp_path / "sub" / "new1.xlsx")
+    run(WriteRangeNode(workbook_path=Literal(value=book), sheet_name=Literal(value="結果"),
+                       add_headers="True", data_table=VbExpr(text="dt")), dt)
+    run(WriteRangeNode(workbook_path=Literal(value=book), sheet_name=Literal(value="追加"),
+                       starting_cell=Literal(value="C3"), add_headers="True", data_table=VbExpr(text="dt")), dt)
+    run(WriteRangeNode(workbook_path=Literal(value=book), sheet_name=Literal(value="結果"),
+                       add_headers="False", data_table=VbExpr(text="dt")), dt)
+    run(WriteCellNode(workbook_path=Literal(value=book), sheet_name=Literal(value="セル"),
+                      cell=Literal(value="A1"), text=Literal(value="v")), None)
+    run(WriteCellNode(workbook_path=Literal(value=str(tmp_path / "new3.xlsx")), sheet_name=Literal(value="S"),
+                      cell=Literal(value="B2"), text=Literal(value="v")), None)
+    wb = openpyxl.load_workbook(book)
+    assert wb.sheetnames == ["結果", "追加", "セル"]
+    assert [[c.value for c in r] for r in wb["結果"].iter_rows()] == [["x", "1"], ["y", "2"], ["y", "2"]]
+    assert [c.value for c in wb["追加"]["C3:D5"][0]] == ["名前", "数"]
+    assert wb["セル"]["A1"].value == "v"
+    wb3 = openpyxl.load_workbook(tmp_path / "new3.xlsx")
+    assert wb3.sheetnames == ["S"] and wb3["S"]["B2"].value == "v"
+    for name in ("new5.csv", "new6.xlsm"):
+        with pytest.raises(ValueError, match="other than .xlsx"):
+            run(WriteRangeNode(workbook_path=Literal(value=str(tmp_path / name)), sheet_name=Literal(value="結果"),
+                               add_headers="True", data_table=VbExpr(text="dt")), dt)
+        assert not (tmp_path / name).exists()
+    with pytest.raises(ValueError, match="only in case"):
+        run(WriteCellNode(workbook_path=Literal(value=str(tmp_path / "new3.xlsx")), sheet_name=Literal(value="s"),
+                          cell=Literal(value="A1"), text=Literal(value="v")), None)
+
+
 def test_write_cell_with_no_workbook_path_is_todo():
     wf = _wrap([WriteCellNode(workbook_path=None)])
     code = generate_python(wf)
@@ -17446,6 +17488,32 @@ def test_generate_project_from_json_reads_main_entry_point():
     assert "def Main():" in code
     assert "def Sub1(in_text=None):" in code
     assert "Sub1(in_text='hello')" in code
+
+
+def test_generate_project_python_ends_with_entry_point_that_logs_info(tmp_path):
+    """研修サンプルの不具合 2: 生成したファイルを実行すると project.json の main を呼び、
+    Log Message は Info 以上を出す(Trace はロボットの既定で記録されない、知見341)。"""
+    import subprocess
+    import sys
+
+    (tmp_path / "Start.xaml").write_text(
+        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Start">'
+        '<Sequence><ui:LogMessage Level="Trace" Message="[&quot;hidden&quot;]" />'
+        '<ui:LogMessage Level="Info" Message="[&quot;shown&quot;]" /></Sequence></Activity>',
+        encoding="utf-8",
+    )
+    (tmp_path / "project.json").write_text('{"main": "Start.xaml"}', encoding="utf-8")
+    code = generate_project_from_json(tmp_path)
+    assert code.rstrip().endswith("    Start()")
+    path = tmp_path / "start.py"
+    path.write_text(code, encoding="utf-8")
+    result = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert " INFO shown" in result.stderr and "hidden" not in result.stderr
+    ns: dict[str, object] = {"__name__": "imported"}
+    exec(code, ns)  # noqa: S102 - 読み込むだけなら入口は動かない
 
 
 def test_generate_project_from_json_rejects_non_process_output_type(tmp_path):

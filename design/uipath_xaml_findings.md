@@ -16456,3 +16456,25 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
     1 文字)・da-DK(aa)・hu・hr・sk・cy は ASCII だけでも違う(ICU 78 で確かめた。親のコミットの変換も同じ)。
   - 探す文字列に改行(vbLf・vbCrLf・Environment.NewLine)があると止める(前は変換していた。コーパスには無い)。.NET 10 では
     `"\r\n".IndexOf("\n")` が 1 だが、.NET 5 の文書の例では -1 なので、版による違いを確かめるまで止める。
+
+## 362. 研修サンプル(受注取込)の不具合: 生成したファイルの入口と、Workbook 系 Write Range・Write Cell のブック作成
+
+研修サンプル `JuchuTorikomi`(別セッションからの依頼)を変換して Linux で動かしたときの不具合のうち 3 件。
+
+- 入口: `generate_project_python` の出力の最後に `if __name__ == "__main__":` を出し、`logging.basicConfig(level=INFO)`
+  の後に入口のワークフロー(project.json の main)を引数なしで呼ぶ。Info なのは、ロボットの既定では Trace が記録されない
+  ため(知見341)。単一ファイルの `generate_python` には出さない。
+- Write Range・Write Cell(Workbook 系、`ui:WriteRange`・`ui:WriteCell`)を実機 run 50(UiPath.Excel.Activities 2.24.3、
+  `gen50.py`・`cmd50.ps1`、作業ファイルは ~/tmp/r51)で測った。文書には「シートが無ければ SheetName で作る」としか無い。
+  - 無いブックは作る。シートは指定したものだけ(`Sheet1` は残らない)。無いフォルダも作る。
+  - 有るブックの無いシートは末尾に足す。有るシートは消さず、その位置から上書きする(AddHeaders=False で 2 行を
+    3 行のシートに書くと 3 行目が残る)。
+  - 拡張子が `.xlsx`・`.xlsm`・`.xltx`・`.xltm` 以外は `ArgumentException`(`.csv` で確かめた)。
+  - 変換: ヘルパー `_workbook_for_write(path, sheet)`。無いブックを新しく作るのは `.xlsx` だけ(openpyxl は `.xlsm` などの
+    形式で新しいブックを書けない)、ほかは ValueError。大文字小文字だけ違うシート名は測っていないので ValueError。
+    `.xlsm` の既存ブックを読み書きするとマクロが落ちるのは前から(`keep_vba` を付けていない)。
+- Take Screenshot(Target なし)は文書が「Selector が無ければ画面全体を撮る」とするので `PIL.ImageGrab.grab()` のまま。
+  Linux のヘッドレスで X に繋がらず止まるのは実行環境の問題(Xvfb などで画面を用意する)。ページの screenshot は撮るものが
+  違うので変換しない。
+- 前からの問題: `design/evidence/uipath_xaml_probe` の Main.xaml はループの外に Break があり、生成コードが構文エラーになる
+  (UiPath の検証でも弾かれる形の、活動を並べただけのファイル)。

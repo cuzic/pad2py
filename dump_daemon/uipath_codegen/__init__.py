@@ -983,6 +983,10 @@ def _collect_imports(body: list[str]) -> list[str]:
             (f"{_AUTO_RENAME_PATH_HELPER_NAME}(",),
             ("import os", _AUTO_RENAME_PATH_HELPER_SOURCE.rstrip("\n")),
         ),
+        (
+            (f"{_WORKBOOK_FOR_WRITE_HELPER_NAME}(",),
+            ("import os", "import openpyxl", _WORKBOOK_FOR_WRITE_HELPER_SOURCE.rstrip("\n")),
+        ),
     )
     imports: list[str] = []
     for triggers, import_line in simple_import_triggers:
@@ -11185,8 +11189,7 @@ def _generate_write_range_body(node: WriteRangeNode, indent: int) -> list[str]:
     inner = INDENT * (indent + 1)
     inner2 = INDENT * (indent + 2)
     lines = [
-        f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
-        f"{prefix}_ws = _wb[{VB_CSTR_HELPER_NAME}({sheet_name})]",
+        f"{prefix}_wb, _ws = {_WORKBOOK_FOR_WRITE_HELPER_NAME}({workbook_path}, {VB_CSTR_HELPER_NAME}({sheet_name}))",
         f"{prefix}_rows = {rows}",
         f"{prefix}if _rows:",
     ]
@@ -11264,9 +11267,8 @@ def _generate_write_cell_body(node: WriteCellNode, indent: int) -> list[str]:
     if todo:
         return todo
     return [
-        f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
-        f"{prefix}_wb[{VB_CSTR_HELPER_NAME}({sheet_name})][{cell}] = "
-        f"{VB_CSTR_HELPER_NAME}({value})",
+        f"{prefix}_wb, _ws = {_WORKBOOK_FOR_WRITE_HELPER_NAME}({workbook_path}, {VB_CSTR_HELPER_NAME}({sheet_name}))",
+        f"{prefix}_ws[{cell}] = {VB_CSTR_HELPER_NAME}({value})",
         f"{prefix}_wb.save({workbook_path})",
     ]
 
@@ -12214,6 +12216,29 @@ def _resolve_conflict_resolution(expr: Expr) -> str | None:
 # ヘルパー関数として実装する——Windows Explorer/UiPath共通の
 # `名前 (N).拡張子`という確認済みの連番命名規約。
 _AUTO_RENAME_PATH_HELPER_NAME = "_auto_rename_path"
+# 知見362(実機 run 50、UiPath.Excel.Activities 2.24.3): Workbook 系の Write Range・Write Cell は
+# 無いブックを指定のシートだけで作り(無いフォルダも作る)、無いシートは末尾に足す。
+# 拡張子が .xlsx・.xlsm・.xltx・.xltm 以外は ArgumentException。新しく作るのは .xlsx だけにする
+# (openpyxl は .xlsm などの形式で新しいブックを書けない)。大文字小文字だけ違うシート名は測っていない。
+_WORKBOOK_FOR_WRITE_HELPER_NAME = "_workbook_for_write"
+_WORKBOOK_FOR_WRITE_HELPER_SOURCE = '''\
+def _workbook_for_write(path, sheet):
+    if os.path.exists(path):
+        wb = openpyxl.load_workbook(path)
+    elif path.lower().endswith(".xlsx"):
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
+    else:
+        raise ValueError(f"Write Range/Write Cell: creating a workbook other than .xlsx is not supported: {path!r}")
+    if sheet in wb.sheetnames:
+        return wb, wb[sheet]
+    if sheet.lower() in (name.lower() for name in wb.sheetnames):
+        raise ValueError(f"Write Range/Write Cell: sheet name differs only in case (not measured): {sheet!r}")
+    return wb, wb.create_sheet(sheet)
+'''
+
+
 _AUTO_RENAME_PATH_HELPER_SOURCE = '''\
 def _auto_rename_path(path):
     if not os.path.exists(path):
@@ -12612,6 +12637,13 @@ def generate_project_python(
         parts.append(part.replace(WEB_HELPER_SOURCE + "\n", "", 1))
     if web_functions:
         parts.insert(0, WEB_HELPER_SOURCE)
+    # 知見362: 入口。ロボットの既定は Info 以上を記録する(知見341、Trace は記録されない)。
+    parts.append(
+        'if __name__ == "__main__":\n'
+        "    import logging\n"
+        '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
+        f"    {func_names[entry]}()"
+    )
     return "\n\n\n".join(parts) + "\n"
 
 
