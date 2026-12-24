@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import ast
 import re
+import symtable
+import sys
+import unicodedata
 from pathlib import Path
 
 from . import WEB_HELPER_SOURCE, _collect_imports, _project_entry, _render_project
@@ -24,8 +27,14 @@ def generate_project_package(project_dir: str | Path, package: str | None = None
     入口は `python -m <package>` で動く。
     """
     project_dir = Path(project_dir)
-    package = package or re.sub(r"\W", "_", project_dir.resolve().name).lower().lstrip("_0123456789") or "workflows"
+    if not package:
+        package = re.sub(r"\W", "_", project_dir.resolve().name).lower().lstrip("_0123456789") or "workflows"
+        if package in sys.stdlib_module_names or package == RUNTIME:  # `python -m` の cwd が標準のモジュールを隠す
+            package += "_"
     entry_name, workflows = _render_project(_project_entry(project_dir), project_dir)
+    # Python は識別子を NFKC にする(`処理１` → `処理1`)。モジュールのファイル名と import もそれに揃える。
+    workflows = [(unicodedata.normalize("NFKC", name), imports, function) for name, imports, function in workflows]
+    entry_name = unicodedata.normalize("NFKC", entry_name)
     functions = {name: function for name, _, function in workflows}
     uses_web = any(WEB_HELPER_SOURCE in imports for _, imports, _ in workflows)
 
@@ -52,7 +61,12 @@ def generate_project_package(project_dir: str | Path, package: str | None = None
     if helpers:
         files[f"{RUNTIME}/vb.py"] = '"""VB.NET の規則の部品。"""\n\n' + vb_source
     if uses_web:
-        files[f"{RUNTIME}/web.py"] = '"""Web 操作の部品(Playwright)。"""\n' + WEB_HELPER_SOURCE
+        # 既定のプロファイルは 1 ファイルの出力と同じく、動かしたスクリプト(ここでは `__main__`)の隣に置く。
+        files[f"{RUNTIME}/web.py"] = '"""Web 操作の部品(Playwright)。"""\n' + _replace_once(
+            WEB_HELPER_SOURCE,
+            'globals().get("__file__", "workflow.py")',
+            'getattr(__import__("sys").modules.get("__main__"), "__file__", None) or "workflow.py"',
+        )
     files[f"{package}/__init__.py"] = '"""pad2py が UiPath のプロジェクトから出力したワークフロー。"""\n'
     for name, imports, function in workflows:
         files[f"{package}/{name}.py"] = _module_source(name, imports, function, functions, vb_names, web_names)
@@ -86,11 +100,7 @@ def _module_source(
     vb_names: set[str],
     web_names: set[str],
 ) -> str:
-    used = {
-        node.id
-        for node in ast.walk(ast.parse("\n".join(function)))
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
-    }
+    used = _global_names(symtable.symtable("\n".join(function), name, "exec"))
     head = sorted({item for item in imports if _is_import_line(item) and _bound_name(item) in used})
     blocks = ["\n".join(head)] if head else []
     used -= {_bound_name(item) for item in head}
@@ -106,6 +116,19 @@ def _module_source(
     if calls:
         blocks.append("\n".join(calls))
     return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(function) + "\n"
+
+
+def _global_names(table: symtable.SymbolTable) -> set[str]:
+    """関数(と中の lambda など)が外から読む名前。同じ名前のローカル変数は外さない。"""
+    names = {s.get_name() for s in table.get_symbols() if s.is_global() and s.is_referenced()}
+    for child in table.get_children():
+        names |= _global_names(child)
+    return names
+
+
+def _replace_once(text: str, old: str, new: str) -> str:
+    assert text.count(old) == 1, old
+    return text.replace(old, new)
 
 
 def _is_import_line(item: str) -> bool:

@@ -16792,3 +16792,11 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
 - JuchuTorikomi をテンプレートの設定で点検（部品は依存として src の外に置いた）: ruff 327 → 197（E402・F811・F821 は 0。
   残りは E501 150、UP031・I001・C901・F841・B905）、basedpyright のエラー 152 → 97。残りのエラーは部品の型が無いことから来る
   （`_web_select` の戻り値の推論が tuple、Optional など）。import の並び（I001）と行の長さは ruff format・`--fix` で直す予定。
+- レビュー（c4d7fab。1 ファイルの出力はコーパス 976 単位で親と同じ、と確かめた）への対応:
+  - 全角数字などの名前（`処理１`）は Python が識別子を NFKC にするので `処理1` になる。モジュールのファイル名・import・入口を NFKC の名前に揃えた。
+  - 呼ばれる側に呼ぶ側と同じ名前の変数（`Main`）があると `from .Main import Main` が出て、輪の import で起動できなかった。
+    import する名前は symtable で関数が外から読む名前だけにした。
+  - 既定のパッケージ名が標準のモジュール（`selectors` など）と同じだと、`python -m` の cwd がそれを隠す。後ろに `_` を付ける。
+  - Web の既定のプロファイルは、1 ファイルの出力ではスクリプトの隣。package では `web.py` の隣（依存に入れると site-packages の中）
+    になっていたので、`__main__` のファイルの隣（`<package>/.pad2py-web`）にした。
+  - 記録だけ: Windows ではファイル名の大文字・小文字を区別しないので、`Main` と `main` のワークフローがあるとモジュールが重なる（未対応）。

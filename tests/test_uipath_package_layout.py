@@ -71,3 +71,50 @@ def test_package_layout_keeps_function_bodies_and_imports_only_used_names(tmp_pa
     assert files["pkg/Sub.py"].startswith("from pad2py_runtime.vb import _vb_cstr\n\n\ndef Sub(")
     for source in files.values():
         compile(source, "<generated>", "exec")
+
+
+def _two_workflows(tmp_path, sub_name, sub_body=""):
+    """Main が sub_name を呼んで Info を出し、sub_name は sub_body を持つプロジェクト。"""
+    tmp_path.mkdir(exist_ok=True)
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_NS} x:Class="Main"><Sequence>'
+        f'<ui:InvokeWorkflowFile WorkflowFileName="{sub_name}.xaml" />'
+        '<ui:LogMessage Level="Info" Message="[&quot;done&quot;]" /></Sequence></Activity>',
+        encoding="utf-8",
+    )
+    (tmp_path / f"{sub_name}.xaml").write_text(
+        f'<Activity {_NS} x:Class="{sub_name}"><Sequence>{sub_body}</Sequence></Activity>', encoding="utf-8"
+    )
+    (tmp_path / "project.json").write_text('{"main": "Main.xaml"}', encoding="utf-8")
+    return tmp_path
+
+
+def _run_package(project, out, package):
+    write_project_package(project, out, package)
+    run = subprocess.run([sys.executable, "-m", package], capture_output=True, text=True, timeout=60, cwd=out)
+    assert run.returncode == 0, run.stderr
+    assert " INFO done" in run.stderr
+
+
+def test_package_layout_normalizes_workflow_names_like_python(tmp_path):
+    """全角数字などの名前は Python が NFKC にする(`処理１` → `処理1`)。ファイル名と import を揃える。"""
+    project = _two_workflows(tmp_path / "p", "処理１")
+    _run_package(project, tmp_path / "out", "pkg")
+    assert (tmp_path / "out/pkg/処理1.py").is_file()
+
+
+def test_package_layout_does_not_import_a_workflow_shadowed_by_a_local_variable(tmp_path):
+    """呼ばれる側に呼ぶ側と同じ名前の変数があっても、その名前を import しない(輪の import で起動できなくなる)。"""
+    body = (
+        '<Sequence.Variables><Variable x:TypeArguments="x:String" Name="Main" /></Sequence.Variables>'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[Main]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:String">[Main &amp; "x"]</InArgument></Assign.Value></Assign>'
+    )
+    project = _two_workflows(tmp_path / "p", "Report", body)
+    assert "from .Main" not in generate_project_package(project, "pkg")["pkg/Report.py"]
+    _run_package(project, tmp_path / "out", "pkg")
+
+
+def test_package_layout_default_name_does_not_hide_the_standard_library(tmp_path):
+    project = _two_workflows(tmp_path / "Selectors", "Sub")
+    assert "selectors_/__main__.py" in generate_project_package(project)
