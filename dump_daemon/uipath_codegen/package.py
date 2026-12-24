@@ -81,13 +81,17 @@ def generate_project_package(
         {dist for module in used_modules for dist in _RUNTIME_MODULE_DISTS.get(module, [])}
         | {dist for source in files.values() for dist in _third_party_dists(source, package)}
     )
-    if runtime == "package":
-        dists.insert(0, f"{RUNTIME_DIST}=={version}")
+    # pad2py-runtime は PyPI に無い(同じ名前を他人が登録しうる)ので、取得元を明示して入れる
+    runtime_add = (
+        f'uv add "{RUNTIME_DIST} @ git+<pad2py のリポジトリ>@<版 {version} のタグ>#subdirectory=runtime"'
+        f"(社内の index に置いたなら uv add --index <index> {RUNTIME_DIST}=={version})"
+    )
     files[f"{package}/__init__.py"] = (
         '"""pad2py が UiPath のプロジェクトから出力したワークフロー。\n\n'
         f"実行の部品: {RUNTIME} {version}"
-        + ("(このフォルダの隣に同梱。本番では消して uv add で入れる)" if runtime == "vendor" else "(uv add で入れる)")
+        + ("(このフォルダの隣に同梱。本番では消して uv add で入れる)" if runtime == "vendor" else "")
         + "\n"
+        + (f"部品の入れ方: {runtime_add}\n" if runtime == "package" else "")
         + (f"要るライブラリ: {uv_add_line(dists)}\n" if dists else "")
         + '"""\n\n'
         f'PAD2PY_RUNTIME_VERSION = "{version}"\n'

@@ -65,5 +65,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["dump_daemon"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# 実行の部品の正(runtime/)。生成で埋める・同梱するので、wheel にも入れる(runtime_source.py が読む)
+"runtime/src/pad2py_runtime" = "dump_daemon/uipath_codegen/pad2py_runtime"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1022,6 +1022,13 @@ def _collect_imports(body: list[str]) -> list[str]:
         # 前に足したヘルパーが使うヘルパー(_unresolved_vb_expr など。後ろにあるもの)も足す
         if any(trigger in line for line in [*body, *imports] for trigger in triggers):
             imports.extend(append_lines)
+    # 部品が登録の順で前の部品を使うとき(`_vb_dt_column` → `_vb_dt_cell`)は 1 回目で拾えないので、増えなくなるまで見直す
+    while missing := [
+        append_lines
+        for triggers, append_lines in helper_triggers
+        if append_lines[-1] not in imports and any(trigger in line for line in imports for trigger in triggers)
+    ]:
+        imports.extend(missing[0])
     if _uses_web_page(body):
         imports.append(WEB_HELPER_SOURCE)
     return imports

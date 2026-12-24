@@ -10,7 +10,9 @@ import functools
 import re
 from pathlib import Path
 
-RUNTIME_DIR = Path(__file__).resolve().parents[2] / "runtime" / "src" / "pad2py_runtime"
+# wheel では hatch の force-include で隣に写す(pyproject.toml)。リポジトリでは runtime/ を読む
+_PACKAGED = Path(__file__).resolve().with_name("pad2py_runtime")
+RUNTIME_DIR = _PACKAGED if _PACKAGED.is_dir() else Path(__file__).resolve().parents[2] / "runtime/src/pad2py_runtime"
 
 
 @functools.cache
@@ -25,25 +27,38 @@ def runtime_version() -> str:
 
 
 @functools.cache
+def _tree(module: str) -> ast.Module:
+    return ast.parse(module_source(module))
+
+
+@functools.cache
 def _nodes(module: str) -> dict[str, ast.stmt]:
     nodes: dict[str, ast.stmt] = {}
-    for node in ast.parse(module_source(module)).body:
-        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+    for node in _tree(module).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             nodes[node.name] = node
         elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
             nodes[node.targets[0].id] = node
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            nodes[node.target.id] = node
     return nodes
 
 
-def runtime_block(module: str, first: str, last: str | None = None) -> str:
-    """`first` から `last`(省略時は `first`)までの定義の行。すぐ上のコメントの行も含める。末尾は改行 1 つ。"""
+def runtime_block(module: str, *names: str) -> str:
+    """`names` の定義(この順に続けて並んでいること)の行。最初の定義のすぐ上のコメントの行も含める。末尾は改行 1 つ。
+
+    部品の区切りのコメントは、次の定義との間に空行を置く(置かないと部品の一部として 1 ファイルの出力に入る)。
+    """
     lines = module_source(module).splitlines()
-    head = _nodes(module)[first]
+    nodes = [_nodes(module)[name] for name in names]
+    body = _tree(module).body
+    first = next(i for i, node in enumerate(body) if node is nodes[0])
+    assert body[first : first + len(nodes)] == nodes, f"{module}: {names} は続けて並んでいない"
+    head = nodes[0]
     start = min([head.lineno, *(d.lineno for d in getattr(head, "decorator_list", []))]) - 1
     while start > 0 and lines[start - 1].lstrip().startswith("#"):
         start -= 1
-    end = _nodes(module)[last or first].end_lineno
-    return "\n".join(lines[start:end]) + "\n"
+    return "\n".join(lines[start : nodes[-1].end_lineno]) + "\n"
 
 
 def module_body(module: str) -> str:

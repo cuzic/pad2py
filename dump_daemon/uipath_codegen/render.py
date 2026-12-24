@@ -1216,7 +1216,7 @@ _NET_EXCEPTION_CLASSES = {
     "systemexception": "SystemException",
     "argumentexception": "ArgumentException",
 }
-NET_EXCEPTION_CLASSES_SOURCE = runtime_block("vb", "_VbUnconverted", "ArgumentException")
+NET_EXCEPTION_CLASSES_SOURCE = runtime_block("vb", "_VbUnconverted", "_VbException", "ApplicationException", "SystemException", "ArgumentException")
 
 # 型の名前を返してよい例外: 上のクラスと BusinessRuleException。Python の組み込みの例外は、生成コードの活動
 # (Verify Expression など)や変換したヘルパーが投げたもので、.NET の型と対応しない。

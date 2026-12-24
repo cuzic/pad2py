@@ -16838,3 +16838,18 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   使う部品のモジュールが要るもの。package では先頭に `pad2py-runtime==<版>`。
 - JuchuTorikomi: package は前と同じ（ruff C901 1、format 差分なし、basedpyright エラー 97）。vendor は同梱した部品の分が増える
   （ruff 50: E501 20・UP031 19・C901 8・B905 2・I001 1、format の差分 3 ファイル、basedpyright エラー 120）。部品を点検に通すのは次の段階。
+- レビュー（05251bd）への対応:
+  - wheel に `runtime/` が入らず、wheel で入れた pad2py は `dump_daemon.uipath_codegen` の import で落ちていた。hatch の
+    force-include で `dump_daemon/uipath_codegen/pad2py_runtime` に写し、`runtime_source` はそれがあれば読む（wheel を作って確かめた）。
+  - 部品を実ファイルで直したとき、1 ファイルの出力の import と部品どうしの依存（`_collect_imports` の表）を直し忘れると、
+    1 ファイルの出力だけが実行時に壊れる。部品ごとに「表が足すものだけで、部品が読む名前が全部ある」ことを symtable で調べるテストを足した。
+    このテストで前からの不具合が見つかった: 表は登録の順に 1 回だけ見るので、後ろの部品が前の部品を使うと入らない
+    （`_vb_dt_column` → `_vb_dt_cell`。コーパスの 17 単位で `_vb_dt_cell` の定義が抜け、実行すると NameError だった）。
+    1 回目は今までどおりにし、足りない部品が無くなるまで見直す。コーパスの差はこの 17 単位に `_vb_dt_cell` が入ることだけ。
+  - `runtime_block` は名前を全部並べて書かせ、続けて並んでいなければ止める（間に足した定義が黙って入る・順を入れ替えると空になる、を防ぐ）。
+    `async def` と型注釈付きの代入も名前として読む。部品の区切りのコメントは次の定義との間に空行を置く（置かないと部品に入る）。
+  - web.py の既定のプロファイルの式の置き換えが 1 回だけ当たることを assert に戻した。
+  - package の `uv add pad2py-runtime==<版>` は PyPI に無い名前で、他人が登録しうる。取得元を明示する行（git の subdirectory か社内の index）にした。
+  - 記録だけ: 部品の中身と版を結び付ける仕組みは無い（部品を直したら `__version__` と runtime/pyproject.toml を手で上げる）。
+  - 前の「976 単位がバイト単位で同じ」の比べ方は、どちらも editable の新しいコードを読んでいた（`sys.path[0]` がスクリプトの場所）。
+    PYTHONPATH にワークツリーを入れ、読み込んだ場所を確かめて比べ直した（レビューも同じやり方で同じと確かめた）。

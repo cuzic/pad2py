@@ -61,15 +61,21 @@ def test_package_layout_keeps_function_bodies_and_imports_only_used_names(tmp_pa
     project = _project(tmp_path)
     files = generate_project_package(project, "pkg")
     assert sorted(files) == [
-        "pad2py_runtime/__init__.py", "pad2py_runtime/vb.py",
-        "pkg/Main.py", "pkg/Sub.py", "pkg/__init__.py", "pkg/__main__.py",
+        "pad2py_runtime/__init__.py",
+        "pad2py_runtime/vb.py",
+        "pkg/Main.py",
+        "pkg/Sub.py",
+        "pkg/__init__.py",
+        "pkg/__main__.py",
     ]  # Web を使わないので web.py は無い
     _, workflows = _render_project(project / "Main.xaml", project)
     for name, _, function in workflows:  # 関数は 1 ファイルの出力と同じ(ruff format で書き方だけが変わる)
         module = ast.parse(files[f"pkg/{name}.py"])
         assert ast.dump(module.body[-1]) == ast.dump(ast.parse("\n".join(function)).body[0])
     assert "def _vb_cstr(" in files["pad2py_runtime/vb.py"]
-    assert files["pkg/Main.py"].startswith("import logging\n\nfrom pad2py_runtime.vb import _vb_cstr\n\nfrom .Sub import Sub\n")
+    assert files["pkg/Main.py"].startswith(
+        "import logging\n\nfrom pad2py_runtime.vb import _vb_cstr\n\nfrom .Sub import Sub\n"
+    )
     assert files["pkg/Sub.py"].startswith("from pad2py_runtime.vb import _vb_cstr\n\n\ndef Sub(")
     for source in files.values():
         compile(source, "<generated>", "exec")
@@ -134,7 +140,7 @@ def test_package_layout_is_tidied_by_ruff(tmp_path):
     project = _two_workflows(tmp_path / "p", "Sub", body)
     source = generate_project_package(project, "pkg")["pkg/Sub.py"]
     assert "# TODO:" in source and all(len(line) <= 120 for line in source.splitlines())
-    assert 'subject = _vb_cstr(1)  # noqa: F841' in source
+    assert "subject = _vb_cstr(1)  # noqa: F841" in source
     _run_package(project, tmp_path / "out", "pkg")
 
 
@@ -172,7 +178,7 @@ def test_runtime_package_mode_does_not_vendor_and_records_the_version(tmp_path):
     version = runtime_version()
     assert version == tomllib.loads((RUNTIME_DIR.parents[1] / "pyproject.toml").read_text())["project"]["version"]
     assert f'PAD2PY_RUNTIME_VERSION = "{version}"' in files["pkg/__init__.py"]
-    assert f"uv add pad2py-runtime=={version}\n" in files["pkg/__init__.py"]
+    assert f"#subdirectory=runtime" in files["pkg/__init__.py"]
     # vendor は部品のファイルをそのまま同梱する。import は同じ
     vendored = generate_project_package(project, "pkg")
     assert vendored["pad2py_runtime/vb.py"] == (RUNTIME_DIR / "vb.py").read_text(encoding="utf-8")
@@ -185,3 +191,33 @@ def test_runtime_package_mode_does_not_vendor_and_records_the_version(tmp_path):
     assert run.returncode == 0, run.stderr
     assert run.stderr.split(" INFO ", 1)[1] == "got abc12\n"
     assert not Path(tmp_path / "out/pad2py_runtime").exists()
+
+
+def test_each_runtime_helper_brings_what_it_reads_into_the_single_file():
+    """1 ファイルの出力では、部品が読む名前(import・ほかの部品)を `_collect_imports` の表が足す。
+
+    部品の実ファイル(runtime/)に import や型注釈を足したとき、表を直し忘れると 1 ファイルの出力だけが実行時に壊れる。"""
+    import builtins
+    import symtable
+
+    from dump_daemon.uipath_codegen import _collect_imports
+    from dump_daemon.uipath_codegen.runtime_source import _nodes
+
+    def reads(table):
+        names = {s.get_name() for s in table.get_symbols() if s.is_global() and s.is_referenced()}
+        return names.union(*(reads(child) for child in table.get_children()))
+
+    checked = 0
+    for module in ("vb", "excel", "credentials"):
+        for name in _nodes(module):
+            source = "\n".join(_collect_imports([f"x = {name}(1)"])) + "\nx = 1\n"
+            defined = {
+                s.get_name()
+                for s in symtable.symtable(source, name, "exec").get_symbols()
+                if s.is_assigned() or s.is_imported()
+            }
+            if name not in defined:  # 範囲で取り出す部品の内側の名前(`_VbException` など)は、外側の名前で足される
+                continue
+            checked += 1
+            assert not reads(symtable.symtable(source, name, "exec")) - defined - set(dir(builtins)), name
+    assert checked > 60
