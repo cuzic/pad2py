@@ -429,3 +429,28 @@ def test_string_search_nothing():
         _ev('s.IndexOf("a")', s=None)
     with pytest.raises(TypeError):
         _ev("s.StartsWith(v)", s="a", v=None)
+
+
+# 知見364: 数値の ToString(書式)。期待値は実機 run 54(design/evidence/uipath_numfmt_probe/run54.txt、ja-JP を明示した結果と Invariant の結果が同じ)
+@pytest.mark.parametrize(("x", "fmt", "expected"), [
+    (5, "D3", "005"), (-5, "D3", "-005"), (0, "D3", "000"), (1234567, "D3", "1234567"), (5, "D", "5"),
+    (5, "d3", "005"), (5, "D0", "5"), (-5, "D9", "-000000005"), (-2147483648, "D9", "-2147483648"),
+    (5, "000", "005"), (-5, "0000000000", "-0000000005"), (1234567, "000", "1234567"), (0, "0000000000", "0000000000"),
+    (1234567, "N0", "1,234,567"), (-5, "N2", "-5.00"), (123456789012, "N1", "123,456,789,012.0"), (5, "n0", "5"),
+    (2.5, "N0", "2"), (3.5, "N0", "4"), (-2.5, "N0", "-2"), (0.5, "N0", "0"), (-0.4, "N0", "-0"), (-0.0, "N2", "-0.00"),
+    (1234567.5, "N0", "1,234,568"), (1.005, "N2", "1.00"), (2.675, "N2", "2.67"), (0.125, "N2", "0.12"),
+    (2.675, "N1", "2.7"), (5.0, "N2", "5.00"), (123456789012345678901.0, "N0", "123,456,789,012,345,683,968"),
+])
+def test_number_to_string_format_like_run54(x, fmt, expected):
+    assert _ev(f'x.ToString("{fmt}")', x=x) == expected
+
+
+def test_number_to_string_format_stops_where_unmeasured():
+    # D の Double は FormatException、0 のカスタム書式の Double は 0 から遠い方へ丸める、NaN・∞、Decimal(2.5D の N0 は 3)
+    for x, fmt in [(2.0, "D3"), (2.5, "000"), (float("nan"), "N0"), (float("inf"), "N2"), (True, "D3"), ("5", "D3"),
+                   (__import__("decimal").Decimal("2.5"), "N0"), (datetime.datetime(2026, 1, 5), "D3")]:
+        with pytest.raises(_STOPS):
+            _ev(f'x.ToString("{fmt}")', x=x)
+    for fmt in ("N", "N3", "0.00", "#,##0", "D100", "C0", "P1", "E2", "F2", "X4"):  # 桁の無い N は ja-JP が 3 桁
+        with pytest.raises(_STOPS):
+            _render(f'x.ToString("{fmt}")')

@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 91、一部 14、未対応 164、対象外 10、変換しない 6
+項目の数: 変換する 91、一部 15、未対応 163、対象外 10、変換しない 6
 
 ### 1. リテラル
 
@@ -236,7 +236,7 @@
 | Integer.Parse・Int32.Parse | `Integer.Parse(s)` | 未対応 | 3 | `Integer.Parse(s)` → TODO: unsupported chained method call: .Parse(...)<br>`Int32.Parse(s)` → TODO: unsupported chained method call: .Parse(...) |
 | Double.Parse・Decimal.Parse | `Double.Parse(s)` | 未対応 | 1 | `Double.Parse(s)` → TODO: unsupported chained method call: .Parse(...) |
 | Integer.TryParse など | `Integer.TryParse(s, n)` | 未対応 | 2 | `Integer.TryParse(s, n)` → TODO: unsupported chained method call: .TryParse(...) |
-| 数値の ToString(書式) | `n.ToString("D3")` | 未対応 | 44 | `n.ToString("D3")` → TODO: unsupported chained method call: .ToString(...)<br>`x.ToString("N2")` → TODO: unsupported chained method call: .ToString(...)<br>`x.ToString("0.00")` → TODO: unsupported chained method call: .ToString(...) |
+| 数値の ToString(書式) | `n.ToString("D3")` | 一部 | 44 | `n.ToString("D3")` → `_vb_num_format(n, 'D3')`<br>`x.ToString("N2")` → `_vb_num_format(x, 'N2')`<br>`n.ToString("000")` → `_vb_num_format(n, '000')`<br>`x.ToString("N")` → TODO: unsupported chained method call: .ToString(...)<br>`x.ToString("0.00")` → TODO: unsupported chained method call: .ToString(...)<br>D(整数)・0 だけの書式(整数)・桁を書いた N0〜N2(整数・Double)だけ(実機 run 54、知見364)。桁の無い N は ja-JP が 3 桁で Invariant が 2 桁、0 の書式の Double・Decimal の N は 0 から遠い方へ丸めるので変換しない |
 | Math.Round | `Math.Round(x)` | 未対応 | 2 | `Math.Round(x)` → TODO: unsupported chained method call: .Round(...)<br>`Math.Round(x, 2)` → TODO: unsupported chained method call: .Round(...) |
 | Math.Floor・Math.Ceiling | `Math.Floor(x)` | 一部 | 1 | `Math.Floor(x)` → `_vb_math_floor(x)`<br>`Math.Ceiling(x)` → TODO: unsupported chained method call: .Ceiling(...) |
 | Math.Abs・Math.Max・Math.Min | `Math.Abs(x)` | 未対応 | 5 | `Math.Abs(x)` → TODO: unsupported chained method call: .Abs(...)<br>`Math.Max(n, i)` → TODO: unsupported chained method call: .Max(...) |

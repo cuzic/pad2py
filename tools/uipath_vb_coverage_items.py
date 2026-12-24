@@ -224,7 +224,10 @@ S = "8. 数値・Math・Convert"
 func(S, "Integer.Parse・Int32.Parse", "Integer.Parse(s)", "Int32.Parse(s)")
 func(S, "Double.Parse・Decimal.Parse", "Double.Parse(s)")
 func(S, "Integer.TryParse など", "Integer.TryParse(s, n)")
-add(S, "数値の ToString(書式)", 'n.ToString("D3")', 'x.ToString("N2")', 'x.ToString("0.00")', pattern=r"ToString\(\"[NDFCP0#]")
+add(S, "数値の ToString(書式)", 'n.ToString("D3")', 'x.ToString("N2")', 'n.ToString("000")', 'x.ToString("N")',
+    'x.ToString("0.00")', pattern=r"ToString\(\"[NDFCP0#]",
+    note="D(整数)・0 だけの書式(整数)・桁を書いた N0〜N2(整数・Double)だけ(実機 run 54、知見364)。桁の無い N は ja-JP が"
+         " 3 桁で Invariant が 2 桁、0 の書式の Double・Decimal の N は 0 から遠い方へ丸めるので変換しない")
 func(S, "Math.Round", "Math.Round(x)", "Math.Round(x, 2)")
 func(S, "Math.Floor・Math.Ceiling", "Math.Floor(x)", "Math.Ceiling(x)")
 func(S, "Math.Abs・Math.Max・Math.Min", "Math.Abs(x)", "Math.Max(n, i)")

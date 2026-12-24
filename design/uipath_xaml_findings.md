@@ -16511,3 +16511,25 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
   - 未確認: 移動の前後で題が違うとき、UiPath が前の題で結び付くか(変換は新しい文書の題で比べる)。run 53 の i5
     (IfNotOpen、Url と Timeout=10)は既存のタブに 23 秒で結び付いたが、直前のタブを開くのに 20 秒かかっていて、
     Timeout が効いたかは分からない。
+
+## 知見364: 数値の ToString(書式)（実機 run 54、2026-12-24）
+
+証拠: design/evidence/uipath_numfmt_probe/（gen54.py・run54.txt）。値ごとに `ToString(書式, CultureInfo.GetCultureInfo("ja-JP"))`
+と `ToString(書式)`（VM の Robot は Invariant）を出した。Robot 27.0.207（.NET の版は知見363 の記録どおり）。
+
+- ja-JP の NumberFormat: 区切り `,`・小数点 `.`・NumberDecimalDigits **3**（Invariant は 2）・負の形 1（`-n`）・区切りは 3 桁。
+- `D`・`d`（整数だけ）: 最低の桁数まで 0 で埋め、負の数は `-` の後ろを埋める（`-5` の D3 は `-005`）。Double・Decimal・Single は
+  FormatException。
+- 0 だけのカスタム書式（`"000"`）: 整数は D と同じ。Double は **0 から遠い方へ**丸める（2.5 → 003、0.5 → 001）。
+  1E20 程度の Double は 15 桁で丸めた数字（`123456789012346000000`）。
+- `N0`〜`N2`: Double は 2 進の値そのままを**偶数丸め**（2.5 → 2、3.5 → 4、0.125 → 0.12、2.675 → 2.67、1.005 → 1.00、
+  1E20 は正確な桁 `123,456,789,012,345,683,968`）。-0.4・-0.0 は `-0`。Single 2.5 も 2。**Decimal は 0 から遠い方**
+  （2.5D → 3、1.005D の N2 → 1.01）。NaN は `NaN`、∞ は記号。桁を書かない `N` は ja-JP で小数 3 桁・Invariant で 2 桁。
+- 変換: `x.ToString("D…")`（2 桁まで）・`"0…"`・`"N0"`〜`"N2"` を `_vb_num_format(x, 書式)` に。値の型は実行時に調べる
+  （Python の int だけ D・0 の書式、int と有限の float だけ N）。Python の `format(float, ",.Nf")` は 2 進の値を偶数丸め
+  するので .NET の Double と同じ。整数の N は float にせず桁区切りを付ける。ほかの型（bool・Decimal・文字列・日付、
+  NaN・∞）は止める（`_unresolved_vb_expr`）。
+- 変換しない: 桁の無い `N`（カルチャで変わる）、`"0.00"`・`"#,##0"` などのカスタム書式、`C`・`P`・`E`・`F`・`X`・`G` は
+  測っていない。
+- コーパス 44 件のうち変換するのは `D3`・`D9`・`"0000000000"`・`N0` など。受け手の型が分からない変数に `ToString("d")`
+  （日付の短い書式）を使うと、前は変換時の TODO、今は実行時に止まる。

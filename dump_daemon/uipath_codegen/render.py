@@ -1141,6 +1141,18 @@ def _render_chained_access(node: ChainedAccess) -> str:
     return _apply_chained_call(base, last, args)
 
 
+# D・d(+2 桁まで)、0 だけのカスタム書式、桁を書いた N0〜N2。桁の無い N は ja-JP が 3 桁・Invariant が 2 桁(run 54)
+_NUM_FORMAT = re.compile(r"[Dd]\d{0,2}|0+|[Nn][0-2]")
+
+
+def _str_literal_value(rendered: str) -> str | None:
+    try:
+        value = ast.literal_eval(rendered)
+    except (ValueError, SyntaxError):
+        return None
+    return value if isinstance(value, str) else None
+
+
 _STR_SEARCH_METHODS = {"indexof": "IndexOf", "lastindexof": "LastIndexOf", "startswith": "StartsWith", "endswith": "EndsWith"}
 
 
@@ -1197,6 +1209,9 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         return f"({base}).{method}({chars!r})"
     if last_lower == "adddays" and len(args) == 1:
         return f"_vb_add_days({base}, {args[0]})"
+    if last_lower == "tostring" and len(args) == 1 and _NUM_FORMAT.fullmatch(_str_literal_value(args[0]) or ""):
+        # 数値の ToString(書式)(実機 run 54、ja-JP と Invariant で同じ書式だけ)。値の型はヘルパーが実行時に調べる
+        return f"_vb_num_format({base}, {args[0]})"
     if last_lower == "split" and len(args) == 1 and _is_single_char_literal(args[0]):
         # `String.Split(c)` は空要素も残す。`str.split(c)` と同じ。複数文字の文字列を
         # 渡すと VB は先頭1文字に暗黙変換するなど意味が変わるため、1文字リテラルだけ対応する。
@@ -2240,6 +2255,21 @@ def _vb_str_range(method, s, start, count):
     # 知見361: カルチャの規則の比較(.NET 10・ICU、Invariant と ja-JP を実機で測った)が文字コードの比較と同じになる場合だけ変換する。
     # 違いが出たのは: ja-JP の全角と半角(Ａ と A)、無視される文字(U+00AD・制御文字・U+200B など)、結合文字、
     # Kelvin 記号(U+212A)のように正準分解で ASCII になる文字。BMP の外の文字は .NET の位置(UTF-16)がずれる
+    # 実機 run 54(ToString(書式) と ToString(書式, ja-JP) が同じ結果の書式だけ。tests の test_vb_num_format に結果を写した)
+    "_vb_num_format": '''\
+def _vb_num_format(x, fmt):
+    import math
+    integral = type(x) is int  # bool・Decimal・文字列・日付は対象外
+    if fmt[0] in "Nn" and (integral or type(x) is float and math.isfinite(x)):
+        digits = int(fmt[1:])
+        if integral:  # 大きな整数を float にしない
+            return format(x, ",") + ("." + "0" * digits if digits else "")
+        return format(x, ",.%df" % digits)  # Double は 2 進の値そのままを偶数丸め(2.5 は 2、0.125 は 0.12)
+    if not integral:  # D は整数だけ(Double は FormatException)。0 のカスタム書式は Double を 0 から遠い方へ丸める(未対応)
+        _unresolved_vb_expr("ToString(format) of a value that is not an Integer/Long (or a finite Double for N)")
+    width = len(fmt) if fmt[0] == "0" else int(fmt[1:] or 0)
+    return ("-" if x < 0 else "") + str(abs(x)).zfill(width)
+''',
     "_vb_str_search": '''\
 def _vb_str_search(method, s, value):
     if s is None:  # Nothing のメンバーは NullReferenceException(Catch に捕まる)
