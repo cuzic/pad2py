@@ -1642,7 +1642,8 @@ def _render_collection_initializer(node: NewObject, key: str) -> str:
     初期化子は項目ごとに Add を呼ぶ。Dictionary.Add は同じキーで例外なので、キーは重ならないリテラルだけにする。"""
     items = node.from_items
     if key in ("list", "system.collections.generic.list") and len(node.type_args) == 1:
-        if not all(_initializer_item_fits(i, node.type_args[0]) for i in items):
+        # `{x}` の項目は Add の引数の並び(配列ではない。レビュー: List(Of Object) From {{1}} は [1])
+        if any(isinstance(i, ArrayLiteral) for i in items) or not all(_initializer_item_fits(i, node.type_args[0]) for i in items):
             raise NotImplementedError(f"New List(Of {node.type_args[0]}) From {{...}} with an item whose type is not known")
         return "[" + ", ".join(_render_node(i) for i in items) + "]"
     if key in ("dictionary", "system.collections.generic.dictionary") and len(node.type_args) == 2:

@@ -759,6 +759,9 @@ def test_collection_initializer_from():
     s_scope = ScopeInfo(string_vars=frozenset({"s"}), canonical_names={"s": "s"})
     assert _ev('New Dictionary(Of String, String) From {{"k", s}}', s_scope, s="v") == {"k": "v"}
     assert _ev("From + 1", From=1) == 2  # 変数名の From はそのまま
+    assert _ev('New Dictionary(Of String, Integer) From {{"a", 1}, {"A", 2}}') == {"a": 1, "A": 2}  # キーは大文字小文字を区別
+    assert _ev("New List(Of Integer) From {-2147483648}") == [-2147483648]
+    assert _ev("TimeSpan.FromSeconds(5)") == datetime.timedelta(seconds=5)
     for text in ['New List(Of String) From {1}',  # Option Strict Off なら "1" に変わる
                  "New List(Of Int64) From {x}",  # x の型が分からない
                  "New List(Of Byte) From {1, 300}",
@@ -767,6 +770,12 @@ def test_collection_initializer_from():
                  "New Dictionary(Of String, Object) From {{k, 1}}",
                  'New Dictionary(Of String, Object) From {{Nothing, 1}}',
                  'New Dictionary(Of String, Object) From {"a"}',
-                 'New HashSet(Of String) From {"a"}']:
+                 'New HashSet(Of String) From {"a"}',
+                 "New List(Of Object) From {{1}, 2}",  # .NET は [1, 2](各 {…} は Add の引数)
+                 "New List(Of String) From {x}",
+                 "New List(Of Byte) From {-1}",
+                 "New List(Of Integer) From {-2147483649}",
+                 'New Dictionary(Of String, Object) From {{"a"c, 1}, {"a", 2}}',  # Char と String の "a" は同じキー
+                 'New Dictionary(Of String, Object) From {{1, 2}}']:
         with pytest.raises(NotImplementedError):
             render_expr(VbExpr(text))

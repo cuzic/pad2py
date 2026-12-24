@@ -16768,3 +16768,12 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
     キーは重ならないリテラル（String・整数）だけにする。
   - 入れ子の型引数（`List(Of Dictionary(Of String, Object))`）は文法に無いので、今も「構文を読めない」。HashSet などは TODO。
 - 指標は変わらない（変換されるようになった式の単位にほかの TODO がある）。表は「変換する」99。
+- レビュー（cde8f7c、dotnet 10 の VB で Option Strict On・Off の両方を確かめた）への対応:
+  - `New List(Of Object) From {{1}, 2}` の `{1}` は Add の引数の並びで配列ではない（.NET は [1, 2]）のに、`[[1], 2]` にしていた。
+    List の項目に `{…}` があれば TODO にした。Dictionary の値の `{1, 2}` は配列でよい。
+  - 記録だけ:
+    - For Each で Dictionary を回すと生成コードはキーを回す（.NET は KeyValuePair。`item.ToString` は "[a, x]"）。前からの問題。
+      Rotomator の Dictionary2DT.xaml はこの変換でループに入るようになったが、項目を使わないので結果は同じ。
+    - Object のコレクションでは Char と String、1 と 1.0 と True が Python では等しい（`.Contains`）。生成コードの値の持ち方の問題。
+    - `uipath_expr.render_expr`（VB に戻す描画、テストだけが使う）は From の項目を落とす。
+  - コーパスの出力差分は 6 ファイル（3 つが変換、3 つは TODO の理由が「構文を読めない」から具体的な理由に変わった）。
