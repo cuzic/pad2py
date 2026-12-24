@@ -503,6 +503,11 @@ def _vb_add(a, b):
         a = -1 if a else 0
     if isinstance(b, bool):
         b = -1 if b else 0
+    import datetime as _dt
+    if type(a) is _dt.date:  # Today(date)は 0 時の DateTime。date + timedelta は時刻を捨てる(レビュー 501bbb5)
+        a = _dt.datetime(a.year, a.month, a.day)
+    if type(b) is _dt.date:
+        b = _dt.datetime(b.year, b.month, b.day)
     if a is None and b is None:
         return 0
     if a is None:
@@ -528,6 +533,9 @@ def _vb_add(a, b):
 VB_NUM_HELPER_NAME = "_vb_num"
 VB_NUM_HELPER_SOURCE = """\
 def _vb_num(x):
+    import datetime as _dt
+    if type(x) is _dt.date:  # Today(date)は 0 時の DateTime(Today - TimeSpan が時刻を捨てないように)
+        return _dt.datetime(x.year, x.month, x.day)
     if isinstance(x, bool):
         return -1 if x else 0
     if x is None:
@@ -560,6 +568,20 @@ def _vb_div(a, b):
         if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
             return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
         return float(s)
+    import datetime as _dt
+    if isinstance(a, _dt.timedelta) and not isinstance(b, _dt.timedelta):
+        # TimeSpan / Double は tick(100 ns)に丸める(丸め方は測っていない)。割り切れてマイクロ秒で表せるときだけ
+        from fractions import Fraction
+        if type(b) not in (int, float) or b != b:
+            _unresolved_vb_expr("TimeSpan divided by a value that is not a number")
+        if b == 0:
+            raise OverflowError("TimeSpan overflowed because the duration is too long.")
+        if b in (float("inf"), float("-inf")):
+            _unresolved_vb_expr("TimeSpan divided by infinity")
+        ticks = Fraction(a // _dt.timedelta(microseconds=1) * 10) / Fraction(b)
+        if ticks.denominator != 1 or ticks.numerator % 10:
+            _unresolved_vb_expr("TimeSpan division whose result is not a whole number of microseconds")
+        return _dt.timedelta(microseconds=ticks.numerator // 10)
     if isinstance(a, bool):
         a = -1 if a else 0
     elif a is None:

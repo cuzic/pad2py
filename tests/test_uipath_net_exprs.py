@@ -503,3 +503,22 @@ def test_timespan_from_stops_or_raises():
         _ev("TimeSpan.FromSeconds(x)", x=1e15)
     with pytest.raises(ValueError):  # .NET は ArgumentException
         _ev("TimeSpan.FromSeconds(x)", x=float("nan"))
+
+
+def test_timespan_with_today_and_division():
+    # レビュー 501bbb5: Today は 0 時の DateTime。date + timedelta のように時刻を捨てない
+    today = datetime.date.today()
+    midnight = datetime.datetime(today.year, today.month, today.day)
+    assert _ev("Today + TimeSpan.FromHours(9)") == midnight + datetime.timedelta(hours=9)
+    assert _ev("Today - TimeSpan.FromHours(1)") == midnight - datetime.timedelta(hours=1)
+    assert _ev("d + TimeSpan.FromMinutes(30)", d=today) == midnight + datetime.timedelta(minutes=30)
+    assert _ev("Today - Today") == datetime.timedelta(0)
+    # TimeSpan / 数: 割り切れてマイクロ秒で表せるときだけ(丸め方は測っていない)
+    assert _ev("TimeSpan.FromSeconds(3) / 2") == datetime.timedelta(seconds=1.5)
+    assert _ev("TimeSpan.FromSeconds(1) / 0.5") == datetime.timedelta(seconds=2)
+    for x in (3, float("nan"), "2", None, True):
+        with pytest.raises(_STOP_NS["UnresolvedVbExpression"]):
+            _ev("TimeSpan.FromSeconds(1) / x", x=x)
+    with pytest.raises(OverflowError):  # .NET は OverflowException
+        _ev("TimeSpan.FromSeconds(1) / x", x=0)
+    assert _ev("TimeSpan.FromSeconds(3) / TimeSpan.FromSeconds(2)") == 1.5

@@ -16580,3 +16580,21 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
     Orchestrator のキュー（Get Transaction Item）を変換していないし、.NET の型を Python の型に対応させる表も無い。
 - 次の候補: Delay の Duration が式のとき（`[TimeSpan.FromSeconds(10)]`）は、活動の側（`_generate_delay_body`）でまだ TODO。
   負の Duration の扱いを測ってから、`time.sleep(…total_seconds())` にできる。
+- レビュー対応（501bbb5 の独立レビュー）:
+  - 直したもの:
+    - `Today + TimeSpan.FromHours(9)` が時刻を捨てていた。生成コードは Today を Python の date で持ち、date + timedelta は
+      日数しか使わないため。`_vb_add`・`_vb_num`（`-` で使う）で date を 0 時の datetime にした。`Today - Now` も前は
+      TypeError だったが、TimeSpan になる。
+    - `TimeSpan / 数`（`_vb_div`）が timedelta の割り算でマイクロ秒に丸めていた（`FromSeconds(1) / 3` は .NET では
+      0.3333333 秒）。tick で割り切れて、マイクロ秒で表せるときだけ返し、ほかは止める（.NET の丸め方は測っていない）。
+      0 で割ると OverflowError（.NET は OverflowException）。
+  - 残る制限（記録だけ）:
+    - `TimeSpan * 数` は `_vb_num(a) * _vb_num(b)` のままで、timedelta の掛け算がマイクロ秒に丸める。`*` は TimeSpan か
+      どうかを見ないので、直すにはすべての `*` の出力を変える必要がある。コーパスには無い。
+    - `TimeSpan / TimeSpan` で割る数が 0 のとき、.NET は Double の割り算（Infinity・NaN、未測定）だが、生成コードは
+      ZeroDivisionError になる。
+    - 前からの問題: `_vb_cstr` は Double を `%.15g` で文字列にする。.NET 10 は往復できる最短の桁を使う
+      （`0.30000000000000004`、`1.2345678901234568E+29`）。`Convert.ToDouble(x).ToString` で目に見える。
+    - Char の変数（値は 1 文字の str）の `Convert.ToDouble`・`Convert.ToInt32` は、.NET では InvalidCastException だが
+      止まらない（リテラルの Char だけ止める）。
+    - `Convert.ToDouble("1,5")` は fr-FR などでは 1.5。生成コードは ja-JP か Invariant を前提にしている。
