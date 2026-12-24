@@ -473,3 +473,38 @@ def test_split_workflow_refuses_names_it_cannot_move_to_v():
         [["    tmp = 2", "    return 1"], ["    print(tmp)", "    return None"]],
     ):
         assert _split_workflow("M", [], body, steps, {"x": "int"}) is None
+
+
+def test_package_layout_splits_a_long_sequence_into_part_functions(tmp_path):
+    """依頼 3: C901 を超えるシーケンスは、続いた文のかたまりを関数にする。宣言と Out の戻り値は本体に残す。"""
+    project = tmp_path / "Seq"
+    project.mkdir()
+    step = (
+        '<If Condition="[n &lt; 100]"><If.Then><Assign>'
+        '<Assign.To><OutArgument x:TypeArguments="x:Int32">[n]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:Int32">[n + 1]</InArgument></Assign.Value>'
+        "</Assign></If.Then></If>"
+    )
+    (project / "Main.xaml").write_text(
+        f'<Activity {_NS} x:Class="Main"><x:Members><x:Property Name="out_n" Type="OutArgument(x:Int32)" />'
+        '</x:Members><Sequence><Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="n" /></Sequence.Variables>'
+        f"{step * 12}"
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:Int32">[out_n]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:Int32">[n]</InArgument></Assign.Value></Assign>'
+        '<ui:LogMessage Level="Info" Message="[&quot;count=&quot; &amp; n.ToString]" /></Sequence></Activity>',
+        encoding="utf-8",
+    )
+    (project / "project.json").write_text('{"main": "Main.xaml"}', encoding="utf-8")
+    main = generate_project_package(project, "pkg")["pkg/Main.py"]
+    assert "    v.n = 0\n    _Main_0(v)\n    _Main_1(v)\n    return {\"out_n\": v.out_n}\n" in main
+    assert "def _Main_1(v: MainVars) -> None:" in main and "_Main_2" not in main
+    out = tmp_path / "out"
+    write_project_package(project, out, "pkg")
+    run = subprocess.run([sys.executable, "-m", "pkg"], capture_output=True, text=True, timeout=60, cwd=out)
+    assert run.returncode == 0, run.stderr
+    assert run.stderr.split(" INFO ", 1)[1] == "count=12\n"
+    lint = subprocess.run(
+        [sys.executable, "-m", "ruff", "check", "--isolated", "--select", "C90", "--line-length", "120", str(out)],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert lint.returncode == 0, lint.stdout

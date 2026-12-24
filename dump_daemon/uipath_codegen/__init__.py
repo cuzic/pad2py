@@ -729,6 +729,13 @@ def _workflow_parts(
         preamble = [*preamble, *vars_class]
     else:
         step_functions = []
+        parts = _sequence_parts(name, body) if annotations is not None and split else None
+        if parts is not None:
+            shared = _split_workflow(name, params, *parts, annotations, returns="None", v_uses=len(parts[1]),
+                                     steps_uses=0)
+            if shared is not None:
+                vars_class, body, step_functions = shared
+                preamble = [*preamble, *vars_class]
     if workflow.extra.get("csharp_expressions"):
         body = [
             f"{INDENT}# TODO: this workflow writes expressions in C# (CSharpValue/CSharpReference), which the "
@@ -753,7 +760,8 @@ def _escape_comment_lines(lines: list[str]) -> list[str]:
 
 
 def _split_workflow(
-    name: str, params: list[str], body: list[str], steps: list[list[str]], annotations: dict[str, str]
+    name: str, params: list[str], body: list[str], steps: list[list[str]], annotations: dict[str, str],
+    *, returns: str = "int | None", v_uses: int = 1, steps_uses: int = 2,
 ) -> tuple[list[str], list[str], list[str]] | None:
     """節の関数(モジュール直下。入れ子の関数は ruff が親の C901 に数える)と、それらが共有する変数のクラス。
     関数の本体で束ねる名前と仮引数を `v.<名前>` に書き換え、宣言の `x: T = 値` は `v.x = 値` にして型はクラスに置く。
@@ -774,7 +782,7 @@ def _split_workflow(
             shared[node.id] = None
     # `v` はディスパッチの `_steps[_flow](v)` の 1 つだけ、`_steps` はディスパッチの 2 つだけ(レビュー)
     names = [n.id if isinstance(n, ast.Name) else n.arg for n in ast.walk(tree) if isinstance(n, ast.Name | ast.arg)]
-    if "v" in shared or names.count("v") != 1 or names.count("_steps") != 2:
+    if "v" in shared or names.count("v") != v_uses or names.count("_steps") != steps_uses:
         return None
     field_types = {n: annotations.get(n.lower(), "dict[str, str]" if n == "_log_fields" else "Any") for n in shared}
     # クラスの欄の注釈は import のときに評価される。`list: list[str]` のように欄の名前が注釈の名前を隠すと落ちる(レビュー)
@@ -826,11 +834,125 @@ def _split_workflow(
     fields = [f"{INDENT}{n}: {t} = _vb_nothing" for n, t in field_types.items()]
     vars_class = [f"class {class_name}:", f'{INDENT}"""{name} の変数(節の関数が共有する。値は {name} の先頭で入れる)。"""',
                   "", *fields, "", ""]
+    for chunk in rewritten:
+        for k, line in enumerate(chunk):
+            if re.match(r"\s*(async )?for v\.", line):  # ruff は `for v.x in v.y` を B020 と見る(意味は前の for と同じ)
+                chunk[k] = f"{line}  # noqa: B020"
     outer = [f"{INDENT}v = {class_name}()", *(f"{INDENT}v.{n} = {n}" for n in param_names), *rewritten[0]]
     step_functions: list[str] = []
     for i, step in enumerate(rewritten[1:]):
-        step_functions += ["", "", f"def _{name}_{i}(v: {class_name}) -> int | None:", *step]
+        step_functions += ["", "", f"def _{name}_{i}(v: {class_name}) -> {returns}:", *step]
     return vars_class, outer, step_functions
+
+
+_MAX_COMPLEXITY = 10  # 研修のテンプレートの ruff(mccabe)の上限
+
+
+def _complexity(node: ast.AST) -> int:
+    """ruff の C901 と同じ数え方の、文の中の分かれ道の数(if・elif・for・while・except・match の case)。"""
+    count = 0
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.If | ast.For | ast.While | ast.AsyncFor | ast.ExceptHandler | ast.match_case):
+            count += 1
+        if isinstance(child, ast.stmt | ast.ExceptHandler | ast.match_case):
+            count += _complexity(child)
+    return count
+
+
+def _sequence_parts(name: str, body: list[str]) -> tuple[list[str], list[list[str]]] | None:
+    """依頼 3: C901 を超える関数の本体を、続いた文のかたまり(複雑さ `_MAX_COMPLEXITY - 1` まで)ごとの関数に分ける。
+    1 つで超える with・try・if・for・while は中の本体に降りて分ける。宣言(`x: T = 値`)は本体に残す(節の関数が共有する)。
+    (本体, かたまりの行) を返す。上限を超えなければ None。"""
+    source = "def _f():\n" + "".join(f"{line}\n" for line in body)
+    try:
+        function = ast.parse(source).body[0]
+    except SyntaxError:
+        return None
+    assert isinstance(function, ast.FunctionDef)
+    if 1 + _complexity(function) <= _MAX_COMPLEXITY:
+        return None
+    lines = source.split("\n")
+    chunks: list[tuple[int, int, int]] = []  # (source の始まりの行, 終わりの行, 字下げ)
+
+    def own(stmt: ast.stmt) -> int:
+        return int(isinstance(stmt, ast.If | ast.For | ast.While | ast.AsyncFor))
+
+    def split(suite: list[ast.stmt]) -> None:
+        run: list[ast.stmt] = []
+        weight = 0
+
+        def close() -> None:
+            nonlocal run, weight
+            if run:
+                start = run[0].lineno
+                while start - 1 > 1 and lines[start - 2].strip().startswith("#"):  # 直前のコメントも持っていく
+                    start -= 1
+                chunks.append((start, run[-1].end_lineno or run[-1].lineno, run[0].col_offset))
+            run, weight = [], 0
+
+        temps: set[str] = set()  # かたまりの中で束ねた一時の変数(`_wb` など)。読む文とは切り離さない
+        for stmt in suite:
+            cost = own(stmt) + _complexity(stmt)
+            # 変数の宣言と Out の戻り値(`return {...}`)は本体に残す。`_rows: list[Any] = ...` は活動の一時の変数
+            if isinstance(stmt, ast.Return) or (isinstance(stmt, ast.AnnAssign) and not _is_temp(stmt.target)):
+                close()
+                continue
+            loads = {n.id for n in ast.walk(stmt) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+            if run and loads & temps:
+                run.append(stmt)
+                weight += cost
+                temps |= _stored_temps(stmt)
+                continue
+            temps = set()
+            if cost > _MAX_COMPLEXITY - 1:
+                close()
+                if isinstance(stmt, ast.With | ast.Try | ast.If | ast.For | ast.While):
+                    split_branchy(stmt.body)
+                    for handler in getattr(stmt, "handlers", []):
+                        split_branchy(handler.body)
+                    if isinstance(stmt, ast.If):
+                        split_else(stmt.orelse)
+                continue
+            if weight + cost > _MAX_COMPLEXITY - 1:
+                close()
+            run.append(stmt)
+            weight += cost
+            temps |= _stored_temps(stmt)
+        close()
+
+    def split_else(orelse: list[ast.stmt]) -> None:
+        # `elif` は切り出せない(行が `elif` で始まる)ので、その本体と先の else に降りる
+        if len(orelse) == 1 and isinstance(orelse[0], ast.If) and lines[orelse[0].lineno - 1].lstrip().startswith("elif"):
+            split_branchy(orelse[0].body)
+            split_else(orelse[0].orelse)
+        else:
+            split_branchy(orelse)
+
+    def split_branchy(suite: list[ast.stmt]) -> None:
+        # 降りた先は、分かれ道のある本体だけ分ける(分かれ道の無い本体を関数にしても複雑さは減らない)
+        if any(own(stmt) + _complexity(stmt) for stmt in suite):
+            split(suite)
+
+    split(function.body)
+    if not chunks:
+        return None
+    parts: list[list[str]] = []
+    for start, end, col in chunks:
+        parts.append([INDENT + line[col:] if line.strip() else line for line in lines[start - 1:end]])
+    order = sorted(range(len(chunks)), key=lambda k: chunks[k][0])
+    numbers = {k: n for n, k in enumerate(order)}
+    for k in sorted(range(len(chunks)), key=lambda k: chunks[k][0], reverse=True):
+        start, end, col = chunks[k]
+        lines[start - 1:end] = [f"{' ' * col}_{name}_{numbers[k]}(v)"]
+    return lines[1:-1], [parts[k] for k in order]
+
+
+def _is_temp(target: ast.expr) -> bool:
+    return isinstance(target, ast.Name) and target.id.startswith("_") and target.id != "_log_fields"
+
+
+def _stored_temps(stmt: ast.stmt) -> set[str]:
+    return {n.id for n in ast.walk(stmt) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id[0] == "_"}
 
 
 def _flow_step_exits_ok(body: list[ast.stmt]) -> bool:
