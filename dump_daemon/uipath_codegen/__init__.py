@@ -9641,12 +9641,14 @@ def _generate_modern_browser_card(
             if mode == "Never":
                 # 知見363(実機 run 52): Never は Timeout(秒、既定 30)までページを探し直す。IfNotOpen は待たずに開く。
                 timeout = "30000"
-                if node.timeout is not None:
+                if node.timeout is not None and not (isinstance(node.timeout, Literal) and node.timeout.value == ""):
                     todo = []
                     value = _render_value_or_todo(node.timeout, prefix, todo)
-                    lines.extend(todo)
-                    timeout = None if todo else f"{VB_NUM_HELPER_NAME}({value}) * 1000"
-                page = None if timeout is None else f"{page[:-1]}, timeout={timeout})"
+                    if todo:
+                        lines.append(f"{prefix}# WARNING: Timeout could not be converted; using the default 30 seconds")
+                    else:
+                        timeout = f"{VB_NUM_HELPER_NAME}({value}) * 1000"
+                page = f"{page[:-1]}, timeout={timeout})"
             if mode == "IfNotOpen":
                 attrs = parse_selector(node.selector)[0].attrs
                 if node.url is not None and not (attrs.get("title") or attrs.get("url")):

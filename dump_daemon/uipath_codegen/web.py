@@ -354,28 +354,36 @@ def _web_matches_value(value, condition):
     return value == condition
 
 
-def _web_title(page):
+def _web_title(page, wait_ms=0):
     # 知見363(推定): 移動の途中、新しい文書の <title> を読む前は空になる。ブラウザーのタブはその間も
-    # 前の題を出すので、空なら DOMContentLoaded まで待って読み直す(題の無いページはすぐ戻る)。
+    # 前の題を出すので、空なら DOMContentLoaded まで(wait_ms まで)待って読み直す。
     try:
         title = page.title()
     except Exception:
         title = ""
-    if not title:
+    if not title and wait_ms > 0:
         try:
-            page.wait_for_load_state("domcontentloaded", timeout=30000)
+            page.wait_for_load_state("domcontentloaded", timeout=wait_ms)
             title = page.title()
         except Exception:
             pass
     return title
 
 
-def _web_matches(contexts, title, url):
-    return [
-        page for context in contexts for page in context.pages
-        if (title is None or _web_matches_value(_web_title(page), title))
-        and (url is None or _web_matches_value(_web_url(page.url), url))
-    ]
+def _web_matches(contexts, title, url, wait_deadline=None):
+    def matches(page, wait_ms):
+        return ((title is None or _web_matches_value(_web_title(page, wait_ms), title))
+                and (url is None or _web_matches_value(_web_url(page.url), url)))
+    pages = [page for context in contexts for page in context.pages]
+    found = [page for page in pages if matches(page, 0)]
+    if found or title is None or wait_deadline is None:
+        return found
+    # どれも一致しないときだけ、題の空のページの読み込みを期限まで待つ(読み込み中の別のタブで止まらない)。
+    for page in pages:
+        wait_ms = (wait_deadline - _web_time.monotonic()) * 1000
+        if wait_ms > 0 and matches(page, wait_ms):
+            found.append(page)
+    return found
 
 
 def _web_deadline(timeout):
@@ -427,7 +435,9 @@ def _web_select(
         deadline = _web_deadline(timeout)
     if isinstance(url, str):
         url = _web_url(url)
-    pages = _web_matches(contexts, title, url)
+    # 期限の無い 1 回の照合も、移動の途中の空の題は最大 30 秒待つ。probe(要素があるか)は待たない。
+    wait_deadline = None if probe else (deadline if deadline is not None else _web_deadline(None))
+    pages = _web_matches(contexts, title, url, wait_deadline)
     while not pages and deadline is not None and not probe:
         remaining = deadline - _web_time.monotonic()
         if remaining <= 0:

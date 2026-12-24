@@ -301,6 +301,11 @@ def demo_origin():
             if self.path == "/start":
                 self.wfile.write(b"<title>Home</title><a id='go' href='/slow'>go</a>")
                 return
+            if self.path == "/hang":  # 題の無いまま読み込みが終わらないタブ
+                self.wfile.write(b"<!DOCTYPE html>" + b" " * 4096)
+                self.wfile.flush()
+                time.sleep(8)
+                return
             if self.path == "/slow":  # 移動は確定したが <title> はまだ届いていない間をつくる
                 self.wfile.write(b"<!DOCTYPE html>" + b" " * 4096)
                 self.wfile.flush()
@@ -527,7 +532,7 @@ def test_empty_always_card_opens_page_for_later_never_card(tmp_path, monkeypatch
     assert run.stdout.strip() == "home"
 
 
-@pytest.mark.parametrize("timeout, found", [(None, True), ("5", True), ("0.3", False)])
+@pytest.mark.parametrize("timeout, found", [(None, True), ("", True), ("5", True), ("0.3", False)])
 def test_never_card_waits_for_page_until_timeout(tmp_path, monkeypatch, timeout, found):
     """知見363(実機 run 52): OpenMode=Never は Timeout(秒、既定 30)までページを探し直す。"""
     late = tmp_path / "late.html"
@@ -546,7 +551,7 @@ def test_never_card_waits_for_page_until_timeout(tmp_path, monkeypatch, timeout,
         '</Sequence></ActivityAction></uix:NApplicationCard.Body>'
         '</uix:NApplicationCard>'
     ))
-    expected = "30000" if timeout is None else f"_vb_num({timeout!r}) * 1000"
+    expected = "30000" if not timeout else f"_vb_num({timeout!r}) * 1000"
     assert f"timeout={expected})" in code
     run = _run_chromium(tmp_path, monkeypatch, code)
     if found:
@@ -577,6 +582,37 @@ def test_card_after_click_finds_page_whose_title_is_still_loading(tmp_path, monk
     run = _run_chromium(tmp_path, monkeypatch, code)
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "slow"
+
+
+def test_loading_tab_does_not_delay_card_that_matches_another_page(tmp_path, monkeypatch, demo_origin):
+    """知見363 のレビュー: 題の空のページを待つのは、どのページも一致しないときだけ(期限まで)。"""
+    selector = quoteattr("<html title='Home'/>")
+    target = _classic_target("GetText", "<html/><webctrl tag='P' id='result'/>")
+    code = _workflow(tmp_path, (
+        '<uix:NApplicationCard OpenMode="Always" CloseMode="Never">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Url={quoteattr(demo_origin)} Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '</uix:NApplicationCard>'
+        '<uix:NApplicationCard OpenMode="Never" CloseMode="Never" Timeout="2">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={selector}/></uix:NApplicationCard.TargetApp>'
+        '<uix:NApplicationCard.Body><ActivityAction><Sequence>'
+        f'<ui:GetText Text="[result]">{target}</ui:GetText><WriteLine Text="[result]"/>'
+        '</Sequence></ActivityAction></uix:NApplicationCard.Body>'
+        '</uix:NApplicationCard>'
+        '<uix:NApplicationCard OpenMode="Never" CloseMode="Never" Timeout="1">'
+        f'<uix:NApplicationCard.TargetApp><uix:TargetApp Selector={quoteattr("<html title=\'None\'/>")}/></uix:NApplicationCard.TargetApp>'
+        '</uix:NApplicationCard>'
+    ))
+    run = _run_chromium(tmp_path, monkeypatch, code, entry=f"""import time
+_start = time.monotonic()
+_web_context(None)[0].new_page().goto({demo_origin + "/hang"!r}, wait_until="commit")
+try:
+    Web()
+except RuntimeError as error:
+    print(error)
+print(time.monotonic() - _start < 6)
+""")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split("\n")[:3] == ["home", "Web page selector matched 0 pages (expected 1)", "True"]
 
 
 def _w2_target(prefix, activity, selector, timeout=2000):

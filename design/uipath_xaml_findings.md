@@ -16503,3 +16503,11 @@ design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
   返す。ブラウザーのタブはその間も前の題を出す。題が空なら DOMContentLoaded まで(最大 30 秒)待って読み直す
   (`_web_title`)。研修サンプルの 3 か所のうち Never は GetOrders の 1 か所で、残りの 2 か所(RegisterOrder、
   Url の無い IfNotOpen)はこちらで直った。遅延 3 秒の模擬システムで、Retry Scope のやり直し 3 回が 0 回になった。
+- レビュー(独立した Opus。コーパスの全 XAML を親と比べ、違いは `_web_title` と Never の 9 か所の `timeout=30000` だけ)への対応:
+  - 題の空のまま読み込みの終わらない別のタブがあると、照合のたびに 1 タブ 30 秒止まり、期限も無視していた。どのページも
+    一致しないときだけ、期限(期限の無い 1 回の照合は 30 秒)まで待つ。要素があるかを見る probe は待たない。
+  - `Timeout=""` は実行時に ValueError、解析できない式はカードの結び付きごと消えていた。どちらも既定の 30 秒にする
+    (解析できない式は WARNING を残す)。0・負は `_web_deadline` で 1 回だけ探す(UiPath の動きは測っていない)。
+  - 未確認: 移動の前後で題が違うとき、UiPath が前の題で結び付くか(変換は新しい文書の題で比べる)。run 53 の i5
+    (IfNotOpen、Url と Timeout=10)は既存のタブに 23 秒で結び付いたが、直前のタブを開くのに 20 秒かかっていて、
+    Timeout が効いたかは分からない。
