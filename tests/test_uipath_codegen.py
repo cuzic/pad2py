@@ -13816,14 +13816,31 @@ def test_workbook_write_range_and_write_cell_create_missing_workbook_and_sheet_e
     assert wb["セル"]["A1"].value == "v"
     wb3 = openpyxl.load_workbook(tmp_path / "new3.xlsx")
     assert wb3.sheetnames == ["S"] and wb3["S"]["B2"].value == "v"
-    for name in ("new5.csv", "new6.xlsm"):
-        with pytest.raises(ValueError, match="other than .xlsx"):
-            run(WriteRangeNode(workbook_path=Literal(value=str(tmp_path / name)), sheet_name=Literal(value="結果"),
-                               add_headers="True", data_table=VbExpr(text="dt")), dt)
-        assert not (tmp_path / name).exists()
-    with pytest.raises(ValueError, match="only in case"):
-        run(WriteCellNode(workbook_path=Literal(value=str(tmp_path / "new3.xlsx")), sheet_name=Literal(value="s"),
-                          cell=Literal(value="A1"), text=Literal(value="v")), None)
+    with pytest.raises(ValueError, match="not supported"):  # UiPath は ArgumentException(TryCatch で捕まる)
+        run(WriteRangeNode(workbook_path=Literal(value=str(tmp_path / "new5.csv")), sheet_name=Literal(value="結果"),
+                           add_headers="True", data_table=VbExpr(text="dt")), dt)
+    # 変換しないもの(新しい .xlsm、大文字小文字だけ違うシート名、Windows 以外での \\ のパス)は TryCatch に捕まらずに止める
+    new3 = str(tmp_path / "new3.xlsx")
+    stops = [
+        WriteRangeNode(workbook_path=Literal(value=str(tmp_path / "new6.xlsm")), sheet_name=Literal(value="結果"),
+                       add_headers="True", data_table=VbExpr(text="dt")),
+        WriteRangeNode(workbook_path=Literal(value=new3), sheet_name=Literal(value="s"),
+                       add_headers="True", data_table=VbExpr(text="dt")),
+        WriteCellNode(workbook_path=Literal(value=new3), sheet_name=Literal(value="s"),
+                      cell=Literal(value="A1"), text=Literal(value="v")),
+    ]
+    if os.sep != "\\":
+        stops.append(WriteCellNode(workbook_path=Literal(value="sub\\new7.xlsx"), sheet_name=Literal(value="S"),
+                                   cell=Literal(value="A1"), text=Literal(value="v")))
+    for node in stops:
+        catch = CatchArm(exception_type="s:Exception", var_name="ex", body=[])
+        code = generate_python(_wrap([TryCatchNode(try_body=[node], catches=[catch])]))
+        ns: dict[str, object] = {}
+        exec(code.replace("def Test():", "def Test(dt):"), ns)  # noqa: S102 - 自作コード
+        with pytest.raises(BaseException, match="Write Range/Write Cell") as caught:
+            ns["Test"](dt)
+        assert not isinstance(caught.value, Exception)
+    assert not (tmp_path / "new6.xlsm").exists() and not list(tmp_path.glob("*\\*"))
 
 
 def test_write_cell_with_no_workbook_path_is_todo():

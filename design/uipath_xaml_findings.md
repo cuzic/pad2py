@@ -16473,6 +16473,12 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   - 変換: ヘルパー `_workbook_for_write(path, sheet)`。無いブックを新しく作るのは `.xlsx` だけ(openpyxl は `.xlsm` などの
     形式で新しいブックを書けない)、ほかは ValueError。大文字小文字だけ違うシート名は測っていないので ValueError。
     `.xlsm` の既存ブックを読み書きするとマクロが落ちるのは前から(`keep_vba` を付けていない)。
+  - レビュー(独立した Opus。コーパスの全 XAML を親と比べ、違いは入口と Write Range・Write Cell の置き換えだけ)への対応:
+    変換しない場合(新しい `.xlsm` など・大文字小文字だけ違うシート名)を ValueError にしていたので、生成した TryCatch に
+    捕まって Catch に進んでいた。BaseException の子(`_WorkbookUnconverted`)で止める。`.csv` などは UiPath でも
+    ArgumentException なので ValueError のまま。Windows 以外で `\` を含むパス(`Data\x.xlsx`、コーパスに多い)は、前は
+    FileNotFoundError だったのが、`Data\x.xlsx` という名前の 1 ファイルを作るようになっていたので、作らずに止める。
+    相対パスの基準(ロボットはプロジェクトのフォルダ、生成コードはカレントディレクトリ)は前から。
 - Take Screenshot(Target なし)は文書が「Selector が無ければ画面全体を撮る」とするので `PIL.ImageGrab.grab()` のまま。
   Linux のヘッドレスで X に繋がらず止まるのは実行環境の問題(Xvfb などで画面を用意する)。ページの screenshot は撮るものが
   違うので変換しない。
