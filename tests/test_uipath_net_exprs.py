@@ -355,7 +355,7 @@ def test_linq_forms_left_as_todo():
 
 
 def test_string_position_methods_check_the_range():
-    """知見359: Substring・Remove・Insert は範囲の外で ArgumentOutOfRangeException(Python のスライスは黙る)。"""
+    """知見360: Substring・Remove・Insert は範囲の外で ArgumentOutOfRangeException(Python のスライスは黙る)。"""
     assert _ev("s.Substring(1)", s="abc") == "bc" and _ev("s.Substring(3)", s="abc") == ""
     assert _ev("s.Substring(1, 2)", s="abcd") == "bc" and _ev("s.Substring(4, 0)", s="abcd") == ""
     assert _ev("s.Remove(1)", s="abc") == "a" and _ev("s.Remove(s.Length - 1)", s="abc") == "ab"
@@ -368,11 +368,14 @@ def test_string_position_methods_check_the_range():
             _ev(expr, s="abc")
     with pytest.raises(AttributeError, match="NullReferenceException"):
         _ev("s.Substring(0)", s=None)
-    with pytest.raises(TypeError, match="ArgumentNullException"):
-        _ev('s.Insert(0, t)', s="a", t=None)
+    for expr in ('s.Insert(0, t)', 's.Insert(4, t)'):  # 値の Nothing は位置より先に調べる
+        with pytest.raises(TypeError, match="ArgumentNullException"):
+            _ev(expr, s="abc", t=None)
     # 止める: Remove(Length) は .NET の版で違う、BMP の外の文字は UTF-16 の位置とずれる、文字列でない(Dictionary.Remove など)
     for expr, kw in (("s.Remove(3)", {"s": "abc"}), ("s.Substring(1)", {"s": "a\U0001F600b"}),
-                     ('s.Remove("k")', {"s": {"k": 1}}), ("s.Substring(t)", {"s": "abc", "t": 1.0})):
+                     ('s.Remove("k")', {"s": {"k": 1}}), ("s.Substring(t)", {"s": "abc", "t": 1.0}),
+                     ("s.Substring(0, t)", {"s": "abc", "t": None}), ("s.Substring(t)", {"s": "abc", "t": None}),
+                     ("s.Remove(1, t)", {"s": "abc", "t": None})):  # 位置の None は省略と違う(レビュー)
         with pytest.raises(_STOPS):
             _ev(expr, **kw)
     with pytest.raises(NotImplementedError):  # 配列・List の Insert・Remove は List のメソッド

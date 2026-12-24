@@ -483,7 +483,7 @@ def _declared_index_kind(type_text: str) -> str | None:
     # 接頭辞は System.Data に付いた名前(sd・sd1 など、ファイルごとに違う)。
     if re.fullmatch(r"(?:\w+:)?datatable", t):
         return "table"
-    if t.startswith(("scg:dictionary(", "scg:idictionary(", "scg:list(")) or t.endswith("[]"):
+    if re.match(r"scg\d*:(?:i?dictionary|list)\(", t) or t.endswith("[]"):  # scg1: などの接頭辞もある
         return "index"
     return None
 
@@ -537,7 +537,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         inner_type = (inner.group(1) if inner else type_text).strip().lower()
         if re.fullmatch(r"(?:\w+:)?datetime", inner_type):
             datetime_vars.add(name.lower())
-        if inner_type.endswith("[]") or inner_type.startswith("scg:list("):
+        if inner_type.endswith("[]") or re.match(r"scg\d*:list\(", inner_type):  # scg1: などの接頭辞もある
             sequence_vars.add(name.lower())
             if inner_type in ("sd:datarow[]", "scg:list(sd:datarow)"):
                 data_row_sequence_vars.add(name.lower())

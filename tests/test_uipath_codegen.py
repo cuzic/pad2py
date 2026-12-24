@@ -692,8 +692,8 @@ def test_regex_replace_renders_as_re_sub():
     _compiles(code)
 
 
-def test_bare_variable_substring_one_arg_renders_as_slice():
-    """知見144: `String.Substring(startIndex)`は末尾まで切り出す。範囲の外は例外(知見359)。"""
+def test_bare_variable_substring_one_arg_checks_the_range():
+    """知見144: `String.Substring(startIndex)`は末尾まで切り出す。範囲の外は例外(知見360)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="y.Substring(2)"))])
     code = generate_python(wf)
     assert "x = _vb_substring(y, 2)" in code
@@ -701,12 +701,12 @@ def test_bare_variable_substring_one_arg_renders_as_slice():
     _compiles(code)
 
 
-def test_bare_variable_substring_two_args_renders_as_slice():
+def test_bare_variable_substring_two_args_checks_the_range():
     """知見144: `String.Substring(startIndex, length)`
     (`IS300-G6/PwC-Onboarding`の実機XAML`excelFilePath.Substring(0,
     excelFilePath.LastIndexOf("."))`で発見、拡張子除去の定石パターン)
     は開始位置からの文字数で切り出す。'.' が無いと長さ -1 で .NET は例外(前の
-    スライスは黙って最後の 1 文字を落としていた、知見359)。"""
+    スライスは黙って最後の 1 文字を落としていた、知見360)。"""
     wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
         AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Substring(0, y.LastIndexOf("."))'))]),
         arguments={"y": "InArgument(x:String)", "x": "OutArgument(x:String)"})
@@ -18941,3 +18941,25 @@ def test_linq_helpers_stop_through_an_outer_try_catch():
     with pytest.raises(BaseException, match="not all strings") as info:
         ns["Test"]([{"ID": 1}, {"ID": 2}])  # .NET の Distinct は数も扱う(測っていないので止める)
     assert not isinstance(info.value, Exception)
+
+
+def test_string_remove_insert_in_a_generated_module():
+    """知見360 のレビュー: 生成したモジュールだけで動く(ヘルパーが使うヘルパーも出る)。Dictionary の Remove は TODO。"""
+    wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
+        AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Remove(i, 1).Insert(i, "|")')),
+        AssignNode(target=VbExpr(text="z"), value=VbExpr(text="y.Remove(n)"))]),
+        arguments={"y": "InArgument(x:String)", "i": "InArgument(x:Int32)", "n": "InArgument(x:Int32)",
+                   "x": "OutArgument(x:String)", "z": "OutArgument(x:String)"})
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    assert ns["Test"]("a,b", 1, 1) == {"x": "a|b", "z": "a"}
+    with pytest.raises(BaseException, match="differs between .NET versions") as info:
+        ns["Test"]("a,b", 1, 3)  # Remove(Length) は止める(外側の Catch に捕まらない例外)
+    assert not isinstance(info.value, Exception)
+    for decl in ("scg:Dictionary(x:String, x:Object)", "scg1:Dictionary(x:String, x:String)", "scg1:List(x:String)"):
+        wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
+            AssignNode(target=VbExpr(text="b"), value=VbExpr(text='d.Remove("k")'))]),
+            arguments={"d": f"InArgument({decl})", "b": "OutArgument(x:Boolean)"})
+        assert "# TODO" in generate_python(wf), decl

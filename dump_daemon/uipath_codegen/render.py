@@ -1172,6 +1172,10 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         # 知見144・359: String.Substring(startIndex[, length])。範囲の外は .NET が ArgumentOutOfRangeException
         # (Python のスライスは黙って切り詰め、負の位置は後ろから数えるので使わない)
         return f"_vb_substring({base}, {', '.join(args)})"
+    if last_lower in ("remove", "insert"):
+        scope = _ACTIVE_SCOPE.get() or ScopeInfo()
+        if base.lower() in scope.indexable_vars | scope.json_object_vars | scope.data_table_vars:
+            raise NotImplementedError(f"unsupported method of a Dictionary, List, array, JSON or DataTable: .{last}")
     if last_lower == "remove" and len(args) in (1, 2):
         return f"_vb_str_remove({base}, {', '.join(args)})"
     if last_lower == "insert" and len(args) == 2:
@@ -2210,38 +2214,39 @@ def _vb_last(xs):
         raise ValueError("Sequence contains no elements")  # .NET は InvalidOperationException
     return xs[-1]
 ''',
-    # 知見359: String の位置を使うメソッド(Microsoft Learn の String.Substring・Remove・Insert)。
+    # 知見360: String の位置を使うメソッド(Microsoft Learn の String.Substring・Remove・Insert)。
     "_vb_substring": '''\
-def _vb_substring(s, start, length=None):
+def _vb_substring(s, start, length=...):
     start, length = _vb_str_range("Substring", s, start, length)
     return s[start:start + length]
 ''',
     "_vb_str_remove": '''\
-def _vb_str_remove(s, start, count=None):
-    if count is None and isinstance(s, str) and start == len(s):  # 末尾の位置は .NET Framework は例外、.NET は元の文字列
+def _vb_str_remove(s, start, count=...):
+    if count is ... and isinstance(s, str) and start == len(s):  # 末尾の位置は .NET Framework は例外、.NET は元の文字列
         _unresolved_vb_expr("String.Remove(startIndex) at the end of the string (differs between .NET versions)")
     start, count = _vb_str_range("Remove", s, start, count)
     return s[:start] + s[start + count:]
 ''',
     "_vb_str_insert": '''\
 def _vb_str_insert(s, start, value):
-    start, _ = _vb_str_range("Insert", s, start, 0)
-    if value is None:
+    if s is not None and value is None:  # .NET は値の Nothing を位置より先に調べる
         raise TypeError("Value cannot be null. (ArgumentNullException in .NET)")
+    start, _ = _vb_str_range("Insert", s, start, 0)
     if not isinstance(value, str):
         _unresolved_vb_expr("String.Insert of a value that is not a String")
     return s[:start] + value + s[start:]
 ''',
     "_vb_str_range": '''\
 def _vb_str_range(method, s, start, count):
+    # count の ... は「省略」。位置の None(Integer の Nothing は 0 だが、生成コードでは変換できなかった値のことがある)は止める
     if s is None:  # Nothing のメンバーは NullReferenceException(Catch に捕まる)
         raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
     # .NET の位置は UTF-16 の単位なので、BMP の外の文字(サロゲートペア)があると Python の位置とずれる
-    if not isinstance(s, str) or any(type(x) is not int for x in (start, count) if x is not None) \\
-            or any(ord(c) > 0xFFFF for c in s):
-        _unresolved_vb_expr("String." + method + " of a value that is not a String, with a non-Integer position, "
-                            "or of a string with characters outside the BMP")
-    if count is None:
+    if not isinstance(s, str) or any(type(x) is not int for x in (start, count) if x is not ...) \\
+            or len(s.encode("utf-16-le")) != 2 * len(s):
+        _unresolved_vb_expr("String." + method + " of a value that is not a String, with a position that is not an "
+                            "Integer, or of a string with characters outside the BMP")
+    if count is ...:
         count = len(s) - start
     if start < 0 or count < 0 or start + count > len(s):
         raise IndexError("Index and length must refer to a location within the string. "

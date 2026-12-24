@@ -16409,3 +16409,10 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
   規則の比較(文書。.NET 5 以降の ICU では `"\r\n".IndexOf("\n")` が -1 など)で、Python の find・startswith(文字コード)と
   違う場合がある。知見146 では「序数比較」と書いていたが、序数なのは Char の引数と Contains・Replace だけ。次の題材の候補。
 - 表: 変換する 90 → 91、未対応 165 → 164。指標: done 174 → 175、todo 744 → 743。
+- レビュー(独立した Opus。コーパスの全 XAML を前のコミットと比べ、出力の違いは意図したものと TODO が 3 件減っただけ)への対応:
+  - 省略した count と位置の None を同じ None で表していたので、位置が None(Integer の Nothing を代入した変数、変換
+    できなかった代入の後の変数)だと残り全部を返していた(誤り)。省略は `...` で表し、位置の None は止める。
+  - Dictionary・List・配列・JSON・DataTable と宣言した変数の `.Remove`・`.Insert` は変換時に TODO(前は TODO、この
+    コミットで実行時に止めるようになっていた)。宣言型の接頭辞が `scg1:` の Dictionary・List も添字・配列として扱う。
+  - `Insert` は .NET と同じく値の Nothing を位置より先に調べる。BMP の外の文字の確かめは UTF-16 に符号化した長さで(速い)。
+  - 例外の文は .NET の文に「(… in .NET)」を足したもの(同じ文ではない)。
