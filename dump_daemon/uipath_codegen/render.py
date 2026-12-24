@@ -147,7 +147,7 @@ _VB_CHAR_CONSTANTS = {"vbcr": repr("\r"), "vblf": repr("\n"), "vbcrlf": repr("\r
                       "vbformfeed": repr("\f"), "vbverticaltab": repr("\v"), "vbnullstring": "None"}
 # 括弧なしで書ける Microsoft.VisualBasic の関数・プロパティで、変換の無いもの(素通しすると NameError)。
 # 配列・List にもあるが、文字列の変換(`.find`・文字列化・==)では意味が違うメソッド(知見356 のレビュー)。
-_STRING_ONLY_ON_SEQUENCES = frozenset({"indexof", "lastindexof", "tostring", "equals"})
+_STRING_ONLY_ON_SEQUENCES = frozenset({"indexof", "lastindexof", "tostring", "equals", "substring", "insert", "remove"})
 _DATETIME_PARTS = {"year": "year", "month": "month", "day": "day", "hour": "hour", "minute": "minute",
                    "second": "second", "millisecond": "microsecond // 1000", "dayofyear": "timetuple().tm_yday"}
 _VB_UNTRANSLATED_BUILTINS = frozenset({"timer", "timeofday", "timestring", "datestring", "err", "erl", "command",
@@ -1168,18 +1168,14 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         # 意味論——いずれも最後に出現した位置を返し、見つからない場合は
         # `-1`を返す(.NET公式ドキュメント/Python公式ドキュメント確認済み)。
         return f"({base}).rfind({args[0]})"
-    if last_lower == "substring" and len(args) == 1:
-        # 知見144: `String.Substring(startIndex)`はPythonの`s[startIndex:]`
-        # と同じ意味論(.NET公式ドキュメント確認済み、末尾まで切り出す)。
-        return f"({base})[{args[0]}:]"
-    if last_lower == "substring" and len(args) == 2:
-        # 知見144: `String.Substring(startIndex, length)`
-        # (`IS300-G6/PwC-Onboarding`の実機XAML`excelFilePath.
-        # Substring(0, excelFilePath.LastIndexOf("."))`で発見、拡張子
-        # 除去の定石パターン)はPythonの`s[startIndex:startIndex+length]`
-        # と同じ意味論——第2引数が「開始位置からの文字数」である点に注意
-        # (終了位置そのものではない、.NET公式ドキュメント確認済み)。
-        return f"({base})[({args[0]}):({args[0]})+({args[1]})]"
+    if last_lower == "substring" and len(args) in (1, 2):
+        # 知見144・359: String.Substring(startIndex[, length])。範囲の外は .NET が ArgumentOutOfRangeException
+        # (Python のスライスは黙って切り詰め、負の位置は後ろから数えるので使わない)
+        return f"_vb_substring({base}, {', '.join(args)})"
+    if last_lower == "remove" and len(args) in (1, 2):
+        return f"_vb_str_remove({base}, {', '.join(args)})"
+    if last_lower == "insert" and len(args) == 2:
+        return f"_vb_str_insert({base}, {args[0]}, {args[1]})"
     if last_lower == "startswith" and len(args) == 1:
         # 知見146: `String.StartsWith(value)`(`johnowino/
         # String-Manipulation-in-UIPath`の実機XAML`strInput.ToUpper.
@@ -2213,6 +2209,44 @@ def _vb_last(xs):
     if not xs:
         raise ValueError("Sequence contains no elements")  # .NET は InvalidOperationException
     return xs[-1]
+''',
+    # 知見359: String の位置を使うメソッド(Microsoft Learn の String.Substring・Remove・Insert)。
+    "_vb_substring": '''\
+def _vb_substring(s, start, length=None):
+    start, length = _vb_str_range("Substring", s, start, length)
+    return s[start:start + length]
+''',
+    "_vb_str_remove": '''\
+def _vb_str_remove(s, start, count=None):
+    if count is None and isinstance(s, str) and start == len(s):  # 末尾の位置は .NET Framework は例外、.NET は元の文字列
+        _unresolved_vb_expr("String.Remove(startIndex) at the end of the string (differs between .NET versions)")
+    start, count = _vb_str_range("Remove", s, start, count)
+    return s[:start] + s[start + count:]
+''',
+    "_vb_str_insert": '''\
+def _vb_str_insert(s, start, value):
+    start, _ = _vb_str_range("Insert", s, start, 0)
+    if value is None:
+        raise TypeError("Value cannot be null. (ArgumentNullException in .NET)")
+    if not isinstance(value, str):
+        _unresolved_vb_expr("String.Insert of a value that is not a String")
+    return s[:start] + value + s[start:]
+''',
+    "_vb_str_range": '''\
+def _vb_str_range(method, s, start, count):
+    if s is None:  # Nothing のメンバーは NullReferenceException(Catch に捕まる)
+        raise AttributeError("Object reference not set to an instance of an object. (NullReferenceException in .NET)")
+    # .NET の位置は UTF-16 の単位なので、BMP の外の文字(サロゲートペア)があると Python の位置とずれる
+    if not isinstance(s, str) or any(type(x) is not int for x in (start, count) if x is not None) \\
+            or any(ord(c) > 0xFFFF for c in s):
+        _unresolved_vb_expr("String." + method + " of a value that is not a String, with a non-Integer position, "
+                            "or of a string with characters outside the BMP")
+    if count is None:
+        count = len(s) - start
+    if start < 0 or count < 0 or start + count > len(s):
+        raise IndexError("Index and length must refer to a location within the string. "
+                         "(ArgumentOutOfRangeException in .NET)")
+    return start, count
 ''',
     "_vb_dt_cell": '''\
 def _vb_dt_cell(row, column):

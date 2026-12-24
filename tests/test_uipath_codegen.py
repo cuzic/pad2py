@@ -693,11 +693,10 @@ def test_regex_replace_renders_as_re_sub():
 
 
 def test_bare_variable_substring_one_arg_renders_as_slice():
-    """知見144: `String.Substring(startIndex)`はPythonの`s[startIndex:]`
-    と同じ意味論。"""
+    """知見144: `String.Substring(startIndex)`は末尾まで切り出す。範囲の外は例外(知見359)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="y.Substring(2)"))])
     code = generate_python(wf)
-    assert "x = (y)[2:]" in code
+    assert "x = _vb_substring(y, 2)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -706,14 +705,19 @@ def test_bare_variable_substring_two_args_renders_as_slice():
     """知見144: `String.Substring(startIndex, length)`
     (`IS300-G6/PwC-Onboarding`の実機XAML`excelFilePath.Substring(0,
     excelFilePath.LastIndexOf("."))`で発見、拡張子除去の定石パターン)
-    はPythonの`s[startIndex:startIndex+length]`と同じ意味論。"""
-    wf = _wrap(
-        [AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Substring(0, y.LastIndexOf("."))'))]
-    )
+    は開始位置からの文字数で切り出す。'.' が無いと長さ -1 で .NET は例外(前の
+    スライスは黙って最後の 1 文字を落としていた、知見359)。"""
+    wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
+        AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Substring(0, y.LastIndexOf("."))'))]),
+        arguments={"y": "InArgument(x:String)", "x": "OutArgument(x:String)"})
     code = generate_python(wf)
-    assert "x = (y)[(0):(0)+((y).rfind('.'))]" in code
+    assert "x = _vb_substring(y, 0, (y).rfind('.'))" in code
     assert "# TODO" not in code
-    _compiles(code)
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    assert ns["Test"]("a.b.xlsx") == {"x": "a.b"}
+    with pytest.raises(IndexError, match="ArgumentOutOfRangeException"):
+        ns["Test"]("noext")
 
 
 def test_directory_exists_renders_as_os_path_isdir():

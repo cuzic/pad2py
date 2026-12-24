@@ -352,3 +352,28 @@ def test_linq_forms_left_as_todo():
                  'arr.FirstOrDefault', 'arr.OrderBy(Function(a) a).ToList'):
         with pytest.raises(_STOPS):
             _render(expr, scope)
+
+
+def test_string_position_methods_check_the_range():
+    """知見359: Substring・Remove・Insert は範囲の外で ArgumentOutOfRangeException(Python のスライスは黙る)。"""
+    assert _ev("s.Substring(1)", s="abc") == "bc" and _ev("s.Substring(3)", s="abc") == ""
+    assert _ev("s.Substring(1, 2)", s="abcd") == "bc" and _ev("s.Substring(4, 0)", s="abcd") == ""
+    assert _ev("s.Remove(1)", s="abc") == "a" and _ev("s.Remove(s.Length - 1)", s="abc") == "ab"
+    assert _ev("s.Remove(0, 1)", s="abc") == "bc" and _ev("s.Remove(3, 0)", s="abc") == "abc"
+    assert _ev('s.Insert(0, "x")', s="abc") == "xabc" and _ev('s.Insert(3, "x")', s="abc") == "abcx"
+    assert _ev('s.Remove(i, 1).Insert(i, "|")', s="a,b", i=1) == "a|b"
+    for expr in ("s.Substring(-1)", "s.Substring(4)", "s.Substring(1, 3)", "s.Substring(0, -1)", "s.Remove(-1)",
+                 "s.Remove(4)", "s.Remove(2, 2)", 's.Insert(4, "x")', 's.Insert(-1, "x")'):
+        with pytest.raises(IndexError, match="ArgumentOutOfRangeException"):
+            _ev(expr, s="abc")
+    with pytest.raises(AttributeError, match="NullReferenceException"):
+        _ev("s.Substring(0)", s=None)
+    with pytest.raises(TypeError, match="ArgumentNullException"):
+        _ev('s.Insert(0, t)', s="a", t=None)
+    # 止める: Remove(Length) は .NET の版で違う、BMP の外の文字は UTF-16 の位置とずれる、文字列でない(Dictionary.Remove など)
+    for expr, kw in (("s.Remove(3)", {"s": "abc"}), ("s.Substring(1)", {"s": "a\U0001F600b"}),
+                     ('s.Remove("k")', {"s": {"k": 1}}), ("s.Substring(t)", {"s": "abc", "t": 1.0})):
+        with pytest.raises(_STOPS):
+            _ev(expr, **kw)
+    with pytest.raises(NotImplementedError):  # 配列・List の Insert・Remove は List のメソッド
+        _render('lst.Insert(0, "a")', ScopeInfo(sequence_vars=frozenset({"lst"})))

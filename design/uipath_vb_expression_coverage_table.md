@@ -1,5 +1,5 @@
 <!-- 生成: tools/uipath_vb_coverage.py。コーパスの VB の式 15852 個 -->
-項目の数: 変換する 90、一部 14、未対応 165、対象外 10、変換しない 6
+項目の数: 変換する 91、一部 14、未対応 164、対象外 10、変換しない 6
 
 ### 1. リテラル
 
@@ -206,7 +206,7 @@
 | .ToUpper・.ToLower | `s.ToUpper` | 変換する | 75 | `s.ToUpper` → `s.upper()`<br>`s.ToLower()` → `s.lower()` |
 | .Trim | `s.Trim` | 変換する | 142 | `s.Trim` → `_vb_trim(s)`<br>`s.Trim()` → `_vb_trim(s)` |
 | .TrimStart・.TrimEnd | `s.TrimEnd("/"c)` | 変換する | 2 | `s.TrimEnd("/"c)` → `(s).rstrip('/')`<br>`s.TrimStart` → `_vb_trim_start(s)` |
-| .Substring | `s.Substring(1)` | 変換する | 76 | `s.Substring(1)` → `(s)[1:]`<br>`s.Substring(1, 2)` → `(s)[(1):(1)+(2)]` |
+| .Substring | `s.Substring(1)` | 変換する | 76 | `s.Substring(1)` → `_vb_substring(s, 1)`<br>`s.Substring(1, 2)` → `_vb_substring(s, 1, 2)`<br>範囲の外は ArgumentOutOfRangeException。BMP の外の文字を含む文字列は実行時に止める(知見359) |
 | .Contains(文字列) | `s.Contains("a")` | 変換する | 75 | `s.Contains("a")` → `('a') in (s)` |
 | .StartsWith・.EndsWith | `s.StartsWith("a")` | 変換する | 14 | `s.StartsWith("a")` → `(s).startswith('a')`<br>`s.EndsWith("a")` → `(s).endswith('a')` |
 | .IndexOf・.LastIndexOf | `s.IndexOf("a")` | 変換する | 88 | `s.IndexOf("a")` → `(s).find('a')`<br>`s.LastIndexOf("a")` → `(s).rfind('a')` |
@@ -214,7 +214,7 @@
 | .Replace | `s.Replace("a", "b")` | 変換する | 65 | `s.Replace("a", "b")` → `(s).replace('a', 'b')` |
 | .Split | `s.Split(","c)` | 一部 | 58 | `s.Split(","c)` → `(s).split(',')`<br>`s.Split({vbCrLf}, StringSplitOptions.RemoveEmptyEntries)` → `_vb_split(s, ['\r\n'], True)`<br>`s.Split(",")` → `(s).split(',')`<br>`s.Split(","c)(0)` → TODO: unsupported member .(...) here<br>1 引数の文字列(",")は先頭の 1 文字になるので確かめていない |
 | .PadLeft・.PadRight | `s.PadLeft(5, "0"c)` | 未対応 | 2 | `s.PadLeft(5, "0"c)` → TODO: unsupported chained method call: .PadLeft(...)<br>`s.PadRight(5)` → TODO: unsupported chained method call: .PadRight(...) |
-| .Insert・.Remove | `s.Insert(1, "a")` | 未対応 | 25 | `s.Insert(1, "a")` → TODO: unsupported chained method call: .Insert(...)<br>`s.Remove(1)` → TODO: unsupported chained method call: .Remove(...) |
+| .Insert・.Remove | `s.Insert(1, "a")` | 変換する | 25 | `s.Insert(1, "a")` → `_vb_str_insert(s, 1, 'a')`<br>`s.Remove(1)` → `_vb_str_remove(s, 1)`<br>`s.Remove(1, 2)` → `_vb_str_remove(s, 1, 2)`<br>範囲の外は ArgumentOutOfRangeException。Remove(Length) は .NET の版で違うので実行時に止める(知見359) |
 | .Length | `s.Length` | 変換する | 41 | `s.Length` → `len(s)` |
 | .Chars・s(i) | `s.Chars(0)` | 未対応 | 6 | `s.Chars(0)` → TODO: unsupported chained method call: .Chars(...) |
 | .Equals | `s.Equals("a")` | 変換する | 67 | `s.Equals("a")` → `_vb_equals(s, 'a')` |

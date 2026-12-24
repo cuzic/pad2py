@@ -62,7 +62,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 
 ## 3. 集計
 
-知見359(LINQ の Where・Any・All・First・Last・Count)のあと。
+知見360(String の Substring・Insert・Remove の範囲)のあと。
 
 | 区分 | 変換する | 一部 | 未対応 | 対象外 | 変換しない |
 |---|---:|---:|---:|---:|---:|
@@ -72,7 +72,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 | 4. New(オブジェクトの生成) | 5 | 1 | 6 | 0 | 1 |
 | 5. ラムダ・LINQ | 7 | 4 | 10 | 1 | 1 |
 | 6. Microsoft.VisualBasic の関数 | 7 | 0 | 60 | 7 | 0 |
-| 7. String | 17 | 1 | 8 | 0 | 0 |
+| 7. String | 18 | 1 | 7 | 0 | 0 |
 | 8. 数値・Math・Convert | 2 | 1 | 11 | 0 | 0 |
 | 9. DateTime・TimeSpan | 5 | 3 | 10 | 0 | 0 |
 | 10. DataTable・DataRow | 5 | 1 | 8 | 0 | 1 |
@@ -81,7 +81,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 | 13. 正規表現 | 1 | 0 | 4 | 0 | 0 |
 | 14. 例外 | 1 | 1 | 0 | 0 | 3 |
 | 15. JSON・その他の .NET | 0 | 0 | 7 | 1 | 0 |
-| 合計(285) | 90 | 14 | 165 | 10 | 6 |
+| 合計(285) | 91 | 14 | 164 | 10 | 6 |
 
 素通し・誤りは 0(知見356 の前は素通し 24・誤り 1)。
 
@@ -92,7 +92,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。また `lst.IndexOf("a")` を文字列の
 `.find` にしていた。いまはどれも TODO か変換(vbNewLine・DateTime の Year など)になる。指標は done 186 → 168。
 
-## 5. コーパスで多い未対応・一部(上位。知見359 までに変換したもの・変換しないと決めたものを除いた)
+## 5. コーパスで多い未対応・一部(上位。知見360 までに変換したもの・変換しないと決めたものを除いた)
 
 | 項目 | 状態 | コーパス | 区分 |
 |---|---|---:|---|
@@ -105,7 +105,6 @@ AttributeError・NameError。TODO の印が無いので指標は「変換し終�
 | ex.GetType.Name など | 一部(Name だけ変換。コーパスは GetType Is・ToString・FullName で、変換した形は 0 件) | 28 | 例外 |
 | .Any | 一部(20 件は Row.ItemArray.Any で ItemArray が先) | 27 | LINQ |
 | GetType | 未対応 | 25 | 型の変換 |
-| .Insert・.Remove | 未対応 | 25 | String |
 | .First・.Last | 一部(Last(条件)・Select の後) | 24 | LINQ |
 | .ItemArray | 未対応 | 22 | DataTable |
 | 小数・指数(1E3) | 一部 | 17 | リテラル |

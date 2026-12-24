@@ -16389,3 +16389,23 @@ VM の Robot のカルチャは Invariant なので、カルチャで変わら�
     Select の後の Where は .NET が要素ごとに交互に評価するので TODO。
   - 空の列の例外の文を .NET と同じにする(条件つきの First は `Sequence contains no matching element`)。
   - 残したもの: ToList・ToArray の後は行の列でなくなる(`rows.ToList.First()("a")` は TODO、取りこぼしで誤りではない)。
+
+## 知見360: String の Substring・Insert・Remove の範囲(2026-12-24)
+
+- 知見144 の `Substring` は Python のスライスで描いていたので、範囲の外が .NET と違っていた(誤り)。.NET は位置・長さが
+  負、または文字列の外なら ArgumentOutOfRangeException(Microsoft Learn の String.Substring)。スライスは黙って切り詰め、
+  負の位置は後ろから数える。例: `y.Substring(0, y.LastIndexOf("."))` で `.` が無いと、.NET は例外、前の変換は最後の
+  1 文字を落とした文字列。
+- `_vb_substring`・`_vb_str_remove`・`_vb_str_insert` で描き、共通の `_vb_str_range` で確かめる。
+  - 範囲の外は IndexError(Catch に捕まる。.NET の ArgumentOutOfRangeException と同じ文)。`Substring(Length)` は空文字列、
+    `Insert(Length, v)` は末尾に足す(文書)。`Insert` の値が Nothing は TypeError(ArgumentNullException)。
+    文字列が Nothing は AttributeError(NullReferenceException)。
+  - 実行時に止める(UnresolvedVbExpression): `Remove(startIndex)` で startIndex が長さと同じ(.NET Framework は例外、.NET
+    Core 以降は元の文字列と記憶しているが確かめていない)、BMP の外の文字(サロゲートペア)を含む文字列(.NET の位置は
+    UTF-16 の単位で Python の位置とずれる)、文字列でない値(Dictionary.Remove・JObject.Remove など同じ名前のメソッド)、
+    Integer でない位置。
+  - 配列・List の変数の `.Insert`・`.Remove`・`.Substring` は変換時に TODO(`_STRING_ONLY_ON_SEQUENCES`)。
+- 残したもの: `IndexOf(String)`・`LastIndexOf(String)`・`StartsWith(String)`・`EndsWith(String)` は .NET ではカルチャの
+  規則の比較(文書。.NET 5 以降の ICU では `"\r\n".IndexOf("\n")` が -1 など)で、Python の find・startswith(文字コード)と
+  違う場合がある。知見146 では「序数比較」と書いていたが、序数なのは Char の引数と Contains・Replace だけ。次の題材の候補。
+- 表: 変換する 90 → 91、未対応 165 → 164。指標: done 174 → 175、todo 744 → 743。
