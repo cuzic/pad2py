@@ -16,7 +16,6 @@ import subprocess
 import symtable
 import sys
 import tempfile
-import textwrap
 import unicodedata
 import warnings
 from pathlib import Path
@@ -130,15 +129,35 @@ def _wrap_comments(lines: list[str]) -> list[str]:
     out = []
     for line in lines:
         indent = line[: len(line) - len(line.lstrip())]
-        if len(line) <= LINE_LENGTH or not line.lstrip().startswith("#"):
+        if _width(line) <= LINE_LENGTH or not line.lstrip().startswith("#"):
             out.append(line)
             continue
-        text = line.lstrip()[1:].strip()
-        width = LINE_LENGTH - len(indent) - 4
-        wrapped = textwrap.wrap(text, width, break_on_hyphens=False, drop_whitespace=True) or [text]
+        wrapped = _wrap(line.lstrip()[1:].strip(), max(LINE_LENGTH - len(indent) - 4, 40))
         out.append(f"{indent}# {wrapped[0]}")
         out.extend(f"{indent}#   {rest}" for rest in wrapped[1:])
     return out
+
+
+def _width(text: str) -> int:
+    """ruff と同じく、全角の字を 2 桁と数える。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    """空白で折り返す。1 語が幅を超えるとき(日本語の文など)は字の途中で切る。"""
+    lines = [""]
+    for word in text.split():
+        candidate = f"{lines[-1]} {word}" if lines[-1] else word
+        if _width(candidate) <= width:
+            lines[-1] = candidate
+            continue
+        if lines[-1]:
+            lines.append("")
+        for ch in word:
+            if _width(lines[-1] + ch) > width:
+                lines.append("")
+            lines[-1] += ch
+    return lines
 
 
 def _ruff_tidy(files: dict[str, str]) -> dict[str, str]:
@@ -166,7 +185,10 @@ def _ruff_tidy(files: dict[str, str]) -> dict[str, str]:
             ["check", "--select=F841,B007,E501", "--add-noqa"],
             ["format"],
         ):
-            subprocess.run([*ruff, *args, *common, "."], cwd=tmp, check=True, capture_output=True)
+            run = subprocess.run([*ruff, *args, *common, "."], cwd=tmp, capture_output=True, text=True)
+            if run.returncode != 0:  # 構文エラーなど。出力を失わないよう、整えずに返す
+                warnings.warn(f"ruff {args[0]} が失敗したので、出力を整えない: {run.stderr.strip()}", stacklevel=2)
+                return files
         return {rel: (Path(tmp) / rel).read_text(encoding="utf-8") for rel in files}
 
 

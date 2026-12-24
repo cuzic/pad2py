@@ -136,3 +136,23 @@ def test_package_layout_is_tidied_by_ruff(tmp_path):
     assert "# TODO:" in source and all(len(line) <= 120 for line in source.splitlines())
     assert 'subject = _vb_cstr(1)  # noqa: F841' in source
     _run_package(project, tmp_path / "out", "pkg")
+
+
+def test_comment_wrapping_counts_wide_characters_like_ruff():
+    from dump_daemon.uipath_codegen.package import _width, _wrap_comments
+
+    lines = _wrap_comments(["    # " + "日本語のコメント" * 10 + " https://example.com/" + "a" * 150])
+    assert len(lines) > 1 and all(_width(line) <= 120 for line in lines)
+    assert "".join(line.strip().lstrip("#").strip() for line in lines).replace(" ", "") == (
+        "日本語のコメント" * 10 + "https://example.com/" + "a" * 150
+    )
+
+
+def test_ruff_failure_keeps_the_untidied_source():
+    import pytest
+
+    from dump_daemon.uipath_codegen.package import _ruff_tidy
+
+    broken = {"pkg/A.py": "def A():\n    x = (\n"}
+    with pytest.warns(UserWarning, match="ruff"):
+        assert _ruff_tidy(broken) == broken
