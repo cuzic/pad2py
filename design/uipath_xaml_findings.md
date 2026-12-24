@@ -16722,3 +16722,16 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
 - `s(i)` は `_vb_str_chars(s, i)`。範囲の外・Nothing・Char.Equals の扱いは知見367 と同じ（`s(0).Equals("a")` は TODO）。
 - コーパスの 2 件（PercentageOfDataMatched.xaml の `in_AddressToMatch(index)`、ExtraireNumeroSocietaire.xaml の `Char.IsUpper(input(0))` など）が変換される。
   どちらの単位にもほかの TODO があるので、指標（done）は変わらない。
+- レビュー（56aed8d）への対応:
+  - Char を Convert・Len に渡す形が .NET と違っていた（知見367 の `s.Chars(i)` からの問題が `s(i)` にも広がった）:
+    `Convert.ToInt32(s(0))` は .NET が文字コード（"5" なら 53）、生成コードは 5。`Convert.ToDouble(s(0))` は .NET が InvalidCastException、
+    生成コードは 5.0。`Len(s(0))`・`Len("a"c)` は .NET が 2（Char の大きさ）、生成コードは 1。Char のリテラルと同じく、
+    `_vb_str_chars` になる引数を Convert.X・CInt などと Len に渡す式は TODO にした。
+  - ラムダの引数が隠すことを確かめるテストが、引数の名前（input）が Python の組み込みの名前と重なる理由で先に拒否されて空振りしていた。名前を w にした。
+  - 記録だけ:
+    - `s(0) = Nothing` は .NET では NUL 文字のとき真（Nothing が ChrW(0) になる）、生成コードは偽。
+    - 外す名前（other_declared_names）は ForEach・Catch の項目だけで、ParallelForEach・ForEachFileX などの項目と同じ名前の String の変数は
+      `item(0)` を Chars として描く。値が str でなければ `_vb_str_chars` が実行時に止める。
+    - `CInt(s(0))` 以外にも、`s(0) + 1`・`s(0) > 5`・`s(0).Length` など VB ではコンパイルエラーの式を値にする（実在の XAML には出ない）。
+    - PercentageOfDataMatched.xaml の `<InArgument x:TypeArguments="x:Int32">0</InArgument>` が `'0'`（文字列）になるので、
+      `_vb_str_chars(in_AddressToMatch, index)` は実行時に「位置が Integer でない」で止まる（前からの問題）。

@@ -1667,6 +1667,16 @@ _TIMESPAN_TICKS = {"timespan.fromdays": 864_000_000_000, "timespan.fromhours": 3
                    "timespan.fromminutes": 600_000_000, "timespan.fromseconds": 10_000_000, "timespan.frommilliseconds": 10_000}
 
 
+def _renders_as_chars(node: ExprNode) -> bool:
+    """String.Chars(`s.Chars(i)`・String の変数の `s(i)`)の Char か。"""
+    if not isinstance(node, (FuncCall, ChainedAccess)):
+        return False
+    try:
+        return _render_node(node).startswith("_vb_str_chars(")
+    except NotImplementedError:
+        return False
+
+
 def _render_func_call(node: FuncCall) -> str:
     key = node.name.lower()
     # `System.IO.File.Exists` / `System.Convert.ToInt32` を短縮形と同じ表で引く。
@@ -1676,12 +1686,14 @@ def _render_func_call(node: FuncCall) -> str:
         ):
             key = key[len(qualifier):]
             break
-    if (key.startswith("convert.") or key in ("cint", "clng", "cshort", "cbyte", "cdbl", "csng", "cdec", "cbool", "cdate")) \
+    if (key.startswith("convert.") or key in ("cint", "clng", "cshort", "cbyte", "cdbl", "csng", "cdec", "cbool", "cdate", "len")) \
             and any((isinstance(a, StringLiteral) and a.char)
                     or (isinstance(a, FuncCall) and a.name.lower() in ("chrw", "chr", "convert.tochar"))
+                    or _renders_as_chars(a)
                     for a in node.args):
         # Char は文字コードとして変わる(Convert.ToInt32("5"c) は 53)。1 文字の文字列としては描かない(レビュー)
-        raise NotImplementedError(f"{node.name} of a Char literal")
+        # Len(Char) は 2(Char の大きさ)。s(i)・s.Chars(i) の Char も同じ(知見369 のレビュー)
+        raise NotImplementedError(f"{node.name} of a Char")
     # CType の第 2 引数は型名で、値としては描かない(知見255、下の ctype の分岐で捨てる)。
     args = ["" if key == "ctype" and index == 1 else _render_node(a) for index, a in enumerate(node.args)]
     if key == "chrw" and len(node.args) == 1 and isinstance(node.args[0], NumberLiteral):

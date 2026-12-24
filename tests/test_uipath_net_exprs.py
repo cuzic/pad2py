@@ -738,6 +738,12 @@ def test_string_variable_index_is_chars():
         _ev("input(3)", scope, input="abc")
     with pytest.raises(NotImplementedError):  # Char.Equals(String) は .NET では偽(知見367)
         _render('input(0).Equals("a")', scope)
-    # ラムダの引数が隠すときは String の変数ではない
+    # Char は Convert・Len で文字コード・大きさとして扱われる(.NET: Convert.ToInt32 は 53、Len は 2)。描かない
+    for text in ("Convert.ToInt32(input(0))", "Convert.ToDouble(input(0))", "Len(input(0))", 'Len("a"c)',
+                 "Convert.ToInt32(input.Chars(0))", "CInt(input(0))"):
+        with pytest.raises(NotImplementedError):
+            _render(text, scope)
+    # ラムダの引数が隠すときは String の変数ではない(input は Python の組み込みの名前と重なるので w で)
+    w_scope = ScopeInfo(string_vars=frozenset({"w"}), canonical_names={"w": "w"})
     with pytest.raises(NotImplementedError):
-        _render('{"a"}.Select(Function(input) input(0)).ToList', scope)
+        _render('{"ab"}.Select(Function(w) w(0)).ToList', w_scope)
