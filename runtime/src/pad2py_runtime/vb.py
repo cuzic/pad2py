@@ -312,7 +312,7 @@ def _vb_mod(a: Any, b: Any) -> Any:
     return -r if a < 0 else r
 
 
-def _vb_and(a: Any, b: Any):
+def _vb_and(a: Any, b: Any) -> Any:
     def _s2i(s):
         if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
             return int(s[2:], 16 if s[1].lower() == "h" else 8)
@@ -331,7 +331,7 @@ def _vb_and(a: Any, b: Any):
     return a & b
 
 
-def _vb_or(a: Any, b: Any):
+def _vb_or(a: Any, b: Any) -> Any:
     def _s2i(s):
         if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
             return int(s[2:], 16 if s[1].lower() == "h" else 8)
@@ -1007,7 +1007,7 @@ def _vb_path_stem(path: Any):
     return name if i < 0 else name[:i]
 
 
-def _vb_path_filename(path: Any):
+def _vb_path_filename(path: Any) -> Any:
     import ntpath
 
     if path is None:

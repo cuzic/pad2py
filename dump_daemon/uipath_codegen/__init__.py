@@ -692,8 +692,7 @@ def _workflow_parts(
         _var_annotations.reset(annotations_token)
     # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
     # 既定値が無ければ型の既定値になる。
-    defaulted = {line.split()[1] for line in arg_defaults if line.startswith(f"{INDENT}if ")}
-    params = [_param(n, annotations, n in defaulted) for n in workflow.arguments if n not in out_only]
+    params = [_param(n, annotations) for n in workflow.arguments if n not in out_only]
     preamble: list[str] = []
     returns = ""
     if annotations is not None and out_params:
@@ -746,15 +745,13 @@ def _declared_annotations(workflow: WorkflowFile) -> dict[str, str]:
     return {n: ts.pop() if len(ts) == 1 else "Any" for n, ts in types.items()}
 
 
-def _param(name: str, annotations: dict[str, str] | None, defaulted: bool) -> str:
-    """仮引数。渡されないと None。関数の先頭で既定値を入れるもの(`defaulted`)は `T | None`、
-    入れない参照型は Nothing のまま(`T = _vb_nothing`)。"""
+def _param(name: str, annotations: dict[str, str] | None) -> str:
+    """仮引数。渡されないと None(`_vb_nothing`)で、関数の先頭で既定値を入れるものもある。`T | None` にしないのは、
+    `Any` の値を代入すると型の点検が宣言の `T | None` に戻すため(レビュー)。"""
     if annotations is None:
         return f"{name}=None"
     annotation = annotations[name.lower()]
-    if annotation == "Any":
-        return f"{name}: Any = None"
-    return f"{name}: {annotation} | None = None" if defaulted else f"{name}: {annotation} = _vb_nothing"
+    return f"{name}: Any = None" if annotation == "Any" else f"{name}: {annotation} = _vb_nothing"
 
 
 def _safe_func_name(class_name: str) -> str:
@@ -2290,9 +2287,14 @@ def _annotated_init(prefix: str, name: str, value: str) -> str:
     return f"{prefix}{name}: {annotation} = {value}"
 
 
+def _list_rows_ignore() -> str:
+    """行がリストの DataTable は `_vb_DataTable`(辞書行)の型の外。`--layout package` では型の点検に知らせない。"""
+    return "  # pyright: ignore[reportAssignmentType]" if _var_annotations.get() is not None else ""
+
+
 def _rows_target() -> str:
-    """openpyxl の行を受ける変数。`--layout package` では値を Any にして、辞書行を `_vb_DataTable` に入れられるようにする。"""
-    return "_rows: list[tuple[Any, ...]]" if _var_annotations.get() is not None else "_rows"
+    """openpyxl の行を受ける変数。`--layout package` では行を Any にして、辞書行を `_vb_DataTable` に入れられるようにする。"""
+    return "_rows: list[Any]" if _var_annotations.get() is not None else "_rows"  # Write Range も辞書行を入れる
 
 
 def _extract_data_table_var(name: str) -> bool:
@@ -9473,6 +9475,8 @@ def _generate_invoke_workflow_file(
         # Out は呼ばれる側に渡らない(知見342)。束ねていない In・InOut は渡さない(呼ばれる側の既定値、知見350)
         if _out_only_type(out_args_here.get(key, "")) is None and not unbound:
             value = _render_value_or_todo(expr, prefix, todo)
+            if value == "None" and _var_annotations.get() is not None:
+                value = "_vb_nothing"  # 参照型の引数に Nothing(`--layout package` の型の注釈)
             kwargs.append(f"{key}={value}")
     call = f"{func_name}({', '.join(kwargs)})"
     if write_back:
@@ -11088,7 +11092,7 @@ def _generate_excel_read_range_in_scope(
             "if _rows else []"
         )
     else:
-        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]")
+        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]{_list_rows_ignore()}")
     return lines
 
 
@@ -11225,7 +11229,7 @@ def _generate_read_range_body(node: ReadRangeNode, indent: int) -> list[str]:
             "if _rows else []"
         )
     else:
-        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]")
+        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]{_list_rows_ignore()}")
     lines.append(f"{prefix}_wb.close()")
     return lines
 

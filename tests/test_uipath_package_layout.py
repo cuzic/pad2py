@@ -112,6 +112,66 @@ def test_package_layout_types_arguments_variables_and_out_arguments(tmp_path):
     assert "    res: str = vb.nothing\n" in files["pkg/Main.py"]
 
 
+def _typed_project(tmp_path):
+    """値型の InOut・既定値のある In・呼ぶ側の [Nothing]・Nothing の Assign・変換できない値。"""
+    tmp_path.mkdir(exist_ok=True)
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_NS} x:Class="Main"><Sequence>'
+        '<Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="n" />'
+        '<Variable x:TypeArguments="x:String" Name="s" /></Sequence.Variables>'
+        '<ui:InvokeWorkflowFile WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>'
+        '<InArgument x:TypeArguments="x:String" x:Key="in_text">[Nothing]</InArgument>'
+        '<InOutArgument x:TypeArguments="x:Int32" x:Key="io_count">[n]</InOutArgument>'
+        "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>"
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[s]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:String">[Nothing]</InArgument></Assign.Value></Assign>'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[s]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:String">[s.Foo().Bar]</InArgument></Assign.Value></Assign>'
+        '<ui:LogMessage Level="Info" Message="[&quot;n=&quot; &amp; n.ToString]" />'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    (tmp_path / "Sub.xaml").write_text(
+        f'<Activity {_NS} x:Class="Sub" this:Sub.in_label="ab" xmlns:this="clr-namespace:"><x:Members>'
+        '<x:Property Name="in_text" Type="InArgument(x:String)" />'
+        '<x:Property Name="in_label" Type="InArgument(x:String)" />'
+        '<x:Property Name="io_count" Type="InOutArgument(x:Int32)" />'
+        "</x:Members><Sequence><Assign>"
+        '<Assign.To><OutArgument x:TypeArguments="x:Int32">[io_count]</OutArgument></Assign.To>'
+        '<Assign.Value><InArgument x:TypeArguments="x:Int32">[io_count + in_label.Length]</InArgument></Assign.Value>'
+        "</Assign></Sequence></Activity>",
+        encoding="utf-8",
+    )
+    (tmp_path / "project.json").write_text('{"main": "Main.xaml"}', encoding="utf-8")
+    return tmp_path
+
+
+def test_package_layout_types_defaults_nothing_and_todo(tmp_path):
+    project = _typed_project(tmp_path / "Typed")
+    files = generate_project_package(project, "pkg")
+    sub, main = files["pkg/Sub.py"], files["pkg/Main.py"]
+    # 既定値を入れる引数・値型も `T | None` にしない(Any の値を代入すると型が `T | None` に戻る)
+    assert "in_label: str = vb.nothing" in sub and "io_count: int = vb.nothing" in sub and "| None" not in sub
+    assert "class SubOut(TypedDict):\n    io_count: int\n" in sub
+    assert "in_text=vb.nothing" in main  # 呼ぶ側の [Nothing]
+    assert "    s = vb.nothing\n" in main  # Assign の Nothing
+    assert 's = vb.todo("s.Foo().Bar")' in main  # 変換できない値(値は前と同じ None)
+    # 1 ファイルの出力には付けない
+    single = generate_project_from_json(project)
+    assert "_vb_nothing" not in single and "_vb_todo" not in single and "TypedDict" not in single
+    assert "def Sub(in_text=None, in_label=None, io_count=None):" in single
+    # 動きは同じ
+    write_project_package(project, tmp_path / "out", "pkg")
+    (tmp_path / "single.py").write_text(single, encoding="utf-8")
+    runs = [
+        subprocess.run([sys.executable, str(tmp_path / "single.py")], capture_output=True, text=True, timeout=60),
+        subprocess.run([sys.executable, "-m", "pkg"], capture_output=True, text=True, timeout=60, cwd=tmp_path / "out"),
+    ]
+    for run in runs:
+        assert run.returncode == 0, run.stderr
+    assert [run.stderr.split(" INFO ", 1)[1] for run in runs] == ["n=2\n"] * 2
+
+
 def test_python_type_follows_the_xaml_declaration():
     cases = {
         "x:String": "str",

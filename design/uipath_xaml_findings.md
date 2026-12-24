@@ -16918,15 +16918,18 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   `T | None` にすると使う所ごとに reportOptional* のエラーが残り、注釈だけ（値なし）にすると読む前の確認（`Is Nothing`）が
   UnboundLocalError になる。そこで値は前と同じ None のまま、型は宣言の型として扱う `vb.nothing`（`_vb_nothing: Any = None`）を置く:
   `dtOrders: vb.DataTable = vb.nothing`。値型（0・False・DateTime の既定値）はそのまま。
-  - 仮引数: 関数の先頭で既定値を入れるもの（値型・XAML の既定値）は `T | None = None`（入れた後は T に絞られる）、入れない参照型は
-    `T = vb.nothing`、Any は `Any = None`。
-  - Assign の値が Nothing（`None`）で、代入先が Any でない型の変数なら `vb.nothing`。
+  - 仮引数: Any でなければすべて `T = vb.nothing`（Any は `Any = None`）。既定値を入れるもの（値型・XAML の既定値）も同じ。
+    `T | None` にすると、`Any` を返す部品の値を代入した後で型の点検が宣言の `T | None` に戻し、InOut の return でエラーになる
+    （レビューで自作の XAML から確かめた）。先頭の `if x is None:` は型の点検からは通らない所に見える（警告だけ）。
+  - Assign の値が Nothing（`None`）で、代入先が Any でない型の変数なら `vb.nothing`。呼ぶ側の `[Nothing]` も `vb.nothing` を渡す。
 - Out・InOut は `class <関数名>Out(TypedDict)` にして関数の戻り値の型にする。呼ぶ側の `_invoke_out["out_x"]` に型が付く。
   shortcut: `<関数名>Out` という名前のワークフローがあると重なる（コーパスには無い）。
 - 変換できない値（`_render_value_or_todo` が前は `None` にしていた所）は `vb.todo('元の VB の式')`。値は前と同じ None を返す
   （止めない。止めると模擬のシステムでの動きが変わる）。TODO のコメントは前のまま残る。
-- 型の外の所: openpyxl の行（`_rows`）は `list[tuple[Any, ...]]` と注釈して辞書行を `vb.DataTable` に入れられるようにした。Merge
-  DataTable の「行がリストの表」の分岐は `vb.DataTable` の型の外なので `# pyright: ignore[reportArgumentType]` を付けた。
+- 型の外の所: openpyxl の行（`_rows`）は `list[Any]` と注釈した（Write Range も同じ名前に辞書行を入れる。前の
+  `list[tuple[Any, ...]]` はぶつかった、レビュー）。行がリストの表（Merge DataTable の分岐、AddHeaders なしの Read Range）は
+  `vb.DataTable` の型の外なので `# pyright: ignore[...]` を付けた。部品の `_vb_and`・`_vb_or`・`_vb_path_filename` に `-> Any` を
+  付けた（推論が `Any | Literal[0]` などになって型付きの変数に入らなかった。1 ファイルの出力は 79 単位がこの注釈だけ変わる）。
 - 部品: vb.py の先頭に `_vb_nothing`・`_vb_DataRow`・`_vb_DataTable`・`_vb_todo`。公開の名前は vb の `_vb_` で始まる代入も含める
   （`public_names`）。版を 0.3.0 にした。
 - 結果（JuchuTorikomi、~/tmp/r57/check.sh）: basedpyright のエラーは package 24 → 2、vendor 26 → 4。残りはどちらも pywin32
@@ -16934,3 +16937,12 @@ Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py に�
   同じ（C901 6・B023 2・B904 1、未定義の名前なし）。
 - 確かめたこと: package 出力の関数から注釈・`vb.nothing`・`vb.todo(...)` を外すと 1 ファイルの関数と AST で同じ（126 same、
   ~/tmp/r59/ast_eq.py）。
+- レビュー（独立した Opus）の後: コーパスの package 出力（70 件、vendor）の basedpyright のエラーは親 140 → 57（前のコミットは 71）。
+  消えたのは reportOptional* と None の演算。残りは見つからない import（27・13）と前からの名前の重なりのほかに、型が見せるように
+  なった前からの食い違い: InputDialog の文字列を Int32 の変数に入れる（p074・p086・p092、VB は暗黙に変換する。変換が CInt を
+  入れていない）、`os.environ.get` の None を String に入れる（p011）、AddDataRow のリストの行（p039）、文字列のリテラルを入れた
+  String の `.split` が `list[LiteralString]` で `list[str]` に入らない（p015 の 2 件。shortcut: `vb.split` を使うようにすれば消える、
+  研修の題材に出たら直す）。JuchuTorikomi には出ない。
+- 割り切り（レビューの指摘）: `vb.nothing` は、変換が TODO にして代入を落とした変数の None の誤り（p022 の Read Range の後の
+  `for row in dataTable` など）も型の点検から隠す。TODO のコメントは残る。接頭辞が `x:` でない値型（`doodc:Boolean`）は注釈は bool、
+  値は前と同じ None（`_default_value_literal` が `x:` しか値型と見ない、前からの誤り）。
