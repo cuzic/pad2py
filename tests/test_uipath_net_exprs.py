@@ -686,7 +686,7 @@ def test_file_info_members(tmp_path):
         _ev("New FileInfo(p).Name", p="")
     scope = ScopeInfo(file_info_vars=frozenset({"fi"}), canonical_names={"fi": "fi"})
     full = _ev("New FileInfo(p)", p=p)
-    assert _ev("fi.DirectoryName", scope, fi=full).replace("\\", "/") == str(tmp_path)
+    assert _ev("fi.DirectoryName", scope, fi=full) == str(tmp_path).replace("/", "\\")
     assert _ev('fi.Extension = ".txt" Or fi.Extension = ".png"', scope, fi=full) is True
     assert _ev("fi.Name.ToUpper", scope, fi=full) == "A.B.TXT"
     assert _render("Directory.Exists(fi.DirectoryName)", scope) == "os.path.isdir(_vb_path_dirname(_net_fi(fi)))"  # 区切りは \\ なので Windows で
