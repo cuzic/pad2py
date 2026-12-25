@@ -13840,7 +13840,9 @@ def test_workbook_write_range_and_write_cell_create_missing_workbook_and_sheet_e
         with pytest.raises(BaseException, match="Write Range/Write Cell") as caught:
             ns["Test"](dt)
         assert not isinstance(caught.value, Exception)
-    assert not (tmp_path / "new6.xlsm").exists() and not list(tmp_path.glob("*\\*"))
+    assert not (tmp_path / "new6.xlsm").exists()
+    if os.sep != "\\":  # Windows 以外で \\ を名前に含むファイルを作っていない
+        assert not list(tmp_path.glob("*\\*"))
 
 
 def test_write_cell_with_no_workbook_path_is_todo():

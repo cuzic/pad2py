@@ -81,10 +81,10 @@ def iter_units(corpus: Path):
         main = json.loads(pj.read_text(encoding="utf-8-sig")).get("main")
         if main and (pj.parent / main).is_file():
             covered |= _reached((pj.parent / main).resolve(), pj.parent.resolve())
-            yield str(pj.parent.relative_to(corpus)) + "/", lambda d=pj.parent: generate_project_from_json(d)
+            yield pj.parent.relative_to(corpus).as_posix() + "/", lambda d=pj.parent: generate_project_from_json(d)
     for xaml in sorted(corpus.rglob("*.xaml")):
         if xaml.resolve() not in covered:
-            yield str(xaml.relative_to(corpus)), lambda f=xaml: generate_project_python(f)
+            yield xaml.relative_to(corpus).as_posix(), lambda f=xaml: generate_project_python(f)
 
 
 def unit_kinds(convert) -> set[str]:

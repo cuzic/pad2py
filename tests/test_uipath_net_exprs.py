@@ -674,7 +674,7 @@ def test_file_info_members(tmp_path):
     p = str(f)
     assert _ev("New FileInfo(p).FullName", p=p) == p
     assert _ev("New FileInfo(p).Name", p=p) == "a.b.txt"
-    assert _ev("New FileInfo(p).DirectoryName", p=p).replace("\\", "/") == str(tmp_path)
+    assert _ev("New FileInfo(p).DirectoryName", p=p) == str(tmp_path).replace("/", "\\")  # .NET(Windows)の区切り
     assert _ev("New System.IO.FileInfo(p).Extension", p=p) == ".txt"
     assert _ev("New FileInfo(p).Length", p=p) == 5
     for missing in (str(tmp_path / "nope.txt"), str(tmp_path)):  # 無いファイルもフォルダーも FileNotFoundException(run 57)
