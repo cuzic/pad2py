@@ -33,6 +33,14 @@ jobs:
           PYTHONUTF8: "1"
         run: uv run --no-sync pad2py --check tests/fixtures/if_image_exists_on_screen_with_end.txt
 
+      - name: Install basedpyright (for the UiPath package output check)
+        run: uv pip install basedpyright
+
+      - name: Run pad2py_runtime tests
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync python -m pytest -v -p no:cacheprovider runtime/tests
+
       - name: Run verification tests
         env:
           PYTHONUTF8: "1"
