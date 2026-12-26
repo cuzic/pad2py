@@ -1,0 +1,17 @@
+{
+  "setup": {
+    "dir/sub/f.txt": "x"
+  },
+  "input": {
+    "path": "${ROOT}/dir",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "deleted": "${ROOT}/dir"
+    }
+  },
+  "dirs": {
+    "dir": false
+  }
+}

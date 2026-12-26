@@ -1,0 +1,7054 @@
+{
+  "schemaVersion": 6,
+  "server": {
+    "name": "flowir-pad-source",
+    "version": "0.1.0"
+  },
+  "actions": [
+    {
+      "id": "pad.clipboard.clear",
+      "description": "PAD action Clipboard.Clear: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Clipboard.Clear"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.clipboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.clipboard.getText",
+      "description": "PAD action Clipboard.GetText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Clipboard.GetText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.clipboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.clipboard.setText",
+      "description": "PAD action Clipboard.SetText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Clipboard.SetText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.clipboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cmd.close",
+      "description": "PAD action Cmd.Close: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cmd.Close"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Session": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cmd.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cmd.open.open",
+      "description": "PAD action Cmd.Open.Open: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cmd.Open.Open"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Directory": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Session": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cmd.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cmd.readFromCmdSession.read",
+      "description": "PAD action Cmd.ReadFromCmdSession.Read: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cmd.ReadFromCmdSession.Read"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Session": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CmdOutput": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cmd.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cmd.waitForText",
+      "description": "PAD action Cmd.WaitForText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cmd.WaitForText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "IgnoreCase": {
+            "type": "boolean"
+          },
+          "IsRegEx": {
+            "type": "boolean"
+          },
+          "Session": {},
+          "Text": {
+            "type": "string"
+          },
+          "Timeout": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cmd.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cmd.write",
+      "description": "PAD action Cmd.Write: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cmd.Write"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Command": {
+            "type": "string"
+          },
+          "SendEnter": {
+            "type": "boolean"
+          },
+          "Session": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cmd.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.compression.unzipFiles",
+      "description": "PAD action Compression.UnzipFiles: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Compression.UnzipFiles"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ArchivePath": {
+            "type": "string"
+          },
+          "DestinationFolder": {
+            "type": "string"
+          },
+          "ExcludeMask": {
+            "type": "string"
+          },
+          "IncludeMask": {
+            "type": "string"
+          },
+          "Password": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.compression.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.compression.zipFiles",
+      "description": "PAD action Compression.ZipFiles: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Compression.ZipFiles"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ArchiveComment": {
+            "type": "string"
+          },
+          "ArchivePath": {
+            "type": "string"
+          },
+          "CompressionLevel": {
+            "type": "string"
+          },
+          "FilesOrFoldersToZip": {
+            "type": "string"
+          },
+          "Password": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ZipFile": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.compression.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.decryptText.decryptTextWithAES",
+      "description": "PAD action Cryptography.DecryptText.DecryptTextWithAES: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.DecryptText.DecryptTextWithAES"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DecryptionKey": {},
+          "Encoding": {
+            "type": "string"
+          },
+          "KeySize": {
+            "type": "string"
+          },
+          "Padding": {
+            "type": "string"
+          },
+          "TextToDecrypt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "DecryptedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.decryptToFile.decryptToFileWithAES",
+      "description": "PAD action Cryptography.DecryptToFile.DecryptToFileWithAES: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.DecryptToFile.DecryptToFileWithAES"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DecryptToFile": {
+            "type": "string"
+          },
+          "DecryptionKey": {},
+          "Encoding": {
+            "type": "string"
+          },
+          "IfFileExists": {
+            "type": "string"
+          },
+          "KeySize": {
+            "type": "string"
+          },
+          "Padding": {
+            "type": "string"
+          },
+          "TextToDecrypt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "DecryptedFile": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.encryptFromFile.encryptFromFileWithAES",
+      "description": "PAD action Cryptography.EncryptFromFile.EncryptFromFileWithAES: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.EncryptFromFile.EncryptFromFileWithAES"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "EncryptionKey": {},
+          "FileToEncrypt": {
+            "type": "string"
+          },
+          "KeySize": {
+            "type": "string"
+          },
+          "PaddingMode": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "EncryptedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.encryptText.encryptTextWithAES",
+      "description": "PAD action Cryptography.EncryptText.EncryptTextWithAES: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.EncryptText.EncryptTextWithAES"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "EncryptionKey": {},
+          "KeySize": {
+            "type": "string"
+          },
+          "PaddingMode": {
+            "type": "string"
+          },
+          "TextToEncrypt": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "EncryptedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.hashFromFile",
+      "description": "PAD action Cryptography.HashFromFile: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.HashFromFile"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          },
+          "HashAlgorithm": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "HashedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.hashFromFileWithKey",
+      "description": "PAD action Cryptography.HashFromFileWithKey: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.HashFromFileWithKey"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "FileToHash": {
+            "type": "string"
+          },
+          "HashKey": {},
+          "KeyedHashAlgorithm": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "HashedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.hashText",
+      "description": "PAD action Cryptography.HashText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.HashText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "HashAlgorithm": {
+            "type": "string"
+          },
+          "TextToHash": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "HashedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.cryptography.hashTextWithKey",
+      "description": "PAD action Cryptography.HashTextWithKey: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Cryptography.HashTextWithKey"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "HashAlgorithm": {
+            "type": "string"
+          },
+          "HashKey": {},
+          "TextToHash": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "HashedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.cryptography.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.database.close",
+      "description": "PAD action Database.Close: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Database.Close"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Connection": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.database.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.database.connect.connect",
+      "description": "PAD action Database.Connect.Connect: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Database.Connect.Connect"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ConnectionString": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Connection": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.database.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.database.executeSqlStatement.execute",
+      "description": "PAD action Database.ExecuteSqlStatement.Execute: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Database.ExecuteSqlStatement.Execute"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Connection": {},
+          "Statement": {
+            "type": "string"
+          },
+          "Timeout": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.database.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.dateTime.add",
+      "description": "PAD action DateTime.Add: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "DateTime.Add"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DateTime": {
+            "type": "string"
+          },
+          "TimeToAdd": {
+            "type": "string"
+          },
+          "TimeUnit": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ResultedDate": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.dateTime.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.dateTime.subtract",
+      "description": "PAD action DateTime.Subtract: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "DateTime.Subtract"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FromDate": {
+            "type": "string"
+          },
+          "SubstractDate": {
+            "type": "string"
+          },
+          "TimeUnit": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "TimeDifference": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.dateTime.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.convertFromBase64",
+      "description": "PAD action File.ConvertFromBase64: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.ConvertFromBase64"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Base64Text": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          },
+          "IfFileExists": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.convertFromBinary",
+      "description": "PAD action File.ConvertFromBinary: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.ConvertFromBinary"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "BinaryData": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          },
+          "IfFileExists": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.convertToBase64",
+      "description": "PAD action File.ConvertToBase64: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.ConvertToBase64"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Base64Text": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.convertToBinary",
+      "description": "PAD action File.ConvertToBinary: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.ConvertToBinary"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "BinaryData": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.copy",
+      "description": "PAD action File.Copy: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.Copy"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Destination": {
+            "type": "string"
+          },
+          "Files": {},
+          "IfFileExists": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CopiedFiles": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.delete",
+      "description": "PAD action File.Delete: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.Delete"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Files": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.getPathPart",
+      "description": "PAD action File.GetPathPart: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.GetPathPart"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Directory": {},
+          "Extension": {},
+          "FileName": {},
+          "FileNameWithoutExtension": {},
+          "RootPath": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.getTempPath",
+      "description": "PAD action File.GetTempPath: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.GetTempPath"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "TempFile": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.ifFile.exists",
+      "description": "PAD action File.IfFile.Exists: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.IfFile.Exists"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.move",
+      "description": "PAD action File.Move: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.Move"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Destination": {
+            "type": "string"
+          },
+          "Files": {},
+          "IfFileExists": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "MovedFiles": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.readFromCSVFile.readCSV",
+      "description": "PAD action File.ReadFromCSVFile.ReadCSV: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.ReadFromCSVFile.ReadCSV"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "CSVFile": {
+            "type": "string"
+          },
+          "ColumnsSeparator": {
+            "type": "string"
+          },
+          "Encoding": {
+            "type": "string"
+          },
+          "FirstLineContainsColumnNames": {
+            "type": "boolean"
+          },
+          "TrimFields": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CSVTable": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.readTextFromFile.readText",
+      "description": "PAD action File.ReadTextFromFile.ReadText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.ReadTextFromFile.ReadText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Content": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.renameFiles.rename",
+      "description": "PAD action File.RenameFiles.Rename: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.RenameFiles.Rename"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Files": {},
+          "IfFileExists": {
+            "type": "string"
+          },
+          "KeepExtension": {
+            "type": "boolean"
+          },
+          "NewName": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "RenamedFiles": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.waitForFile.created",
+      "description": "PAD action File.WaitForFile.Created: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.WaitForFile.Created"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.writeText",
+      "description": "PAD action File.WriteText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.WriteText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AppendNewLine": {
+            "type": "boolean"
+          },
+          "Encoding": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          },
+          "IfFileExists": {
+            "type": "string"
+          },
+          "TextToWrite": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.file.writeToCSVFile.writeCSV",
+      "description": "PAD action File.WriteToCSVFile.WriteCSV: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "File.WriteToCSVFile.WriteCSV"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "CSVFile": {
+            "type": "string"
+          },
+          "ColumnsSeparator": {
+            "type": "string"
+          },
+          "CsvFileEncoding": {
+            "type": "string"
+          },
+          "IfFileExists": {
+            "type": "string"
+          },
+          "IncludeColumnNames": {
+            "type": "boolean"
+          },
+          "VariableToWrite": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.file.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.copy",
+      "description": "PAD action Folder.Copy: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.Copy"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Destination": {
+            "type": "string"
+          },
+          "Folder": {
+            "type": "string"
+          },
+          "IfFolderExists": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CopiedFolder": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.create",
+      "description": "PAD action Folder.Create: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.Create"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FolderName": {
+            "type": "string"
+          },
+          "FolderPath": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Folder": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.delete",
+      "description": "PAD action Folder.Delete: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.Delete"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Folder": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.empty",
+      "description": "PAD action Folder.Empty: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.Empty"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Folder": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.getFiles",
+      "description": "PAD action Folder.GetFiles: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.GetFiles"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FailOnAccessDenied": {
+            "type": "boolean"
+          },
+          "FileFilter": {
+            "type": "string"
+          },
+          "Folder": {
+            "type": "string"
+          },
+          "IncludeSubfolders": {
+            "type": "boolean"
+          },
+          "SortBy1": {
+            "type": "string"
+          },
+          "SortBy2": {
+            "type": "string"
+          },
+          "SortBy3": {
+            "type": "string"
+          },
+          "SortDescending1": {
+            "type": "boolean"
+          },
+          "SortDescending2": {
+            "type": "boolean"
+          },
+          "SortDescending3": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Files": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.getSpecialFolder",
+      "description": "PAD action Folder.GetSpecialFolder: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.GetSpecialFolder"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "SpecialFolder": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "SpecialFolderPath": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.getSubfolders",
+      "description": "PAD action Folder.GetSubfolders: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.GetSubfolders"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FailOnAccessDenied": {
+            "type": "boolean"
+          },
+          "Folder": {
+            "type": "string"
+          },
+          "FolderFilter": {
+            "type": "string"
+          },
+          "IncludeSubfolders": {
+            "type": "boolean"
+          },
+          "SortBy1": {
+            "type": "string"
+          },
+          "SortBy2": {
+            "type": "string"
+          },
+          "SortBy3": {
+            "type": "string"
+          },
+          "SortDescending1": {
+            "type": "boolean"
+          },
+          "SortDescending2": {
+            "type": "boolean"
+          },
+          "SortDescending3": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Subfolders": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.ifFolderExists.exists",
+      "description": "PAD action Folder.IfFolderExists.Exists: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.IfFolderExists.Exists"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Path": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.move",
+      "description": "PAD action Folder.Move: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.Move"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Destination": {
+            "type": "string"
+          },
+          "Folder": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "MovedFolder": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.folder.rename",
+      "description": "PAD action Folder.Rename: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Folder.Rename"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Folder": {
+            "type": "string"
+          },
+          "NewName": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "RenamedFolder": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.folder.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+      "description": "PAD action MouseAndKeyboard.SendKeys.FocusAndSendKeys: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DelayBetweenKeystrokes": {
+            "type": "integer"
+          },
+          "SendTextAsHardwareKeys": {
+            "type": "boolean"
+          },
+          "TextToSend": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.mouseAndKeyboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ],
+      "implicitTarget": true
+    },
+    {
+      "id": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByControl",
+      "description": "PAD action MouseAndKeyboard.SendKeys.FocusAndSendKeysByControl: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "MouseAndKeyboard.SendKeys.FocusAndSendKeysByControl"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Control": {},
+          "DelayBetweenKeystrokes": {
+            "type": "integer"
+          },
+          "SendTextAsHardwareKeys": {
+            "type": "boolean"
+          },
+          "TextToSend": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.mouseAndKeyboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+      "description": "PAD action MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DelayBetweenKeystrokes": {
+            "type": "integer"
+          },
+          "SendTextAsHardwareKeys": {
+            "type": "boolean"
+          },
+          "TextToSend": {
+            "type": "string"
+          },
+          "WindowInstance": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.mouseAndKeyboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByTitleClass",
+      "description": "PAD action MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Control": {},
+          "DelayBetweenKeystrokes": {
+            "type": "integer"
+          },
+          "SendTextAsHardwareKeys": {
+            "type": "boolean"
+          },
+          "TextToSend": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.mouseAndKeyboard.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.scripting.runPythonScript.runPythonScript",
+      "description": "PAD action Scripting.RunPythonScript.RunPythonScript: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Scripting.RunPythonScript.RunPythonScript"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "PythonCode": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ScriptOutput": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.scripting.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        },
+        {
+          "code": "pad.scripting.RunPythonScriptError",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.system.runApplication.runApplication",
+      "description": "PAD action System.RunApplication.RunApplication: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "System.RunApplication.RunApplication"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ApplicationPath": {},
+          "CommandLineArguments": {
+            "type": "string"
+          },
+          "WindowStyle": {
+            "type": "string"
+          },
+          "WorkingDirectory": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ProcessId": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.system.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.appendLine",
+      "description": "PAD action Text.AppendLine: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.AppendLine"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "LineToAppend": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.changeCase",
+      "description": "PAD action Text.ChangeCase: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.ChangeCase"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "NewCase": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.convertDateTimeToText.fromDateTime",
+      "description": "PAD action Text.ConvertDateTimeToText.FromDateTime: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.ConvertDateTimeToText.FromDateTime"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DateTime": {
+            "type": "string"
+          },
+          "StandardFormat": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.convertTextToDateTime.toDateTime",
+      "description": "PAD action Text.ConvertTextToDateTime.ToDateTime: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.ConvertTextToDateTime.ToDateTime"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "DateTime": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.createHTMLContent",
+      "description": "PAD action Text.CreateHTMLContent: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.CreateHTMLContent"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "HtmlEditor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "HtmlContent": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.cropText.cropTextBeforeFlag",
+      "description": "PAD action Text.CropText.CropTextBeforeFlag: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.CropText.CropTextBeforeFlag"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "IgnoreCase": {
+            "type": "boolean"
+          },
+          "Text": {
+            "type": "string"
+          },
+          "ToFlag": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CroppedText": {},
+          "IsFlagFound": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.escapeForRegularExpression",
+      "description": "PAD action Text.EscapeForRegularExpression: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.EscapeForRegularExpression"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "EscapedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.fromNumber",
+      "description": "PAD action Text.FromNumber: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.FromNumber"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DecimalPlaces": {
+            "type": "integer"
+          },
+          "Number": {
+            "type": "string"
+          },
+          "UseThousandsSeparator": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "FormattedNumber": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.getSubtext.getSubtext",
+      "description": "PAD action Text.GetSubtext.GetSubtext: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.GetSubtext.GetSubtext"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "CharacterPosition": {
+            "type": "string"
+          },
+          "NumberOfChars": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Subtext": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.joinText.join",
+      "description": "PAD action Text.JoinText.Join: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.JoinText.Join"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "List": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.pad",
+      "description": "PAD action Text.Pad: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.Pad"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "PadPosition": {
+            "type": "string"
+          },
+          "PaddingText": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          },
+          "TotalLength": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "PaddedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.parseText.parseForFirstOccurrence",
+      "description": "PAD action Text.ParseText.ParseForFirstOccurrence: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.ParseText.ParseForFirstOccurrence"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "IgnoreCase": {
+            "type": "boolean"
+          },
+          "StartingPosition": {
+            "type": "integer"
+          },
+          "Text": {
+            "type": "string"
+          },
+          "TextToFind": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "OccurrencePosition": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.random",
+      "description": "PAD action Text.Random: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.Random"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "MaximumLength": {
+            "type": "integer"
+          },
+          "MinimumLength": {
+            "type": "integer"
+          },
+          "UseDigits": {
+            "type": "boolean"
+          },
+          "UseLowerCaseLetters": {
+            "type": "boolean"
+          },
+          "UseSymbols": {
+            "type": "boolean"
+          },
+          "UseUpperCaseLetters": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "RandomText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.recognizeEntitiesInText",
+      "description": "PAD action Text.RecognizeEntitiesInText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.RecognizeEntitiesInText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Language": {
+            "type": "string"
+          },
+          "Mode": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "RecognizedEntities": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.replace.replaceText",
+      "description": "PAD action Text.Replace.ReplaceText: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.Replace.ReplaceText"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ActivateEscapeSequences": {
+            "type": "boolean"
+          },
+          "ComparisonType": {
+            "type": "string"
+          },
+          "IgnoreCase": {
+            "type": "boolean"
+          },
+          "ReplaceWith": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          },
+          "TextToFind": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.reverse",
+      "description": "PAD action Text.Reverse: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.Reverse"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ReversedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.splitText.split",
+      "description": "PAD action Text.SplitText.Split: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.SplitText.Split"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DelimiterTimes": {
+            "type": "integer"
+          },
+          "StandardDelimiter": {
+            "type": "string"
+          },
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.toNumber",
+      "description": "PAD action Text.ToNumber: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.ToNumber"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Number": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.text.trim",
+      "description": "PAD action Text.Trim: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Text.Trim"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Text": {
+            "type": "string"
+          },
+          "TrimOption": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "TrimmedText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.text.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.click.click",
+      "description": "PAD action UIAutomation.Click.Click: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.Click.Click"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ClickType": {
+            "type": "string"
+          },
+          "Element": {},
+          "MousePositionRelativeToElement": {
+            "type": "string"
+          },
+          "OffsetX": {
+            "type": "integer"
+          },
+          "OffsetY": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.closeWindow.close",
+      "description": "PAD action UIAutomation.CloseWindow.Close: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.CloseWindow.Close"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Window": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.closeWindow.closeByInstanceOrHandle",
+      "description": "PAD action UIAutomation.CloseWindow.CloseByInstanceOrHandle: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.CloseWindow.CloseByInstanceOrHandle"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "WindowInstance": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.closeWindow.closeByTitleClass",
+      "description": "PAD action UIAutomation.CloseWindow.CloseByTitleClass: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.CloseWindow.CloseByTitleClass"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Control": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.focusTextField",
+      "description": "PAD action UIAutomation.FocusTextField: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.FocusTextField"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "TextField": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ],
+      "setsFocus": true
+    },
+    {
+      "id": "pad.uiAutomation.getWindow.getUseTimeout",
+      "description": "PAD action UIAutomation.GetWindow.GetUseTimeout: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.GetWindow.GetUseTimeout"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "BringWindowToFront": {
+            "type": "boolean"
+          },
+          "Control": {},
+          "Timeout": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "WindowInstance": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.ifImage.existsOnScreen",
+      "description": "PAD action UIAutomation.IfImage.ExistsOnScreen: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.IfImage.ExistsOnScreen"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FindAllImages": {
+            "type": "boolean"
+          },
+          "Images": {},
+          "SearchAlgorithm": {
+            "type": "string"
+          },
+          "Tolerance": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.ifWindow.isOpen",
+      "description": "PAD action UIAutomation.IfWindow.IsOpen: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.IfWindow.IsOpen"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "InstantCheck": {
+            "type": "boolean"
+          },
+          "Window": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.ifWindowContains.windowContainsElement",
+      "description": "PAD action UIAutomation.IfWindowContains.WindowContainsElement: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.IfWindowContains.WindowContainsElement"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Element": {},
+          "InstantCheck": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.populateTextField.simulatePopulateTextField",
+      "description": "PAD action UIAutomation.PopulateTextField.SimulatePopulateTextField: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.PopulateTextField.SimulatePopulateTextField"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Mode": {
+            "type": "string"
+          },
+          "Text": {},
+          "TextField": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.pressButton",
+      "description": "PAD action UIAutomation.PressButton: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.PressButton"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Button": {},
+          "Simulate": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.waitForWindow.toBecomeFocused",
+      "description": "PAD action UIAutomation.WaitForWindow.ToBecomeFocused: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.WaitForWindow.ToBecomeFocused"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Window": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.waitForWindow.toClose",
+      "description": "PAD action UIAutomation.WaitForWindow.ToClose: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.WaitForWindow.ToClose"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Window": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.waitForWindow.toLoseFocus",
+      "description": "PAD action UIAutomation.WaitForWindow.ToLoseFocus: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.WaitForWindow.ToLoseFocus"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Window": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.waitForWindow.toOpen",
+      "description": "PAD action UIAutomation.WaitForWindow.ToOpen: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.WaitForWindow.ToOpen"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FocusWindow": {
+            "type": "boolean"
+          },
+          "TimeoutSeconds": {
+            "type": "integer"
+          },
+          "Window": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.uiAutomation.waitForWindowContent.windowToContainElement",
+      "description": "PAD action UIAutomation.WaitForWindowContent.WindowToContainElement: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "UIAutomation.WaitForWindowContent.WindowToContainElement"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Element": {},
+          "TimeoutSeconds": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.uiAutomation.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.convertCustomObjectToJson",
+      "description": "PAD action Variables.ConvertCustomObjectToJson: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.ConvertCustomObjectToJson"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "CustomObject": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Json": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.convertDataTableToCSV.dataTableToCSVCommonSeparator",
+      "description": "PAD action Variables.ConvertDataTableToCSV.DataTableToCSVCommonSeparator: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.ConvertDataTableToCSV.DataTableToCSVCommonSeparator"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ColumnsSeparator": {
+            "type": "string"
+          },
+          "DataTable": {
+            "type": "string"
+          },
+          "IncludeColumnNames": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CSVText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.convertJsonToCustomObject",
+      "description": "PAD action Variables.ConvertJsonToCustomObject: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.ConvertJsonToCustomObject"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Json": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CustomObject": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.createNewDatatable",
+      "description": "PAD action Variables.CreateNewDatatable: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.CreateNewDatatable"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "InputTable": {}
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "DataTable": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.createNewList",
+      "description": "PAD action Variables.CreateNewList: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.CreateNewList"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "List": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.filterDataTable",
+      "description": "PAD action Variables.FilterDataTable: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.FilterDataTable"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "DataTable": {
+            "type": "string"
+          },
+          "FilterParameters": {
+            "type": "string"
+          },
+          "MatchCase": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "FilteredDataTable": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.findCommonListItems",
+      "description": "PAD action Variables.FindCommonListItems: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.FindCommonListItems"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FirstList": {
+            "type": "string"
+          },
+          "SecondList": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "OutputList": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.findOrReplaceInDataTable.findItemInDataTableEverywhere",
+      "description": "PAD action Variables.FindOrReplaceInDataTable.FindItemInDataTableEverywhere: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.FindOrReplaceInDataTable.FindItemInDataTableEverywhere"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AllMatches": {
+            "type": "boolean"
+          },
+          "DataTable": {
+            "type": "string"
+          },
+          "MatchCase": {
+            "type": "boolean"
+          },
+          "MatchEntireCellContents": {
+            "type": "boolean"
+          },
+          "ValueToFind": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "DataTableMatches": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.generateDataTableFromCSV.readPredefinedSeparator",
+      "description": "PAD action Variables.GenerateDataTableFromCSV.ReadPredefinedSeparator: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.GenerateDataTableFromCSV.ReadPredefinedSeparator"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "CSVText": {
+            "type": "string"
+          },
+          "ColumnsSeparator": {
+            "type": "string"
+          },
+          "FirstLineContainsColumnNames": {
+            "type": "boolean"
+          },
+          "ReadFieldsAsText": {
+            "type": "boolean"
+          },
+          "TrimFields": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "CSVTable": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.joinDataTable",
+      "description": "PAD action Variables.JoinDataTable: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.JoinDataTable"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FirstDataTable": {
+            "type": "string"
+          },
+          "JoinOperation": {
+            "type": "string"
+          },
+          "JoinParameters": {
+            "type": "string"
+          },
+          "SecondDataTable": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "JoinedDataTable": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.mergeDataTables",
+      "description": "PAD action Variables.MergeDataTables: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.MergeDataTables"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FirstDataTable": {
+            "type": "string"
+          },
+          "MergeMode": {
+            "type": "string"
+          },
+          "SecondDataTable": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.mergeLists",
+      "description": "PAD action Variables.MergeLists: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.MergeLists"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FirstList": {
+            "type": "string"
+          },
+          "SecondList": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "OutputList": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.retrieveDataTableColumnIntoList",
+      "description": "PAD action Variables.RetrieveDataTableColumnIntoList: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.RetrieveDataTableColumnIntoList"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ColumnNameOrIndex": {
+            "type": "string"
+          },
+          "DataTable": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ColumnAsList": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.subtractLists",
+      "description": "PAD action Variables.SubtractLists: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.SubtractLists"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "FirstList": {
+            "type": "string"
+          },
+          "SecondList": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "OutputList": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.variables.truncateNumber.getIntegerPart",
+      "description": "PAD action Variables.TruncateNumber.GetIntegerPart: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Variables.TruncateNumber.GetIntegerPart"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Number": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Result": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.variables.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.web.downloadFromWeb.download",
+      "description": "PAD action Web.DownloadFromWeb.Download: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Web.DownloadFromWeb.Download"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AcceptUntrustedCertificates": {
+            "type": "boolean"
+          },
+          "ClearCookies": {
+            "type": "boolean"
+          },
+          "ConnectionTimeout": {
+            "type": "integer"
+          },
+          "Encoding": {
+            "type": "string"
+          },
+          "FollowRedirection": {
+            "type": "boolean"
+          },
+          "Url": {
+            "type": "string"
+          },
+          "UserAgent": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "WebPageText": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.web.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.web.invokeSoapService.invokeSoapService",
+      "description": "PAD action Web.InvokeSoapService.InvokeSoapService: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Web.InvokeSoapService.InvokeSoapService"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AcceptUntrustedCertificates": {
+            "type": "boolean"
+          },
+          "ClearCookies": {
+            "type": "boolean"
+          },
+          "ConnectionTimeout": {
+            "type": "integer"
+          },
+          "CustomHeaders": {
+            "type": "string"
+          },
+          "Encoding": {
+            "type": "string"
+          },
+          "Endpoint": {
+            "type": "string"
+          },
+          "FailOnErrorStatus": {
+            "type": "boolean"
+          },
+          "FollowRedirection": {
+            "type": "boolean"
+          },
+          "RequestBody": {
+            "type": "string"
+          },
+          "TrimRequestBody": {
+            "type": "boolean"
+          },
+          "UserAgent": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Response": {},
+          "ResponseHeaders": {},
+          "StatusCode": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.web.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.web.invokeWebService.invokeWebService",
+      "description": "PAD action Web.InvokeWebService.InvokeWebService: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "Web.InvokeWebService.InvokeWebService"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Accept": {
+            "type": "string"
+          },
+          "AcceptUntrustedCertificates": {
+            "type": "boolean"
+          },
+          "ClearCookies": {
+            "type": "boolean"
+          },
+          "ConnectionTimeout": {
+            "type": "integer"
+          },
+          "ContentType": {
+            "type": "string"
+          },
+          "CustomHeaders": {
+            "type": "string"
+          },
+          "EncodeRequestBody": {
+            "type": "boolean"
+          },
+          "Encoding": {
+            "type": "string"
+          },
+          "FailOnErrorStatus": {
+            "type": "boolean"
+          },
+          "FollowRedirection": {
+            "type": "boolean"
+          },
+          "Method": {
+            "type": "string"
+          },
+          "RequestBody": {
+            "type": "string"
+          },
+          "TrimRequestBody": {
+            "type": "boolean"
+          },
+          "Url": {
+            "type": "string"
+          },
+          "UserAgent": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "Response": {},
+          "ResponseHeaders": {},
+          "StatusCode": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.web.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.executeXPathQuery.executeXPath",
+      "description": "PAD action XML.ExecuteXPathQuery.ExecuteXPath: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.ExecuteXPathQuery.ExecuteXPath"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "XPathQuery": {
+            "type": "string"
+          },
+          "XmlDocument": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "XPathResults": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.getXmlElementAttribute.getElementAttribute",
+      "description": "PAD action XML.GetXmlElementAttribute.GetElementAttribute: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.GetXmlElementAttribute.GetElementAttribute"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AttributeName": {
+            "type": "string"
+          },
+          "Document": {},
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "TextValue": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.getXmlElementValue.getElementValue",
+      "description": "PAD action XML.GetXmlElementValue.GetElementValue: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.GetXmlElementValue.GetElementValue"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Document": {},
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "TextValue": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.insertElement",
+      "description": "PAD action XML.InsertElement: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.InsertElement"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Document": {},
+          "Element": {
+            "type": "string"
+          },
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.readFromFile",
+      "description": "PAD action XML.ReadFromFile: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.ReadFromFile"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "XmlDocument": {},
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.removeElement",
+      "description": "PAD action XML.RemoveElement: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.RemoveElement"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Document": {},
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.removeElementAttribute",
+      "description": "PAD action XML.RemoveElementAttribute: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.RemoveElementAttribute"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AttributeName": {
+            "type": "string"
+          },
+          "Document": {},
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.setElementAttribute",
+      "description": "PAD action XML.SetElementAttribute: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.SetElementAttribute"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "AttributeName": {
+            "type": "string"
+          },
+          "AttributeValue": {
+            "type": "string"
+          },
+          "Document": {},
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.setElementValue",
+      "description": "PAD action XML.SetElementValue: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.SetElementValue"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Document": {},
+          "ElementValue": {
+            "type": "string"
+          },
+          "XPathQuery": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "pad.xml.writeXmlToFile.writeToFileFormatted",
+      "description": "PAD action XML.WriteXmlToFile.WriteToFileFormatted: generated placeholder, semantics, safety and error codes are not known (strictest assumptions)",
+      "aliases": [
+        "XML.WriteXmlToFile.WriteToFileFormatted"
+      ],
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": false,
+        "reason": "unknown source action: no verification is defined"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "Encoding": {
+            "type": "string"
+          },
+          "File": {
+            "type": "string"
+          },
+          "Indentation": {
+            "type": "integer"
+          },
+          "Xml": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "verification": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "pad.xml.ActionFailed",
+          "timing": "MaybeAfterEffect",
+          "description": "any failure of the action: every failure is assumed to be MaybeAfterEffect"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "flowirSelectors": "0.1",
+  "source": {
+    "tool": "pad",
+    "repository": "appmask"
+  },
+  "screens": {
+    "Gauntlet": {
+      "window": [
+        {
+          "controlType": "Window",
+          "match": {
+            "Name": {
+              "eq": "Gauntlet"
+            }
+          }
+        }
+      ],
+      "controls": {
+        "Name field": {
+          "controlType": "Edit",
+          "path": [
+            {
+              "controlType": "Edit",
+              "match": {
+                "ClassName": {
+                  "eq": "WindowsForms10.EDIT.app.0.141b42a_r8_ad1"
+                }
+              }
+            }
+          ]
+        },
+        "Save button": {
+          "controlType": "Button",
+          "path": [
+            {
+              "match": {
+                "ClassName": {
+                  "eq": "WindowsForms10.Window.8.app.0.141b42a_r8_ad1"
+                }
+              }
+            },
+            {
+              "controlType": "Button",
+              "match": {
+                "Name": {
+                  "eq": "保存"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Operator.Equal.equal_numeric_string_number",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": "1",
+        "b": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見88",
+      "provenance_evidence": "| `$'''1''' = 1`(数値文字列 vs 数値) | `True` | 型をまたいで等価と判定(知見85の`ComparisonCalculator.Compare`と同じ) |",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_coerces_numeric_string_and_number"
+    },
+    {
+      "id": "Operator.Equal.equal_number_numeric_string",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": {
+          "$int": "1"
+        },
+        "b": "1"
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_coerces_numeric_string_and_number"
+    },
+    {
+      "id": "Operator.Equal.equal_case_sensitive",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": "Apple",
+        "b": "apple"
+      },
+      "setup": [],
+      "expect": {
+        "result": false
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見88",
+      "provenance_evidence": "| `$'''Apple''' = $'''apple'''`(大文字小文字) | `False` | 大文字小文字を区別する(知見85と整合) |",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_is_case_sensitive_for_strings"
+    },
+    {
+      "id": "Operator.Equal.equal_identical_strings",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": "abc",
+        "b": "abc"
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_matches_identical_strings"
+    },
+    {
+      "id": "Operator.Equal.equal_identical_numbers",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": {
+          "$int": "1"
+        },
+        "b": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_matches_identical_numbers"
+    },
+    {
+      "id": "Operator.Equal.equal_exponent_is_not_numeric",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": "1e2",
+        "b": {
+          "$int": "100"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": false
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見101",
+      "provenance_evidence": "実機確認済み: \"1e2\" = 100は偽になる。",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_treats_exponent_notation_as_non_numeric"
+    },
+    {
+      "id": "Operator.Equal.equal_exponent_is_not_numeric_rev",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": {
+          "$int": "100"
+        },
+        "b": "1e2"
+      },
+      "setup": [],
+      "expect": {
+        "result": false
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_treats_exponent_notation_as_non_numeric"
+    },
+    {
+      "id": "Operator.Equal.equal_thousands_separator_numeric",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": "1,000",
+        "b": {
+          "$int": "1000"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見102",
+      "provenance_evidence": "実機確認済み: \"1,000\" = 1000は真。",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_treats_thousands_separator_as_numeric"
+    },
+    {
+      "id": "Operator.Equal.equal_thousands_separator_numeric_rev",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": {
+          "$int": "1000"
+        },
+        "b": "1,000"
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_treats_thousands_separator_as_numeric"
+    },
+    {
+      "id": "Operator.Equal.equal_padded_string_numeric",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": "  5  ",
+        "b": {
+          "$int": "5"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_treats_whitespace_padded_number_as_numeric"
+    },
+    {
+      "id": "Operator.Equal.equal_true_one",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": true,
+        "b": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見105",
+      "provenance_evidence": "実機確認済み: True = 1は真。ただしこれはPADの数値文字列変換ではなくPythonのbool/int比較の言語機能的な副作用で、a == b早期判定に捕まる。",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_boolean_vs_int_uses_python_native_equality"
+    },
+    {
+      "id": "Operator.Equal.equal_false_zero",
+      "action": "Operator.Equal",
+      "capability": null,
+      "area": "expr",
+      "args": {
+        "a": false,
+        "b": {
+          "$int": "0"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_expr_runtime.py::test_pad_equal_boolean_vs_int_uses_python_native_equality"
+    }
+  ]
+}

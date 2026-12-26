@@ -1,0 +1,54 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.GetSubfolders.get_subfolders",
+      "action": "Folder.GetSubfolders",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}"
+      },
+      "setup": [
+        {
+          "path": "sub1",
+          "dir": true
+        },
+        {
+          "path": "sub2",
+          "dir": true
+        },
+        {
+          "path": "file.txt",
+          "text": "x"
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/sub1"
+          },
+          {
+            "$path": "${ROOT}/sub2"
+          }
+        ],
+        "files": {
+          "file.txt": {
+            "text": "x"
+          }
+        },
+        "dirs": [
+          "sub1",
+          "sub2"
+        ],
+        "unordered": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_get_subfolders_in_folder"
+    }
+  ]
+}

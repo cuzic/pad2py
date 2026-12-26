@@ -1,0 +1,7 @@
+{ "setup": { "a.txt": "new", "b.txt": "old" },
+  "steps": [
+    { "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/b.txt", "ifExists": "AddSequentialSuffix", "callId": "${CASE}" },
+      "expect": { "output": { "destination": "${ROOT}/b (1).txt", "skipped": false } } },
+    { "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/b.txt", "ifExists": "AddSequentialSuffix", "callId": "${CASE}" },
+      "expect": { "output": { "destination": "${ROOT}/b (1).txt", "skipped": false } } } ],
+  "files": { "b.txt": "old", "b (1).txt": "new", "b (2).txt": null } }

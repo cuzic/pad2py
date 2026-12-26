@@ -1,0 +1,72 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.TruncateNumber.truncate_integer_part",
+      "action": "Variables.TruncateNumber",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "Number": {
+          "$number": "3.7"
+        },
+        "mode": "GetIntegerPart"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_truncate_number_integer_and_decimal_part"
+    },
+    {
+      "id": "Variables.TruncateNumber.truncate_decimal_part",
+      "action": "Variables.TruncateNumber",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "Number": {
+          "$number": "3.75"
+        },
+        "mode": "GetDecimalPart"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$number": "0.75"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_truncate_number_integer_and_decimal_part"
+    },
+    {
+      "id": "Variables.TruncateNumber.truncate_round_nth_digit",
+      "action": "Variables.TruncateNumber",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "Number": {
+          "$number": "3.14159"
+        },
+        "mode": "RoundAtNthDecimalDigits",
+        "DecimalDigits": {
+          "$int": "2"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$number": "3.14"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_truncate_number_round_at_nth_digit"
+    }
+  ]
+}

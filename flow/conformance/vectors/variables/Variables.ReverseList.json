@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.ReverseList.list_reverse",
+      "action": "Variables.ReverseList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "$int": "3"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_clear_reverse_shuffle_list"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "input": {
+    "path": "${ROOT}/x/y"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/x/y",
+      "created": true
+    }
+  },
+  "dirs": {
+    "x": true,
+    "x/y": true
+  }
+}

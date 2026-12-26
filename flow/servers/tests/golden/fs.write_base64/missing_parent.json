@@ -1,0 +1,9 @@
+{
+  "input": {
+    "path": "${ROOT}/nodir/b.bin",
+    "base64": "bmV3"
+  },
+  "expect": {
+    "error": "DirectoryNotFound"
+  }
+}

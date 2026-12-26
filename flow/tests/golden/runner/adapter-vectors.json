@@ -1,0 +1,401 @@
+{
+ "note": "Golden vectors of the runner's adapter evaluation (adapters in tests/fixtures/runner/pad-fs.adapters.json). No server needed.",
+ "vectors": [
+  {
+   "id": "writeText.basic",
+   "kind": "plan",
+   "adapter": "pad.file.writeText",
+   "source": {
+    "File": "/a/b.txt",
+    "TextToWrite": "x",
+    "AppendNewLine": true,
+    "IfFileExists": "Overwrite",
+    "Encoding": "UTF8"
+   },
+   "calls": [
+    {
+     "path": "/a/b.txt",
+     "text": "x",
+     "appendNewLine": true,
+     "encoding": "utf-8",
+     "mode": "Overwrite"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "writeText.defaults",
+   "kind": "plan",
+   "adapter": "pad.file.writeText",
+   "source": {
+    "File": "/a",
+    "TextToWrite": "x"
+   },
+   "calls": [
+    {
+     "path": "/a",
+     "text": "x",
+     "appendNewLine": false,
+     "encoding": "utf-8",
+     "mode": "Overwrite"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "writeText.unicode",
+   "kind": "plan",
+   "adapter": "pad.file.writeText",
+   "source": {
+    "File": "/a",
+    "TextToWrite": "x",
+    "Encoding": "Unicode"
+   },
+   "calls": [
+    {
+     "path": "/a",
+     "text": "x",
+     "appendNewLine": false,
+     "encoding": "utf-16le",
+     "mode": "Overwrite"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "writeText.unmappedEncoding",
+   "kind": "plan",
+   "adapter": "pad.file.writeText",
+   "source": {
+    "File": "/a",
+    "TextToWrite": "x",
+    "Encoding": "EBCDIC"
+   },
+   "error": "AdapterUnmapped"
+  },
+  {
+   "id": "writeText.unknownArgument",
+   "kind": "plan",
+   "adapter": "pad.file.writeText",
+   "source": {
+    "File": "/a",
+    "TextToWrite": "x",
+    "Colour": "red"
+   },
+   "error": "AdapterUnmapped"
+  },
+  {
+   "id": "copy.scalar",
+   "kind": "plan",
+   "adapter": "pad.file.copy",
+   "source": {
+    "Files": "/a",
+    "Destination": "/d",
+    "IfFileExists": "AddSequentialSuffix"
+   },
+   "calls": [
+    {
+     "source": "/a",
+     "destination": "/d",
+     "ifExists": "AddSequentialSuffix"
+    }
+   ],
+   "fanned": true
+  },
+  {
+   "id": "copy.list",
+   "kind": "plan",
+   "adapter": "pad.file.copy",
+   "source": {
+    "Files": [
+     "/a",
+     "/b"
+    ],
+    "Destination": "/d"
+   },
+   "calls": [
+    {
+     "source": "/a",
+     "destination": "/d",
+     "ifExists": "DoNothing"
+    },
+    {
+     "source": "/b",
+     "destination": "/d",
+     "ifExists": "DoNothing"
+    }
+   ],
+   "fanned": true
+  },
+  {
+   "id": "copy.emptyList",
+   "kind": "plan",
+   "adapter": "pad.file.copy",
+   "source": {
+    "Files": [],
+    "Destination": "/d"
+   },
+   "calls": [],
+   "fanned": true
+  },
+  {
+   "id": "copy.unmappedModeSendsNothing",
+   "kind": "plan",
+   "adapter": "pad.file.copy",
+   "source": {
+    "Files": [
+     "/a",
+     "/b"
+    ],
+    "Destination": "/d",
+    "IfFileExists": "Fail"
+   },
+   "error": "AdapterUnmapped"
+  },
+  {
+   "id": "delete.list",
+   "kind": "plan",
+   "adapter": "pad.file.delete",
+   "source": {
+    "Files": [
+     "/a",
+     "/b"
+    ]
+   },
+   "calls": [
+    {
+     "path": "/a"
+    },
+    {
+     "path": "/b"
+    }
+   ],
+   "fanned": true
+  },
+  {
+   "id": "exists",
+   "kind": "plan",
+   "adapter": "pad.file.ifFile.exists",
+   "source": {
+    "File": "/a"
+   },
+   "calls": [
+    {
+     "path": "/a"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "readText.default",
+   "kind": "plan",
+   "adapter": "pad.file.readText",
+   "source": {
+    "File": "/a"
+   },
+   "calls": [
+    {
+     "path": "/a",
+     "encoding": "utf-8"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "getFiles.defaultsDropped",
+   "kind": "plan",
+   "adapter": "pad.folder.getFiles",
+   "source": {
+    "Folder": "/d",
+    "FileFilter": "*.txt",
+    "IncludeSubfolders": false,
+    "FailOnAccessDenied": true,
+    "SortBy1": "NoSort",
+    "SortDescending1": true
+   },
+   "calls": [
+    {
+     "folder": "/d",
+     "filter": "*.txt"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "getFiles.absentIgnoredAndFilterDefault",
+   "kind": "plan",
+   "adapter": "pad.folder.getFiles",
+   "source": {
+    "Folder": "/d"
+   },
+   "calls": [
+    {
+     "folder": "/d",
+     "filter": "*"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "getFiles.recursiveNotDroppable",
+   "kind": "plan",
+   "adapter": "pad.folder.getFiles",
+   "source": {
+    "Folder": "/d",
+    "IncludeSubfolders": true
+   },
+   "error": "AdapterUnmapped"
+  },
+  {
+   "id": "createFolder.twoArgs",
+   "kind": "plan",
+   "adapter": "pad.folder.create",
+   "source": {
+    "FolderPath": "/p",
+    "FolderName": "n"
+   },
+   "calls": [
+    {
+     "path": "/p",
+     "name": "n"
+    }
+   ],
+   "fanned": false
+  },
+  {
+   "id": "copy.fanOut",
+   "kind": "result",
+   "adapter": "pad.file.copy",
+   "toolResults": [
+    {
+     "destination": "/d/a"
+    },
+    {
+     "destination": "/d/b"
+    }
+   ],
+   "fanned": true,
+   "expect": {
+    "CopiedFiles": [
+     "/d/a",
+     "/d/b"
+    ]
+   }
+  },
+  {
+   "id": "copy.fanOutEmpty",
+   "kind": "result",
+   "adapter": "pad.file.copy",
+   "toolResults": [],
+   "fanned": true,
+   "expect": {
+    "CopiedFiles": []
+   }
+  },
+  {
+   "id": "exists.rename",
+   "kind": "result",
+   "adapter": "pad.file.ifFile.exists",
+   "toolResults": [
+    {
+     "exists": false
+    }
+   ],
+   "fanned": false,
+   "expect": {
+    "result": false
+   }
+  },
+  {
+   "id": "writeText.noResultFields",
+   "kind": "result",
+   "adapter": "pad.file.writeText",
+   "toolResults": [
+    {
+     "path": "/a",
+     "bytes": 3
+    }
+   ],
+   "fanned": false,
+   "expect": {}
+  },
+  {
+   "id": "passthrough.invalidArgument",
+   "kind": "error",
+   "adapter": "pad.file.copy",
+   "toolCode": "InvalidArgument",
+   "timing": "BeforeEffect",
+   "expect": [
+    "InvalidArgument",
+    "BeforeEffect",
+    {}
+   ]
+  },
+  {
+   "id": "passthrough.halting",
+   "kind": "error",
+   "adapter": "pad.file.copy",
+   "toolCode": "OutcomeUnknown",
+   "timing": "BeforeEffect",
+   "expect": [
+    "OutcomeUnknown",
+    "MaybeAfterEffect",
+    {}
+   ]
+  },
+  {
+   "id": "registry.timingOverridesCatalog",
+   "kind": "error",
+   "adapter": "pad.file.copy",
+   "toolCode": "VerificationFailed",
+   "timing": "BeforeEffect",
+   "expect": [
+    "VerificationFailed",
+    "MaybeAfterEffect",
+    {}
+   ]
+  },
+  {
+   "id": "map.named",
+   "kind": "error",
+   "adapter": "pad.file.delete",
+   "toolCode": "FileNotFound",
+   "timing": "BeforeEffect",
+   "expect": [
+    "pad.file.DeleteFileError",
+    "BeforeEffect",
+    {
+     "toolCode": "FileNotFound"
+    }
+   ]
+  },
+  {
+   "id": "map.otherwise",
+   "kind": "error",
+   "adapter": "pad.file.delete",
+   "toolCode": "SomethingElse",
+   "timing": "MaybeAfterEffect",
+   "expect": [
+    "pad.file.ActionFailed",
+    "MaybeAfterEffect",
+    {
+     "toolCode": "SomethingElse"
+    }
+   ]
+  },
+  {
+   "id": "map.copySourceNotFound",
+   "kind": "error",
+   "adapter": "pad.file.copy",
+   "toolCode": "SourceNotFound",
+   "timing": "BeforeEffect",
+   "expect": [
+    "pad.file.CopyFileError",
+    "BeforeEffect",
+    {
+     "toolCode": "SourceNotFound"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,413 @@
+{
+  "flowirReport": "0.1",
+  "converter": "uipath2flowir 0.1.0",
+  "source": {
+    "tool": "uipath",
+    "file": "control"
+  },
+  "program": "control",
+  "summary": {
+    "items": 31,
+    "converted": 26,
+    "approximated": 2,
+    "unsupported": 0,
+    "ignored": 3,
+    "byKind": {
+      "AssignNode": {
+        "converted": 7,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "BreakNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "CommentNode": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 1
+      },
+      "CommentOutNode": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 1
+      },
+      "DelayNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "DoWhileNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "ForEachNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "IfNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "InvokeWorkflowFileNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "LogMessageNode": {
+        "converted": 4,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 1
+      },
+      "RethrowNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "RetryScopeNode": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "SequenceNode": {
+        "converted": 3,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "SwitchNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "ThrowNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "TryCatchNode": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WhileNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WorkflowFile": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "Helper",
+      "action": "Helper.xaml",
+      "kind": "WorkflowFile",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "Helper/root/body/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Helper/root",
+      "action": "Sequence",
+      "kind": "SequenceNode",
+      "status": "converted",
+      "emits": "inline"
+    },
+    {
+      "path": "Main",
+      "action": "Main.xaml",
+      "kind": "WorkflowFile",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "Main/root/body/0",
+      "action": "Comment",
+      "kind": "CommentNode",
+      "status": "ignored",
+      "emits": "none",
+      "notes": [
+        "annotation without effect"
+      ]
+    },
+    {
+      "path": "Main/root/body/1",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/body/2/then_body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/2/else_body/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/body/2",
+      "action": "If",
+      "kind": "IfNode",
+      "status": "converted",
+      "emits": "if"
+    },
+    {
+      "path": "Main/root/body/3/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/3",
+      "action": "ForEach",
+      "kind": "ForEachNode",
+      "status": "converted",
+      "emits": "forEach"
+    },
+    {
+      "path": "Main/root/body/4/body/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/body/4",
+      "action": "While",
+      "kind": "WhileNode",
+      "status": "converted",
+      "emits": "while"
+    },
+    {
+      "path": "Main/root/body/5/try_body/0",
+      "action": "Throw",
+      "kind": "ThrowNode",
+      "status": "converted",
+      "emits": "throw",
+      "notes": [
+        "exception type Exception raised as the error code uipath.Exception, the code a Catch of this type matches"
+      ]
+    },
+    {
+      "path": "Main/root/body/5/catches/0/0/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/5/catches/0/0/body/1",
+      "action": "Rethrow",
+      "kind": "RethrowNode",
+      "status": "converted",
+      "emits": "rethrow"
+    },
+    {
+      "path": "Main/root/body/5/catches/0/0",
+      "action": "Sequence",
+      "kind": "SequenceNode",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "sequence is inlined"
+      ]
+    },
+    {
+      "path": "Main/root/body/5/finally_body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/5",
+      "action": "TryCatch",
+      "kind": "TryCatchNode",
+      "status": "approximated",
+      "emits": "try",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "Main/root/body/6/body/0",
+      "action": "Delay",
+      "kind": "DelayNode",
+      "status": "converted",
+      "emits": "wait"
+    },
+    {
+      "path": "Main/root/body/6",
+      "action": "RetryScope",
+      "kind": "RetryScopeNode",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "NumberOfRetries taken as the total number of attempts",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "Main/root/body/7/arms/0/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/body/7/arms/1/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/body/7",
+      "action": "Switch",
+      "kind": "SwitchNode",
+      "status": "converted",
+      "emits": "if",
+      "notes": [
+        "Switch lowered to an if chain"
+      ]
+    },
+    {
+      "path": "Main/root/body/8",
+      "action": "InvokeWorkflowFile",
+      "kind": "InvokeWorkflowFileNode",
+      "status": "converted",
+      "emits": "callFlow"
+    },
+    {
+      "path": "Main/root/body/9",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/body/10",
+      "action": "CommentOut",
+      "kind": "CommentOutNode",
+      "status": "ignored",
+      "emits": "none",
+      "notes": [
+        "disabled activities do not run"
+      ]
+    },
+    {
+      "path": "Main/root/body/10/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "ignored",
+      "emits": "none",
+      "notes": [
+        "inside a Comment Out (disabled)"
+      ]
+    },
+    {
+      "path": "Main/root/body/11/body/0",
+      "action": "Break",
+      "kind": "BreakNode",
+      "status": "converted",
+      "emits": "break"
+    },
+    {
+      "path": "Main/root/body/11",
+      "action": "DoWhile",
+      "kind": "DoWhileNode",
+      "status": "converted",
+      "emits": "while"
+    },
+    {
+      "path": "Main/root",
+      "action": "Sequence",
+      "kind": "SequenceNode",
+      "status": "converted",
+      "emits": "inline"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "loop-max-default",
+      "path": "Main/root/body/3",
+      "detail": "ForEach has no literal iteration count; max chosen by the converter",
+      "value": 100000
+    },
+    {
+      "code": "loop-max-default",
+      "path": "Main/root/body/4",
+      "detail": "While has no literal iteration count; max chosen by the converter",
+      "value": 100000
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "Main/root/body/5",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "*"
+      ]
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "Main/root/body/6",
+      "detail": "MaybeAfterEffect errors are not retried (program.md section 4.2); the source retried all errors",
+      "value": [
+        "*"
+      ]
+    },
+    {
+      "code": "loop-max-default",
+      "path": "Main/root/body/11",
+      "detail": "DoWhile has no literal iteration count; max chosen by the converter",
+      "value": 100000
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "Convention: activities without a dedicated lowering become capability calls named uipath.<activity> (the parser's node class, lower camel case); argument names are the parser's field names in lower camel case.",
+    "Convention: argument directions of such calls are inferred from field names (results are bound with 'bind'); these calls are 'approximated' until a catalog defines them.",
+    "Convention: a .NET Double/Single is mapped to decimal (open-questions 7)."
+  ]
+}

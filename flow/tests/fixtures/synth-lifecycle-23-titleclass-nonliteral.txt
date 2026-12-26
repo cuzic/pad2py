@@ -1,0 +1,3 @@
+SET V TO $'''Dyn'''
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass Title: V Class: $'''C''' TextToSend: $'''hi''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass Title: $'''T''' Class: V TextToSend: $'''hi''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False

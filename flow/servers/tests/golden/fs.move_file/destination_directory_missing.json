@@ -1,0 +1,16 @@
+{
+  "setup": {
+    "a.txt": "a"
+  },
+  "input": {
+    "source": "${ROOT}/a.txt",
+    "destination": "${ROOT}/nodir/b.txt",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "error": "DirectoryNotFound"
+  },
+  "files": {
+    "a.txt": "a"
+  }
+}

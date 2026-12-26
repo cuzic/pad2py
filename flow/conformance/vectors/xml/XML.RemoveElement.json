@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.RemoveElement.remove_element_all_matches",
+      "action": "XML.RemoveElement",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item"
+      },
+      "setup": [],
+      "expect": {
+        "result": "<root/>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_remove_xml_element_removes_all_matches"
+    },
+    {
+      "id": "XML.RemoveElement.remove_element_zero_match_noop",
+      "action": "XML.RemoveElement",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//missing"
+      },
+      "setup": [],
+      "expect": {
+        "result": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_remove_xml_element_zero_match_is_silent_noop"
+    }
+  ]
+}

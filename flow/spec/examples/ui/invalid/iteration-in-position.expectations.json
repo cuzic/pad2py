@@ -1,0 +1,216 @@
+{
+ "flowirUiExpectations": "0.1",
+ "program": {
+  "name": "gauntlet"
+ },
+ "derivation": {
+  "tool": "flowir-expect 0.1",
+  "floorMs": 5000,
+  "runs": [
+   {
+    "id": "r1",
+    "input": "A",
+    "valuesWindow": true,
+    "events": {
+     "format": "wintrail-export-jsonl",
+     "sha256": "ec243d34af4ad5f86a39d56fc77ddaeb1b5b4b0007e784c5374b0fe0ccfcec45"
+    }
+   },
+   {
+    "id": "r2",
+    "input": "B",
+    "valuesWindow": true,
+    "events": {
+     "format": "wintrail-export-jsonl",
+     "sha256": "fb0de7312c15c3048fc7ff992e40e694013c81ab158f70e614d189fa5aef6cd3"
+    }
+   }
+  ]
+ },
+ "positions": {
+  "main.0": {
+   "capability": "pad.uiAutomation.focusTextField",
+   "target": "Gauntlet/Name field",
+   "targetSelector": {
+    "ref": "Gauntlet/Name field",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Edit",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.EDIT.app.0.141b42a_r8_ad1"
+       }
+      }
+     }
+    ],
+    "controlType": "Edit"
+   },
+   "expect": null,
+   "origin": "derived",
+   "none": "NoEffectObserved",
+   "approval": {
+    "state": "approved",
+    "by": "reviewer",
+    "at": "2026-11-25T15:54:47Z"
+   }
+  },
+  "main.1": {
+   "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+   "target": "Gauntlet/Name field",
+   "targetSelector": {
+    "ref": "Gauntlet/Name field",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Edit",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.EDIT.app.0.141b42a_r8_ad1"
+       }
+      }
+     }
+    ],
+    "controlType": "Edit"
+   },
+   "expect": null,
+   "origin": "derived",
+   "dropped": [
+    {
+     "kind": "valueEquals",
+     "class": "echo"
+    }
+   ],
+   "none": "EchoOnly",
+   "approval": {
+    "state": "approved",
+    "by": "reviewer",
+    "at": "2026-11-25T15:54:47Z"
+   }
+  },
+  "main.2": {
+   "capability": "pad.uiAutomation.waitForWindowContent.windowToContainElement",
+   "target": "Gauntlet/Save button",
+   "targetSelector": {
+    "ref": "Gauntlet/Save button",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Pane",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.Window.8.app.0.141b42a_r8_ad1"
+       }
+      }
+     },
+     {
+      "controlType": "Button",
+      "match": {
+       "Name": {
+        "eq": "保存"
+       }
+      }
+     }
+    ],
+    "controlType": "Button"
+   },
+   "expect": null,
+   "origin": "derived",
+   "none": "NoEffectObserved",
+   "note": "no anchor event (read-only or invisible to the recorder)",
+   "approval": {
+    "state": "approved",
+    "by": "reviewer",
+    "at": "2026-11-25T15:54:47Z"
+   }
+  },
+  "main.3[2]": {
+   "capability": "pad.uiAutomation.pressButton",
+   "target": "Gauntlet/Save button",
+   "targetSelector": {
+    "ref": "Gauntlet/Save button",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Pane",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.Window.8.app.0.141b42a_r8_ad1"
+       }
+      }
+     },
+     {
+      "controlType": "Button",
+      "match": {
+       "Name": {
+        "eq": "保存"
+       }
+      }
+     }
+    ],
+    "controlType": "Button"
+   },
+   "expect": {
+    "kind": "elementAppears",
+    "scope": "targetWindow",
+    "match": {
+     "name": "保存しました"
+    },
+    "element": null,
+    "withinMs": 5026
+   },
+   "origin": "derived",
+   "evidence": {
+    "verb": "name_change",
+    "latencyMs": [
+     20,
+     26
+    ],
+    "cause": "sameProcess",
+    "runs": 2,
+    "proxy": true
+   },
+   "approval": {
+    "state": "approved",
+    "by": "reviewer",
+    "at": "2026-11-25T15:54:47Z"
+   }
+  }
+ }
+}

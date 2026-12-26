@@ -1,0 +1,12 @@
+<Activity x:Class="Helper" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_text" Type="InArgument(x:String)" />
+    <x:Property Name="out_len" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <Sequence DisplayName="Helper">
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:Int32">[out_len]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Int32">[Len(in_text)]</InArgument></Assign.Value>
+    </Assign>
+  </Sequence>
+</Activity>

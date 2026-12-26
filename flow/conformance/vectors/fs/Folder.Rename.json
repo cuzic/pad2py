@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.Rename.rename",
+      "action": "Folder.Rename",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/old",
+        "NewName": "new"
+      },
+      "setup": [
+        {
+          "path": "old",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/new"
+        },
+        "files": {},
+        "dirs": [
+          "new"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_rename_folder"
+    },
+    {
+      "id": "Folder.Rename.rename_existing_target_is_silent_noop",
+      "action": "Folder.Rename",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/old",
+        "NewName": "new"
+      },
+      "setup": [
+        {
+          "path": "old",
+          "dir": true
+        },
+        {
+          "path": "new",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/old"
+        },
+        "files": {},
+        "dirs": [
+          "new",
+          "old"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_rename_folder_existing_target_is_silent_noop"
+    }
+  ]
+}

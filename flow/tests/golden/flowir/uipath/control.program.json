@@ -1,0 +1,500 @@
+{
+  "flowir": "0.1",
+  "name": "control",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flowir 0.1.0",
+    "file": "control"
+  },
+  "entry": "Main",
+  "flows": {
+    "Helper": {
+      "params": {
+        "in_text": {
+          "type": "string"
+        }
+      },
+      "outputs": {
+        "out_len": {
+          "type": "int"
+        }
+      },
+      "body": [
+        {
+          "kind": "assign",
+          "var": "out_len",
+          "value": {
+            "op": "text.length",
+            "args": [
+              {
+                "var": "in_text"
+              }
+            ]
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Helper/root/body/0",
+            "action": "Assign"
+          }
+        }
+      ]
+    },
+    "Main": {
+      "params": {
+        "in_name": {
+          "type": "string"
+        }
+      },
+      "outputs": {
+        "out_count": {
+          "type": "int"
+        }
+      },
+      "locals": {
+        "msg": {
+          "type": "string",
+          "init": "hello"
+        },
+        "n": {
+          "type": "int",
+          "init": {
+            "$int": "0"
+          }
+        },
+        "ok": {
+          "type": "bool",
+          "init": false
+        },
+        "names": {
+          "type": "list<string>"
+        },
+        "len": {
+          "type": "int",
+          "init": {
+            "$int": "0"
+          }
+        },
+        "item": {
+          "type": "string"
+        },
+        "exception": {
+          "type": "record"
+        }
+      },
+      "body": [
+        {
+          "kind": "assign",
+          "var": "n",
+          "value": {
+            "op": "add",
+            "args": [
+              {
+                "op": "text.length",
+                "args": [
+                  {
+                    "var": "msg"
+                  }
+                ]
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/1",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "and",
+            "args": [
+              {
+                "op": "gt",
+                "args": [
+                  {
+                    "var": "n"
+                  },
+                  {
+                    "$int": "3"
+                  }
+                ]
+              },
+              {
+                "op": "ne",
+                "args": [
+                  {
+                    "var": "msg"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "then": [
+            {
+              "kind": "log",
+              "level": "warn",
+              "message": {
+                "op": "concat",
+                "args": [
+                  "big ",
+                  {
+                    "op": "toString",
+                    "args": [
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/2/then_body/0",
+                "action": "LogMessage"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/2",
+            "action": "If"
+          },
+          "else": [
+            {
+              "kind": "assign",
+              "var": "ok",
+              "value": true,
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/2/else_body/0",
+                "action": "Assign"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "forEach",
+          "var": "item",
+          "in": {
+            "var": "names"
+          },
+          "max": 100000,
+          "body": [
+            {
+              "kind": "log",
+              "level": "info",
+              "message": {
+                "op": "text.upper",
+                "args": [
+                  {
+                    "var": "item"
+                  }
+                ]
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/3/body/0",
+                "action": "LogMessage"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/3",
+            "action": "ForEach"
+          }
+        },
+        {
+          "kind": "while",
+          "cond": {
+            "op": "lt",
+            "args": [
+              {
+                "var": "n"
+              },
+              {
+                "$int": "10"
+              }
+            ]
+          },
+          "max": 100000,
+          "body": [
+            {
+              "kind": "assign",
+              "var": "n",
+              "value": {
+                "op": "add",
+                "args": [
+                  {
+                    "var": "n"
+                  },
+                  {
+                    "$int": "1"
+                  }
+                ]
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/4/body/0",
+                "action": "Assign"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/4",
+            "action": "While"
+          }
+        },
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "throw",
+              "code": "uipath.Exception",
+              "message": "boom",
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/5/try_body/0",
+                "action": "Throw"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/5",
+            "action": "TryCatch"
+          },
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "as": "exception",
+              "body": [
+                {
+                  "kind": "log",
+                  "level": "error",
+                  "message": {
+                    "op": "record.get",
+                    "args": [
+                      {
+                        "var": "exception"
+                      },
+                      "message"
+                    ]
+                  },
+                  "origin": {
+                    "tool": "uipath",
+                    "file": "control",
+                    "path": "Main/root/body/5/catches/0/0/body/0",
+                    "action": "LogMessage"
+                  }
+                },
+                {
+                  "kind": "rethrow",
+                  "origin": {
+                    "tool": "uipath",
+                    "file": "control",
+                    "path": "Main/root/body/5/catches/0/0/body/1",
+                    "action": "Rethrow"
+                  }
+                }
+              ]
+            }
+          ],
+          "finally": [
+            {
+              "kind": "log",
+              "level": "info",
+              "message": "done",
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/5/finally_body/0",
+                "action": "LogMessage"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "retry",
+          "max": 2,
+          "delayMs": 1000,
+          "on": [
+            "*"
+          ],
+          "body": [
+            {
+              "kind": "wait",
+              "ms": {
+                "$int": "2000"
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/6/body/0",
+                "action": "Delay"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/6",
+            "action": "RetryScope"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "eq",
+            "args": [
+              {
+                "var": "msg"
+              },
+              "hello"
+            ]
+          },
+          "then": [
+            {
+              "kind": "assign",
+              "var": "n",
+              "value": {
+                "$int": "1"
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/7/arms/0/0",
+                "action": "Assign"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/7",
+            "action": "Case"
+          },
+          "else": [
+            {
+              "kind": "if",
+              "cond": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "msg"
+                  },
+                  "bye"
+                ]
+              },
+              "then": [
+                {
+                  "kind": "assign",
+                  "var": "n",
+                  "value": {
+                    "$int": "2"
+                  },
+                  "origin": {
+                    "tool": "uipath",
+                    "file": "control",
+                    "path": "Main/root/body/7/arms/1/0",
+                    "action": "Assign"
+                  }
+                }
+              ],
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/7",
+                "action": "Case"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "callFlow",
+          "flow": "Helper",
+          "args": {
+            "in_text": {
+              "var": "in_name"
+            }
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/8",
+            "action": "InvokeWorkflowFile"
+          },
+          "bind": {
+            "len": "out_len"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "out_count",
+          "value": {
+            "var": "len"
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/9",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "while",
+          "cond": {
+            "op": "gt",
+            "args": [
+              {
+                "var": "n"
+              },
+              {
+                "$int": "100"
+              }
+            ]
+          },
+          "testAfter": true,
+          "max": 100000,
+          "body": [
+            {
+              "kind": "break",
+              "origin": {
+                "tool": "uipath",
+                "file": "control",
+                "path": "Main/root/body/11/body/0",
+                "action": "Break"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "control",
+            "path": "Main/root/body/11",
+            "action": "DoWhile"
+          }
+        }
+      ]
+    }
+  }
+}

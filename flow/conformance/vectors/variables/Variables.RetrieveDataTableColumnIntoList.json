@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.RetrieveDataTableColumnIntoList.table_column_into_list",
+      "action": "Variables.RetrieveDataTableColumnIntoList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnNameOrIndex": "a"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_retrieve_column_into_list"
+    },
+    {
+      "id": "Variables.RetrieveDataTableColumnIntoList.table_column_into_list_by_index",
+      "action": "Variables.RetrieveDataTableColumnIntoList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                "x"
+              ],
+              [
+                {
+                  "$int": "2"
+                },
+                "y"
+              ]
+            ]
+          }
+        },
+        "ColumnNameOrIndex": "1"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "x",
+          "y"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_retrieve_column_into_list_by_numeric_index"
+    }
+  ]
+}

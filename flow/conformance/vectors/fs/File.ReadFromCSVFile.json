@@ -1,0 +1,97 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.ReadFromCSVFile.csv_read",
+      "action": "File.ReadFromCSVFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "CSVFile": "${ROOT}/a.csv",
+        "Encoding": "UTF8"
+      },
+      "setup": [
+        {
+          "path": "a.csv",
+          "text": "a,b\r\n1,2\r\n"
+        }
+      ],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "1",
+                "2"
+              ]
+            ]
+          }
+        },
+        "files": {
+          "a.csv": {
+            "text": "a,b\r\n1,2\r\n"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_csv_round_trip"
+    },
+    {
+      "id": "File.ReadFromCSVFile.csv_read_no_header",
+      "action": "File.ReadFromCSVFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "CSVFile": "${ROOT}/no_header.csv",
+        "Encoding": "UTF8",
+        "FirstLineContainsColumnNames": false
+      },
+      "setup": [
+        {
+          "path": "no_header.csv",
+          "text": "1,2,3\n4,5,6\n"
+        }
+      ],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                "1",
+                "2",
+                "3"
+              ],
+              [
+                "4",
+                "5",
+                "6"
+              ]
+            ]
+          }
+        },
+        "files": {
+          "no_header.csv": {
+            "text": "1,2,3\n4,5,6\n"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_csv_no_header_uses_column_hash_n_names"
+    }
+  ]
+}

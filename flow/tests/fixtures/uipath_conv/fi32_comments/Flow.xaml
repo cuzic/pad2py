@@ -1,0 +1,10 @@
+<Activity x:Class="Flow" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Flowchart DisplayName="Flowchart">
+    <!-- a comment inside a flowchart -->
+    <Flowchart.StartNode>
+      <FlowStep x:Name="__ReferenceID0">
+        <ui:LogMessage Level="Info" Message="[&quot;step&quot;]" />
+      </FlowStep>
+    </Flowchart.StartNode>
+  </Flowchart>
+</Activity>

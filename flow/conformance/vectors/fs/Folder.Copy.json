@@ -1,0 +1,94 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.Copy.copy_recursive_nests_under_destination",
+      "action": "Folder.Copy",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/src",
+        "Destination": "${ROOT}/dst"
+      },
+      "setup": [
+        {
+          "path": "src/a.txt",
+          "text": "a"
+        },
+        {
+          "path": "src/sub/b.txt",
+          "text": "b"
+        },
+        {
+          "path": "dst",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/dst/src"
+        },
+        "files": {
+          "dst/src/a.txt": {
+            "text": "a"
+          },
+          "dst/src/sub/b.txt": {
+            "text": "b"
+          },
+          "src/a.txt": {
+            "text": "a"
+          },
+          "src/sub/b.txt": {
+            "text": "b"
+          }
+        },
+        "dirs": [
+          "dst",
+          "dst/src",
+          "dst/src/sub",
+          "src",
+          "src/sub"
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見130",
+      "provenance_evidence": "知見130(実機確認済み): `destination`はコピー先の正確なパスではなく、既存の親フォルダ——結果は`destination/<sourceの名前>`にネストされ、戻り値はそのネストされたパス。",
+      "source": "tests/test_pad_action_lib_folder.py::test_copy_folder_recursive"
+    },
+    {
+      "id": "Folder.Copy.copy_requires_existing_destination",
+      "action": "Folder.Copy",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/src",
+        "Destination": "${ROOT}/does_not_exist"
+      },
+      "setup": [
+        {
+          "path": "src/a.txt",
+          "text": "a"
+        }
+      ],
+      "expect": {
+        "error": {
+          "code": "DirectoryNotFound"
+        },
+        "files": {
+          "src/a.txt": {
+            "text": "a"
+          }
+        },
+        "dirs": [
+          "src"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_copy_folder_requires_existing_destination"
+    }
+  ]
+}

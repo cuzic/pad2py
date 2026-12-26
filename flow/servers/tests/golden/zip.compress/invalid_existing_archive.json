@@ -1,0 +1,18 @@
+{
+  "setup": {
+    "a.txt": "a",
+    "out.zip": "not a zip"
+  },
+  "input": {
+    "archive": "${ROOT}/out.zip",
+    "sources": [
+      "${ROOT}/a.txt"
+    ]
+  },
+  "expect": {
+    "error": "FormatError"
+  },
+  "files": {
+    "out.zip": "not a zip"
+  }
+}

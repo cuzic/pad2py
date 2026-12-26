@@ -1,0 +1,3 @@
+{ "setup": { "a.txt": "héllo 日本" },
+  "input": { "path": "${ROOT}/a.txt" },
+  "expect": { "output": { "text": "héllo 日本", "length": 8 } } }

@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.CreateHTMLContent.create_html_content_pass_through",
+      "action": "Text.CreateHTMLContent",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "HtmlEditor": "<b>hi</b>"
+      },
+      "setup": [],
+      "expect": {
+        "result": "<b>hi</b>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_create_html_content_is_pass_through"
+    }
+  ]
+}

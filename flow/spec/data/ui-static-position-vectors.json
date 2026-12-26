@@ -1,0 +1,13 @@
+{
+ "description": "Vectors for the static position of a call (ui.md section 6): the program.md section 7 position, before any '~' shortening and without the run id, with every iteration or attempt selector '[n]' and every fan-out suffix '#k' removed.",
+ "vectors": [
+  { "position": "main.3", "static": "main.3" },
+  { "position": "main.2[3].1", "static": "main.2.1" },
+  { "position": "main.2[3].c0.1", "static": "main.2.c0.1" },
+  { "position": "main.4.b.1[3].0", "static": "main.4.b.1.0" },
+  { "position": "main.5:send_report.0[2]", "static": "main.5:send_report.0" },
+  { "position": "main.1.t.0[0].b.2[11].4", "static": "main.1.t.0.b.2.4" },
+  { "position": "main.6.b.0#2", "static": "main.6.b.0" },
+  { "position": "%E3%83%95.0[1]", "static": "%E3%83%95.0" }
+ ]
+}

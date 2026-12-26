@@ -1,0 +1,5 @@
+{"flowir": "0.1", "name": "f_fail", "entry": "main",
+ "inputs": {"Base": {"type": "string"}}, "globals": {},
+ "flows": {"main": {"body": [
+  {"kind": "call", "capability": "pad.file.delete", "args": {"Files": {"op": "concat", "args": [{"var": "Base"}, "/nothing-here.txt"]}}}
+ ]}}}

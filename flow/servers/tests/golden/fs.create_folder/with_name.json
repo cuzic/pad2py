@@ -1,0 +1,18 @@
+{
+  "setup": {
+    "base/keep.txt": "x"
+  },
+  "input": {
+    "path": "${ROOT}/base",
+    "name": "sub"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/base/sub",
+      "created": true
+    }
+  },
+  "dirs": {
+    "base/sub": true
+  }
+}

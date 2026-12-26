@@ -1,0 +1,27 @@
+{
+ "description": "Tool error codes that pass through a binding adapter unchanged (program.md 4.4): every named code of the registry except the row 'capability codes declared in the catalog'. A tool that returns one of these is seen by the program under the same code; the adapter's errors map never rewrites them. Keep equal to that set.",
+ "passthrough": [
+  "AppliedNoResult",
+  "Cancelled",
+  "CloseDenied",
+  "DivideByZero",
+  "FormatError",
+  "HandleInvalid",
+  "IdempotencyKeyReused",
+  "IndexOutOfRange",
+  "InFlight",
+  "InternalError",
+  "InvalidArgument",
+  "JournalWriteFailed",
+  "KeyNotFound",
+  "LaunchDenied",
+  "NullValue",
+  "OutcomeUnknown",
+  "Overflow",
+  "PreconditionChanged",
+  "ResourceLocked",
+  "ResourceLost",
+  "TypeMismatch",
+  "VerificationFailed"
+ ]
+}

@@ -1,0 +1,217 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Compression.UnzipFiles.zip_round_trip_unzip",
+      "action": "Compression.UnzipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "DestinationFolder": "${ROOT}/extracted"
+      },
+      "setup": [
+        {
+          "path": "out.zip",
+          "zip": {
+            "a.txt": {
+              "text": "hello"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/extracted/a.txt"
+          }
+        ],
+        "files": {
+          "extracted/a.txt": {
+            "text": "hello"
+          },
+          "out.zip": {
+            "zip": {
+              "a.txt": {
+                "text": "hello"
+              }
+            }
+          }
+        },
+        "dirs": [
+          "extracted"
+        ],
+        "unordered": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_and_unzip_round_trip"
+    },
+    {
+      "id": "Compression.UnzipFiles.unzip_with_password",
+      "action": "Compression.UnzipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "DestinationFolder": "${ROOT}/extracted",
+        "Password": "hunter2"
+      },
+      "setup": [
+        {
+          "path": "out.zip",
+          "zip": {
+            "a.txt": {
+              "text": "secret content"
+            }
+          },
+          "password": "hunter2"
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/extracted/a.txt"
+          }
+        ],
+        "files": {
+          "extracted/a.txt": {
+            "text": "secret content"
+          },
+          "out.zip": {
+            "zip_encrypted": [
+              "a.txt"
+            ]
+          }
+        },
+        "dirs": [
+          "extracted"
+        ],
+        "unordered": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_and_unzip_with_password"
+    },
+    {
+      "id": "Compression.UnzipFiles.unzip_missing_archive_raises",
+      "action": "Compression.UnzipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/missing.zip",
+        "DestinationFolder": "${ROOT}/dest"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FileNotFound"
+        },
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_unzip_missing_archive_raises"
+    },
+    {
+      "id": "Compression.UnzipFiles.unzip_include_exclude_masks",
+      "action": "Compression.UnzipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "DestinationFolder": "${ROOT}/dest",
+        "IncludeMask": "*.txt",
+        "ExcludeMask": "c.txt"
+      },
+      "setup": [
+        {
+          "path": "out.zip",
+          "zip": {
+            "a.txt": {
+              "text": "a"
+            },
+            "b.csv": {
+              "text": "b"
+            },
+            "c.txt": {
+              "text": "c"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/dest/a.txt"
+          }
+        ],
+        "files": {
+          "dest/a.txt": {
+            "text": "a"
+          },
+          "out.zip": {
+            "zip": {
+              "a.txt": {
+                "text": "a"
+              },
+              "b.csv": {
+                "text": "b"
+              },
+              "c.txt": {
+                "text": "c"
+              }
+            }
+          }
+        },
+        "dirs": [
+          "dest"
+        ],
+        "unordered": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_unzip_respects_include_and_exclude_masks"
+    },
+    {
+      "id": "Compression.UnzipFiles.unzip_blocks_zip_slip",
+      "action": "Compression.UnzipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/evil.zip",
+        "DestinationFolder": "${ROOT}/dest"
+      },
+      "setup": [
+        {
+          "path": "evil.zip",
+          "zip": {
+            "../escaped.txt": {
+              "text": "evil"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        },
+        "files": {
+          "evil.zip": {
+            "zip": {
+              "../escaped.txt": {
+                "text": "evil"
+              }
+            }
+          }
+        },
+        "dirs": [
+          "dest"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_unzip_blocks_zip_slip"
+    }
+  ]
+}

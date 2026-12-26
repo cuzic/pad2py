@@ -1,0 +1,88 @@
+{
+  "flowirReport": "0.1",
+  "converter": "uipath2flowir 0.1.0",
+  "source": {
+    "tool": "uipath",
+    "file": "expression_scope"
+  },
+  "program": "expression_scope",
+  "summary": {
+    "items": 4,
+    "converted": 3,
+    "approximated": 1,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "ExcelApplicationScopeNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "ExcelWriteCellNode": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "SequenceNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WorkflowFile": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "Main",
+      "action": "Main.xaml",
+      "kind": "WorkflowFile",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "Main/root/body/0/body/0",
+      "action": "ExcelWriteCell",
+      "kind": "ExcelWriteCellNode",
+      "status": "approximated",
+      "emits": "call",
+      "notes": [
+        "capability name and argument directions are conventions until a catalog defines them",
+        "variables passed as inputs (the source argument direction is not modelled; an output would not be assigned): text"
+      ]
+    },
+    {
+      "path": "Main/root/body/0",
+      "action": "ExcelApplicationScope",
+      "kind": "ExcelApplicationScopeNode",
+      "status": "converted",
+      "emits": "scope",
+      "notes": [
+        "the scope closes (and saves) the document when left",
+        "close also runs when the scope is left by an error (program.md section 5.1); partial edits are then saved"
+      ]
+    },
+    {
+      "path": "Main/root",
+      "action": "Sequence",
+      "kind": "SequenceNode",
+      "status": "converted",
+      "emits": "inline"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: activities without a dedicated lowering become capability calls named uipath.<activity> (the parser's node class, lower camel case); argument names are the parser's field names in lower camel case.",
+    "Convention: argument directions of such calls are inferred from field names (results are bound with 'bind'); these calls are 'approximated' until a catalog defines them.",
+    "Convention: a .NET Double/Single is mapped to decimal (open-questions 7)."
+  ]
+}

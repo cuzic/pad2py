@@ -1,0 +1,232 @@
+{
+  "flowirReport": "0.1",
+  "converter": "pad2flowir 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-lifecycle-32-thread-failures.txt"
+  },
+  "program": "synth-lifecycle-32-thread-failures",
+  "summary": {
+    "items": 25,
+    "converted": 24,
+    "approximated": 1,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 20,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "if": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "set": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "approximated",
+      "emits": "call",
+      "notes": [
+        "WindowInstance 'G1' comes from the GetWindow call at 'main/0' (screen 'Npad'); this call runs only while the foreground window is that screen"
+      ]
+    },
+    {
+      "path": "main/2",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "main/8",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/9",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/10",
+      "action": "System.RunApplication.RunApplication",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/11",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/12",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/13",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/14",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/15",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "main/16",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/17",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/18",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/19/arm0/0",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/19",
+      "action": "IF",
+      "kind": "if",
+      "status": "converted",
+      "emits": "if"
+    },
+    {
+      "path": "main/20",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/21",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/22/arm0/0",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/22",
+      "action": "IF",
+      "kind": "if",
+      "status": "converted",
+      "emits": "if"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "ui-context",
+      "path": "main/1",
+      "detail": "WindowInstance 'G1' comes from the GetWindow call at 'main/0' (screen 'Npad'); this call runs only while the foreground window is that screen",
+      "value": "screen"
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "The control repository section is converted to a selectors file (screens and controls as UIA selectors; UI elements in calls are {\"$ui\": \"Screen/Control\"} references); screenshots and images are not converted.",
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

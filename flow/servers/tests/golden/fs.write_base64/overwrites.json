@@ -1,0 +1,18 @@
+{
+  "setup": {
+    "b.bin": "old content"
+  },
+  "input": {
+    "path": "${ROOT}/b.bin",
+    "base64": "bmV3"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/b.bin",
+      "bytes": 3
+    }
+  },
+  "files": {
+    "b.bin": "new"
+  }
+}

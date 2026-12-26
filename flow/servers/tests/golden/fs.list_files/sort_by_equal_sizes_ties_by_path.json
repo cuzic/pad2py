@@ -1,0 +1,20 @@
+{
+  "setup": {
+    "x.txt": "1",
+    "a.txt": "2",
+    "m.txt": "3"
+  },
+  "input": {
+    "folder": "${ROOT}",
+    "sortBy": "size"
+  },
+  "expect": {
+    "output": {
+      "files": [
+        "${ROOT}/a.txt",
+        "${ROOT}/m.txt",
+        "${ROOT}/x.txt"
+      ]
+    }
+  }
+}

@@ -1,0 +1,211 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-12-launch-skipped",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-12-launch-skipped.txt"
+  },
+  "globals": {
+    "P0": {
+      "type": "any"
+    },
+    "W": {
+      "type": "any"
+    },
+    "P": {
+      "type": "any"
+    },
+    "P1": {
+      "type": "any"
+    },
+    "P2": {
+      "type": "any"
+    },
+    "P3": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.system.runApplication.runApplication",
+          "args": {
+            "ApplicationPath": "nosuchapp.exe"
+          },
+          "bind": {
+            "P0": "ProcessId"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/0",
+            "action": "System.RunApplication.RunApplication"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys",
+          "reason": "ImplicitTargetUnresolved: the keys go to whatever has the focus, and no preceding call in the same block names a UI element or screen (a branch, an error handler or a sub-flow call is not crossed)",
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/1",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "W": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/2",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "P",
+          "value": "C:\\tools\\app.exe",
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/3",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.system.runApplication.runApplication",
+          "args": {
+            "ApplicationPath": {
+              "var": "P"
+            }
+          },
+          "bind": {
+            "P1": "ProcessId"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/4",
+            "action": "System.RunApplication.RunApplication"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+          "args": {
+            "TextToSend": "a",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/5",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.system.runApplication.runApplication",
+          "args": {
+            "ApplicationPath": ""
+          },
+          "bind": {
+            "P2": "ProcessId"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/6",
+            "action": "System.RunApplication.RunApplication"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+          "args": {
+            "TextToSend": "b",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/7",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.system.runApplication.runApplication",
+          "args": {
+            "ApplicationPath": "C:\\tools\\app.exe",
+            "CommandLineArguments": "--fast",
+            "WorkingDirectory": "C:\\tools",
+            "WindowStyle": "Maximized"
+          },
+          "bind": {
+            "P3": "ProcessId"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/8",
+            "action": "System.RunApplication.RunApplication"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+          "args": {
+            "TextToSend": "c",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-12-launch-skipped.txt",
+            "path": "main/9",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        }
+      ]
+    }
+  }
+}

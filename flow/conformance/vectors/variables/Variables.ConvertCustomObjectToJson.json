@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.ConvertCustomObjectToJson.object_to_json",
+      "action": "Variables.ConvertCustomObjectToJson",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CustomObject": {
+          "a": {
+            "$int": "1"
+          },
+          "b": [
+            {
+              "$int": "1"
+            },
+            {
+              "$int": "2"
+            },
+            {
+              "$int": "3"
+            }
+          ]
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "{\"a\": 1, \"b\": [1, 2, 3]}"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_json_custom_object_round_trip"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowir.invalid/spec/0.1/selectors.schema.json",
+  "title": "flowir UI selectors file",
+  "description": "Screens and controls of one application version and language, as UIA selectors (ui.md section 2). Keys of 'screens' and 'controls' are the raw names the program refers to with {\"$ui\": \"Screen/Control\"} (a '/' or '%' in a name is written %2F or %25 in the reference only).",
+  "type": "object",
+  "required": ["flowirSelectors", "screens"],
+  "properties": {
+    "flowirSelectors": { "const": "0.1" },
+    "source": {
+      "type": "object",
+      "properties": { "tool": { "enum": ["pad", "uipath", "manual"] }, "repository": { "type": "string" } },
+      "additionalProperties": false
+    },
+    "screens": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "$ref": "#/$defs/screen" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "operator": { "enum": ["eq", "ne", "contains", "startsWith", "endsWith"] },
+    "condition": {
+      "description": "Exactly one operator and its text value.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/operator" },
+      "additionalProperties": { "type": "string" }
+    },
+    "match": {
+      "description": "Attribute conditions of a path step: all must hold.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "enum": ["Name", "ClassName", "AutomationId"] },
+      "additionalProperties": { "$ref": "#/$defs/condition" }
+    },
+    "windowMatch": {
+      "description": "Attribute conditions of a window step: as match, plus ProcessName.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "enum": ["Name", "ClassName", "AutomationId", "ProcessName"] },
+      "additionalProperties": { "$ref": "#/$defs/condition" }
+    },
+    "step": {
+      "type": "object",
+      "required": ["match"],
+      "properties": {
+        "controlType": { "type": "string", "minLength": 1, "description": "A hint, never a match condition (ui.md section 2.4)." },
+        "match": { "$ref": "#/$defs/match" },
+        "index": { "type": "integer", "minimum": 0, "description": "Which of several equal matches, 0-based, in UIA tree order." }
+      },
+      "additionalProperties": false
+    },
+    "windowStep": {
+      "type": "object",
+      "required": ["match"],
+      "properties": {
+        "controlType": { "type": "string", "minLength": 1 },
+        "match": { "$ref": "#/$defs/windowMatch" },
+        "index": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "windowPath": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/windowStep" } },
+    "path": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "screen": {
+      "type": "object",
+      "required": ["window"],
+      "properties": {
+        "window": { "$ref": "#/$defs/windowPath" },
+        "controls": {
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/control" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "control": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "controlType": { "type": "string", "minLength": 1 },
+        "path": { "$ref": "#/$defs/path" }
+      },
+      "additionalProperties": false
+    },
+    "resolved": {
+      "description": "A selector reference resolved against the selectors file (ui.md section 2.5): the value that '{\"selector\": ...}' passes to a tool as 'target' and that an expectations position records as 'targetSelector'. A screen has no 'path'; a control has both.",
+      "type": "object",
+      "required": ["ref", "window"],
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 },
+        "window": { "$ref": "#/$defs/windowPath" },
+        "path": { "$ref": "#/$defs/path" },
+        "controlType": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

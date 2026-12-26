@@ -1,0 +1,120 @@
+{
+  "flowir": "0.1",
+  "name": "synth_block_error_default",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth_block_error_default.txt"
+  },
+  "globals": {
+    "Failed": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "a.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_default.txt",
+                "path": "main/0/body/0",
+                "action": "File.Delete"
+              }
+            },
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "b.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_default.txt",
+                "path": "main/0/body/1",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "Failed",
+                  "value": "yes",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_block_error_default.txt",
+                    "path": "main/0/onError/arm0/0",
+                    "action": "SET"
+                  }
+                },
+                {
+                  "kind": "rethrow",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_block_error_default.txt",
+                    "path": "main/0/onError/arm0/1",
+                    "action": "THROW ERROR"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_default.txt",
+            "path": "main/0/onError",
+            "action": "ON BLOCK ERROR"
+          }
+        },
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "c.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_default.txt",
+                "path": "main/1/body/0",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "body": []
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_default.txt",
+            "path": "main/1/onError",
+            "action": "ON BLOCK ERROR"
+          }
+        }
+      ]
+    }
+  }
+}

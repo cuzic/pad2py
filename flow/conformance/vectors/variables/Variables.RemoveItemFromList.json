@@ -1,0 +1,109 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.RemoveItemFromList.list_remove_by_index",
+      "action": "Variables.RemoveItemFromList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "a",
+          "b",
+          "c"
+        ],
+        "ItemIndex": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "a",
+          "c"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_remove_item_from_list_by_index_and_value"
+    },
+    {
+      "id": "Variables.RemoveItemFromList.list_remove_by_value",
+      "action": "Variables.RemoveItemFromList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "a",
+          "c"
+        ],
+        "Value": "a"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "c"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_remove_item_from_list_by_index_and_value"
+    },
+    {
+      "id": "Variables.RemoveItemFromList.list_remove_first_occurrence",
+      "action": "Variables.RemoveItemFromList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "a",
+          "b",
+          "a",
+          "c"
+        ],
+        "Value": "a"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "b",
+          "a",
+          "c"
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見135",
+      "provenance_evidence": "知見135(実機確認済み): `all_occurrences=False`(既定)は最初の1件だけ削除、`True`は一致する全要素を削除する。",
+      "source": "tests/test_pad_action_lib_variables.py::test_remove_item_from_list_by_value_all_occurrences"
+    },
+    {
+      "id": "Variables.RemoveItemFromList.list_remove_all_occurrences",
+      "action": "Variables.RemoveItemFromList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "a",
+          "b",
+          "a",
+          "c"
+        ],
+        "Value": "a",
+        "ItemMatchAllOccurrences": true
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "b",
+          "c"
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見135",
+      "provenance_evidence": "知見135(実機確認済み): `all_occurrences=False`(既定)は最初の1件だけ削除、`True`は一致する全要素を削除する。",
+      "source": "tests/test_pad_action_lib_variables.py::test_remove_item_from_list_by_value_all_occurrences"
+    }
+  ]
+}

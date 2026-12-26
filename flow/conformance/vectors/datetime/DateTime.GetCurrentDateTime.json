@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "DateTime.GetCurrentDateTime.current_unknown_zone_raises",
+      "action": "DateTime.GetCurrentDateTime",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "TimeZoneMode": "Specific",
+        "Offset": "Not/AZone"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_get_current_datetime_unknown_zone_raises"
+    },
+    {
+      "id": "DateTime.GetCurrentDateTime.current_windows_unknown_location_raises",
+      "action": "DateTime.GetCurrentDateTime",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "TimeZoneMode": "Windows",
+        "TimeZoneLocation": "NotARealTimeZone"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_get_current_datetime_windows_mode_unknown_location_raises"
+    }
+  ]
+}

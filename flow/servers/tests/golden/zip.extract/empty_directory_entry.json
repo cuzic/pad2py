@@ -1,0 +1,19 @@
+{
+  "setupZips": {
+    "in.zip": {
+      "empty/": null
+    }
+  },
+  "input": {
+    "archive": "${ROOT}/in.zip",
+    "destination": "${ROOT}/out"
+  },
+  "expect": {
+    "output": {
+      "files": []
+    }
+  },
+  "dirs": {
+    "out/empty": true
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.Random.random_empty_pool_is_empty",
+      "action": "Text.Random",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "UseUpperCaseLetters": false,
+        "UseLowerCaseLetters": false,
+        "UseDigits": false,
+        "UseSymbols": false
+      },
+      "setup": [],
+      "expect": {
+        "result": ""
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_create_random_text_empty_pool_returns_empty_string"
+    }
+  ]
+}

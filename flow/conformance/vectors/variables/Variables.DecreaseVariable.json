@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.DecreaseVariable.decrease",
+      "action": "Variables.DecreaseVariable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "Value": {
+          "$int": "5"
+        },
+        "DecrementValue": {
+          "$int": "2"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_increase_decrease_variable"
+    }
+  ]
+}

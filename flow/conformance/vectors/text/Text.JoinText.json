@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.JoinText.join_standard_newline",
+      "action": "Text.JoinText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "List": [
+          "a",
+          "b"
+        ],
+        "delimiter_type": "Standard",
+        "StandardDelimiter": "NewLine"
+      },
+      "setup": [],
+      "expect": {
+        "result": "a\r\nb"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_join_text_standard_newline_is_windows_style"
+    },
+    {
+      "id": "Text.JoinText.join_delimiter_times",
+      "action": "Text.JoinText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "List": [
+          "a",
+          "b"
+        ],
+        "delimiter_type": "Custom",
+        "CustomDelimiter": "-",
+        "DelimiterTimes": {
+          "$int": "3"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "a---b"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_join_text_delimiter_times_repeats_separator"
+    }
+  ]
+}

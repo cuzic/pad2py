@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.CreateNewDatatable.table_create_copy",
+      "action": "Variables.CreateNewDatatable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "InputTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_create_new_datatable_is_a_copy"
+    }
+  ]
+}

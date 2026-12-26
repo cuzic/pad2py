@@ -1,0 +1,23 @@
+{
+  "setup": {
+    "a.txt": "aaa",
+    "b.txt": "b",
+    "sub/c.txt": "cc",
+    "sub/deep/d.txt": "dddd"
+  },
+  "input": {
+    "folder": "${ROOT}",
+    "recursive": true,
+    "sortBy": "size"
+  },
+  "expect": {
+    "output": {
+      "files": [
+        "${ROOT}/b.txt",
+        "${ROOT}/sub/c.txt",
+        "${ROOT}/a.txt",
+        "${ROOT}/sub/deep/d.txt"
+      ]
+    }
+  }
+}

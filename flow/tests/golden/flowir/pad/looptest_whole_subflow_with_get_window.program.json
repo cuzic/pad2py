@@ -1,0 +1,44 @@
+{
+  "flowir": "0.1",
+  "name": "looptest_whole_subflow_with_get_window",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "looptest_whole_subflow_with_get_window.txt"
+  },
+  "globals": {
+    "AutomationWindow2": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Window 'Untitled - Notepad'"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "AutomationWindow2": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "looptest_whole_subflow_with_get_window.txt",
+            "path": "main/0",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        }
+      ]
+    }
+  }
+}

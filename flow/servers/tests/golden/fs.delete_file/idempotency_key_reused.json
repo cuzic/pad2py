@@ -1,0 +1,5 @@
+{ "setup": { "a.txt": "x", "b.txt": "y" },
+  "steps": [
+    { "input": { "path": "${ROOT}/a.txt", "callId": "${CASE}" }, "expect": { "output": { "deleted": "${ROOT}/a.txt" } } },
+    { "input": { "path": "${ROOT}/b.txt", "callId": "${CASE}" }, "expect": { "error": "IdempotencyKeyReused" } } ],
+  "files": { "a.txt": null, "b.txt": "y" } }

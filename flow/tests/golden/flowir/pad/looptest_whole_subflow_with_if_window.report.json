@@ -1,0 +1,58 @@
+{
+  "flowirReport": "0.1",
+  "converter": "pad2flowir 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "looptest_whole_subflow_with_if_window.txt"
+  },
+  "program": "looptest_whole_subflow_with_if_window",
+  "summary": {
+    "items": 2,
+    "converted": 2,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "condition-action": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "if": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0/arm0",
+      "action": "UIAutomation.IfWindow.IsOpen",
+      "kind": "condition-action",
+      "status": "converted",
+      "emits": "call",
+      "notes": [
+        "condition modelled as a call; the bool is the result field 'result'"
+      ]
+    },
+    {
+      "path": "main/0",
+      "action": "IF",
+      "kind": "if",
+      "status": "converted",
+      "emits": "if"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "The control repository section is converted to a selectors file (screens and controls as UIA selectors; UI elements in calls are {\"$ui\": \"Screen/Control\"} references); screenshots and images are not converted.",
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

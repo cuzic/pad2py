@@ -1,0 +1,57 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-51-bycontrol-window",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-51-bycontrol-window.txt"
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByControl",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "TextToSend": "hi",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-51-bycontrol-window.txt",
+            "path": "main/0",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByControl"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+          "args": {
+            "TextToSend": "there",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-51-bycontrol-window.txt",
+            "path": "main/1",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        }
+      ]
+    }
+  }
+}

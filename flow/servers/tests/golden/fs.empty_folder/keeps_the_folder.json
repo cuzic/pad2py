@@ -1,0 +1,21 @@
+{
+  "setup": {
+    "dir/a.txt": "a",
+    "dir/sub/b.txt": "b"
+  },
+  "input": {
+    "path": "${ROOT}/dir"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/dir"
+    }
+  },
+  "files": {
+    "dir/a.txt": null
+  },
+  "dirs": {
+    "dir": true,
+    "dir/sub": false
+  }
+}

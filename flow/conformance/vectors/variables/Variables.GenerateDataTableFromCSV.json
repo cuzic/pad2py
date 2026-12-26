@@ -1,0 +1,549 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_text_to_table",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "a,b\r\n1,2\r\n3,4\r\n"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "3",
+                "4"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_round_trip"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_numeric_fields",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "007,abc\n1,2",
+        "FirstLineContainsColumnNames": false,
+        "ReadFieldsAsText": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "7"
+                },
+                "abc"
+              ],
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見92",
+      "provenance_evidence": "知見92(実機確認済み): 数値として解釈できるフィールドは実際の数値型に変換される(先頭ゼロは失われる、\"007\" -> 7)。数値として解釈できないフィールドは文字列のまま変化しない。",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_read_fields_as_text_false_converts_numeric_fields"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_decimals_negatives_exponents",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "3.14,-5,1e2,abc\r\n",
+        "FirstLineContainsColumnNames": false,
+        "ReadFieldsAsText": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3",
+              "Column#4"
+            ],
+            "rows": [
+              [
+                {
+                  "$number": "3.14"
+                },
+                {
+                  "$int": "-5"
+                },
+                {
+                  "$int": "100"
+                },
+                "abc"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見100",
+      "provenance_evidence": "知見100(実機確認済み): \"3.14\"は小数のまま、\"-5\"は負の整数のまま、\"1e2\"(指数表記、int()では解釈できずfloat()経由になる)は実機の表示(小数点無しの\"100\")と一致させるため整数`100`に変換する——`str(100.0)`が\"100.0\"になりPythonとして実機の表示と食い違う既知の問題を修正した。",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_read_fields_as_text_false_handles_decimals_negatives_and_exponents"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_thousands_separator",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "\"1,000\"\r\n",
+        "FirstLineContainsColumnNames": false,
+        "ReadFieldsAsText": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1000"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見103",
+      "provenance_evidence": "知見103(実機確認済み): \"1,000\"(CSVのクォート構文`\"1,000\"`で単一フィールドとして保護)は数値`1000`として変換される——知見102の+/=演算子と同じコンマ許容の挙動がこのCSV読み込みサブシステムにもあると確認した。",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_read_fields_as_text_false_handles_thousands_separator"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fields_as_text",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "007,abc\r\n",
+        "FirstLineContainsColumnNames": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                "007",
+                "abc"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_read_fields_as_text_true_keeps_strings"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_trim_fields",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": " 7 , abc \r\n",
+        "FirstLineContainsColumnNames": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                "7",
+                "abc"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見93",
+      "provenance_evidence": "知見93(実機確認済み): \" 7 , abc \" -> \"7\"/\"abc\"。",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_trim_fields_true_strips_whitespace"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_no_trim_fields",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": " 7 , abc \r\n",
+        "FirstLineContainsColumnNames": false,
+        "TrimFields": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                " 7 ",
+                " abc "
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_trim_fields_false_keeps_whitespace"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_trim_header_row",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": " Name , Age \r\n Alice , 30 \r\n",
+        "FirstLineContainsColumnNames": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見106",
+      "provenance_evidence": "知見106(実機確認済み): FirstLineContainsColumnNames:True時のヘッダー行自体も\" Name \"->\"Name\"のようにトリム対象になる。",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_trim_fields_true_also_trims_header_row"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "AAABBBBBCC\nDDDEEEEEFF",
+        "FixedColumnWidths": "3,5,2"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                "AAA",
+                "BBBBB",
+                "CC"
+              ],
+              [
+                "DDD",
+                "EEEEE",
+                "FF"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_datatable_from_fixed_width_csv_splits_by_character_position"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_trims",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "G  H    II",
+        "FixedColumnWidths": "3,5,2"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                "G",
+                "H",
+                "II"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_datatable_from_fixed_width_csv_trims_and_converts_like_delimited_csv"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_numeric",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "007BBBBB42",
+        "FixedColumnWidths": "3,5,2",
+        "ReadFieldsAsText": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "7"
+                },
+                "BBBBB",
+                {
+                  "$int": "42"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_datatable_from_fixed_width_csv_trims_and_converts_like_delimited_csv"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_header",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "COLABCDEHE\nAAABBBBBCC",
+        "FixedColumnWidths": "3,5,2",
+        "FirstLineContainsColumnNames": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "COL",
+              "ABCDE",
+              "HE"
+            ],
+            "rows": [
+              [
+                "AAA",
+                "BBBBB",
+                "CC"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_datatable_from_fixed_width_csv_header_row_uses_same_widths"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_long_line",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "AAABBBBBCCXXXXX",
+        "FixedColumnWidths": "3,5,2"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                "AAA",
+                "BBBBB",
+                "CC"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_datatable_from_fixed_width_csv_long_line_ignores_extra_chars"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_short_line_raises",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "AAABB",
+        "FixedColumnWidths": "3,5,2"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_datatable_from_fixed_width_csv_short_line_raises"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_widths_separator_0",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "ABCDE",
+        "FixedColumnWidths": "2,3"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                "AB",
+                "CDE"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_parse_fixed_column_widths_accepts_comma_or_whitespace_separated"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_widths_separator_1",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "ABCDE",
+        "FixedColumnWidths": "2 3"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                "AB",
+                "CDE"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_parse_fixed_column_widths_accepts_comma_or_whitespace_separated"
+    },
+    {
+      "id": "Variables.GenerateDataTableFromCSV.csv_fixed_width_widths_separator_2",
+      "action": "Variables.GenerateDataTableFromCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "CSVText": "ABCDE",
+        "FixedColumnWidths": "2,,3"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2"
+            ],
+            "rows": [
+              [
+                "AB",
+                "CDE"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_parse_fixed_column_widths_accepts_comma_or_whitespace_separated"
+    }
+  ]
+}

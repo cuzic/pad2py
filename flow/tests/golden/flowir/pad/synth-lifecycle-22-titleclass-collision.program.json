@@ -1,0 +1,32 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-22-titleclass-collision",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-22-titleclass-collision.txt"
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.closeWindow.closeByTitleClass",
+          "args": {
+            "Control": {
+              "$ui": "TitleClass Class=\"C\" Title=\"T\" #2"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-22-titleclass-collision.txt",
+            "path": "main/0",
+            "action": "UIAutomation.CloseWindow.CloseByTitleClass"
+          }
+        }
+      ]
+    }
+  }
+}

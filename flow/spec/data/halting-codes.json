@@ -1,0 +1,27 @@
+{
+ "description": "Codes that halt a run (program.md 4.1, 4.3, 4.4): never caught by any arm including *, they freeze the run. Keep equal to the registry rows marked 'no (halting)'. 'uncatchableTerminal' lists codes that are not halting (the run ends failed, not halted) but that no arm catches (program.md 4.1). AdapterUnmapped is raised by the runner when a call's arguments cannot be mapped to the bound tool (catalog-and-binding.md section 2). ElementAmbiguous and FocusLost are the safety refusals of the generic UI tools (ui.md section 8). LaunchDenied and CloseDenied are the launch-allowlist and close-scope refusals (ui.md). ExpectAlreadyTrueLimit is the runner's own halt on a configured count of ExpectAlreadyTrue results (ui.md 8.2).",
+ "halting": [
+  "AppliedNoResult",
+  "ExpectAlreadyTrueLimit",
+  "HandleInvalid",
+  "IdempotencyKeyReused",
+  "InFlight",
+  "InternalError",
+  "JournalWriteFailed",
+  "OutcomeUnknown",
+  "ResourceLocked",
+  "ResourceLost",
+  "ResumeExpired",
+  "ResumeRefused",
+  "SecretUnavailable",
+  "VerificationFailed"
+ ],
+ "uncatchableTerminal": [
+  "AdapterUnmapped",
+  "CloseDenied",
+  "ElementAmbiguous",
+  "FocusLost",
+  "LaunchDenied",
+  "LoopLimitExceeded"
+ ]
+}

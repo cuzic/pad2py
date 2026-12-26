@@ -1,0 +1,335 @@
+{
+  "flowir": "0.1",
+  "name": "tier1_text_variables_batch1",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "tier1_text_variables_batch1.txt"
+  },
+  "globals": {
+    "TrimmedText": {
+      "type": "any"
+    },
+    "TextWithNewCase": {
+      "type": "any"
+    },
+    "PaddedText": {
+      "type": "any"
+    },
+    "JoinedText": {
+      "type": "any"
+    },
+    "Result": {
+      "type": "any"
+    },
+    "EscapedText": {
+      "type": "any"
+    },
+    "ReversedText": {
+      "type": "any"
+    },
+    "CroppedText": {
+      "type": "any"
+    },
+    "IsFlagFound": {
+      "type": "any"
+    },
+    "Subtext": {
+      "type": "any"
+    },
+    "TextList": {
+      "type": "any"
+    },
+    "TextAsNumber": {
+      "type": "any"
+    },
+    "FormattedNumber": {
+      "type": "any"
+    },
+    "RandomText": {
+      "type": "any"
+    },
+    "RandomNumber": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.text.trim",
+          "args": {
+            "Text": "helloworld",
+            "TrimOption": "Both"
+          },
+          "bind": {
+            "TrimmedText": "TrimmedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/0",
+            "action": "Text.Trim"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.changeCase",
+          "args": {
+            "Text": "sample",
+            "NewCase": "UpperCase"
+          },
+          "bind": {
+            "TextWithNewCase": "Result"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/1",
+            "action": "Text.ChangeCase"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "Variables.ReverseList",
+          "reason": "the action updates a variable in place; v0 has no list/table update function (open-questions 24)",
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/2",
+            "action": "Variables.ReverseList"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.pad",
+          "args": {
+            "Text": "sample",
+            "PadPosition": "Left",
+            "PaddingText": "sample",
+            "TotalLength": {
+              "$int": "10"
+            }
+          },
+          "bind": {
+            "PaddedText": "PaddedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/3",
+            "action": "Text.Pad"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.joinText.join",
+          "args": {
+            "List": "sample"
+          },
+          "bind": {
+            "JoinedText": "Result"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/4",
+            "action": "Text.JoinText.Join"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.appendLine",
+          "args": {
+            "Text": "sample",
+            "LineToAppend": "sample"
+          },
+          "bind": {
+            "Result": "Result"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/5",
+            "action": "Text.AppendLine"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.escapeForRegularExpression",
+          "args": {
+            "Text": "sample"
+          },
+          "bind": {
+            "EscapedText": "EscapedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/6",
+            "action": "Text.EscapeForRegularExpression"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.reverse",
+          "args": {
+            "Text": "sample"
+          },
+          "bind": {
+            "ReversedText": "ReversedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/7",
+            "action": "Text.Reverse"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.cropText.cropTextBeforeFlag",
+          "args": {
+            "Text": "sample",
+            "ToFlag": "sample",
+            "IgnoreCase": false
+          },
+          "bind": {
+            "CroppedText": "CroppedText",
+            "IsFlagFound": "IsFlagFound"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/8",
+            "action": "Text.CropText.CropTextBeforeFlag"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.getSubtext.getSubtext",
+          "args": {
+            "Text": "sample",
+            "CharacterPosition": "sample",
+            "NumberOfChars": "sample"
+          },
+          "bind": {
+            "Subtext": "Subtext"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/9",
+            "action": "Text.GetSubtext.GetSubtext"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.splitText.split",
+          "args": {
+            "Text": "sample",
+            "StandardDelimiter": "Space",
+            "DelimiterTimes": {
+              "$int": "1"
+            }
+          },
+          "bind": {
+            "TextList": "Result"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/10",
+            "action": "Text.SplitText.Split"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.toNumber",
+          "args": {
+            "Text": "sample"
+          },
+          "bind": {
+            "TextAsNumber": "Number"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/11",
+            "action": "Text.ToNumber"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.fromNumber",
+          "args": {
+            "Number": "sample",
+            "DecimalPlaces": {
+              "$int": "2"
+            },
+            "UseThousandsSeparator": true
+          },
+          "bind": {
+            "FormattedNumber": "FormattedNumber"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/12",
+            "action": "Text.FromNumber"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.text.random",
+          "args": {
+            "UseUpperCaseLetters": true,
+            "UseLowerCaseLetters": true,
+            "UseDigits": true,
+            "UseSymbols": true,
+            "MinimumLength": {
+              "$int": "6"
+            },
+            "MaximumLength": {
+              "$int": "10"
+            }
+          },
+          "bind": {
+            "RandomText": "RandomText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/13",
+            "action": "Text.Random"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "flowir.random",
+          "args": {
+            "min": {
+              "$int": "0"
+            },
+            "max": {
+              "$int": "100"
+            }
+          },
+          "bind": {
+            "RandomNumber": "value"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_text_variables_batch1.txt",
+            "path": "main/14",
+            "action": "Variables.GenerateRandomNumber.RandomNumber"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Journal line = JSON bytes, TAB, CRC-32 of the JSON bytes as 8 lowercase hex digits, LF. Both implementations must produce and accept exactly these.",
+  "lines": [
+    {
+      "json": "{\"v\":1,\"t\":\"Started\",\"rev\":2,\"tool\":\"fs.delete_file\",\"callId\":\"c1\",\"at\":\"2026-11-25T00:00:00.000Z\"}",
+      "crc32": "71a67e8b"
+    },
+    {
+      "json": "{\"v\":1,\"t\":\"Finished\",\"rev\":3,\"tool\":\"fs.copy_file\",\"callId\":\"x\\ty\\nz \\u3042\",\"at\":\"2026-11-25T00:00:01.000Z\",\"result\":{\"destination\":\"/tmp/b\",\"skipped\":false}}",
+      "crc32": "a6472c0e"
+    },
+    {
+      "json": "{\"v\":1,\"t\":\"Segment\",\"at\":\"2026-11-25T00:00:00.000Z\",\"journalId\":\"01JD3Q8M5Z7Y2K4V6W8X0A1B2C\"}",
+      "crc32": "555adbf8"
+    }
+  ]
+}

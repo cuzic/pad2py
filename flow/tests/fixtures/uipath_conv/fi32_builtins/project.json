@@ -1,0 +1,5 @@
+{
+  "name": "fi32_builtins",
+  "description": "synthetic fixture: VB/.NET built-ins report accurately, typos stay undeclared",
+  "main": "Main.xaml"
+}

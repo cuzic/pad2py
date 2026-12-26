@@ -1,0 +1,73 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.ChangeCase.change_case_upper",
+      "action": "Text.ChangeCase",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "Hello World",
+        "NewCase": "UpperCase"
+      },
+      "setup": [],
+      "expect": {
+        "result": "HELLO WORLD"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_change_case_upper_lower"
+    },
+    {
+      "id": "Text.ChangeCase.change_case_lower",
+      "action": "Text.ChangeCase",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "Hello World",
+        "NewCase": "LowerCase"
+      },
+      "setup": [],
+      "expect": {
+        "result": "hello world"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_change_case_upper_lower"
+    },
+    {
+      "id": "Text.ChangeCase.change_case_title",
+      "action": "Text.ChangeCase",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hELLO wORLD",
+        "NewCase": "TitleCase"
+      },
+      "setup": [],
+      "expect": {
+        "result": "Hello World"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_change_case_title_capitalizes_every_word"
+    },
+    {
+      "id": "Text.ChangeCase.change_case_sentence",
+      "action": "Text.ChangeCase",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "HELLO WORLD",
+        "NewCase": "SentenceCase"
+      },
+      "setup": [],
+      "expect": {
+        "result": "Hello world"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_change_case_sentence_capitalizes_only_first_letter"
+    }
+  ]
+}

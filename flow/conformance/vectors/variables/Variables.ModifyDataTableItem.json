@@ -1,0 +1,162 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.ModifyDataTableItem.table_modify_item",
+      "action": "Variables.ModifyDataTableItem",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowIndex": {
+          "$int": "0"
+        },
+        "ColumnNameOrIndex": "a",
+        "Value": {
+          "$int": "99"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "99"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_delete_modify_row"
+    },
+    {
+      "id": "Variables.ModifyDataTableItem.table_modify_item_numeric_column_index",
+      "action": "Variables.ModifyDataTableItem",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowIndex": {
+          "$int": "0"
+        },
+        "ColumnNameOrIndex": "1",
+        "Value": {
+          "$int": "99"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "99"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_modify_datatable_item_accepts_numeric_column_index"
+    },
+    {
+      "id": "Variables.ModifyDataTableItem.table_modify_item_column_index_out_of_range",
+      "action": "Variables.ModifyDataTableItem",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowIndex": {
+          "$int": "0"
+        },
+        "ColumnNameOrIndex": "5",
+        "Value": {
+          "$int": "99"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_modify_datatable_item_numeric_column_index_out_of_range_raises"
+    }
+  ]
+}

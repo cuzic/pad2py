@@ -1,0 +1,104 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.GetFiles.get_files_multiple_masks",
+      "action": "Folder.GetFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}",
+        "FileFilter": "*.txt;*.csv"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a"
+        },
+        {
+          "path": "b.csv",
+          "text": "b"
+        },
+        {
+          "path": "c.log",
+          "text": "c"
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/a.txt"
+          },
+          {
+            "$path": "${ROOT}/b.csv"
+          }
+        ],
+        "files": {
+          "a.txt": {
+            "text": "a"
+          },
+          "b.csv": {
+            "text": "b"
+          },
+          "c.log": {
+            "text": "c"
+          }
+        },
+        "dirs": [],
+        "unordered": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_get_files_in_folder_with_multiple_masks"
+    },
+    {
+      "id": "Folder.GetFiles.get_files_sorted_by_name_descending",
+      "action": "Folder.GetFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}",
+        "sort_by": [
+          [
+            "Name",
+            true
+          ]
+        ]
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a"
+        },
+        {
+          "path": "b.txt",
+          "text": "b"
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/b.txt"
+          },
+          {
+            "$path": "${ROOT}/a.txt"
+          }
+        ],
+        "files": {
+          "a.txt": {
+            "text": "a"
+          },
+          "b.txt": {
+            "text": "b"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_get_files_in_folder_sorted_by_name_descending"
+    }
+  ]
+}

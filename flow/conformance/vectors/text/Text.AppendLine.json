@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.AppendLine.append_line",
+      "action": "Text.AppendLine",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a",
+        "LineToAppend": "b"
+      },
+      "setup": [],
+      "expect": {
+        "result": "a\r\nb"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_append_line_uses_windows_newline"
+    },
+    {
+      "id": "Text.AppendLine.append_line_empty",
+      "action": "Text.AppendLine",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a"
+      },
+      "setup": [],
+      "expect": {
+        "result": "a\r\n"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_append_line_uses_windows_newline"
+    }
+  ]
+}

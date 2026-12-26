@@ -1,0 +1,3 @@
+{ "setup": { "a.txt": "x" },
+  "input": { "path": "${ROOT}/a.txt", "encodng": "utf-8" },
+  "expect": { "error": "InvalidArgument", "message": "encodng" } }

@@ -1,0 +1,10 @@
+{
+  "input": {
+    "source": "${ROOT}/a.txt",
+    "destination": "${ROOT}/b.txt",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "error": "FileNotFound"
+  }
+}

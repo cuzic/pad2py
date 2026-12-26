@@ -1,0 +1,105 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.Copy.copy_skips_existing_by_default",
+      "action": "File.Copy",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Files": [
+          "${ROOT}/src/a.txt"
+        ],
+        "Destination": "${ROOT}/dst"
+      },
+      "setup": [
+        {
+          "path": "src/a.txt",
+          "text": "new"
+        },
+        {
+          "path": "dst/a.txt",
+          "text": "old"
+        }
+      ],
+      "expect": {
+        "result": [],
+        "files": {
+          "dst/a.txt": {
+            "text": "old"
+          },
+          "src/a.txt": {
+            "text": "new"
+          }
+        },
+        "dirs": [
+          "dst",
+          "src"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_copy_files_skips_existing_by_default"
+    },
+    {
+      "id": "File.Copy.copy_wildcard_expands_multiple_files",
+      "action": "File.Copy",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Files": [
+          "${ROOT}/src/*.txt"
+        ],
+        "Destination": "${ROOT}/dst"
+      },
+      "setup": [
+        {
+          "path": "src/a.txt",
+          "text": "a"
+        },
+        {
+          "path": "src/b.txt",
+          "text": "b"
+        },
+        {
+          "path": "dst",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/dst/a.txt"
+          },
+          {
+            "$path": "${ROOT}/dst/b.txt"
+          }
+        ],
+        "files": {
+          "dst/a.txt": {
+            "text": "a"
+          },
+          "dst/b.txt": {
+            "text": "b"
+          },
+          "src/a.txt": {
+            "text": "a"
+          },
+          "src/b.txt": {
+            "text": "b"
+          }
+        },
+        "dirs": [
+          "dst",
+          "src"
+        ],
+        "unordered": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_copy_files_wildcard_expands_multiple_files"
+    }
+  ]
+}

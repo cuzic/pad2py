@@ -1,0 +1,148 @@
+{
+  "flowirReport": "0.1",
+  "converter": "pad2flowir 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "tier1_web_xml_batch8.txt"
+  },
+  "program": "tier1_web_xml_batch8",
+  "summary": {
+    "items": 15,
+    "converted": 15,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 15,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "Database.Close",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "Compression.UnzipFiles",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "Web.DownloadFromWeb.Download",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "Web.InvokeWebService.InvokeWebService",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "Web.InvokeSoapService.InvokeSoapService",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "XML.ReadFromFile",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "XML.WriteXmlToFile.WriteToFileFormatted",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "XML.GetXmlElementValue.GetElementValue",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/8",
+      "action": "XML.SetElementValue",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/9",
+      "action": "XML.GetXmlElementAttribute.GetElementAttribute",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/10",
+      "action": "XML.SetElementAttribute",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/11",
+      "action": "XML.RemoveElementAttribute",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/12",
+      "action": "XML.InsertElement",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/13",
+      "action": "XML.RemoveElement",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/14",
+      "action": "XML.ExecuteXPathQuery.ExecuteXPath",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "secret-to-provision",
+      "path": "main/1.Password",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `flowir secret set tier1_web_xml_batch8.main-1.password.1`",
+      "value": "tier1_web_xml_batch8.main-1.password.1"
+    }
+  ],
+  "secrets": [
+    "tier1_web_xml_batch8.main-1.password.1"
+  ],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

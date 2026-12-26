@@ -1,0 +1,4 @@
+{ "flowirBinding": "0.2", "name": "x",
+  "catalogs": [ { "path": "c.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } ],
+  "servers": { "fs": { "transport": "stdio", "command": ["flowir-fs"], "version": "0.1.0" } },
+  "capabilities": { "fs.copy_file": { "server": "fs", "tool": "fs.copy_file" } } }

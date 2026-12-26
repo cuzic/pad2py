@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.EscapeForRegularExpression.escape_regex",
+      "action": "Text.EscapeForRegularExpression",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a.b*c"
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": "a\\.b\\*c"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_escape_for_regular_expression"
+    }
+  ]
+}

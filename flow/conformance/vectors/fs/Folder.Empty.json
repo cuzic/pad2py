@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.Empty.empty_keeps_folder",
+      "action": "Folder.Empty",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/dir"
+      },
+      "setup": [
+        {
+          "path": "dir/a.txt",
+          "text": "a"
+        },
+        {
+          "path": "dir/sub",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": null,
+        "files": {},
+        "dirs": [
+          "dir"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_empty_folder_removes_children_but_keeps_folder"
+    }
+  ]
+}

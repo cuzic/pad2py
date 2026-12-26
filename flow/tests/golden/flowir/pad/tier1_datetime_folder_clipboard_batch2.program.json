@@ -1,0 +1,179 @@
+{
+  "flowir": "0.1",
+  "name": "tier1_datetime_folder_clipboard_batch2",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "tier1_datetime_folder_clipboard_batch2.txt"
+  },
+  "globals": {
+    "CurrentDateTime": {
+      "type": "any"
+    },
+    "ResultedDate": {
+      "type": "any"
+    },
+    "TimeDifference": {
+      "type": "any"
+    },
+    "Files": {
+      "type": "any"
+    },
+    "ZipFile": {
+      "type": "any"
+    },
+    "ClipboardText": {
+      "type": "any"
+    }
+  },
+  "secrets": [
+    "tier1_datetime_folder_clipboard_batch2.main-4.password.1"
+  ],
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "flowir.now",
+          "args": {
+            "timeZone": "UTC"
+          },
+          "bind": {
+            "CurrentDateTime": "now"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/0",
+            "action": "DateTime.GetCurrentDateTime.Local"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.dateTime.add",
+          "args": {
+            "DateTime": "sample",
+            "TimeToAdd": "sample",
+            "TimeUnit": "Seconds"
+          },
+          "bind": {
+            "ResultedDate": "ResultedDate"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/1",
+            "action": "DateTime.Add"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.dateTime.subtract",
+          "args": {
+            "FromDate": "sample",
+            "SubstractDate": "sample",
+            "TimeUnit": "Days"
+          },
+          "bind": {
+            "TimeDifference": "TimeDifference"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/2",
+            "action": "DateTime.Subtract"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.getFiles",
+          "args": {
+            "Folder": "sample",
+            "FileFilter": "*",
+            "IncludeSubfolders": false,
+            "FailOnAccessDenied": true,
+            "SortBy1": "NoSort",
+            "SortDescending1": false,
+            "SortBy2": "NoSort",
+            "SortDescending2": false,
+            "SortBy3": "NoSort",
+            "SortDescending3": false
+          },
+          "bind": {
+            "Files": "Files"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/3",
+            "action": "Folder.GetFiles"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.compression.zipFiles",
+          "args": {
+            "ArchivePath": "sample",
+            "FilesOrFoldersToZip": "sample",
+            "CompressionLevel": "BestBalanceOfSpeedAndCompression",
+            "Password": {
+              "$secret": {
+                "id": "tier1_datetime_folder_clipboard_batch2.main-4.password.1"
+              }
+            },
+            "ArchiveComment": "sample"
+          },
+          "bind": {
+            "ZipFile": "ZipFile"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/4",
+            "action": "Compression.ZipFiles"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.clipboard.getText",
+          "args": {},
+          "bind": {
+            "ClipboardText": "Text"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/5",
+            "action": "Clipboard.GetText"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.clipboard.setText",
+          "args": {
+            "Text": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/6",
+            "action": "Clipboard.SetText"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.clipboard.clear",
+          "args": {},
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_datetime_folder_clipboard_batch2.txt",
+            "path": "main/7",
+            "action": "Clipboard.Clear"
+          }
+        }
+      ]
+    }
+  }
+}

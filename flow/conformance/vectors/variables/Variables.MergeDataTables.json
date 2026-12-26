@@ -1,0 +1,69 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.MergeDataTables.table_merge",
+      "action": "Variables.MergeDataTables",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstDataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        },
+        "SecondDataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_merge_datatables"
+    }
+  ]
+}

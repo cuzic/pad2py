@@ -1,0 +1,7 @@
+{ "schemaVersion": 6, "actions": [
+  { "id": "fs.touch", "description": "x", "safety": { "effect": "Additive", "idempotent": true }, "requiresCallId": false,
+    "verification": { "verifiable": false, "reason": "x" },
+    "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+    "inputSchema": { "type": "object", "properties": {}, "additionalProperties": true },
+    "outputSchema": { "type": "object", "properties": { "verification": { "type": "object" } }, "required": ["verification"], "additionalProperties": false },
+    "errors": [ { "code": "InvalidArgument", "timing": "BeforeEffect" } ] } ] }

@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.WriteXmlToFile.write_file",
+      "action": "XML.WriteXmlToFile",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "File": "${ROOT}/a.xml",
+        "Xml": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "Indentation": false
+      },
+      "setup": [],
+      "expect": {
+        "result": null
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_read_and_write_xml_round_trip"
+    },
+    {
+      "id": "XML.WriteXmlToFile.write_rejects_invalid_xml",
+      "action": "XML.WriteXmlToFile",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "File": "${ROOT}/a.xml",
+        "Xml": "<not valid"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_write_xml_rejects_invalid_xml"
+    }
+  ]
+}

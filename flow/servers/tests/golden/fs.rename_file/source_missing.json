@@ -1,0 +1,10 @@
+{
+  "input": {
+    "path": "${ROOT}/nope.txt",
+    "newName": "b.txt",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "error": "FileNotFound"
+  }
+}

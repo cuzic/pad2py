@@ -1,0 +1,114 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.AddColumnToDataTable.table_insert_column",
+      "action": "Variables.AddColumnToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnName": "new",
+        "PositionToAddColumn": "BeforeColumnIndex",
+        "ColumnIndex": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "new",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                "",
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_insert_column_to_datatable"
+    },
+    {
+      "id": "Variables.AddColumnToDataTable.table_add_column_with_default",
+      "action": "Variables.AddColumnToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnName": "b",
+        "DefaultValue": {
+          "$int": "0"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "0"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_and_delete_column"
+    }
+  ]
+}

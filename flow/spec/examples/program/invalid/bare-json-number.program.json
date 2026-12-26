@@ -1,0 +1,4 @@
+{ "flowir": "0.1", "entry": "main",
+  "globals": { "n": { "type": "int" } },
+  "flows": { "main": { "body": [
+    { "kind": "assign", "var": "n", "value": 42 } ] } } }

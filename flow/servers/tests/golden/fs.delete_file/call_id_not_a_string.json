@@ -1,0 +1,4 @@
+{ "setup": { "a.txt": "x" },
+  "input": { "path": "${ROOT}/a.txt", "callId": 42 },
+  "expect": { "error": "InvalidArgument", "message": "expected a string" },
+  "files": { "a.txt": "x" } }

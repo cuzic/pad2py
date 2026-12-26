@@ -1,0 +1,70 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.CropText.crop_before_flag",
+      "action": "Text.CropText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello-world",
+        "mode": "GetTextBeforeFlag",
+        "FromFlag": "-"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "cropped_text": "hello",
+          "is_flag_found": true
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_crop_text_before_flag"
+    },
+    {
+      "id": "Text.CropText.crop_after_empty_flag_not_found",
+      "action": "Text.CropText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello-world",
+        "mode": "GetTextAfterFlag",
+        "FromFlag": ""
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "cropped_text": "",
+          "is_flag_found": false
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_crop_text_after_flag_with_empty_flag_is_not_found"
+    },
+    {
+      "id": "Text.CropText.crop_between_flags",
+      "action": "Text.CropText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "<a>middle</a>",
+        "mode": "GetTextBetweenFlags",
+        "FromFlag": "<a>",
+        "ToFlag": "</a>"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "cropped_text": "middle",
+          "is_flag_found": true
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_crop_text_between_flags"
+    }
+  ]
+}

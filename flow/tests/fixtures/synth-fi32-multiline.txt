@@ -1,0 +1,7 @@
+# bare triple-quoted literals are observed on Display.ShowCustomDialog CardTemplateJson;
+# Text.Trim stands in here so the fixture uses an action the source catalog already covers.
+Text.Trim Text: '''{
+  "type": "AdaptiveCard",
+  "body": [{"text": "hi"}]
+}'''
+SET After TO 1

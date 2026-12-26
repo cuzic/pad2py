@@ -1,0 +1,20 @@
+{
+  "setup": {
+    "a.txt": "a",
+    "b.csv": "b",
+    "c.log": "c",
+    "sub/d.txt": "d"
+  },
+  "input": {
+    "folder": "${ROOT}"
+  },
+  "expect": {
+    "output": {
+      "files": [
+        "${ROOT}/a.txt",
+        "${ROOT}/b.csv",
+        "${ROOT}/c.log"
+      ]
+    }
+  }
+}

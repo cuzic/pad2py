@@ -1,0 +1,286 @@
+{
+  "flowirReport": "0.1",
+  "converter": "pad2flowir 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth_block_error_unsupported.txt"
+  },
+  "program": "synth_block_error_unsupported",
+  "summary": {
+    "items": 20,
+    "converted": 10,
+    "approximated": 0,
+    "unsupported": 10,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 4,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "block": {
+        "converted": 4,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "condition-action": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "if": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "keyword": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 5,
+        "ignored": 0
+      },
+      "on-error": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 4,
+        "ignored": 0
+      },
+      "set": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 1,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0/body/0",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/0",
+      "action": "BLOCK",
+      "kind": "block",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "BLOCK has no flowir equivalent: its statements are inlined"
+      ]
+    },
+    {
+      "path": "main/0/onError",
+      "action": "ON BLOCK ERROR",
+      "kind": "on-error",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "a named error case of a block handler: the module that owns the case is not known"
+    },
+    {
+      "path": "main/0/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/0/onError"
+    },
+    {
+      "path": "main/1/body/0",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "BLOCK",
+      "kind": "block",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "BLOCK has no flowir equivalent: its statements are inlined"
+      ]
+    },
+    {
+      "path": "main/1/onError",
+      "action": "ON BLOCK ERROR",
+      "kind": "on-error",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "a named error case of a block handler: the module that owns the case is not known"
+    },
+    {
+      "path": "main/1/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/1/onError"
+    },
+    {
+      "path": "main/1/onError/arm1/0",
+      "action": "REPEAT ACTION",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/1/onError"
+    },
+    {
+      "path": "main/2/body/0",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "BLOCK",
+      "kind": "block",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "BLOCK has no flowir equivalent: its statements are inlined"
+      ]
+    },
+    {
+      "path": "main/2/onError",
+      "action": "ON BLOCK ERROR",
+      "kind": "on-error",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "REPEAT ACTION after other statements of the arm: they would have to run before every repeat"
+    },
+    {
+      "path": "main/2/onError/arm0/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/2/onError"
+    },
+    {
+      "path": "main/2/onError/arm0/1",
+      "action": "REPEAT ACTION",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/2/onError"
+    },
+    {
+      "path": "main/3/body/0/arm0",
+      "action": "File.IfFile.Exists",
+      "kind": "condition-action",
+      "status": "converted",
+      "emits": "call",
+      "notes": [
+        "condition modelled as a call; the bool is the result field 'result'"
+      ]
+    },
+    {
+      "path": "main/3/body/0/arm0/0",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3/body/0",
+      "action": "IF",
+      "kind": "if",
+      "status": "converted",
+      "emits": "if"
+    },
+    {
+      "path": "main/3",
+      "action": "BLOCK",
+      "kind": "block",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "BLOCK has no flowir equivalent: its statements are inlined"
+      ]
+    },
+    {
+      "path": "main/3/onError",
+      "action": "ON BLOCK ERROR",
+      "kind": "on-error",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "a condition action inside the block: the effect of a failing condition is not known"
+    },
+    {
+      "path": "main/3/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/3/onError"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/0/onError",
+      "action": "ON BLOCK ERROR",
+      "reason": "a named error case of a block handler: the module that owns the case is not known"
+    },
+    {
+      "path": "main/0/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "reason": "inside unsupported main/0/onError"
+    },
+    {
+      "path": "main/1/onError",
+      "action": "ON BLOCK ERROR",
+      "reason": "a named error case of a block handler: the module that owns the case is not known"
+    },
+    {
+      "path": "main/1/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "reason": "inside unsupported main/1/onError"
+    },
+    {
+      "path": "main/1/onError/arm1/0",
+      "action": "REPEAT ACTION",
+      "reason": "inside unsupported main/1/onError"
+    },
+    {
+      "path": "main/2/onError",
+      "action": "ON BLOCK ERROR",
+      "reason": "REPEAT ACTION after other statements of the arm: they would have to run before every repeat"
+    },
+    {
+      "path": "main/2/onError/arm0/0",
+      "action": "SET",
+      "reason": "inside unsupported main/2/onError"
+    },
+    {
+      "path": "main/2/onError/arm0/1",
+      "action": "REPEAT ACTION",
+      "reason": "inside unsupported main/2/onError"
+    },
+    {
+      "path": "main/3/onError",
+      "action": "ON BLOCK ERROR",
+      "reason": "a condition action inside the block: the effect of a failing condition is not known"
+    },
+    {
+      "path": "main/3/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "reason": "inside unsupported main/3/onError"
+    }
+  ],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

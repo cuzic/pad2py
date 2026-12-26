@@ -1,0 +1,23 @@
+{
+  "setup": {
+    "old/a.txt": "a"
+  },
+  "input": {
+    "path": "${ROOT}/old",
+    "newName": "new",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/new",
+      "skipped": false
+    }
+  },
+  "files": {
+    "new/a.txt": "a"
+  },
+  "dirs": {
+    "old": false,
+    "new": true
+  }
+}

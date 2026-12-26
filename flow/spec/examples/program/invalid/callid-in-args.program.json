@@ -1,0 +1,3 @@
+{ "flowir": "0.1", "entry": "main",
+  "flows": { "main": { "body": [
+    { "kind": "call", "capability": "fs.delete_file", "args": { "path": "a.txt", "callId": "copy-1" } } ] } } }

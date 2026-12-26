@@ -1,0 +1,4 @@
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass Title: $'''Doc - Editor''' Class: $'''EditorMain''' TextToSend: $'''hi''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass Title: $'''Doc - Editor''' Class: $'''EditorMain''' TextToSend: $'''yo''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass Title: $'''Other''' Class: $'''''' TextToSend: $'''e''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass Title: $'''''' Class: $'''TrayWnd''' TextToSend: $'''t''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False

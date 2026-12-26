@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.IfFileExists.if_file_exists_false",
+      "action": "File.IfFileExists",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt"
+      },
+      "setup": [],
+      "expect": {
+        "result": false,
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_if_file_exists"
+    },
+    {
+      "id": "File.IfFileExists.if_file_exists_true",
+      "action": "File.IfFileExists",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "x"
+        }
+      ],
+      "expect": {
+        "result": true,
+        "files": {
+          "a.txt": {
+            "text": "x"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_if_file_exists"
+    }
+  ]
+}

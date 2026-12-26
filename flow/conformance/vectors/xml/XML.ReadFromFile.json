@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.ReadFromFile.read_file",
+      "action": "XML.ReadFromFile",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "File": "${ROOT}/a.xml"
+      },
+      "setup": [
+        {
+          "path": "a.xml",
+          "text": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>"
+        }
+      ],
+      "expect": {
+        "result": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_read_and_write_xml_round_trip"
+    },
+    {
+      "id": "XML.ReadFromFile.read_rejects_dtd",
+      "action": "XML.ReadFromFile",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "File": "${ROOT}/a.xml"
+      },
+      "setup": [
+        {
+          "path": "a.xml",
+          "text": "<!DOCTYPE root><root/>"
+        }
+      ],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_read_xml_rejects_dtd"
+    }
+  ]
+}

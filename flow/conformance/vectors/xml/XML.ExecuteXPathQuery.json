@@ -1,0 +1,78 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.ExecuteXPathQuery.xpath_all_matches",
+      "action": "XML.ExecuteXPathQuery",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "XmlDocument": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item/text()"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "hello",
+          "world"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_execute_xpath_query_returns_all_matches"
+    },
+    {
+      "id": "XML.ExecuteXPathQuery.xpath_first_value_only",
+      "action": "XML.ExecuteXPathQuery",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "XmlDocument": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item/text()",
+        "FirstValueOnly": true
+      },
+      "setup": [],
+      "expect": {
+        "result": "hello"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_execute_xpath_query_first_value_only"
+    },
+    {
+      "id": "XML.ExecuteXPathQuery.xpath_zero_match_list",
+      "action": "XML.ExecuteXPathQuery",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "XmlDocument": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//missing"
+      },
+      "setup": [],
+      "expect": {
+        "result": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_execute_xpath_query_zero_match_is_not_an_error"
+    },
+    {
+      "id": "XML.ExecuteXPathQuery.xpath_zero_match_first_none",
+      "action": "XML.ExecuteXPathQuery",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "XmlDocument": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//missing",
+        "FirstValueOnly": true
+      },
+      "setup": [],
+      "expect": {
+        "result": null
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_execute_xpath_query_zero_match_is_not_an_error"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "setup": {
+    "bad.zip": "not a zip"
+  },
+  "input": {
+    "archive": "${ROOT}/bad.zip",
+    "destination": "${ROOT}/out"
+  },
+  "expect": {
+    "error": "FormatError"
+  },
+  "dirs": {
+    "out": false
+  }
+}

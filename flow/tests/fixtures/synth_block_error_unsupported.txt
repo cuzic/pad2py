@@ -1,0 +1,25 @@
+BLOCK 
+    File.Delete Files: $'''a.txt'''
+ON BLOCK ERROR SomeCase
+NEXT ACTION
+END
+BLOCK 
+    File.Delete Files: $'''b.txt'''
+ON BLOCK ERROR
+NEXT ACTION
+ON BLOCK ERROR OtherCase
+REPEAT ACTION
+END
+BLOCK 
+    File.Delete Files: $'''c.txt'''
+ON BLOCK ERROR
+SET Failed TO $'''yes'''
+REPEAT ACTION
+END
+BLOCK 
+    IF (File.IfFile.Exists File: $'''d.txt''') THEN
+        File.Delete Files: $'''e.txt'''
+    END
+ON BLOCK ERROR
+NEXT ACTION
+END

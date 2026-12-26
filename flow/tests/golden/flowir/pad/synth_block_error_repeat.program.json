@@ -1,0 +1,85 @@
+{
+  "flowir": "0.1",
+  "name": "synth_block_error_repeat",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth_block_error_repeat.txt"
+  },
+  "globals": {
+    "Copied": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "retry",
+          "max": 3,
+          "delayMs": 1000,
+          "on": [
+            "*"
+          ],
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.copy",
+              "args": {
+                "Files": "a.txt",
+                "Destination": "b.txt",
+                "IfFileExists": "DoNothing"
+              },
+              "bind": {
+                "Copied": "CopiedFiles"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_repeat.txt",
+                "path": "main/0/body/0",
+                "action": "File.Copy"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_repeat.txt",
+            "path": "main/0/onError",
+            "action": "REPEAT ACTION"
+          }
+        },
+        {
+          "kind": "retry",
+          "max": 3,
+          "delayMs": 1000,
+          "on": [
+            "*"
+          ],
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "c.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_repeat.txt",
+                "path": "main/0/body/1",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_repeat.txt",
+            "path": "main/0/onError",
+            "action": "REPEAT ACTION"
+          }
+        }
+      ]
+    }
+  }
+}

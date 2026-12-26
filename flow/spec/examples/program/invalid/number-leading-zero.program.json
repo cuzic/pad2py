@@ -1,0 +1,1 @@
+{ "flowir": "0.1", "entry": "main", "globals": { "x": { "type": "decimal", "init": { "$number": "01.5" } } }, "flows": { "main": { "body": [] } } }

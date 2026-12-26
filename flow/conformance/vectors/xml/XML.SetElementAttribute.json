@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.SetElementAttribute.set_attribute",
+      "action": "XML.SetElementAttribute",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item[@id='1']",
+        "AttributeName": "new-attr",
+        "AttributeValue": "value"
+      },
+      "setup": [],
+      "expect": {
+        "result": "<root><item id=\"1\" new-attr=\"value\">hello</item><item id=\"2\">world</item></root>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_set_remove_attribute"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "setup": {
+    "a.txt": "a"
+  },
+  "input": {
+    "source": "${ROOT}/a.txt",
+    "destination": "${ROOT}/b.txt"
+  },
+  "expect": {
+    "error": "InvalidArgument",
+    "message": "callId"
+  }
+}

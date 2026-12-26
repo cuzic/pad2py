@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowir.invalid/spec/0.1/binding.schema.json",
+  "title": "flowir binding",
+  "description": "Maps capabilities to MCP server tools for one environment (catalog-and-binding.md section 2). The rule 'safety only stricter than the catalog' needs the catalog and is a load-time check.",
+  "type": "object",
+  "required": ["flowirBinding", "name", "catalogs", "servers", "capabilities"],
+  "properties": {
+    "flowirBinding": { "const": "0.2" },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "catalogs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "properties": { "path": { "type": "string", "minLength": 1 }, "sha256": { "$ref": "#/$defs/sha256" } },
+        "additionalProperties": false
+      }
+    },
+    "adapters": {
+      "description": "Adapter files (adapters.schema.json) with their SHA-256. Each bound capability names its adapter, or binds identically.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/pinnedFile" }
+    },
+    "servers": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_.-]{0,63}$" },
+      "additionalProperties": { "$ref": "#/$defs/server" }
+    },
+    "capabilities": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][A-Za-z0-9_]*)+$" },
+      "additionalProperties": { "$ref": "#/$defs/capabilityBinding" }
+    },
+    "connections": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$" },
+      "additionalProperties": { "$ref": "#/$defs/connection" }
+    },
+    "ui": {
+      "description": "The two UI companion files of this environment, pinned by SHA-256 (ui.md section 1). 'selectors' is required when the program calls a UI capability.",
+      "type": "object",
+      "required": ["selectors"],
+      "properties": {
+        "selectors": { "$ref": "#/$defs/pinnedFile" },
+        "expectations": { "$ref": "#/$defs/pinnedFile" },
+        "expectFloorMs": { "type": "integer", "minimum": 0 },
+        "maxExpectAlreadyTrue": { "type": "integer", "minimum": 0, "description": "Halt the run (ExpectAlreadyTrueLimit) when more calls than this ended Unverifiable/ExpectAlreadyTrue (ui.md section 8.2). Absent: only count." },
+        "launch": {
+          "description": "Which executables this environment may start: the allowlist the runner hands to the application launcher (ui.md).",
+          "type": "object",
+          "required": ["allow"],
+          "properties": {
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "anyOf": [{ "required": ["name"] }, { "required": ["path"] }],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "path": { "type": "string", "minLength": 1 },
+                  "sha256": { "$ref": "#/$defs/sha256" },
+                  "args": { "enum": ["none", "any"] }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "close": {
+          "description": "How this environment may close windows (ui.md).",
+          "type": "object",
+          "properties": {
+            "ownPidsOnly": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "secrets": {
+      "description": "Where the encrypted secret values are: a separate store file (recommended) or inline (secrets.md section 3).",
+      "oneOf": [
+        { "type": "object", "required": ["store"], "properties": { "store": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
+        { "type": "object", "required": ["inline"], "properties": { "inline": { "$ref": "secrets.schema.json" } }, "additionalProperties": false }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "pinnedFile": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": { "path": { "type": "string", "minLength": 1 }, "sha256": { "$ref": "#/$defs/sha256" } },
+      "additionalProperties": false
+    },
+    "safety": {
+      "type": "object",
+      "required": ["effect", "idempotent"],
+      "properties": {
+        "effect": { "enum": ["ReadOnly", "Additive", "Destructive"] },
+        "idempotent": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "server": {
+      "type": "object",
+      "required": ["transport", "version"],
+      "properties": {
+        "transport": { "enum": ["stdio", "http"] },
+        "command": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "cwd": { "type": "string" },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "version": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "secretStore": { "type": "boolean", "default": false, "description": "Give this server the location of the secret store (secrets.md section 4)." }
+      },
+      "allOf": [
+        { "if": { "properties": { "transport": { "const": "stdio" } } }, "then": { "required": ["command", "sha256"] } },
+        { "if": { "properties": { "transport": { "const": "http" } } }, "then": { "required": ["url"], "not": { "anyOf": [ { "required": ["command"] }, { "required": ["secretStore"], "properties": { "secretStore": { "const": true } } } ] } } }
+      ],
+      "additionalProperties": false
+    },
+    "capabilityBinding": {
+      "type": "object",
+      "required": ["server", "tool"],
+      "properties": {
+        "server": { "type": "string" },
+        "tool": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$" },
+        "adapter": { "type": "string", "pattern": "^[^/]+/[^/]+$", "description": "The adapter of the capability in the pinned adapter files, as '<capability>/<tool>' (catalog-and-binding.md section 2). Absent: the capability binds identically (same names, same shape)." },
+        "safety": { "$ref": "#/$defs/safety" }
+      },
+      "additionalProperties": false
+    },
+    "secretRef": {
+      "type": "object",
+      "required": ["$secret"],
+      "properties": {
+        "$secret": {
+          "type": "object",
+          "required": ["id"],
+          "properties": { "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$" }, "version": { "type": "string", "pattern": "^[1-9][0-9]{0,9}$" } },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "connection": {
+      "type": "object",
+      "required": ["server"],
+      "properties": {
+        "server": { "type": "string" },
+        "description": { "type": "string" },
+        "config": { "type": "object", "description": "Server-specific, non-secret settings." },
+        "credentials": {
+          "type": "object",
+          "description": "Secret settings: references only, never values.",
+          "additionalProperties": { "$ref": "#/$defs/secretRef" }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

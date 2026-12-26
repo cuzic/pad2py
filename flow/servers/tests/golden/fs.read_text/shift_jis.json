@@ -1,0 +1,3 @@
+{ "setup": { "sj.txt": { "text": "日本語テキスト", "encoding": "shift_jis" } },
+  "input": { "path": "${ROOT}/sj.txt", "encoding": "shift_jis" },
+  "expect": { "output": { "text": "日本語テキスト", "length": 7 } } }

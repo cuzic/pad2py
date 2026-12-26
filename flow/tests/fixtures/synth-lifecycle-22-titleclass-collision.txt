@@ -1,0 +1,4 @@
+UIAutomation.CloseWindow.CloseByTitleClass Title: $'''T''' Class: $'''C'''
+
+# [ControlRepository][PowerAutomateDesktop]
+{"ControlRepositorySymbols": [{"Name": "appmask", "Repository": "{\"Screens\": [{\"Name\": \"TitleClass Class=\\\"C\\\" Title=\\\"T\\\"\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"window\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Name\", \"Operation\": \"EqualTo\", \"Value\": \"Real\", \"Ignore\": false, \"IsOrdinal\": false}]}]}], \"Controls\": []}]}"}]}

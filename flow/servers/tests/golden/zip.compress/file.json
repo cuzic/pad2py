@@ -1,0 +1,24 @@
+{
+  "setup": {
+    "src/a.txt": "hello"
+  },
+  "input": {
+    "archive": "${ROOT}/out.zip",
+    "sources": [
+      "${ROOT}/src/a.txt"
+    ]
+  },
+  "expect": {
+    "output": {
+      "archive": "${ROOT}/out.zip",
+      "entries": [
+        "a.txt"
+      ]
+    }
+  },
+  "zips": {
+    "out.zip": {
+      "a.txt": "hello"
+    }
+  }
+}

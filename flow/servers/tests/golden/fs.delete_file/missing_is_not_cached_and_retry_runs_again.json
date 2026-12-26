@@ -1,0 +1,3 @@
+{ "steps": [
+    { "input": { "path": "${ROOT}/nope.txt", "callId": "${CASE}" }, "expect": { "error": "FileNotFound" } },
+    { "input": { "path": "${ROOT}/nope.txt", "callId": "${CASE}" }, "expect": { "error": "FileNotFound" } } ] }

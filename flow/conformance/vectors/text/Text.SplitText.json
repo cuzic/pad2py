@@ -1,0 +1,79 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.SplitText.split_custom",
+      "action": "Text.SplitText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a,b,,c",
+        "delimiter_type": "Custom",
+        "CustomDelimiter": ","
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": [
+          "a",
+          "b",
+          "",
+          "c"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_split_text_standard_delimiter"
+    },
+    {
+      "id": "Text.SplitText.split_number_of_characters",
+      "action": "Text.SplitText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "abcdefg",
+        "delimiter_type": "NumberOfCharacters",
+        "split_interval": {
+          "$int": "3"
+        }
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": [
+          "abc",
+          "def",
+          "g"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_split_text_number_of_characters"
+    },
+    {
+      "id": "Text.SplitText.split_regex",
+      "action": "Text.SplitText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a1b22c",
+        "delimiter_type": "Custom",
+        "CustomDelimiter": "\\d+",
+        "IsRegEx": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_split_text_regex"
+    }
+  ]
+}

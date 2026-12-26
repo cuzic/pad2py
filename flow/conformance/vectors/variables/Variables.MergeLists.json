@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.MergeLists.list_merge",
+      "action": "Variables.MergeLists",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstList": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          }
+        ],
+        "SecondList": [
+          {
+            "$int": "3"
+          },
+          {
+            "$int": "4"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          },
+          {
+            "$int": "4"
+          }
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_merge_lists_extends_target"
+    }
+  ]
+}

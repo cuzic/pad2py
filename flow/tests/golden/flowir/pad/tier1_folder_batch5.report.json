@@ -1,0 +1,119 @@
+{
+  "flowirReport": "0.1",
+  "converter": "pad2flowir 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "tier1_folder_batch5.txt"
+  },
+  "program": "tier1_folder_batch5",
+  "summary": {
+    "items": 10,
+    "converted": 10,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 8,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "condition-action": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "if": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "Folder.Copy",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "Folder.Create",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "Folder.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "Folder.Empty",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "Folder.Move",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "Folder.Rename",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "Folder.GetSubfolders",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "Folder.GetSpecialFolder",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/8/arm0",
+      "action": "Folder.IfFolderExists.Exists",
+      "kind": "condition-action",
+      "status": "converted",
+      "emits": "call",
+      "notes": [
+        "condition modelled as a call; the bool is the result field 'result'"
+      ]
+    },
+    {
+      "path": "main/8",
+      "action": "IF",
+      "kind": "if",
+      "status": "converted",
+      "emits": "if"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

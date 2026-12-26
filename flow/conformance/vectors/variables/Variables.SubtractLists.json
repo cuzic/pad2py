@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.SubtractLists.list_subtract_case_sensitive",
+      "action": "Variables.SubtractLists",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstList": [
+          "Apple"
+        ],
+        "SecondList": [
+          "apple"
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "Apple"
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見85",
+      "provenance_evidence": "知見85(実機確認済み): PADのComparisonCalculator.Compareは文字列の大文字小文字を区別する(SubtractListsは一致する要素だけを取り除く)。",
+      "source": "tests/test_pad_action_lib_variables.py::test_subtract_lists_is_case_sensitive_for_strings"
+    },
+    {
+      "id": "Variables.SubtractLists.list_subtract_numeric_string_equals_number",
+      "action": "Variables.SubtractLists",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstList": [
+          "1"
+        ],
+        "SecondList": [
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": []
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見85",
+      "provenance_evidence": "知見85(実機確認済み): 数値を表す文字列と数値は型をまたいで等価と判定される(SubtractListsが一致とみなして取り除く)。",
+      "source": "tests/test_pad_action_lib_variables.py::test_subtract_lists_coerces_numeric_string_and_number_as_equal"
+    }
+  ]
+}

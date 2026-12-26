@@ -1,0 +1,83 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-11-launch-ambiguous",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-11-launch-ambiguous.txt"
+  },
+  "globals": {
+    "W": {
+      "type": "any"
+    },
+    "P": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Solo"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "W": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-11-launch-ambiguous.txt",
+            "path": "main/0",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.system.runApplication.runApplication",
+          "args": {
+            "ApplicationPath": "C:\\apps\\dupapp.exe"
+          },
+          "bind": {
+            "P": "ProcessId"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-11-launch-ambiguous.txt",
+            "path": "main/1",
+            "action": "System.RunApplication.RunApplication"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+          "args": {
+            "TextToSend": "hi",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-11-launch-ambiguous.txt",
+            "path": "main/2",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+          },
+          "uiContext": {
+            "$ui": "Solo"
+          }
+        }
+      ]
+    }
+  }
+}

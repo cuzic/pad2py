@@ -1,0 +1,9 @@
+{
+  "input": {
+    "path": "${ROOT}/nope",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "error": "DirectoryNotFound"
+  }
+}

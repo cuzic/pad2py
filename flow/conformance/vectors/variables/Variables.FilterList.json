@@ -1,0 +1,362 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.FilterList.list_filter_no_conditions",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          }
+        ],
+        "FilterParameters": []
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_no_conditions_returns_copy"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_equal_cross_type",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "30",
+          "25"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "Equal",
+            "VALUE": {
+              "$int": "30"
+            },
+            "RULE": "And"
+          }
+        ],
+        "IgnoreCase": false
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "30"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_equal_cross_type_when_not_ignore_case"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_equal_case_sensitive",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "BOB"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "Equal",
+            "VALUE": "bob",
+            "RULE": "And"
+          }
+        ],
+        "IgnoreCase": false
+      },
+      "setup": [],
+      "expect": {
+        "result": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_equal_pure_string_when_ignore_case"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_equal_ignore_case",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "BOB"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "Equal",
+            "VALUE": "bob",
+            "RULE": "And"
+          }
+        ],
+        "IgnoreCase": true
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "BOB"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_equal_pure_string_when_ignore_case"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_not_equal",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "30",
+          "25"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "NotEqual",
+            "VALUE": {
+              "$int": "30"
+            },
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "25"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_not_equal_inverts_equal"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_contains",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "Bob",
+          "Carol"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "Contains",
+            "VALUE": "ob",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "Bob"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_contains_and_starts_with_and_ends_with"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_starts_with",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "Bob",
+          "Carol"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "StartsWith",
+            "VALUE": "Al",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "Alice"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_contains_and_starts_with_and_ends_with"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_ends_with",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "Bob",
+          "Carol"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "EndsWith",
+            "VALUE": "rol",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "Carol"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_contains_and_starts_with_and_ends_with"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_not_contains",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "Bob",
+          "Carol"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "NotContains",
+            "VALUE": "ob",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "Alice",
+          "Carol"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_contains_and_starts_with_and_ends_with"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_is_empty",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "",
+          "x",
+          null
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "IsEmpty",
+            "VALUE": null,
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "",
+          null
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_is_empty_and_is_not_empty"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_is_not_empty",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "",
+          "x",
+          null
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "IsNotEmpty",
+            "VALUE": null,
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "x"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_is_empty_and_is_not_empty"
+    },
+    {
+      "id": "Variables.FilterList.list_filter_or",
+      "action": "Variables.FilterList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          "Alice",
+          "Bob",
+          "Carol"
+        ],
+        "FilterParameters": [
+          {
+            "OPERATOR": "Equal",
+            "VALUE": "Alice",
+            "RULE": "And"
+          },
+          {
+            "OPERATOR": "Equal",
+            "VALUE": "Carol",
+            "RULE": "Or"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "Alice",
+          "Carol"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_list_or_rule_combines_groups"
+    }
+  ]
+}

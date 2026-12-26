@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowir.invalid/spec/0.1/adapters.schema.json",
+  "title": "flowir binding adapters",
+  "description": "One file of declarative adapters: each maps one source capability to one tool (catalog-and-binding.md section 2). The file holds a LIST of adapters (each entry carries its own capability and tool, so it is self-describing); the runner reads this list form. Rules that need the catalogs or the program (coverage of source arguments, mapped values inside the tool's enums, unmapped literals, error coverage) are load-time checks (program.md section 9), not part of this schema.",
+  "type": "object",
+  "required": ["flowirAdapters", "adapters"],
+  "properties": {
+    "flowirAdapters": { "const": "0.1" },
+    "sourceCatalog": {
+      "description": "The source catalog whose capability shapes the adapters were written against.",
+      "type": "object",
+      "required": ["name", "sha256"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "note": { "type": "string" },
+    "adapters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/adapter" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "literal": true,
+    "scalar": { "type": ["string", "number", "boolean", "null"] },
+    "adapter": {
+      "type": "object",
+      "required": ["capability", "tool", "provenance"],
+      "properties": {
+        "capability": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][A-Za-z0-9_]*)+$" },
+        "tool": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$" },
+        "provenance": { "enum": ["guessed", "vm-verified"] },
+        "args": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/toolArg" }
+        },
+        "ignore": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["when"],
+                "properties": { "when": { "type": "array", "items": { "$ref": "#/$defs/literal" } } },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": ["always"],
+                "properties": { "always": { "const": true }, "reason": { "type": "string", "minLength": 1 } },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["from"],
+            "properties": { "from": { "type": "string", "minLength": 1 } },
+            "additionalProperties": false
+          }
+        },
+        "errors": {
+          "type": "object",
+          "anyOf": [{ "required": ["map"] }, { "required": ["otherwise"] }],
+          "properties": {
+            "map": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } },
+            "otherwise": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        "fanOut": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "toolArg": {
+      "description": "How one tool argument is produced: exactly one of from/const/expr/selector (catalog-and-binding.md section 2).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["from"],
+          "properties": {
+            "from": { "type": "string", "minLength": 1 },
+            "ifAbsent": { "$ref": "#/$defs/literal" },
+            "asList": { "type": "boolean" },
+            "map": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [{ "$ref": "#/$defs/scalar" }, { "$ref": "#/$defs/literal" }],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["const"],
+          "properties": { "const": { "$ref": "#/$defs/literal" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["expr"],
+          "properties": { "expr": { "$ref": "#/$defs/literal" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["selector"],
+          "properties": { "selector": { "type": "string", "minLength": 1 } },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

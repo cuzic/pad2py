@@ -18,6 +18,10 @@ images = ["pillow>=10.0.0"]
 [project.scripts]
 truestep = "truestep.cli:truestep_main"
 pad2py = "truestep.cli:main"
+pad2flowir = "truestep.flow.pad2flowir:main"
+uipath2flowir = "truestep.flow.uipath2flowir:main"
+truestep-journal = "truestep.flow.journal_cli:main"
+truestep-expect = "truestep.flow.expect.cli:main"
 
 [tool.uv.workspace]
 members = ["packages/truestep-actions", "packages/truestep-pywinauto"]
@@ -61,6 +65,6 @@ packages = ["src/truestep"]
 "runtime/src/pad2py_runtime" = "truestep/codegen/uipath/pad2py_runtime"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "flow/tests"]
 # tools/ と experiments/ は配布しないので、テストではリポジトリの根から読む
 pythonpath = ["."]

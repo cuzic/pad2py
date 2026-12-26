@@ -1,0 +1,20 @@
+{
+  "setup": {
+    "file.txt": "x"
+  },
+  "setupDirs": [
+    "sub2",
+    "sub1"
+  ],
+  "input": {
+    "folder": "${ROOT}"
+  },
+  "expect": {
+    "output": {
+      "folders": [
+        "${ROOT}/sub1",
+        "${ROOT}/sub2"
+      ]
+    }
+  }
+}

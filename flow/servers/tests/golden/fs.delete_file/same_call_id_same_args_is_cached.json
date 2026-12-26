@@ -1,0 +1,5 @@
+{ "setup": { "a.txt": "x" },
+  "steps": [
+    { "input": { "path": "${ROOT}/a.txt", "callId": "${CASE}" }, "expect": { "output": { "deleted": "${ROOT}/a.txt" } } },
+    { "input": { "path": "${ROOT}/a.txt", "callId": "${CASE}" }, "expect": { "output": { "deleted": "${ROOT}/a.txt" } } } ],
+  "files": { "a.txt": null } }

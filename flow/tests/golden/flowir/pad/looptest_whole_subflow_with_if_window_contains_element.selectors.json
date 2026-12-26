@@ -1,0 +1,39 @@
+{
+  "flowirSelectors": "0.1",
+  "source": {
+    "tool": "pad",
+    "repository": "appmask"
+  },
+  "screens": {
+    "Window 'Untitled - Notepad'": {
+      "window": [
+        {
+          "controlType": "Window",
+          "match": {
+            "Name": {
+              "eq": "Untitled - Notepad"
+            },
+            "ProcessName": {
+              "eq": "notepad"
+            }
+          }
+        }
+      ],
+      "controls": {
+        "Document 'Text Editor'": {
+          "controlType": "Document",
+          "path": [
+            {
+              "controlType": "Document",
+              "match": {
+                "ClassName": {
+                  "eq": "Edit"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

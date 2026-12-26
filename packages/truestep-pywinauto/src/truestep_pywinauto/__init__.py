@@ -1,1 +1,1 @@
-"""truestep のフローの IR を pywinauto で実行する役。T2 で runner と ui_server を入れる。"""
+"""truestep のフローの IR を実行する役(runner)と、UI 操作の MCP サーバー(ui_server)。"""

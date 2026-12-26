@@ -1,0 +1,481 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.FilterDataTable.table_filter_no_conditions",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        },
+        "FilterParameters": []
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_no_conditions_returns_copy"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_equal",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ],
+              [
+                "Carol",
+                "30"
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Age",
+            "OPERATOR": "Equal",
+            "VALUE": "30",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Carol",
+                "30"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_equal_matches_same_type_values"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_equal_type_mismatch",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Age"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "30"
+                }
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Age",
+            "OPERATOR": "Equal",
+            "VALUE": "30",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Age"
+            ],
+            "rows": []
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見98",
+      "provenance_evidence": "decompile済みソースの`flag`判定(列の実際の型とVALUEの型が食い違う場合、Equalは常に偽・NotEqualは常に真になる)を知見98で実機確認済み: ReadFieldsAsText: Falseで数値型(int)に変換した列を`Equal \"30\"`(文字列)でフィルタすると0件になった。",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_equal_type_mismatch_never_matches"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_not_equal_type_mismatch",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Age"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "30"
+                }
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Age",
+            "OPERATOR": "NotEqual",
+            "VALUE": "30",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Age"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "30"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見107",
+      "provenance_evidence": "知見98で確認した「`Equal`は型不一致の場合常に偽」の鏡像(`NotEqual`は型不一致の場合常に真)を実機確認した。",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_not_equal_type_mismatch_always_matches"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_contains",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Name"
+            ],
+            "rows": [
+              [
+                "Alice"
+              ],
+              [
+                "Bob"
+              ],
+              [
+                "Carol"
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Name",
+            "OPERATOR": "Contains",
+            "VALUE": "ob",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name"
+            ],
+            "rows": [
+              [
+                "Bob"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_contains_matches_substring"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_and",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ],
+              [
+                "Carol",
+                "30"
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Age",
+            "OPERATOR": "Equal",
+            "VALUE": "30",
+            "RULE": "And"
+          },
+          {
+            "COLUMN": "Name",
+            "OPERATOR": "Equal",
+            "VALUE": "Carol",
+            "RULE": "And"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Carol",
+                "30"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_and_combines_consecutive_conditions"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_or",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ],
+              [
+                "Carol",
+                "30"
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Name",
+            "OPERATOR": "Equal",
+            "VALUE": "Bob",
+            "RULE": "And"
+          },
+          {
+            "COLUMN": "Age",
+            "OPERATOR": "Equal",
+            "VALUE": "30",
+            "RULE": "Or"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ],
+              [
+                "Carol",
+                "30"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_or_starts_a_new_and_group"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_match_case_true",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Name"
+            ],
+            "rows": [
+              [
+                "alice"
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Name",
+            "OPERATOR": "Equal",
+            "VALUE": "Alice",
+            "RULE": "And"
+          }
+        ],
+        "MatchCase": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name"
+            ],
+            "rows": []
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_match_case_false_ignores_case"
+    },
+    {
+      "id": "Variables.FilterDataTable.table_filter_match_case_false",
+      "action": "Variables.FilterDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "Name"
+            ],
+            "rows": [
+              [
+                "alice"
+              ]
+            ]
+          }
+        },
+        "FilterParameters": [
+          {
+            "COLUMN": "Name",
+            "OPERATOR": "Equal",
+            "VALUE": "Alice",
+            "RULE": "And"
+          }
+        ],
+        "MatchCase": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name"
+            ],
+            "rows": [
+              [
+                "alice"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_filter_datatable_match_case_false_ignores_case"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-50-populate-simulate",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-50-populate-simulate.txt"
+  },
+  "inputs": {
+    "NameVar": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.populateTextField.simulatePopulateTextField",
+          "args": {
+            "TextField": {
+              "$ui": "Npad/Field"
+            },
+            "Text": "hello",
+            "Mode": "Replace"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-50-populate-simulate.txt",
+            "path": "main/0",
+            "action": "UIAutomation.PopulateTextField.SimulatePopulateTextField"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.populateTextField.simulatePopulateTextField",
+          "args": {
+            "TextField": {
+              "$ui": "Npad/Field"
+            },
+            "Text": {
+              "var": "NameVar"
+            },
+            "Mode": "Replace"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-50-populate-simulate.txt",
+            "path": "main/1",
+            "action": "UIAutomation.PopulateTextField.SimulatePopulateTextField"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "flowir": "0.1",
+  "name": "literal_args",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flowir 0.1.0",
+    "file": "literal_args"
+  },
+  "entry": "Main",
+  "flows": {
+    "Main": {
+      "locals": {
+        "base": {
+          "type": "string",
+          "init": "/work"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "body": [
+        {
+          "kind": "call",
+          "capability": "uipath.createDirectory",
+          "args": {
+            "path": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout"
+              ]
+            }
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "literal_args",
+            "path": "Main/root/body/0",
+            "action": "CreateDirectory"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "uipath.writeTextFile",
+          "args": {
+            "fileName": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/a.txt"
+              ]
+            },
+            "text": "hello uipath"
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "literal_args",
+            "path": "Main/root/body/1",
+            "action": "WriteTextFile"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "uipath.copyFile",
+          "args": {
+            "path": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/a.txt"
+              ]
+            },
+            "destination": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/b.txt"
+              ]
+            },
+            "overwrite": false
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "literal_args",
+            "path": "Main/root/body/2",
+            "action": "CopyFile"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "uipath.copyFile",
+          "args": {
+            "path": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/a.txt"
+              ]
+            },
+            "destination": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/c.txt"
+              ]
+            },
+            "overwrite": true
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "literal_args",
+            "path": "Main/root/body/3",
+            "action": "CopyFile"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "uipath.readTextFile",
+          "args": {
+            "fileName": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/b.txt"
+              ]
+            }
+          },
+          "bind": {
+            "content": "content"
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "literal_args",
+            "path": "Main/root/body/4",
+            "action": "ReadTextFile"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "uipath.writeTextFile",
+          "args": {
+            "fileName": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "base"
+                },
+                "/uout/c.txt"
+              ]
+            },
+            "text": {
+              "op": "text.upper",
+              "args": [
+                {
+                  "var": "content"
+                }
+              ]
+            }
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "literal_args",
+            "path": "Main/root/body/5",
+            "action": "WriteTextFile"
+          }
+        }
+      ]
+    }
+  }
+}

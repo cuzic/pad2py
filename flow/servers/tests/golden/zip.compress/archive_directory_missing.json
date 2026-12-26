@@ -1,0 +1,14 @@
+{
+  "setup": {
+    "a.txt": "a"
+  },
+  "input": {
+    "archive": "${ROOT}/nodir/out.zip",
+    "sources": [
+      "${ROOT}/a.txt"
+    ]
+  },
+  "expect": {
+    "error": "DirectoryNotFound"
+  }
+}

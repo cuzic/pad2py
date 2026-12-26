@@ -1,0 +1,30 @@
+{
+  "setup": {
+    "b.txt": "b"
+  },
+  "setupZips": {
+    "out.zip": {
+      "a.txt": "a"
+    }
+  },
+  "input": {
+    "archive": "${ROOT}/out.zip",
+    "sources": [
+      "${ROOT}/b.txt"
+    ]
+  },
+  "expect": {
+    "output": {
+      "archive": "${ROOT}/out.zip",
+      "entries": [
+        "b.txt"
+      ]
+    }
+  },
+  "zips": {
+    "out.zip": {
+      "a.txt": "a",
+      "b.txt": "b"
+    }
+  }
+}

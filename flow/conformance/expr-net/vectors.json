@@ -1,0 +1,5898 @@
+{
+  "formatVersion": 1,
+  "generator": {
+    "runtime": ".NET 10.0.15",
+    "script": "conformance/expr-net/gen.fsx",
+    "globalization": {
+      "invariantMode": false,
+      "G.invariant": "02/29/2024 09:05:07",
+      "G.ja-JP": "2024/02/29 9:05:07"
+    },
+    "unicode": {
+      "whitespace": [
+        "0009",
+        "000A",
+        "000B",
+        "000C",
+        "000D",
+        "0020",
+        "0085",
+        "00A0",
+        "1680",
+        "2000",
+        "2001",
+        "2002",
+        "2003",
+        "2004",
+        "2005",
+        "2006",
+        "2007",
+        "2008",
+        "2009",
+        "200A",
+        "2028",
+        "2029",
+        "202F",
+        "205F",
+        "3000"
+      ],
+      "version": "15.1.0",
+      "upperTableSha256": "661b126eb28a2afa9f955a6efdff1126977abb67bfa8507d3b696b19a3017e80",
+      "lowerTableSha256": "d35ccd6dd357618c590d726f85d746e8d7349e56c3c4b8ef27166c95efe6935d"
+    }
+  },
+  "vectors": [
+    {
+      "id": "add.intInt",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "add.overflow",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "9223372036854775807"
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "sub.overflow",
+      "expr": {
+        "op": "sub",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "mul.overflow",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "$int": "9223372036854775807"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "neg.minValue",
+      "expr": {
+        "op": "neg",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          }
+        ]
+      },
+      "bcl": "neg",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "abs.minValue",
+      "expr": {
+        "op": "math.abs",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          }
+        ]
+      },
+      "bcl": "math.abs",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "idiv.truncates",
+      "expr": {
+        "op": "idiv",
+        "args": [
+          {
+            "$int": "-7"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "a / b on Int64 (truncating, checked)",
+      "expect": {
+        "result": {
+          "$int": "-3"
+        }
+      }
+    },
+    {
+      "id": "idiv.minValueByMinusOne",
+      "expr": {
+        "op": "idiv",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          },
+          {
+            "$int": "-1"
+          }
+        ]
+      },
+      "bcl": "a / b on Int64 (truncating, checked)",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "idiv.byZero",
+      "expr": {
+        "op": "idiv",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "a / b on Int64 (truncating, checked)",
+      "expect": {
+        "error": {
+          "code": "DivideByZero"
+        }
+      }
+    },
+    {
+      "id": "idiv.decimalArgument",
+      "expr": {
+        "op": "idiv",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "a / b on Int64 (truncating, checked)",
+      "expect": {
+        "error": {
+          "code": "TypeMismatch"
+        }
+      }
+    },
+    {
+      "id": "mod.signOfDividend",
+      "expr": {
+        "op": "mod",
+        "args": [
+          {
+            "$int": "-7"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "a % b",
+      "expect": {
+        "result": {
+          "$int": "-1"
+        }
+      }
+    },
+    {
+      "id": "mod.minValueByMinusOne",
+      "expr": {
+        "op": "mod",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          },
+          {
+            "$int": "-1"
+          }
+        ]
+      },
+      "bcl": "a % b",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "mod.byZero",
+      "expr": {
+        "op": "mod",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "a % b",
+      "expect": {
+        "error": {
+          "code": "DivideByZero"
+        }
+      }
+    },
+    {
+      "id": "mod.decimalSignOfDividend",
+      "expr": {
+        "op": "mod",
+        "args": [
+          {
+            "$number": "-7.5"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "a % b",
+      "expect": {
+        "result": {
+          "$number": "-1.5"
+        }
+      }
+    },
+    {
+      "id": "add.intDecimal",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$number": "0.5"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$number": "1.5"
+        }
+      }
+    },
+    {
+      "id": "mul.decimalIntegralResult",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "div.intsGiveDecimal",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "7"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$number": "3.5"
+        }
+      }
+    },
+    {
+      "id": "div.oneThird",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$number": "0.3333333333333333333333333333"
+        }
+      }
+    },
+    {
+      "id": "div.twoThirdsRoundsUp",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$number": "0.6666666666666666666666666667"
+        }
+      }
+    },
+    {
+      "id": "div.tenThirds29Digits",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "10"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$number": "3.3333333333333333333333333333"
+        }
+      }
+    },
+    {
+      "id": "div.hundredThirds",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "100"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$number": "33.333333333333333333333333333"
+        }
+      }
+    },
+    {
+      "id": "div.bigNumerator",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$int": "26409387504754779197847983445"
+        }
+      }
+    },
+    {
+      "id": "div.tieToEvenDown",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$number": "0.0000000000000000000000000001"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "div.tieToEvenUp",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$number": "0.0000000000000000000000000003"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "result": {
+          "$number": "0.0000000000000000000000000002"
+        }
+      }
+    },
+    {
+      "id": "div.byZero",
+      "expr": {
+        "op": "div",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "(decimal)a / (decimal)b",
+      "expect": {
+        "error": {
+          "code": "DivideByZero"
+        }
+      }
+    },
+    {
+      "id": "mul.tieToEvenDown",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "$number": "0.0000000000000000000000000001"
+          },
+          {
+            "$number": "0.5"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "mul.tieToEvenUp",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "$number": "0.0000000000000000000000000003"
+          },
+          {
+            "$number": "0.5"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$number": "0.0000000000000000000000000002"
+        }
+      }
+    },
+    {
+      "id": "mul.digitsBeyond28",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "$number": "0.1234567890123456789012345678"
+          },
+          {
+            "$number": "0.1234567890123456789012345678"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$number": "0.0152415787532388367504953515"
+        }
+      }
+    },
+    {
+      "id": "mul.decimalOverflow",
+      "expr": {
+        "op": "mul",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "add.maxPlusOne",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "add.maxPlusTieOdd",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          },
+          {
+            "$number": "0.5"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "add.maxPlusBelowTie",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          },
+          {
+            "$number": "0.4"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$int": "79228162514264337593543950335"
+        }
+      }
+    },
+    {
+      "id": "sub.minMinusOne",
+      "expr": {
+        "op": "sub",
+        "args": [
+          {
+            "op": "neg",
+            "args": [
+              {
+                "$int": "79228162514264337593543950335"
+              }
+            ]
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "add.tieToEven",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$number": "7922816251426433759354395033.4"
+          },
+          {
+            "$number": "0.5"
+          }
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "result": {
+          "$int": "7922816251426433759354395034"
+        }
+      }
+    },
+    {
+      "id": "neg.decimal",
+      "expr": {
+        "op": "neg",
+        "args": [
+          {
+            "$number": "1.5"
+          }
+        ]
+      },
+      "bcl": "neg",
+      "expect": {
+        "result": {
+          "$number": "-1.5"
+        }
+      }
+    },
+    {
+      "id": "eq.datetimeIgnoresOffset",
+      "expr": {
+        "op": "eq",
+        "args": [
+          {
+            "$datetime": "2024-01-01T09:00:00+09:00"
+          },
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "eq.intDecimal",
+      "expr": {
+        "op": "eq",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "op": "mul",
+            "args": [
+              {
+                "$number": "0.5"
+              },
+              {
+                "$int": "2"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "eq.stringIsOrdinal",
+      "expr": {
+        "op": "eq",
+        "args": [
+          "a",
+          "A"
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "eq.mixedTypesFalse",
+      "expr": {
+        "op": "eq",
+        "args": [
+          "1",
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "eq.boolInt",
+      "expr": {
+        "op": "eq",
+        "args": [
+          true,
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "eq.nullNull",
+      "expr": {
+        "op": "eq",
+        "args": [
+          null,
+          null
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "eq.nullInt",
+      "expr": {
+        "op": "eq",
+        "args": [
+          null,
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "eq.listsMismatch",
+      "expr": {
+        "op": "eq",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          {
+            "list": [
+              {
+                "$int": "1"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "error": {
+          "code": "TypeMismatch"
+        }
+      }
+    },
+    {
+      "id": "eq.listVsInt",
+      "expr": {
+        "op": "eq",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "eq",
+      "expect": {
+        "error": {
+          "code": "TypeMismatch"
+        }
+      }
+    },
+    {
+      "id": "ne.mixedTypesTrue",
+      "expr": {
+        "op": "ne",
+        "args": [
+          "1",
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "ne",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "lt.ordinal",
+      "expr": {
+        "op": "lt",
+        "args": [
+          "B",
+          "a"
+        ]
+      },
+      "bcl": "lt",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "lt.mixedTypes",
+      "expr": {
+        "op": "lt",
+        "args": [
+          "1",
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "lt",
+      "expect": {
+        "error": {
+          "code": "TypeMismatch"
+        }
+      }
+    },
+    {
+      "id": "lt.null",
+      "expr": {
+        "op": "lt",
+        "args": [
+          null,
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "lt",
+      "expect": {
+        "error": {
+          "code": "NullValue"
+        }
+      }
+    },
+    {
+      "id": "lt.datetimeByInstant",
+      "expr": {
+        "op": "lt",
+        "args": [
+          {
+            "$datetime": "2024-01-01T09:00:00+09:00"
+          },
+          {
+            "$datetime": "2024-01-01T01:00:00Z"
+          }
+        ]
+      },
+      "bcl": "lt",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "add.null",
+      "expr": {
+        "op": "add",
+        "args": [
+          {
+            "$int": "1"
+          },
+          null
+        ]
+      },
+      "bcl": "checked(a op b) on Int64; System.Decimal operators",
+      "expect": {
+        "error": {
+          "code": "NullValue"
+        }
+      }
+    },
+    {
+      "id": "and.shortCircuit",
+      "expr": {
+        "op": "and",
+        "args": [
+          false,
+          {
+            "op": "idiv",
+            "args": [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "and",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "or.shortCircuit",
+      "expr": {
+        "op": "or",
+        "args": [
+          true,
+          {
+            "op": "idiv",
+            "args": [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "or",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "cond.onlyChosenBranch",
+      "expr": {
+        "op": "cond",
+        "args": [
+          true,
+          {
+            "$int": "1"
+          },
+          {
+            "op": "idiv",
+            "args": [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "cond",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "coalesce.first",
+      "expr": {
+        "op": "coalesce",
+        "args": [
+          null,
+          "x"
+        ]
+      },
+      "bcl": "coalesce",
+      "expect": {
+        "result": "x"
+      }
+    },
+    {
+      "id": "round.toEvenDown",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "2.5"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "round.toEvenUp",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "3.5"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$int": "4"
+        }
+      }
+    },
+    {
+      "id": "round.negativeToEven",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "-2.5"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$int": "-2"
+        }
+      }
+    },
+    {
+      "id": "round.awayFromZero",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "2.5"
+          },
+          {
+            "$int": "0"
+          },
+          "AwayFromZero"
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "round.negativeAwayFromZero",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "-2.5"
+          },
+          {
+            "$int": "0"
+          },
+          "AwayFromZero"
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$int": "-3"
+        }
+      }
+    },
+    {
+      "id": "round.digits",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "1.005"
+          },
+          {
+            "$int": "2"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "round.digits28",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "0.1234567890123456789012345678"
+          },
+          {
+            "$int": "28"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "result": {
+          "$number": "0.1234567890123456789012345678"
+        }
+      }
+    },
+    {
+      "id": "round.digits29",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          {
+            "$int": "29"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "round.digitsNegative",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$int": "15"
+          },
+          {
+            "$int": "-1"
+          }
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "round.badMode",
+      "expr": {
+        "op": "math.round",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          {
+            "$int": "0"
+          },
+          "Up"
+        ]
+      },
+      "bcl": "Math.Round(decimal, digits, MidpointRounding)",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "floor.negative",
+      "expr": {
+        "op": "math.floor",
+        "args": [
+          {
+            "$number": "-2.5"
+          }
+        ]
+      },
+      "bcl": "math.floor",
+      "expect": {
+        "result": {
+          "$int": "-3"
+        }
+      }
+    },
+    {
+      "id": "ceiling.negative",
+      "expr": {
+        "op": "math.ceiling",
+        "args": [
+          {
+            "$number": "-2.5"
+          }
+        ]
+      },
+      "bcl": "math.ceiling",
+      "expect": {
+        "result": {
+          "$int": "-2"
+        }
+      }
+    },
+    {
+      "id": "truncate.negative",
+      "expr": {
+        "op": "math.truncate",
+        "args": [
+          {
+            "$number": "-2.5"
+          }
+        ]
+      },
+      "bcl": "math.truncate",
+      "expect": {
+        "result": {
+          "$int": "-2"
+        }
+      }
+    },
+    {
+      "id": "abs.decimal",
+      "expr": {
+        "op": "math.abs",
+        "args": [
+          {
+            "$number": "-2.5"
+          }
+        ]
+      },
+      "bcl": "math.abs",
+      "expect": {
+        "result": {
+          "$number": "2.5"
+        }
+      }
+    },
+    {
+      "id": "min.mixed",
+      "expr": {
+        "op": "math.min",
+        "args": [
+          {
+            "$int": "2"
+          },
+          {
+            "$number": "2.5"
+          }
+        ]
+      },
+      "bcl": "math.min",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "max.ints",
+      "expr": {
+        "op": "math.max",
+        "args": [
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "math.max",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "text.length.surrogatePair",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          "a\uD83D\uDE00"
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "text.substring.ok",
+      "expr": {
+        "op": "text.substring",
+        "args": [
+          "flowir",
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "text.substring",
+      "expect": {
+        "result": "low"
+      }
+    },
+    {
+      "id": "text.substring.outOfRange",
+      "expr": {
+        "op": "text.substring",
+        "args": [
+          "abc",
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "5"
+          }
+        ]
+      },
+      "bcl": "text.substring",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "text.substring.negative",
+      "expr": {
+        "op": "text.substring",
+        "args": [
+          "abc",
+          {
+            "$int": "-1"
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "text.substring",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "text.substring.splitsPair",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.substring",
+            "args": [
+              "a\uD83D\uDE00",
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "text.indexOf.ordinal",
+      "expr": {
+        "op": "text.indexOf",
+        "args": [
+          "Straße",
+          "ss"
+        ]
+      },
+      "bcl": "text.indexOf",
+      "expect": {
+        "result": {
+          "$int": "-1"
+        }
+      }
+    },
+    {
+      "id": "text.indexOf.empty",
+      "expr": {
+        "op": "text.indexOf",
+        "args": [
+          "ab",
+          ""
+        ]
+      },
+      "bcl": "text.indexOf",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "text.contains.empty",
+      "expr": {
+        "op": "text.contains",
+        "args": [
+          "ab",
+          ""
+        ]
+      },
+      "bcl": "text.contains",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "text.replace.ordinal",
+      "expr": {
+        "op": "text.replace",
+        "args": [
+          "aAa",
+          "a",
+          "b"
+        ]
+      },
+      "bcl": "text.replace",
+      "expect": {
+        "result": "bAb"
+      }
+    },
+    {
+      "id": "text.replace.emptyOld",
+      "expr": {
+        "op": "text.replace",
+        "args": [
+          "abc",
+          "",
+          "x"
+        ]
+      },
+      "bcl": "text.replace",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "text.trim.unicodeSpace",
+      "expr": {
+        "op": "text.trim",
+        "args": [
+          "\u3000 x \t"
+        ]
+      },
+      "bcl": "String.Trim()",
+      "expect": {
+        "result": "x"
+      }
+    },
+    {
+      "id": "text.trim.nextLine",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.trim",
+            "args": [
+              "\u0085x\u00A0"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "text.trim.separatorControlNotSpace",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.trim",
+            "args": [
+              "\u001Cx\u001F"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "text.trim.zeroWidthNotSpace",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.trim",
+            "args": [
+              "​x\uFEFF"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "text.trim.mongolianVowelSeparatorNotSpace",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.trim",
+            "args": [
+              "᠎x"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "text.upper.ascii",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "abcXYZ"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "ABCXYZ"
+      }
+    },
+    {
+      "id": "text.upper.sharpSUnchanged",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "Straße"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "STRAßE"
+      }
+    },
+    {
+      "id": "text.upper.ligatureUnchanged",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "ﬁ"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "ﬁ"
+      }
+    },
+    {
+      "id": "text.upper.dotlessIUnchanged",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "ı"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "ı"
+      }
+    },
+    {
+      "id": "text.upper.titlecase",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "ǅ"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "Ǆ"
+      }
+    },
+    {
+      "id": "text.upper.finalSigma",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "ς"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "Σ"
+      }
+    },
+    {
+      "id": "text.upper.greekAndCyrillic",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "ωдé"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "ΩДÉ"
+      }
+    },
+    {
+      "id": "text.upper.supplementaryUnchanged",
+      "expr": {
+        "op": "text.upper",
+        "args": [
+          "\uD801\uDC28"
+        ]
+      },
+      "bcl": "String.map Char.ToUpperInvariant",
+      "expect": {
+        "result": "\uD801\uDC28"
+      }
+    },
+    {
+      "id": "text.lower.dottedIUnchanged",
+      "expr": {
+        "op": "text.lower",
+        "args": [
+          "İ"
+        ]
+      },
+      "bcl": "String.map Char.ToLowerInvariant",
+      "expect": {
+        "result": "İ"
+      }
+    },
+    {
+      "id": "text.lower.titlecase",
+      "expr": {
+        "op": "text.lower",
+        "args": [
+          "ǅ"
+        ]
+      },
+      "bcl": "String.map Char.ToLowerInvariant",
+      "expect": {
+        "result": "ǆ"
+      }
+    },
+    {
+      "id": "text.lower.sigmaHasNoContext",
+      "expr": {
+        "op": "text.lower",
+        "args": [
+          "ΑΣ"
+        ]
+      },
+      "bcl": "String.map Char.ToLowerInvariant",
+      "expect": {
+        "result": "ασ"
+      }
+    },
+    {
+      "id": "text.lower.ascii",
+      "expr": {
+        "op": "text.lower",
+        "args": [
+          "ABCxyz"
+        ]
+      },
+      "bcl": "String.map Char.ToLowerInvariant",
+      "expect": {
+        "result": "abcxyz"
+      }
+    },
+    {
+      "id": "text.split.keepsEmpty",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.join",
+            "args": [
+              "|",
+              {
+                "op": "text.split",
+                "args": [
+                  "a,,b",
+                  ","
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "4"
+        }
+      }
+    },
+    {
+      "id": "text.split.emptySeparator",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "text.split",
+            "args": [
+              "abc",
+              ""
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "abc"
+      }
+    },
+    {
+      "id": "text.split.emptySeparatorCount",
+      "expr": {
+        "op": "list.count",
+        "args": [
+          {
+            "op": "text.split",
+            "args": [
+              "abc",
+              ""
+            ]
+          }
+        ]
+      },
+      "bcl": "list.count",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "text.split.emptyString",
+      "expr": {
+        "op": "list.count",
+        "args": [
+          {
+            "op": "text.split",
+            "args": [
+              "",
+              ","
+            ]
+          }
+        ]
+      },
+      "bcl": "list.count",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "text.split.multiCharSeparator",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "text.split",
+            "args": [
+              "a--b-c",
+              "--"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "a|b-c"
+      }
+    },
+    {
+      "id": "text.join.empty",
+      "expr": {
+        "op": "text.length",
+        "args": [
+          {
+            "op": "text.join",
+            "args": [
+              "|",
+              {
+                "list": []
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "text.length",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "text.join.nonString",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "list": [
+              "a",
+              {
+                "$int": "1"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "error": {
+          "code": "TypeMismatch"
+        }
+      }
+    },
+    {
+      "id": "concat.nullCountsAsEmpty",
+      "expr": {
+        "op": "concat",
+        "args": [
+          "a",
+          null,
+          "b"
+        ]
+      },
+      "bcl": "concat",
+      "expect": {
+        "result": "ab"
+      }
+    },
+    {
+      "id": "toString.decimalCanonical",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "op": "mul",
+            "args": [
+              {
+                "$number": "1.5"
+              },
+              {
+                "$int": "2"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "3"
+      }
+    },
+    {
+      "id": "toString.decimalBeyondInt64",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "op": "add",
+            "args": [
+              {
+                "$int": "79228162514264337593543950335"
+              },
+              {
+                "$number": "0.4"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "79228162514264337593543950335"
+      }
+    },
+    {
+      "id": "toString.bool",
+      "expr": {
+        "op": "toString",
+        "args": [
+          true
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "True"
+      }
+    },
+    {
+      "id": "toString.boolWithFormat",
+      "expr": {
+        "op": "toString",
+        "args": [
+          true,
+          "0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "toString.null",
+      "expr": {
+        "op": "toString",
+        "args": [
+          null
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "NullValue"
+        }
+      }
+    },
+    {
+      "id": "toString.intGroupedJa",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "1234567"
+          },
+          "#,##0"
+        ]
+      },
+      "culture": "ja-JP",
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "1,234,567"
+      }
+    },
+    {
+      "id": "toString.intGroupedInvariant",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "1234567"
+          },
+          "#,##0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "1,234,567"
+      }
+    },
+    {
+      "id": "toString.intMinValueGrouped",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          },
+          "#,##0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "-9,223,372,036,854,775,808"
+      }
+    },
+    {
+      "id": "toString.intPadded",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "5"
+          },
+          "0000"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "0005"
+      }
+    },
+    {
+      "id": "toString.intFraction",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "5"
+          },
+          "0.00"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "5.00"
+      }
+    },
+    {
+      "id": "toString.format.halfAwayFromZero",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "2.5"
+          },
+          "0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "3"
+      }
+    },
+    {
+      "id": "toString.format.halfAwayFromZeroNegative",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "-2.5"
+          },
+          "0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "-3"
+      }
+    },
+    {
+      "id": "toString.format.halfAwayFromZeroFraction",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "0.125"
+          },
+          "0.00"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "0.13"
+      }
+    },
+    {
+      "id": "toString.format.binaryLookingTie",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1.005"
+          },
+          "0.00"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "1.01"
+      }
+    },
+    {
+      "id": "toString.format.tenthsTie",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "0.25"
+          },
+          "0.0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "0.3"
+      }
+    },
+    {
+      "id": "toString.format.roundsToZeroHasNoSign",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "-0.001"
+          },
+          "0.00"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "0.00"
+      }
+    },
+    {
+      "id": "toString.format.optionalDigitsOfZero",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "0"
+          },
+          "#.##"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": ""
+      }
+    },
+    {
+      "id": "toString.format.optionalIntegerDigit",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "0.5"
+          },
+          "#.##"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": ".5"
+      }
+    },
+    {
+      "id": "toString.format.optionalFractionDigits",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          "0.0#"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "1.5"
+      }
+    },
+    {
+      "id": "toString.format.percent",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "0.256"
+          },
+          "0.0%"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "25.6%"
+      }
+    },
+    {
+      "id": "toString.format.quotedLiteral",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1234.5"
+          },
+          "'JPY' #,##0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "JPY 1,235"
+      }
+    },
+    {
+      "id": "toString.format.grouping",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1234567.891"
+          },
+          "#,##0.00"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "1,234,567.89"
+      }
+    },
+    {
+      "id": "toString.format.maxDecimal",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          },
+          "0.00"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "79228162514264337593543950335.00"
+      }
+    },
+    {
+      "id": "toString.format.standardRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          "E2"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.sectionRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          "0;0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.scalingCommaRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "5000"
+          },
+          "#,##0,"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.twoPointsRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          "0.0.0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.hashAfterZeroRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "5"
+          },
+          "0#"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.exponentRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$number": "1.5"
+          },
+          "0.0E+0"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.emptyRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "5"
+          },
+          ""
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.format.letterRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$int": "5"
+          },
+          "0 USD"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.dateDefaultInvariant",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "02/29/2024 09:05:07"
+      }
+    },
+    {
+      "id": "toString.dateDefaultJa",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          }
+        ]
+      },
+      "culture": "ja-JP",
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024/02/29 9:05:07"
+      }
+    },
+    {
+      "id": "toString.dateGInvariantPattern",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          },
+          "MM/dd/yyyy HH:mm:ss"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "02/29/2024 09:05:07"
+      }
+    },
+    {
+      "id": "toString.dateGJaPattern",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          },
+          "yyyy/MM/dd H:mm:ss"
+        ]
+      },
+      "culture": "ja-JP",
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024/02/29 9:05:07"
+      }
+    },
+    {
+      "id": "toString.dateGJaExplicit",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          },
+          "G"
+        ]
+      },
+      "culture": "ja-JP",
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024/02/29 9:05:07"
+      }
+    },
+    {
+      "id": "toString.dateGInvariantExplicit",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          },
+          "G"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "02/29/2024 09:05:07"
+      }
+    },
+    {
+      "id": "toString.dateCustomJa",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:00+09:00"
+          },
+          "yyyy/MM/dd HH:mm"
+        ]
+      },
+      "culture": "ja-JP",
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024/02/29 13:05"
+      }
+    },
+    {
+      "id": "toString.dateRoundTrip",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "o"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024-02-29T13:05:07.0000000+09:00"
+      }
+    },
+    {
+      "id": "toString.dateRoundTripUtc",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07Z"
+          },
+          "o"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024-02-29T13:05:07.0000000+00:00"
+      }
+    },
+    {
+      "id": "toString.dateRoundTripNegativeOffset",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07-05:30"
+          },
+          "o"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024-02-29T13:05:07.0000000-05:30"
+      }
+    },
+    {
+      "id": "toString.dateSortable",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "s"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024-02-29T13:05:07"
+      }
+    },
+    {
+      "id": "toString.dateOffsetSpecifier",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "yyyy-MM-ddTHH:mm:sszzz"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024-02-29T13:05:07+09:00"
+      }
+    },
+    {
+      "id": "toString.dateOffsetSpecifierUtc",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07Z"
+          },
+          "yyyy-MM-ddTHH:mm:sszzz"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024-02-29T13:05:07+00:00"
+      }
+    },
+    {
+      "id": "toString.dateFraction",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07.123Z"
+          },
+          "HH:mm:ss.fff"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "13:05:07.123"
+      }
+    },
+    {
+      "id": "toString.dateQuoted",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "yyyy'年'MM'月'dd'日'"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "result": "2024年02月29日"
+      }
+    },
+    {
+      "id": "toString.dateUniversalRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "u"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.dateLongRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "D"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.dateKindRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "yyyy-MM-ddK"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.dateShortYearRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "yy/MM/dd"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.dateMonthNameRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          "MMM"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toString.dateEmptyRejected",
+      "expr": {
+        "op": "toString",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          },
+          ""
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(format, InvariantCulture or the culture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "text.string",
+      "expr": {
+        "op": "text",
+        "args": [
+          "a\"b\\c"
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "a\"b\\c"
+      }
+    },
+    {
+      "id": "text.null",
+      "expr": {
+        "op": "text",
+        "args": [
+          null
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": ""
+      }
+    },
+    {
+      "id": "text.boolTrue",
+      "expr": {
+        "op": "text",
+        "args": [
+          true
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "True"
+      }
+    },
+    {
+      "id": "text.boolFalse",
+      "expr": {
+        "op": "text",
+        "args": [
+          false
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "False"
+      }
+    },
+    {
+      "id": "text.int",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$int": "-42"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "-42"
+      }
+    },
+    {
+      "id": "text.intMinValue",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$int": "-9223372036854775808"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "-9223372036854775808"
+      }
+    },
+    {
+      "id": "text.decimalTrailingZeros",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$number": "1.5"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "1.5"
+      }
+    },
+    {
+      "id": "text.decimalIntegral",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "3"
+      }
+    },
+    {
+      "id": "text.decimalMax",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$int": "79228162514264337593543950335"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "79228162514264337593543950335"
+      }
+    },
+    {
+      "id": "text.decimalSmall",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$number": "-0.0000000000000000000000000001"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "-0.0000000000000000000000000001"
+      }
+    },
+    {
+      "id": "text.datetime",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "2024-02-29T09:05:07.0000000+09:00"
+      }
+    },
+    {
+      "id": "text.datetimeUtcFraction",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07.123Z"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "2024-02-29T13:05:07.1230000+00:00"
+      }
+    },
+    {
+      "id": "text.datetimeNegativeOffset",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07-05:30"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "2024-02-29T13:05:07.0000000-05:30"
+      }
+    },
+    {
+      "id": "text.datetimeJaCultureIgnored",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$datetime": "2024-02-29T09:05:07+09:00"
+          }
+        ]
+      },
+      "culture": "ja-JP",
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "2024-02-29T09:05:07.0000000+09:00"
+      }
+    },
+    {
+      "id": "text.bytes",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$base64": "AQL/"
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "AQL/"
+      }
+    },
+    {
+      "id": "text.listEmpty",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "list": []
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[]"
+      }
+    },
+    {
+      "id": "text.listMixed",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              },
+              "a,b",
+              true,
+              null,
+              {
+                "$number": "1.5"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[1, \"a,b\", True, null, 1.5]"
+      }
+    },
+    {
+      "id": "text.listNested",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "list": [
+              {
+                "list": [
+                  {
+                    "$int": "1"
+                  }
+                ]
+              },
+              {
+                "list": []
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[[1], []]"
+      }
+    },
+    {
+      "id": "text.listQuoting",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "list": [
+              "say \"hi\" \\ now"
+            ]
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[\"say \\\"hi\\\" \\\\ now\"]"
+      }
+    },
+    {
+      "id": "text.listDatetimeAndBytes",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "list": [
+              {
+                "$datetime": "2024-02-29T13:05:07Z"
+              },
+              {
+                "$base64": "AA=="
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[\"2024-02-29T13:05:07.0000000+00:00\", \"AA==\"]"
+      }
+    },
+    {
+      "id": "text.recordSortedByName",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "record": {
+              "b": {
+                "$int": "2"
+              },
+              "a": "x",
+              "B": {
+                "$int": "3"
+              }
+            }
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "{\"B\": 3, \"a\": \"x\", \"b\": 2}"
+      }
+    },
+    {
+      "id": "text.recordEmpty",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "record": {}
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "{}"
+      }
+    },
+    {
+      "id": "text.recordNested",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "record": {
+              "k": {
+                "list": [
+                  {
+                    "$int": "1"
+                  },
+                  null
+                ]
+              },
+              "r": {
+                "record": {
+                  "z": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "{\"k\": [1, null], \"r\": {\"z\": False}}"
+      }
+    },
+    {
+      "id": "text.tableColumnOrder",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "b",
+                "a"
+              ],
+              "rows": [
+                [
+                  {
+                    "$int": "1"
+                  },
+                  "x"
+                ],
+                [
+                  null,
+                  {
+                    "$number": "2.5"
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[{\"b\": 1, \"a\": \"x\"}, {\"b\": null, \"a\": 2.5}]"
+      }
+    },
+    {
+      "id": "text.tableNoRows",
+      "expr": {
+        "op": "text",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": []
+            }
+          }
+        ]
+      },
+      "bcl": "Int64/Decimal/DateTimeOffset.ToString(InvariantCulture), Convert.ToBase64String; composites formatted by the spec",
+      "expect": {
+        "result": "[]"
+      }
+    },
+    {
+      "id": "text.concatOfInterpolation",
+      "expr": {
+        "op": "concat",
+        "args": [
+          "row ",
+          {
+            "op": "text",
+            "args": [
+              {
+                "$int": "3"
+              }
+            ]
+          },
+          "/",
+          {
+            "op": "text",
+            "args": [
+              null
+            ]
+          }
+        ]
+      },
+      "bcl": "concat",
+      "expect": {
+        "result": "row 3/"
+      }
+    },
+    {
+      "id": "parseInt.plus",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          "+5"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$int": "5"
+        }
+      }
+    },
+    {
+      "id": "parseInt.format",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          "12a"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseInt.whitespace",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          " 1"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseInt.grouping",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          "1,234"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseInt.trailingSign",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          "5-"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseInt.overflow",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          "9223372036854775808"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "parseInt.minValue",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          "-9223372036854775808"
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$int": "-9223372036854775808"
+        }
+      }
+    },
+    {
+      "id": "parseInt.empty",
+      "expr": {
+        "op": "parseInt",
+        "args": [
+          ""
+        ]
+      },
+      "bcl": "Int64.Parse(s, NumberStyles.AllowLeadingSign, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.invariant",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "-1,234.50"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "-1234.5"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.plain",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "+1.5"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "1.5"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.noIntegerDigits",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          ".5"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "0.5"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.noFractionDigits",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "5."
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$int": "5"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.trailingSign",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "1.5-"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.whitespace",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          " 1"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.exponent",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "1e3"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.doubleComma",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "1,,2"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.leadingComma",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          ",1"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.trailingComma",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "1,"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.commaBeforePoint",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "1,.5"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.irregularGroups",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "1,23,4"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$int": "1234"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.signOnly",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "-"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.empty",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          ""
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.tieToEvenDown",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "0.12345678901234567890123456785"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "0.1234567890123456789012345678"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.tieToEvenUp",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "0.12345678901234567890123456775"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "0.1234567890123456789012345678"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.aboveTie",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "0.1234567890123456789012345678501"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "0.1234567890123456789012345679"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.tinyTieToZero",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "0.00000000000000000000000000005"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.tinyTieToTwo",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "0.00000000000000000000000000015"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "0.0000000000000000000000000002"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.max",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "79228162514264337593543950335"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$int": "79228162514264337593543950335"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.overflow",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "79228162514264337593543950336"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.overflowTie",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "79228162514264337593543950335.5"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "parseDecimal.bigIntegerPartDropsFraction",
+      "expr": {
+        "op": "parseDecimal",
+        "args": [
+          "7922816251426433759354395033.45"
+        ]
+      },
+      "bcl": "Decimal.Parse(commas removed, AllowLeadingSign | AllowDecimalPoint, InvariantCulture)",
+      "expect": {
+        "result": {
+          "$number": "7922816251426433759354395033.4"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.withOffset",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01T00:00:00+09:00",
+          "yyyy-MM-ddTHH:mm:sszzz"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T00:00:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.utcLetterRejected",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01T00:00:00Z",
+          "yyyy-MM-ddTHH:mm:sszzz"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.withZone",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/01/31",
+          "yyyy/MM/dd",
+          "Asia/Tokyo"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-31T00:00:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.withUtcZone",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/01/31 10:20:30",
+          "yyyy/MM/dd HH:mm:ss",
+          "UTC"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-31T10:20:30Z"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.fraction",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01 10:20:30.123",
+          "yyyy-MM-dd HH:mm:ss.fff",
+          "UTC"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T10:20:30.123Z"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.singleDigitHour",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01 9:05",
+          "yyyy-MM-dd H:mm",
+          "Asia/Tokyo"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T09:05:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.twoDigitHourForSingleH",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01 09:05",
+          "yyyy-MM-dd H:mm",
+          "Asia/Tokyo"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T09:05:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.noZone",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/01/31",
+          "yyyy/MM/dd"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.zoneAndOffset",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01T00:00:00+09:00",
+          "yyyy-MM-ddTHH:mm:sszzz",
+          "Asia/Tokyo"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.unknownZone",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/01/31",
+          "yyyy/MM/dd",
+          "Nowhere/City"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.ambiguousLocalTime",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/11/03 01:30",
+          "yyyy/MM/dd HH:mm",
+          "America/New_York"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.nonexistentLocalTime",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/03/10 02:30",
+          "yyyy/MM/dd HH:mm",
+          "America/New_York"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.summerOffset",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024/07/01 12:00",
+          "yyyy/MM/dd HH:mm",
+          "America/New_York"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "result": {
+          "$datetime": "2024-07-01T12:00:00-04:00"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.shortMonth",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-1-1",
+          "yyyy-MM-dd",
+          "UTC"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.leadingSpace",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          " 2024-01-01",
+          "yyyy-MM-dd",
+          "UTC"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.invalidDay",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2023-02-29",
+          "yyyy-MM-dd",
+          "UTC"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.standardFormatRejected",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "2024-01-01T00:00:00.0000000+09:00",
+          "o"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "parseDateTime.unknownSpecifierRejected",
+      "expr": {
+        "op": "parseDateTime",
+        "args": [
+          "24",
+          "yy",
+          "UTC"
+        ]
+      },
+      "bcl": "DateTimeOffset.ParseExact / DateTime.ParseExact + TimeZoneInfo",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "toInt.integral",
+      "expr": {
+        "op": "toInt",
+        "args": [
+          {
+            "op": "mul",
+            "args": [
+              {
+                "$number": "1.5"
+              },
+              {
+                "$int": "2"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "toInt",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "toInt.fraction",
+      "expr": {
+        "op": "toInt",
+        "args": [
+          {
+            "$number": "2.5"
+          }
+        ]
+      },
+      "bcl": "toInt",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "toInt.outOfRange",
+      "expr": {
+        "op": "toInt",
+        "args": [
+          {
+            "op": "mul",
+            "args": [
+              {
+                "op": "add",
+                "args": [
+                  {
+                    "$int": "9223372036854775807"
+                  },
+                  {
+                    "$number": "0.5"
+                  }
+                ]
+              },
+              {
+                "$int": "2"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "toInt",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "toInt.minValue",
+      "expr": {
+        "op": "toInt",
+        "args": [
+          {
+            "op": "sub",
+            "args": [
+              {
+                "op": "neg",
+                "args": [
+                  {
+                    "$int": "9223372036854775807"
+                  }
+                ]
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "toInt",
+      "expect": {
+        "result": {
+          "$int": "-9223372036854775808"
+        }
+      }
+    },
+    {
+      "id": "date.make.ok",
+      "expr": {
+        "op": "date.make",
+        "args": [
+          {
+            "$int": "2024"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "29"
+          },
+          {
+            "$int": "13"
+          },
+          {
+            "$int": "5"
+          },
+          {
+            "$int": "7"
+          },
+          {
+            "$int": "540"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-02-29T13:05:07+09:00"
+        }
+      }
+    },
+    {
+      "id": "date.make.invalid",
+      "expr": {
+        "op": "date.make",
+        "args": [
+          {
+            "$int": "2023"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "29"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "date.make.monthOutOfRange",
+      "expr": {
+        "op": "date.make",
+        "args": [
+          {
+            "$int": "2024"
+          },
+          {
+            "$int": "13"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "date.make.offsetTooLarge",
+      "expr": {
+        "op": "date.make",
+        "args": [
+          {
+            "$int": "2024"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "841"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "date.make.utcBeforeYearOne",
+      "expr": {
+        "op": "date.make",
+        "args": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "540"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "date.make.negativeOffset",
+      "expr": {
+        "op": "date.make",
+        "args": [
+          {
+            "$int": "2024"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "0"
+          },
+          {
+            "$int": "-330"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T00:00:00-05:30"
+        }
+      }
+    },
+    {
+      "id": "date.add.monthEnd",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-01-31T00:00:00+09:00"
+          },
+          {
+            "$int": "1"
+          },
+          "Months"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-02-29T00:00:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "date.add.leapDayPlusYear",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-02-29T00:00:00Z"
+          },
+          {
+            "$int": "1"
+          },
+          "Years"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2025-02-28T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "date.add.negativeMonths",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-03-31T00:00:00Z"
+          },
+          {
+            "$int": "-1"
+          },
+          "Months"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-02-29T00:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "date.add.seconds",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00+09:00"
+          },
+          {
+            "$int": "90"
+          },
+          "Seconds"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T00:01:30+09:00"
+        }
+      }
+    },
+    {
+      "id": "date.add.daysKeepsOffset",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00+09:00"
+          },
+          {
+            "$int": "1"
+          },
+          "Days"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-02T00:00:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "date.add.pastYear9999",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "9999-12-31T00:00:00Z"
+          },
+          {
+            "$int": "1"
+          },
+          "Years"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "date.add.ticksOverflow",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          {
+            "$int": "9223372036854775807"
+          },
+          "Days"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "date.add.unknownUnit",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          {
+            "$int": "1"
+          },
+          "Weeks"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "date.add.monthsOutOfInt32",
+      "expr": {
+        "op": "date.add",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          {
+            "$int": "4294967296"
+          },
+          "Months"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "Overflow"
+        }
+      }
+    },
+    {
+      "id": "date.diff.hoursFraction",
+      "expr": {
+        "op": "date.diff",
+        "args": [
+          {
+            "$datetime": "2024-01-01T01:30:00Z"
+          },
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          "Hours"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$number": "1.5"
+        }
+      }
+    },
+    {
+      "id": "date.diff.acrossOffsets",
+      "expr": {
+        "op": "date.diff",
+        "args": [
+          {
+            "$datetime": "2024-01-01T09:00:00+09:00"
+          },
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          "Seconds"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "date.diff.negative",
+      "expr": {
+        "op": "date.diff",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          {
+            "$datetime": "2024-01-02T12:00:00Z"
+          },
+          "Days"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$number": "-1.5"
+        }
+      }
+    },
+    {
+      "id": "date.diff.months",
+      "expr": {
+        "op": "date.diff",
+        "args": [
+          {
+            "$datetime": "2024-03-01T00:00:00Z"
+          },
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          "Months"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "date.part.dayOfWeek",
+      "expr": {
+        "op": "date.part",
+        "args": [
+          {
+            "$datetime": "2024-02-29T00:00:00Z"
+          },
+          "DayOfWeek"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "4"
+        }
+      }
+    },
+    {
+      "id": "date.part.sundayIsZero",
+      "expr": {
+        "op": "date.part",
+        "args": [
+          {
+            "$datetime": "2024-03-03T00:00:00Z"
+          },
+          "DayOfWeek"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "0"
+        }
+      }
+    },
+    {
+      "id": "date.part.usesLocalClock",
+      "expr": {
+        "op": "date.part",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:30:00+09:00"
+          },
+          "Day"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "date.part.dayOfYear",
+      "expr": {
+        "op": "date.part",
+        "args": [
+          {
+            "$datetime": "2024-12-31T00:00:00Z"
+          },
+          "DayOfYear"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "366"
+        }
+      }
+    },
+    {
+      "id": "date.part.offsetMinutes",
+      "expr": {
+        "op": "date.part",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00-05:30"
+          },
+          "OffsetMinutes"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "-330"
+        }
+      }
+    },
+    {
+      "id": "date.part.millisecond",
+      "expr": {
+        "op": "date.part",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00.1234567Z"
+          },
+          "Millisecond"
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$int": "123"
+        }
+      }
+    },
+    {
+      "id": "date.date.keepsOffset",
+      "expr": {
+        "op": "date.date",
+        "args": [
+          {
+            "$datetime": "2024-02-29T13:05:07+09:00"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2024-02-29T00:00:00+09:00"
+        }
+      }
+    },
+    {
+      "id": "date.toOffset.sameInstant",
+      "expr": {
+        "op": "date.toOffset",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:30:00+09:00"
+          },
+          {
+            "$int": "0"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "result": {
+          "$datetime": "2023-12-31T15:30:00Z"
+        }
+      }
+    },
+    {
+      "id": "date.toOffset.tooLarge",
+      "expr": {
+        "op": "date.toOffset",
+        "args": [
+          {
+            "$datetime": "2024-01-01T00:00:00Z"
+          },
+          {
+            "$int": "900"
+          }
+        ]
+      },
+      "bcl": "DateTimeOffset members",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "list.count.literal",
+      "expr": {
+        "op": "list.count",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              },
+              "a",
+              null
+            ]
+          }
+        ]
+      },
+      "bcl": "list.count",
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      }
+    },
+    {
+      "id": "list.item.ok",
+      "expr": {
+        "op": "list.item",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "2"
+              }
+            ]
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "list.item",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "list.item.outOfRange",
+      "expr": {
+        "op": "list.item",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "list.item",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "list.item.negative",
+      "expr": {
+        "op": "list.item",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          {
+            "$int": "-1"
+          }
+        ]
+      },
+      "bcl": "list.item",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "list.append.ok",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.append",
+            "args": [
+              {
+                "list": [
+                  "a"
+                ]
+              },
+              "b"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "a|b"
+      }
+    },
+    {
+      "id": "list.insert.front",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.insert",
+            "args": [
+              {
+                "list": [
+                  "b"
+                ]
+              },
+              {
+                "$int": "0"
+              },
+              "a"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "a|b"
+      }
+    },
+    {
+      "id": "list.insert.atCount",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.insert",
+            "args": [
+              {
+                "list": [
+                  "a"
+                ]
+              },
+              {
+                "$int": "1"
+              },
+              "b"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "a|b"
+      }
+    },
+    {
+      "id": "list.insert.pastCount",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.insert",
+            "args": [
+              {
+                "list": [
+                  "a"
+                ]
+              },
+              {
+                "$int": "2"
+              },
+              "b"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "list.remove.middle",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.remove",
+            "args": [
+              {
+                "list": [
+                  "a",
+                  "b",
+                  "c"
+                ]
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "a|c"
+      }
+    },
+    {
+      "id": "list.remove.atCount",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.remove",
+            "args": [
+              {
+                "list": [
+                  "a"
+                ]
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "list.contains.byEq",
+      "expr": {
+        "op": "list.contains",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              },
+              "x"
+            ]
+          },
+          {
+            "op": "mul",
+            "args": [
+              {
+                "$number": "0.5"
+              },
+              {
+                "$int": "2"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "list.contains",
+      "expect": {
+        "result": true
+      }
+    },
+    {
+      "id": "list.contains.mixedFalse",
+      "expr": {
+        "op": "list.contains",
+        "args": [
+          {
+            "list": [
+              "1"
+            ]
+          },
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "bcl": "list.contains",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "list.filter.lt",
+      "expr": {
+        "op": "list.count",
+        "args": [
+          {
+            "op": "list.filter",
+            "args": [
+              {
+                "list": [
+                  {
+                    "$int": "1"
+                  },
+                  {
+                    "$int": "5"
+                  },
+                  {
+                    "$int": "3"
+                  }
+                ]
+              },
+              "lt",
+              {
+                "$int": "4"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "list.count",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "list.filter.eqKeepsOrder",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "list.filter",
+            "args": [
+              {
+                "list": [
+                  "a",
+                  "b",
+                  "a"
+                ]
+              },
+              "eq",
+              "a"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "a|a"
+      }
+    },
+    {
+      "id": "list.filter.mixedTypesOrdered",
+      "expr": {
+        "op": "list.filter",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              },
+              "a"
+            ]
+          },
+          "lt",
+          {
+            "$int": "4"
+          }
+        ]
+      },
+      "bcl": "list.filter",
+      "expect": {
+        "error": {
+          "code": "TypeMismatch"
+        }
+      }
+    },
+    {
+      "id": "list.filter.unknownComparison",
+      "expr": {
+        "op": "list.filter",
+        "args": [
+          {
+            "list": [
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          "like",
+          {
+            "$int": "4"
+          }
+        ]
+      },
+      "bcl": "list.filter",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "record.get.ok",
+      "expr": {
+        "op": "record.get",
+        "args": [
+          {
+            "record": {
+              "a": {
+                "$int": "1"
+              }
+            }
+          },
+          "a"
+        ]
+      },
+      "bcl": "record.get",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "record.get.missing",
+      "expr": {
+        "op": "record.get",
+        "args": [
+          {
+            "record": {
+              "a": {
+                "$int": "1"
+              }
+            }
+          },
+          "b"
+        ]
+      },
+      "bcl": "record.get",
+      "expect": {
+        "error": {
+          "code": "KeyNotFound"
+        }
+      }
+    },
+    {
+      "id": "record.with.replaces",
+      "expr": {
+        "op": "record.get",
+        "args": [
+          {
+            "op": "record.with",
+            "args": [
+              {
+                "record": {
+                  "a": {
+                    "$int": "1"
+                  }
+                }
+              },
+              "a",
+              {
+                "$int": "2"
+              }
+            ]
+          },
+          "a"
+        ]
+      },
+      "bcl": "record.get",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "record.has.false",
+      "expr": {
+        "op": "record.has",
+        "args": [
+          {
+            "record": {
+              "a": {
+                "$int": "1"
+              }
+            }
+          },
+          "b"
+        ]
+      },
+      "bcl": "record.has",
+      "expect": {
+        "result": false
+      }
+    },
+    {
+      "id": "table.rowCount.ok",
+      "expr": {
+        "op": "table.rowCount",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a",
+                "b"
+              ],
+              "rows": [
+                [
+                  {
+                    "$int": "1"
+                  },
+                  "x"
+                ],
+                [
+                  {
+                    "$int": "2"
+                  },
+                  "y"
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "bcl": "table.rowCount",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "table.cell.ok",
+      "expr": {
+        "op": "table.cell",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a",
+                "b"
+              ],
+              "rows": [
+                [
+                  {
+                    "$int": "1"
+                  },
+                  "x"
+                ],
+                [
+                  {
+                    "$int": "2"
+                  },
+                  "y"
+                ]
+              ]
+            }
+          },
+          {
+            "$int": "1"
+          },
+          "b"
+        ]
+      },
+      "bcl": "table.cell",
+      "expect": {
+        "result": "y"
+      }
+    },
+    {
+      "id": "table.cell.missingColumn",
+      "expr": {
+        "op": "table.cell",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  {
+                    "$int": "1"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "$int": "0"
+          },
+          "z"
+        ]
+      },
+      "bcl": "table.cell",
+      "expect": {
+        "error": {
+          "code": "KeyNotFound"
+        }
+      }
+    },
+    {
+      "id": "table.cell.rowOutOfRange",
+      "expr": {
+        "op": "table.cell",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  {
+                    "$int": "1"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "$int": "1"
+          },
+          "a"
+        ]
+      },
+      "bcl": "table.cell",
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      }
+    },
+    {
+      "id": "table.addRow.missingFieldIsNull",
+      "expr": {
+        "op": "table.cell",
+        "args": [
+          {
+            "op": "table.addRow",
+            "args": [
+              {
+                "$table": {
+                  "columns": [
+                    "a",
+                    "b"
+                  ],
+                  "rows": []
+                }
+              },
+              {
+                "record": {
+                  "a": {
+                    "$int": "1"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "$int": "0"
+          },
+          "b"
+        ]
+      },
+      "bcl": "table.cell",
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "table.addRow.unknownColumn",
+      "expr": {
+        "op": "table.addRow",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": []
+            }
+          },
+          {
+            "record": {
+              "z": {
+                "$int": "1"
+              }
+            }
+          }
+        ]
+      },
+      "bcl": "table.addRow",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      }
+    },
+    {
+      "id": "table.column.ok",
+      "expr": {
+        "op": "text.join",
+        "args": [
+          "|",
+          {
+            "op": "table.column",
+            "args": [
+              {
+                "$table": {
+                  "columns": [
+                    "a",
+                    "b"
+                  ],
+                  "rows": [
+                    [
+                      "x",
+                      "1"
+                    ],
+                    [
+                      "y",
+                      "2"
+                    ]
+                  ]
+                }
+              },
+              "b"
+            ]
+          }
+        ]
+      },
+      "bcl": "text.join",
+      "expect": {
+        "result": "1|2"
+      }
+    },
+    {
+      "id": "table.column.missing",
+      "expr": {
+        "op": "table.column",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": []
+            }
+          },
+          "z"
+        ]
+      },
+      "bcl": "table.column",
+      "expect": {
+        "error": {
+          "code": "KeyNotFound"
+        }
+      }
+    },
+    {
+      "id": "table.rows.ok",
+      "expr": {
+        "op": "record.get",
+        "args": [
+          {
+            "op": "list.item",
+            "args": [
+              {
+                "op": "table.rows",
+                "args": [
+                  {
+                    "$table": {
+                      "columns": [
+                        "a"
+                      ],
+                      "rows": [
+                        [
+                          {
+                            "$int": "7"
+                          }
+                        ],
+                        [
+                          {
+                            "$int": "8"
+                          }
+                        ]
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          "a"
+        ]
+      },
+      "bcl": "record.get",
+      "expect": {
+        "result": {
+          "$int": "8"
+        }
+      }
+    },
+    {
+      "id": "table.filter.ge",
+      "expr": {
+        "op": "table.rowCount",
+        "args": [
+          {
+            "op": "table.filter",
+            "args": [
+              {
+                "$table": {
+                  "columns": [
+                    "n"
+                  ],
+                  "rows": [
+                    [
+                      {
+                        "$int": "1"
+                      }
+                    ],
+                    [
+                      {
+                        "$int": "5"
+                      }
+                    ],
+                    [
+                      {
+                        "$int": "9"
+                      }
+                    ]
+                  ]
+                }
+              },
+              "n",
+              "ge",
+              {
+                "$int": "5"
+              }
+            ]
+          }
+        ]
+      },
+      "bcl": "table.rowCount",
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      }
+    },
+    {
+      "id": "table.filter.nullCellOrdered",
+      "expr": {
+        "op": "table.filter",
+        "args": [
+          {
+            "$table": {
+              "columns": [
+                "n"
+              ],
+              "rows": [
+                [
+                  null
+                ]
+              ]
+            }
+          },
+          "n",
+          "gt",
+          {
+            "$int": "5"
+          }
+        ]
+      },
+      "bcl": "table.filter",
+      "expect": {
+        "error": {
+          "code": "NullValue"
+        }
+      }
+    },
+    {
+      "id": "table.filter.nullCellEq",
+      "expr": {
+        "op": "table.rowCount",
+        "args": [
+          {
+            "op": "table.filter",
+            "args": [
+              {
+                "$table": {
+                  "columns": [
+                    "n"
+                  ],
+                  "rows": [
+                    [
+                      null
+                    ],
+                    [
+                      {
+                        "$int": "1"
+                      }
+                    ]
+                  ]
+                }
+              },
+              "n",
+              "eq",
+              null
+            ]
+          }
+        ]
+      },
+      "bcl": "table.rowCount",
+      "expect": {
+        "result": {
+          "$int": "1"
+        }
+      }
+    },
+    {
+      "id": "bytes.toBase64.ok",
+      "expr": {
+        "op": "bytes.toBase64",
+        "args": [
+          {
+            "$base64": "AQID"
+          }
+        ]
+      },
+      "bcl": "bytes.toBase64",
+      "expect": {
+        "result": "AQID"
+      }
+    },
+    {
+      "id": "bytes.fromBase64.ok",
+      "expr": {
+        "op": "bytes.fromBase64",
+        "args": [
+          "AQI="
+        ]
+      },
+      "bcl": "bytes.fromBase64",
+      "expect": {
+        "result": {
+          "$base64": "AQI="
+        }
+      }
+    },
+    {
+      "id": "bytes.fromBase64.missingPadding",
+      "expr": {
+        "op": "bytes.fromBase64",
+        "args": [
+          "AQI"
+        ]
+      },
+      "bcl": "bytes.fromBase64",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "bytes.fromBase64.whitespace",
+      "expr": {
+        "op": "bytes.fromBase64",
+        "args": [
+          "A Q I="
+        ]
+      },
+      "bcl": "bytes.fromBase64",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    },
+    {
+      "id": "bytes.fromBase64.urlAlphabet",
+      "expr": {
+        "op": "bytes.fromBase64",
+        "args": [
+          "-_8="
+        ]
+      },
+      "bcl": "bytes.fromBase64",
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      }
+    }
+  ]
+}

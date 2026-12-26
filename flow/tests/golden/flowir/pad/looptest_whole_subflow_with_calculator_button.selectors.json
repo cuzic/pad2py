@@ -1,0 +1,64 @@
+{
+  "flowirSelectors": "0.1",
+  "source": {
+    "tool": "pad",
+    "repository": "appmask"
+  },
+  "screens": {
+    "Window 'Untitled - Notepad'": {
+      "window": [
+        {
+          "controlType": "Window",
+          "match": {
+            "Name": {
+              "eq": "Untitled - Notepad"
+            },
+            "ProcessName": {
+              "eq": "notepad"
+            }
+          }
+        }
+      ]
+    },
+    "Window 'Calculator'": {
+      "window": [
+        {
+          "controlType": "Window",
+          "match": {
+            "Name": {
+              "eq": "Calculator"
+            },
+            "ProcessName": {
+              "eq": "win32calc"
+            }
+          }
+        }
+      ],
+      "controls": {
+        "Button '7'": {
+          "controlType": "Button",
+          "path": [
+            {
+              "match": {
+                "ClassName": {
+                  "eq": "CalcFrame"
+                }
+              }
+            },
+            {
+              "controlType": "Button",
+              "match": {
+                "ClassName": {
+                  "eq": "Button"
+                },
+                "Name": {
+                  "eq": "7"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

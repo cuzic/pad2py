@@ -1,0 +1,43 @@
+{
+  "flowir": "0.1",
+  "name": "daily_report",
+  "culture": "ja-JP",
+  "source": { "tool": "pad", "converter": "pad2flowir 0.0.0" },
+  "inputs": { "folder": { "type": "string" } },
+  "globals": { "text": { "type": "string" }, "err": { "type": "record" }, "i": { "type": "int" }, "ok": { "type": "bool" } },
+  "secrets": ["portal.password"],
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        { "kind": "retry", "max": 3, "delayMs": 1000, "on": ["IoError"], "body": [
+          { "kind": "try",
+            "body": [
+              { "kind": "call", "capability": "fs.read_text",
+                "args": { "path": { "op": "concat", "args": [ { "var": "folder" }, "/report.txt" ] } },
+                "bind": { "text": "text" } } ],
+            "catch": [
+              { "codes": ["FileNotFound"], "as": "err", "body": [
+                { "kind": "log", "level": "warn", "message": { "op": "record.get", "args": [ { "var": "err" }, "message" ] } },
+                { "kind": "stop", "outcome": "failed", "message": "no report" } ] } ] } ] },
+        { "kind": "forRange", "var": "i", "from": { "$int": "1" }, "to": { "$int": "3" }, "max": 3, "body": [
+          { "kind": "callFlow", "flow": "日次送信", "args": { "attempt": { "var": "i" } }, "bind": { "ok": "sent" } },
+          { "kind": "if", "cond": { "var": "ok" }, "then": [ { "kind": "break" } ] } ] },
+        { "kind": "if", "cond": { "op": "not", "args": [ { "var": "ok" } ] },
+          "then": [ { "kind": "throw", "code": "Flow.NotSent", "message": "report was not sent" } ] }
+      ]
+    },
+    "日次送信": {
+      "params": { "attempt": { "type": "int" } },
+      "outputs": { "sent": { "type": "bool", "init": false } },
+      "body": [
+        { "kind": "call", "capability": "pad.web.login",
+          "args": { "user": "robot01", "password": { "$secret": { "id": "portal.password" } } },
+          "origin": { "tool": "pad", "file": "Main.txt", "line": 12 } },
+        { "kind": "unsupported", "tool": "pad", "action": "WebAutomation.ExecuteJavascript", "reason": "browser automation is out of scope in v0",
+          "note": "schema-valid, but a runner rejects this program at load time" },
+        { "kind": "assign", "var": "sent", "value": true }
+      ]
+    }
+  }
+}

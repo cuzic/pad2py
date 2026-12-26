@@ -1,0 +1,240 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Compression.ZipFiles.zip_round_trip_zip",
+      "action": "Compression.ZipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "FilesOrFoldersToZip": [
+          "${ROOT}/src/a.txt"
+        ]
+      },
+      "setup": [
+        {
+          "path": "src/a.txt",
+          "text": "hello"
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/out.zip"
+        },
+        "files": {
+          "out.zip": {
+            "zip": {
+              "a.txt": {
+                "text": "hello"
+              }
+            }
+          },
+          "src/a.txt": {
+            "text": "hello"
+          }
+        },
+        "dirs": [
+          "src"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_and_unzip_round_trip"
+    },
+    {
+      "id": "Compression.ZipFiles.zip_includes_empty_directory_marker",
+      "action": "Compression.ZipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "FilesOrFoldersToZip": [
+          "${ROOT}/src"
+        ]
+      },
+      "setup": [
+        {
+          "path": "src/empty",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/out.zip"
+        },
+        "files": {
+          "out.zip": {
+            "zip": {
+              "src/empty/": {
+                "dir": true
+              }
+            }
+          }
+        },
+        "dirs": [
+          "src",
+          "src/empty"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_includes_empty_directory_marker"
+    },
+    {
+      "id": "Compression.ZipFiles.zip_appends_to_existing_archive",
+      "action": "Compression.ZipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "FilesOrFoldersToZip": [
+          "${ROOT}/b.txt"
+        ]
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a"
+        },
+        {
+          "path": "b.txt",
+          "text": "b"
+        },
+        {
+          "path": "out.zip",
+          "zip": {
+            "a.txt": {
+              "text": "a"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/out.zip"
+        },
+        "files": {
+          "a.txt": {
+            "text": "a"
+          },
+          "b.txt": {
+            "text": "b"
+          },
+          "out.zip": {
+            "zip": {
+              "a.txt": {
+                "text": "a"
+              },
+              "b.txt": {
+                "text": "b"
+              }
+            }
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_appends_to_existing_archive"
+    },
+    {
+      "id": "Compression.ZipFiles.zip_existing_invalid_file_raises",
+      "action": "Compression.ZipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "FilesOrFoldersToZip": [
+          "${ROOT}/a.txt"
+        ]
+      },
+      "setup": [
+        {
+          "path": "out.zip",
+          "text": "not a zip"
+        },
+        {
+          "path": "a.txt",
+          "text": "a"
+        }
+      ],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        },
+        "files": {
+          "a.txt": {
+            "text": "a"
+          },
+          "out.zip": {
+            "text": "not a zip"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_existing_invalid_file_raises"
+    },
+    {
+      "id": "Compression.ZipFiles.zip_missing_source_raises",
+      "action": "Compression.ZipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "FilesOrFoldersToZip": [
+          "${ROOT}/missing.txt"
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FileNotFound"
+        },
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_missing_source_raises_and_leaves_archive_untouched"
+    },
+    {
+      "id": "Compression.ZipFiles.zip_with_password",
+      "action": "Compression.ZipFiles",
+      "capability": null,
+      "area": "zip",
+      "args": {
+        "ArchivePath": "${ROOT}/out.zip",
+        "FilesOrFoldersToZip": [
+          "${ROOT}/a.txt"
+        ],
+        "Password": "hunter2"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "secret content"
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/out.zip"
+        },
+        "files": {
+          "a.txt": {
+            "text": "secret content"
+          },
+          "out.zip": {
+            "zip_encrypted": [
+              "a.txt"
+            ]
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_compression.py::test_zip_and_unzip_with_password"
+    }
+  ]
+}

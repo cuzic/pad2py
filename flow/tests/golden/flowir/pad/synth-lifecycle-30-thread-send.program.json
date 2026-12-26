@@ -1,0 +1,115 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-30-thread-send",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-30-thread-send.txt"
+  },
+  "globals": {
+    "G1": {
+      "type": "any"
+    },
+    "G2": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "G1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-30-thread-send.txt",
+            "path": "main/0",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "G1"
+            },
+            "TextToSend": "a",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-30-thread-send.txt",
+            "path": "main/1",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad/Doc"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "G2": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-30-thread-send.txt",
+            "path": "main/2",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "G2"
+            },
+            "TextToSend": "b",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-30-thread-send.txt",
+            "path": "main/3",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        }
+      ]
+    }
+  }
+}

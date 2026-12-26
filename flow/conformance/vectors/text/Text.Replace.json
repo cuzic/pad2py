@@ -1,0 +1,102 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.Replace.replace_empty_find_returns_find",
+      "action": "Text.Replace",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello",
+        "TextToFind": "",
+        "ReplaceWith": "REPLACED"
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": ""
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_replace_text_empty_text_to_find_returns_text_to_find_itself"
+    },
+    {
+      "id": "Text.Replace.replace_plain",
+      "action": "Text.Replace",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello world",
+        "TextToFind": "world",
+        "ReplaceWith": "there"
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": "hello there"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_replace_text_plain"
+    },
+    {
+      "id": "Text.Replace.replace_ignore_case",
+      "action": "Text.Replace",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "Hello WORLD",
+        "TextToFind": "world",
+        "ReplaceWith": "there",
+        "IgnoreCase": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": "Hello there"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_replace_text_ignore_case"
+    },
+    {
+      "id": "Text.Replace.replace_regex",
+      "action": "Text.Replace",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a1b2c3",
+        "TextToFind": "\\d",
+        "ReplaceWith": "#",
+        "IsRegEx": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": "a#b#c#"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_replace_text_regex"
+    },
+    {
+      "id": "Text.Replace.replace_escape_sequences",
+      "action": "Text.Replace",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "a,b",
+        "TextToFind": ",",
+        "ReplaceWith": "\\n",
+        "ActivateEscapeSequences": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": "a\nb"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_replace_text_escape_sequences"
+    }
+  ]
+}

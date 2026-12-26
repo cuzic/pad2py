@@ -1,0 +1,11 @@
+BLOCK 
+    File.Delete Files: $'''a.txt'''
+    File.Delete Files: $'''b.txt'''
+ON BLOCK ERROR
+SET Failed TO $'''yes'''
+THROW ERROR
+END
+BLOCK 
+    File.Delete Files: $'''c.txt'''
+ON BLOCK ERROR
+END

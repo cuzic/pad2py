@@ -1,0 +1,139 @@
+{
+  "flowirReport": "0.1",
+  "converter": "uipath2flowir 0.1.0",
+  "source": {
+    "tool": "uipath",
+    "file": "fi32_builtins"
+  },
+  "program": "fi32_builtins",
+  "summary": {
+    "items": 8,
+    "converted": 2,
+    "approximated": 0,
+    "unsupported": 6,
+    "ignored": 0,
+    "byKind": {
+      "AssignNode": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 6,
+        "ignored": 0
+      },
+      "SequenceNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WorkflowFile": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "Main",
+      "action": "Main.xaml",
+      "kind": "WorkflowFile",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "Main/root/body/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VB/.NET built-in 'Now' is not supported: 'Now.ToString'"
+    },
+    {
+      "path": "Main/root/body/1",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VB/.NET built-in 'Environment' is not supported: 'Environment.CurrentDirectory'"
+    },
+    {
+      "path": "Main/root/body/2",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VB/.NET built-in 'DateTime' is not supported: 'DateTime.Now'"
+    },
+    {
+      "path": "Main/root/body/3",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VB/.NET built-in 'StringSplitOptions' is not supported: 'StringSplitOptions.None'"
+    },
+    {
+      "path": "Main/root/body/4",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VB/.NET built-in 'System' is not supported: 'System.Guid.NewGuid.ToString'"
+    },
+    {
+      "path": "Main/root/body/5",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "name 'typoVar123' is not a declared variable or argument"
+    },
+    {
+      "path": "Main/root",
+      "action": "Sequence",
+      "kind": "SequenceNode",
+      "status": "converted",
+      "emits": "inline"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "Main/root/body/0",
+      "action": "Assign",
+      "reason": "VB/.NET built-in 'Now' is not supported: 'Now.ToString'"
+    },
+    {
+      "path": "Main/root/body/1",
+      "action": "Assign",
+      "reason": "VB/.NET built-in 'Environment' is not supported: 'Environment.CurrentDirectory'"
+    },
+    {
+      "path": "Main/root/body/2",
+      "action": "Assign",
+      "reason": "VB/.NET built-in 'DateTime' is not supported: 'DateTime.Now'"
+    },
+    {
+      "path": "Main/root/body/3",
+      "action": "Assign",
+      "reason": "VB/.NET built-in 'StringSplitOptions' is not supported: 'StringSplitOptions.None'"
+    },
+    {
+      "path": "Main/root/body/4",
+      "action": "Assign",
+      "reason": "VB/.NET built-in 'System' is not supported: 'System.Guid.NewGuid.ToString'"
+    },
+    {
+      "path": "Main/root/body/5",
+      "action": "Assign",
+      "reason": "name 'typoVar123' is not a declared variable or argument"
+    }
+  ],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: activities without a dedicated lowering become capability calls named uipath.<activity> (the parser's node class, lower camel case); argument names are the parser's field names in lower camel case.",
+    "Convention: argument directions of such calls are inferred from field names (results are bound with 'bind'); these calls are 'approximated' until a catalog defines them.",
+    "Convention: a .NET Double/Single is mapped to decimal (open-questions 7)."
+  ]
+}

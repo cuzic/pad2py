@@ -1,0 +1,20 @@
+{
+  "setup": {
+    "a.txt": "aaa",
+    "b.txt": "b",
+    "sub/c.txt": "cc",
+    "sub/deep/d.txt": "dddd"
+  },
+  "input": {
+    "folder": "${ROOT}",
+    "descending": true
+  },
+  "expect": {
+    "output": {
+      "files": [
+        "${ROOT}/b.txt",
+        "${ROOT}/a.txt"
+      ]
+    }
+  }
+}

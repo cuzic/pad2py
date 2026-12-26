@@ -1,0 +1,111 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.DeleteColumnFromDataTable.table_delete_column_by_index",
+      "action": "Variables.DeleteColumnFromDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b",
+              "c"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                },
+                {
+                  "$int": "3"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnName": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "c"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "3"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_delete_column_from_datatable_by_numeric_index"
+    },
+    {
+      "id": "Variables.DeleteColumnFromDataTable.table_delete_column_by_name",
+      "action": "Variables.DeleteColumnFromDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "0"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnName": "a"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "0"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_and_delete_column"
+    }
+  ]
+}

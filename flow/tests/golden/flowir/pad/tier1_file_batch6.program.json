@@ -1,0 +1,312 @@
+{
+  "flowir": "0.1",
+  "name": "tier1_file_batch6",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "tier1_file_batch6.txt"
+  },
+  "globals": {
+    "CopiedFiles": {
+      "type": "any"
+    },
+    "MovedFiles": {
+      "type": "any"
+    },
+    "RenamedFiles": {
+      "type": "any"
+    },
+    "Base64Text": {
+      "type": "any"
+    },
+    "BinaryData": {
+      "type": "any"
+    },
+    "FileContents": {
+      "type": "any"
+    },
+    "CSVTable": {
+      "type": "any"
+    },
+    "RootPath": {
+      "type": "any"
+    },
+    "Directory": {
+      "type": "any"
+    },
+    "FileName": {
+      "type": "any"
+    },
+    "FileNameNoExtension": {
+      "type": "any"
+    },
+    "FileExtension": {
+      "type": "any"
+    },
+    "_cond1": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.file.copy",
+          "args": {
+            "Files": "sample",
+            "Destination": "sample",
+            "IfFileExists": "DoNothing"
+          },
+          "bind": {
+            "CopiedFiles": "CopiedFiles"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/0",
+            "action": "File.Copy"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.move",
+          "args": {
+            "Files": "sample",
+            "Destination": "sample",
+            "IfFileExists": "DoNothing"
+          },
+          "bind": {
+            "MovedFiles": "MovedFiles"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/1",
+            "action": "File.Move"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.delete",
+          "args": {
+            "Files": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/2",
+            "action": "File.Delete"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.renameFiles.rename",
+          "args": {
+            "Files": "sample",
+            "NewName": "sample",
+            "KeepExtension": true,
+            "IfFileExists": "DoNothing"
+          },
+          "bind": {
+            "RenamedFiles": "RenamedFiles"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/3",
+            "action": "File.RenameFiles.Rename"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.convertToBase64",
+          "args": {
+            "File": "sample"
+          },
+          "bind": {
+            "Base64Text": "Base64Text"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/4",
+            "action": "File.ConvertToBase64"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.convertFromBase64",
+          "args": {
+            "Base64Text": "sample",
+            "File": "sample",
+            "IfFileExists": "DoNothing"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/5",
+            "action": "File.ConvertFromBase64"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.convertToBinary",
+          "args": {
+            "File": "sample"
+          },
+          "bind": {
+            "BinaryData": "BinaryData"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/6",
+            "action": "File.ConvertToBinary"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.readTextFromFile.readText",
+          "args": {
+            "File": "sample",
+            "Encoding": "UTF8"
+          },
+          "bind": {
+            "FileContents": "Content"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/7",
+            "action": "File.ReadTextFromFile.ReadText"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.writeText",
+          "args": {
+            "File": "sample",
+            "TextToWrite": "sample",
+            "AppendNewLine": true,
+            "IfFileExists": "Overwrite",
+            "Encoding": "Unicode"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/8",
+            "action": "File.WriteText"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.readFromCSVFile.readCSV",
+          "args": {
+            "CSVFile": "sample",
+            "Encoding": "UTF8",
+            "TrimFields": true,
+            "FirstLineContainsColumnNames": false,
+            "ColumnsSeparator": "SystemDefault"
+          },
+          "bind": {
+            "CSVTable": "CSVTable"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/9",
+            "action": "File.ReadFromCSVFile.ReadCSV"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.writeToCSVFile.writeCSV",
+          "args": {
+            "VariableToWrite": "sample",
+            "CSVFile": "sample",
+            "CsvFileEncoding": "UTF8",
+            "IncludeColumnNames": false,
+            "IfFileExists": "Overwrite",
+            "ColumnsSeparator": "SystemDefault"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/10",
+            "action": "File.WriteToCSVFile.WriteCSV"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.getPathPart",
+          "args": {
+            "File": "sample"
+          },
+          "bind": {
+            "RootPath": "RootPath",
+            "Directory": "Directory",
+            "FileName": "FileName",
+            "FileNameNoExtension": "FileNameWithoutExtension",
+            "FileExtension": "Extension"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/11",
+            "action": "File.GetPathPart"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.ifFile.exists",
+          "args": {
+            "File": "sample"
+          },
+          "into": "_cond1",
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/12/arm0",
+            "action": "File.IfFile.Exists"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "record.get",
+            "args": [
+              {
+                "var": "_cond1"
+              },
+              "result"
+            ]
+          },
+          "then": [
+            {
+              "kind": "call",
+              "capability": "pad.file.waitForFile.created",
+              "args": {
+                "File": "sample"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "tier1_file_batch6.txt",
+                "path": "main/12/arm0/0",
+                "action": "File.WaitForFile.Created"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_file_batch6.txt",
+            "path": "main/12",
+            "action": "IF"
+          }
+        }
+      ]
+    }
+  }
+}

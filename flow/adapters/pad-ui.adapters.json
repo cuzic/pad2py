@@ -1,0 +1,45 @@
+{"flowirAdapters": "0.1",
+  "sourceCatalog": {"name": "flowir-pad-source", "sha256": "8883a35416beb570df40eb967325725f6a51a67cfaeb1064d66b1f99997e03b0"},
+  "adapters": [
+    {"capability": "pad.uiAutomation.focusTextField", "tool": "ui.focus_element", "provenance": "guessed",
+     "args": {"target": {"selector": "TextField"}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys", "tool": "ui.send_keys", "provenance": "guessed",
+     "args": {
+       "text": {"from": "TextToSend"},
+       "delayMs": {"from": "DelayBetweenKeystrokes"},
+       "context": {"selector": "uiContext"}},
+     "ignore": {"SendTextAsHardwareKeys": {"when": [false]}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.uiAutomation.waitForWindowContent.windowToContainElement", "tool": "ui.wait_element", "provenance": "guessed",
+     "args": {
+       "target": {"selector": "Element"},
+       "timeoutMs": {"expr": {"op": "mul", "args": [{"var": "TimeoutSeconds"}, 1000]}}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.uiAutomation.pressButton", "tool": "ui.press_button", "provenance": "guessed",
+     "args": {"target": {"selector": "Button"}, "simulate": {"from": "Simulate"}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.uiAutomation.click.click", "tool": "ui.click_element", "provenance": "guessed",
+     "args": {
+       "target": {"selector": "Element"},
+       "clickType": {"from": "ClickType", "map": [["LeftClick", "left"]]}},
+     "ignore": {
+       "MousePositionRelativeToElement": {"when": ["MiddleCenter"]},
+       "OffsetX": {"when": [0]},
+       "OffsetY": {"when": [0]}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByControl", "tool": "ui.send_keys", "provenance": "guessed",
+     "args": {
+       "text": {"from": "TextToSend"},
+       "delayMs": {"from": "DelayBetweenKeystrokes"},
+       "context": {"selector": "Control"}},
+     "ignore": {"SendTextAsHardwareKeys": {"when": [false]}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}}
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "flowir": "0.1",
+  "name": "synth-lifecycle-20-titleclass-send",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flowir 0.1.0",
+    "file": "synth-lifecycle-20-titleclass-send.txt"
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByTitleClass",
+          "args": {
+            "TextToSend": "hi",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false,
+            "Control": {
+              "$ui": "TitleClass Class=\"EditorMain\" Title=\"Doc - Editor\""
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-20-titleclass-send.txt",
+            "path": "main/0",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByTitleClass",
+          "args": {
+            "TextToSend": "yo",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false,
+            "Control": {
+              "$ui": "TitleClass Class=\"EditorMain\" Title=\"Doc - Editor\""
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-20-titleclass-send.txt",
+            "path": "main/1",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByTitleClass",
+          "args": {
+            "TextToSend": "e",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false,
+            "Control": {
+              "$ui": "TitleClass Class=\"\" Title=\"Other\""
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-20-titleclass-send.txt",
+            "path": "main/2",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByTitleClass",
+          "args": {
+            "TextToSend": "t",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false,
+            "Control": {
+              "$ui": "TitleClass Class=\"TrayWnd\" Title=\"\""
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-20-titleclass-send.txt",
+            "path": "main/3",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass"
+          }
+        }
+      ]
+    }
+  }
+}
