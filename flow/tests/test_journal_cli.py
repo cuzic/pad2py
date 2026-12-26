@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import zlib
@@ -81,7 +80,10 @@ def test_list_and_show(tmp_path: Path, capsys):
     assert jc.main(["--dir", str(tmp_path), "show", "nope"]) == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the journal server locks segments with POSIX flock")
 def test_owner_is_alive_while_its_segment_lock_is_held(tmp_path: Path):
+    import fcntl
+
     path = segment(tmp_path, "seg-A.jsonl", [row("Started", 2)])
     assert jc.owner_status(tmp_path, "seg-A.jsonl") == "dead"
     fd = os.open(path, os.O_RDWR)

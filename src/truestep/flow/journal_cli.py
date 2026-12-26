@@ -15,7 +15,6 @@ Segment line: `<JSON> TAB <CRC-32 of the JSON bytes as 8 hex digits> LF`.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import os
 import sys
@@ -115,18 +114,32 @@ def scan(directory: Path) -> tuple[dict, dict]:
     return entries, segments
 
 
+def _probe_lock(fd: int) -> None:
+    """Take a non-blocking shared lock and drop it at once; OSError when someone holds it."""
+    if os.name == "nt":
+        import msvcrt
+
+        # shortcut: msvcrt byte-range lock; the F# journal server locks with libc flock (POSIX only), so on Windows this never sees a live owner, when the server gets a Windows lock
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
 def owner_status(directory: Path, segment: str) -> str:
     """`alive` when something holds the segment's lock, else `dead`. A shared probe, released at once."""
     try:
-        fd = os.open(directory / segment, os.O_RDONLY | os.O_CLOEXEC)
+        fd = os.open(directory / segment, os.O_RDONLY | getattr(os, "O_CLOEXEC", 0))
     except OSError:
         return "gone"
     try:
         try:
-            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            _probe_lock(fd)
         except OSError:
             return "alive"
-        fcntl.flock(fd, fcntl.LOCK_UN)
         return "dead"
     finally:
         os.close(fd)

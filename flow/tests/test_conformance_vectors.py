@@ -117,7 +117,9 @@ def test_export_requires_per_vector_reconfirmation(monkeypatch: pytest.MonkeyPat
     with pytest.raises(SystemExit):  # a dangling option is an error, not an IndexError
         export_vectors.main(["--reconfirm", vid, "--reconfirm", other, "--reconfirmed-at"])
     out = capsys.readouterr().out
-    assert "NOT RE-CONFIRMED" in out and "does not exist" in out
+    assert "NOT RE-CONFIRMED" in out
+    if export_vectors.commit_exists("deadbeef" * 5)[0] is not None:  # a shallow clone cannot say "does not exist"
+        assert "does not exist" in out
 
 
 def test_option_without_value_is_an_error_not_an_index_error() -> None:
