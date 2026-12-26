@@ -64,13 +64,16 @@ def generate_project_package(
     files = {}
     for name, imports, function in workflows:
         files[f"{package}/{name}.py"] = _module_source(name, imports, function, functions, runtime_names)
+    # Out 引数のある入口は Out の値を返すが、使わない(reportUnusedCallResult)
+    returns = re.search(rf"^def {re.escape(entry_name)}\(.*\) -> ", files[f"{package}/{entry_name}.py"], re.MULTILINE)
+    call = f"{'_ = ' if returns else ''}{entry_name}()"
     # 知見362: 入口。ロボットの既定は Info 以上を記録する(知見341、Trace は記録されない)。
     files[f"{package}/__main__.py"] = (
         "import logging\n\n"
         f"from .{entry_name} import {entry_name}\n\n"
         'if __name__ == "__main__":\n'
         '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
-        f"    {entry_name}()\n"
+        f"    {call}\n"
     )
     used_modules = [
         module
@@ -141,7 +144,7 @@ def _module_source(
     functions: dict[str, list[str]],
     runtime_names: dict[str, set[str]],
 ) -> str:
-    function = _dsl_calls(function)
+    function = _unshadow_types(_dsl_calls(function))
     table = symtable.symtable("\n".join(function), name, "exec")
     used = _global_names(table)
     renames: dict[str, str] = {}
@@ -178,7 +181,82 @@ def _module_source(
     calls = [f"from .{other} import {other}" for other in sorted(functions) if other != name and other in used]
     if calls:
         blocks.append("\n".join(calls))
-    return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(_wrap_comments(function)) + "\n"
+    return "\n\n".join(blocks) + ("\n\n\n" if blocks else "") + "\n".join(_wrap_comments(_mark_unused(function))) + "\n"
+
+
+def _unshadow_types(lines: list[str]) -> list[str]:
+    """`_vb_nothing(型)`・`_vb_todo(式, 型)` は型の式を実行時に読む。関数に同じ名前の変数(`list`・ForEach の `str`
+    など)があると UnboundLocalError になるので、その関数では型を渡さない(`None`・`_vb_todo(式)`)。
+    そうした関数は注釈の型の名前も隠れていて、型の点検はもともと通らない。"""
+    tree = ast.parse("\n".join(lines))
+    edits: list[tuple[int, int, int, int, str]] = []  # (行, 始まりの byte, 終わりの行, 終わりの byte, 入れる文字)
+    for function in tree.body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        nodes = list(ast.walk(function))
+        local = {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        local |= {a.arg for n in nodes if isinstance(n, ast.arguments) for a in [*n.posonlyargs, *n.args, *n.kwonlyargs]}
+        for call in nodes:
+            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                    and call.func.id in ("_vb_nothing", "_vb_todo") and call.args):
+                continue
+            kind = call.args[-1] if call.func.id == "_vb_nothing" or len(call.args) == 2 else None
+            if kind is None or not {n.id for n in ast.walk(kind) if isinstance(n, ast.Name)} & local:
+                continue
+            new = "None" if call.func.id == "_vb_nothing" else f"_vb_todo({ast.unparse(call.args[0])})"
+            assert call.end_lineno is not None and call.end_col_offset is not None
+            edits.append((call.lineno, call.col_offset, call.end_lineno, call.end_col_offset, new))
+    out = list(lines)
+    for lineno, start, end_lineno, end, text in sorted(edits, reverse=True):
+        head, tail = out[lineno - 1].encode()[:start], out[end_lineno - 1].encode()[end:]
+        out[lineno - 1:end_lineno] = [(head + text.encode() + tail).decode()]
+    return out
+
+
+def _mark_unused(lines: list[str]) -> list[str]:
+    """読まれない変数と引数を型の点検(reportUnusedVariable・reportUnusedParameter)と ruff(F841・B007)に知らせる。
+    多くは TODO に残った活動が読むはずのもの(例: Send Outlook Mail の `subject`)なので消さない。
+    変数は頭に `_` を付けた名前にし、引数(呼ぶ側が名前で渡すので変えない)は関数の先頭で `del` する。"""
+    tree = ast.parse("\n".join(lines))
+    edits: list[tuple[int, int, int, str]] = []  # (行, 始まりの byte, 終わりの byte, 入れる文字)
+    inserts: dict[int, list[str]] = {}  # 行 → その前に入れる行
+    for function in tree.body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        nodes = list(ast.walk(function))
+        loaded = {n.id for n in nodes if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Store)}
+        loaded |= {n.target.id for n in nodes if isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name)}
+        stores = [n for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+        all_names = loaded | {n.id for n in stores} | {a.arg for n in nodes if isinstance(n, ast.arguments)
+                                                        for a in [*n.posonlyargs, *n.args, *n.kwonlyargs]}
+        unused = sorted({n.id for n in stores} - loaded, key=lambda name: min(n.lineno for n in stores if n.id == name))
+        unused = [name for name in unused if not name.startswith("_") and f"_{name}" not in all_names]
+        first = function.body[0]
+        indent = lines[first.lineno - 1][: first.col_offset]
+        params = [a.arg for a in function.args.args if a.arg not in loaded]
+        if params:
+            inserts.setdefault(first.lineno, []).extend([
+                f"{indent}# 読まれない引数(呼ぶ側が名前で渡すので残す)。TODO を直して使うときは、この del を消す",
+                f"{indent}del {', '.join(params)}",
+            ])
+        for name in unused:
+            for node in stores:
+                if node.id == name:
+                    edits.append((node.lineno, node.col_offset, node.end_col_offset, f"_{name}"))
+        if unused:
+            line = min(n.lineno for n in stores if n.id in unused)
+            text = lines[line - 1]
+            names = "・".join(f"_{name}" for name in unused)
+            inserts.setdefault(line, []).append(
+                f"{text[: len(text) - len(text.lstrip())]}# 読まれない変数 {names}。TODO を直して使うときは、頭の _ を外す"
+            )
+    out = list(lines)
+    for lineno, start, end, text in sorted(edits, reverse=True):
+        raw = out[lineno - 1].encode()
+        out[lineno - 1] = (raw[:start] + text.encode() + raw[end:]).decode()
+    for lineno in sorted(inserts, reverse=True):
+        out[lineno - 1:lineno - 1] = inserts[lineno]
+    return out
 
 
 _CMP_NAMES = {"==": "eq", "!=": "ne", "<": "lt", "<=": "le", ">": "gt", ">=": "ge"}

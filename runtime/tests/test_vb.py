@@ -65,4 +65,5 @@ def test_string_and_number_helpers():
 
 def test_todo_and_nothing_are_none():
     assert vb.todo("Foo(x)") is None
-    assert vb.nothing is None
+    assert vb.nothing(str) is None and vb.not_passed is None and vb.todo("Foo(x)", int) is None
+    assert vb.is_nothing(None) and not vb.is_nothing("")

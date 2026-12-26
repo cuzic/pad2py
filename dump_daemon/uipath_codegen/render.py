@@ -128,6 +128,8 @@ def use_scope(scope: ScopeInfo | None):
 _VARS_IN_SCOPE: ContextVar[frozenset[str]] = ContextVar("uipath_codegen_vars_in_scope", default=frozenset())
 # 代入先を描いている間だけ真。FileInfo の変数をそのまま(メンバー無しで)描いてよいのはここだけ(知見368 のレビュー)
 FILE_INFO_TARGET: ContextVar[bool] = ContextVar("uipath_codegen_file_info_target", default=False)
+# `--layout package` の型の注釈: 変数の小文字の名前 → 型(ワークフローで宣言の型が 1 つに決まるもの)。注釈しないときは None
+_var_annotations: ContextVar[dict[str, str] | None] = ContextVar("_var_annotations", default=None)
 
 
 @contextlib.contextmanager
@@ -1444,7 +1446,7 @@ def _render_func_call(node: FuncCall) -> str:
     if key == "isnothing":
         if len(args) != 1:
             raise NotImplementedError("IsNothing expects exactly 1 argument")
-        return f"({args[0]} is None)"
+        return _is_nothing(args[0])
     if key == "string.isnullorempty":
         if len(args) != 1:
             raise NotImplementedError("String.IsNullOrEmpty expects exactly 1 argument")
@@ -1780,6 +1782,12 @@ def _datetime_format_lambda(fmt: str) -> str:
     return f'lambda _d: f"{"".join(parts)}"'
 
 
+def _is_nothing(value: str) -> str:
+    """`x Is Nothing`。`--layout package` では型の注釈が Nothing を含まない(`x: str = vb.nothing(str)`)ので、
+    `x is None` は型の点検で常に偽と読まれる。部品の関数で比べる。"""
+    return f"_vb_is_nothing({value})" if _var_annotations.get() is not None else f"({value} is None)"
+
+
 def _render_bin_op(node: BinOp) -> str:
     op = node.op.lower()
     left = _render_node(node.left)
@@ -1790,6 +1798,8 @@ def _render_bin_op(node: BinOp) -> str:
             f"(lambda _t: _t[0] {python_op} _t[1])"
             f"({VB_CMP_HELPER_NAME}({left}, {right}))"
         )
+    if op in ("is", "isnot") and right == "None" and _var_annotations.get() is not None:
+        return f"{'not ' if op == 'isnot' else ''}{_is_nothing(left)}"
     if op == "is":
         return f"({left}) is ({right})"
     if op == "isnot":
@@ -2205,9 +2215,11 @@ def _render_net_static_call(node: FuncCall) -> str | None:
             seq = _eval_chain(args[1])
         if seq is None or seq[0] not in ("seq", "rowseq"):
             return None
-        return (f"(lambda _s, _xs: ('' if _s is None else _s).join({VB_CSTR_HELPER_NAME}(_vb_scalar(_x), g=True) "
-                "for _x in _xs))"
-                f"({_render_node(args[0])}, {seq[1]})")
+        separator = _render_node(args[0])
+        items = f"{VB_CSTR_HELPER_NAME}(_vb_scalar(_x), g=True) for _x in "
+        if isinstance(args[0], StringLiteral) or separator == "os.linesep":  # Nothing にならない区切り
+            return f"{separator}.join({items}{seq[1]})"
+        return f"(lambda _s, _xs: ('' if _s is None else _s).join({items}_xs))({separator}, {seq[1]})"
     if key == "datetime.parseexact" and len(args) == 3 and isinstance(args[1], StringLiteral) \
             and isinstance(args[2], Ident) and args[2].name.lower() in _INVARIANT_CULTURE:
         return f"_vb_parse_exact({_render_node(args[0])}, {_parse_exact_pattern(args[1].value)!r})"

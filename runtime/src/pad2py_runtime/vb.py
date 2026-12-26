@@ -1,12 +1,28 @@
 """VB.NET・.NET の規則で動く部品(標準ライブラリだけを使う)。"""
 
+import datetime as _vb_datetime
 import os
 import re
 import time
-from typing import Any, NoReturn
+from collections.abc import Callable
+from typing import Any, NoReturn, TypeVar, cast, overload
 
-# VB の参照型の既定値 Nothing。値は None で、型の点検では宣言した型(`x: str = vb.nothing`)として扱う
-_vb_nothing: Any = None
+_T = TypeVar("_T")
+
+
+# VB の参照型の既定値 Nothing。値は None で、型の点検では引数の型(`x: str = vb.nothing(str)`)として扱う
+def _vb_nothing(type_: type[_T]) -> _T:
+    del type_  # 型の点検のためだけに受け取る
+    return cast(_T, None)
+
+
+# `x Is Nothing`(`--layout package`。型の注釈は Nothing を含まないので `x is None` と書くと型の点検が常に偽と読む)
+def _vb_is_nothing(x: object) -> bool:
+    return x is None
+
+
+# 渡されなかった引数の既定値(`def f(x: str = vb.not_passed)`)。値は None で、型の点検では引数の型として扱う
+_vb_not_passed: NoReturn = cast(NoReturn, None)
 
 # DataTable の 1 行(列の名前 → 値)
 _vb_DataRow = dict[str, Any]
@@ -16,8 +32,12 @@ _vb_DataTable = list[dict[str, Any]]
 
 
 # 変換できなかった値の印(人が直す所)。引数は元の VB の式。値は Nothing(None)で、型の点検では何の型としても通る
-def _vb_todo(vb_source: str) -> Any:
-    del vb_source  # 印として残すだけ
+@overload
+def _vb_todo(vb_source: str) -> Any: ...
+@overload
+def _vb_todo(vb_source: str, type_: type[_T]) -> _T: ...
+def _vb_todo(vb_source: str, type_: Any = None) -> Any:
+    del vb_source, type_  # 印として残すだけ(型は代入先の型の点検のため)
     return None
 
 
@@ -230,6 +250,16 @@ def _vb_cmp(a: Any, b: Any) -> tuple[Any, Any]:
     return (a, b)
 
 
+@overload
+def _vb_add(a: str, b: str) -> str: ...
+@overload
+def _vb_add(a: int, b: int) -> int: ...
+@overload
+def _vb_add(a: float, b: float) -> float: ...
+@overload
+def _vb_add(a: _vb_datetime.datetime, b: _vb_datetime.timedelta) -> _vb_datetime.datetime: ...
+@overload
+def _vb_add(a: Any, b: Any) -> Any: ...
 def _vb_add(a: Any, b: Any) -> Any:
     a, b = _vb_from_bool(a), _vb_from_bool(b)
     import datetime as _dt
@@ -251,6 +281,12 @@ def _vb_add(a: Any, b: Any) -> Any:
     return a + b  # pyright: ignore[reportOperatorIssue]  # VB の遅延束縛の +(型は実行時に決まる)
 
 
+@overload
+def _vb_num(x: int | None) -> int: ...
+@overload
+def _vb_num(x: float | str) -> float: ...
+@overload
+def _vb_num(x: Any) -> Any: ...
 def _vb_num(x: Any) -> Any:
     import datetime as _dt
 
@@ -693,7 +729,7 @@ def _vb_split(s: Any, separators: Any, remove_empty: Any) -> list[str]:
     return [x for x in parts if x] if remove_empty else parts
 
 
-def _vb_scalar(x: Any) -> Any:
+def _vb_scalar(x: "_T") -> "_T":
     if isinstance(x, (list, tuple, dict)):  # 配列・DataRow の ToString は型名(System.String[] など)。再現しない
         _unresolved_vb_expr("String.Format/String.Join of an array, list or DataRow")
     return x
@@ -943,7 +979,7 @@ class _vb_dt_column:
         self.row[self.column] = x
 
 
-def _vb_fmt_item(x: Any, format_date: Any):
+def _vb_fmt_item(x: Any, format_date: "Callable[[_vb_datetime.datetime], str]") -> str:
     import datetime as _dt
 
     if isinstance(x, (list, tuple, dict)):
@@ -1057,7 +1093,7 @@ def _vb_path_dirname(path: Any):
     return p[:end]
 
 
-def _vb_full_path(path: Any):
+def _vb_full_path(path: Any) -> str:
     import os
 
     if path is None:
@@ -1073,6 +1109,20 @@ def _vb_full_path(path: Any):
 
 
 # 以下は `--layout package` の生成コードを読みやすくする呼び出し(1 ファイルの出力は使わない)
+def _vb_dt_from_rows(rows: Any) -> "list[dict[str, Any]]":
+    """Read Range(AddHeaders): シートの行(openpyxl の値のタプル)の 1 行目を列の名前にした辞書行。"""
+    rows = list(rows)
+    return [dict(zip(rows[0], r, strict=False)) for r in rows[1:]] if rows else []
+
+
+def _vb_dt_merge(destination: Any, source: Any) -> None:
+    """知見236: DataTable.Merge。行は値のコピー(辞書行は浅いコピー、リストの行はリストのコピー)。"""
+    if source and isinstance(source[0], dict):
+        destination.extend(dict(r) for r in source)
+    else:
+        destination.extend(list(r) for r in source)
+
+
 # DataTable の行の数(`dt.Rows.Count`)
 def _vb_count(table: Any) -> int:
     return _vb_dt_count(table, "Rows")
@@ -1116,6 +1166,8 @@ def _vb_not(x: Any) -> Any:
 
 # 公開の名前(生成コードは `from pad2py_runtime import vb` で `vb.<名前>` と使う)
 nothing = _vb_nothing
+is_nothing = _vb_is_nothing
+not_passed = _vb_not_passed
 DataRow = _vb_DataRow
 DataTable = _vb_DataTable
 todo = _vb_todo
@@ -1199,6 +1251,8 @@ path_filename = _vb_path_filename
 path_ext = _vb_path_ext
 path_dirname = _vb_path_dirname
 full_path = _vb_full_path
+dt_from_rows = _vb_dt_from_rows
+dt_merge = _vb_dt_merge
 count = _vb_count
 eq = _vb_eq
 ne = _vb_ne

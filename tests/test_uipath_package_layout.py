@@ -16,7 +16,9 @@ from dump_daemon.uipath_codegen import (
 from dump_daemon.uipath_codegen.package import (
     RUNTIME_MODULES,
     _dsl_calls,
+    _mark_unused,
     _top_level_names,
+    _unshadow_types,
     generate_project_package,
     write_project_package,
 )
@@ -93,7 +95,9 @@ def test_package_layout_keeps_function_bodies_and_imports_only_used_names(tmp_pa
     _, workflows = _render_project(project / "Main.xaml", project, typed=True)
     for name, _, function in workflows:  # 関数は型を付けた出力の部品の名前を `vb.<公開の名前>` にしたもの
         module = ast.parse(files[f"pkg/{name}.py"])
-        expected = "\n".join(function).replace("_vb_cstr(", "vb.cstr(").replace("_vb_nothing", "vb.nothing")
+        expected = "\n".join(function).replace("_vb_cstr(", "vb.cstr(").replace("_vb_nothing", "vb.nothing").replace(
+            "_vb_not_passed", "vb.not_passed"
+        )
         assert ast.dump(module.body[-1]) == ast.dump(ast.parse(expected).body[-1])
     assert "def _vb_cstr(" in files["pad2py_runtime/vb.py"]
     assert files["pkg/Main.py"].startswith(
@@ -110,8 +114,8 @@ def test_package_layout_types_arguments_variables_and_out_arguments(tmp_path):
     files = generate_project_package(_project(tmp_path), "pkg")
     assert "from typing import TypedDict" in files["pkg/Sub.py"]
     assert "class SubOut(TypedDict):\n    out_text: str\n" in files["pkg/Sub.py"]
-    assert "def Sub(in_text: str = vb.nothing) -> SubOut:\n    out_text: str = vb.nothing\n" in files["pkg/Sub.py"]
-    assert "    res: str = vb.nothing\n" in files["pkg/Main.py"]
+    assert "def Sub(in_text: str = vb.not_passed) -> SubOut:\n    out_text: str = vb.nothing(str)\n" in files["pkg/Sub.py"]
+    assert "    res: str = vb.nothing(str)\n" in files["pkg/Main.py"]
 
 
 def _typed_project(tmp_path):
@@ -152,12 +156,13 @@ def test_package_layout_types_defaults_nothing_and_todo(tmp_path):
     project = _typed_project(tmp_path / "Typed")
     files = generate_project_package(project, "pkg")
     sub, main = files["pkg/Sub.py"], files["pkg/Main.py"]
-    # 既定値を入れる引数・値型も `T | None` にしない(Any の値を代入すると型が `T | None` に戻る)
-    assert "in_label: str = vb.nothing" in sub and "io_count: int = vb.nothing" in sub and "| None" not in sub
+    # 関数の先頭で既定値を入れる引数は `T | None`(入れたあとは `T`)、入れないものは `T = vb.not_passed`
+    assert "in_text: str = vb.not_passed, in_label: str | None = None, io_count: int | None = None" in sub
     assert "class SubOut(TypedDict):\n    io_count: int\n" in sub
-    assert "in_text=vb.nothing" in main  # 呼ぶ側の [Nothing]
-    assert "    s = vb.nothing\n" in main  # Assign の Nothing
-    assert 's = vb.todo("s.Foo().Bar")' in main  # 変換できない値(値は前と同じ None)
+    assert "    del in_text\n" in sub  # 読まれない引数(呼ぶ側が名前で渡すので名前は変えない)
+    assert "in_text=vb.nothing(str)" in main  # 呼ぶ側の [Nothing]
+    assert "    _s = vb.nothing(str)\n" in main  # Assign の Nothing
+    assert '_s = vb.todo("s.Foo().Bar", str)' in main  # 変換できない値(値は前と同じ None)
     # 1 ファイルの出力には付けない
     single = generate_project_from_json(project)
     assert "_vb_nothing" not in single and "_vb_todo" not in single and "TypedDict" not in single
@@ -185,7 +190,7 @@ def test_python_type_follows_the_xaml_declaration():
         "sd1:DataTable": "_vb_DataTable",
         "sd:DataRow": "_vb_DataRow",
         "scg:Dictionary(x:String, scg:List(x:Int32))": "dict[str, list[int]]",
-        "x:Object": "Any",
+        "x:Object": "object",
         "ss:SecureString": "Any",
         "scg:HashSet(x:String)": "Any",
     }
@@ -194,8 +199,8 @@ def test_python_type_follows_the_xaml_declaration():
 
 def test_nothing_and_todo_are_none_at_run_time():
     vb = runpy.run_path(str(RUNTIME_DIR / "vb.py"))  # 部品の vb は標準ライブラリだけを使う
-    assert vb["nothing"] is None
-    assert vb["todo"]("x.Select(...)") is None
+    assert vb["nothing"](str) is None and vb["not_passed"] is None
+    assert vb["todo"]("x.Select(...)") is None and vb["todo"]("x.Select(...)", list) is None
 
 
 def _two_workflows(tmp_path, sub_name, sub_body=""):
@@ -282,7 +287,7 @@ def test_package_layout_default_name_does_not_hide_the_standard_library(tmp_path
 
 
 def test_package_layout_is_tidied_by_ruff(tmp_path):
-    """長いコメントは折り返し、TODO に残った活動が使うはずの変数は消さずに noqa を付ける。"""
+    """長いコメントは折り返し、TODO に残った活動が使うはずの読まれない変数は消さずに頭に `_` を付ける。"""
     body = (
         '<Sequence.Variables><Variable x:TypeArguments="x:String" Name="subject" /></Sequence.Variables>'
         '<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[subject]</OutArgument></Assign.To>'
@@ -293,7 +298,8 @@ def test_package_layout_is_tidied_by_ruff(tmp_path):
     project = _two_workflows(tmp_path / "p", "Sub", body)
     source = generate_project_package(project, "pkg")["pkg/Sub.py"]
     assert "# TODO:" in source and all(len(line) <= 120 for line in source.splitlines())
-    assert "subject = vb.cstr(1)  # noqa: F841" in source
+    assert "    # 読まれない変数 _subject。TODO を直して使うときは、頭の _ を外す\n    _subject: str = " in source
+    assert "    _subject = vb.cstr(1)\n" in source and "noqa" not in source
     _run_package(project, tmp_path / "out", "pkg")
 
 
@@ -408,8 +414,9 @@ def test_package_layout_splits_a_root_flowchart_into_step_functions(tmp_path):
     """依頼 3: 根のフローチャートの節はモジュール直下の関数(入れ子の関数は ruff が親の C901 に数える)、変数は `v`。"""
     project = _flowchart_project(tmp_path / "Flow")
     main = generate_project_package(project, "pkg")["pkg/Main.py"]
-    assert "class MainVars:" in main and "    count: int = vb.nothing\n" in main
-    assert "    v = MainVars()\n    v.in_limit = in_limit\n" in main
+    assert "class MainVars:" in main and "    count: int = vb.nothing(int)\n" in main
+    # 引数に既定値を入れてから `v` に移す(引数は `int | None`、欄は `int`)
+    assert "    if in_limit is None:\n        in_limit = 3\n    v = MainVars()\n    v.in_limit = in_limit\n" in main
     assert "_steps = (_Main_0, _Main_1, _Main_2)" in main
     assert "def _Main_1(v: MainVars) -> int | None:" in main
     assert "while _flow is not None:\n        _flow = _steps[_flow](v)\n" in main
@@ -452,6 +459,8 @@ def test_package_layout_keeps_the_while_when_a_variable_hides_a_type_name(tmp_pa
     )
     main = generate_project_package(project, "pkg")["pkg/Main.py"]
     assert "MainVars" not in main and "_flow == 1" in main
+    # `vb.nothing(list[str])` は実行時に型の式を読み、変数の `list` に当たって落ちるので、型を渡さない
+    assert "    list: list[str] = None" in main
     _run_package_count(project, tmp_path / "out")
 
 
@@ -547,3 +556,49 @@ def test_dsl_calls_rewrites_runtime_calls_into_readable_ones():
         env = {**vb, "t": [{"a": 1}], "a": "T001", "b": False, "c": False, "n": 5, "y": True}
         if before.startswith("x = "):
             assert eval(before[4:], dict(env)) == eval(after[4:], dict(env)), before
+
+
+def test_unshadow_types_drops_the_type_where_a_local_hides_its_name():
+    """`vb.nothing(型)`・`vb.todo(式, 型)` の型の式は実行時に読む。ForEach の変数などが名前を隠す関数では渡さない。"""
+    lines = [
+        "def f(arr):",
+        "    s: str = _vb_nothing(str)",
+        '    t: list[str] = _vb_todo("x.Foo", list[str])',
+        "    for str in arr:",
+        "        print(str, s, t)",
+        "",
+        "def g():",
+        "    u: list[str] = _vb_nothing(list[str])",
+        "    return u",
+    ]
+    out = _unshadow_types(lines)
+    assert out[1:3] == ["    s: str = None", "    t: list[str] = _vb_todo('x.Foo')"]
+    assert out[7] == lines[7]  # 隠れていない関数はそのまま
+    stub = {"_vb_nothing": lambda _t: None, "_vb_todo": lambda *_: None}
+    exec("\n".join(out) + "\nf(['a'])\ng()", stub)  # 前は f が UnboundLocalError
+
+
+def test_mark_unused_renames_unread_locals_and_deletes_unread_parameters():
+    lines = [
+        "def f(a, b, 名前):",
+        "    x: int = 0",
+        "    x = 1",
+        "    n = 0",
+        "    n += 1",
+        "    for line in b:",
+        "        pass",
+        "    return (lambda: 名前)()",
+    ]
+    assert _mark_unused(lines) == [
+        "def f(a, b, 名前):",
+        "    # 読まれない引数(呼ぶ側が名前で渡すので残す)。TODO を直して使うときは、この del を消す",
+        "    del a",
+        "    # 読まれない変数 _x・_line。TODO を直して使うときは、頭の _ を外す",
+        "    _x: int = 0",
+        "    _x = 1",
+        "    n = 0",
+        "    n += 1",
+        "    for _line in b:",
+        "        pass",
+        "    return (lambda: 名前)()",
+    ]

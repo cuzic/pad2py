@@ -1,6 +1,7 @@
 """Excel の部品(openpyxl)。"""
 
 import os
+from typing import Any
 
 import openpyxl
 
@@ -33,6 +34,20 @@ def _workbook_for_write(path: str, sheet: str):
     return wb, wb.create_sheet(sheet)
 
 
+def _write_rows(ws: Any, rows: "list[Any]", row: int, column: int, headers: bool) -> None:
+    """Write Range: 辞書行を (row, column) のセルから書く。headers なら最初に列の名前の行を書く。"""
+    if not rows:
+        return
+    if headers:
+        for j, name in enumerate(list(rows[0].keys())):
+            ws.cell(row=row, column=column + j, value=name)
+        row += 1
+    for i, values in enumerate(rows):
+        for j, value in enumerate(values.values()):
+            ws.cell(row=row + i, column=column + j, value=value)
+
+
 # 公開の名前(生成コードは `from pad2py_runtime import excel` で `excel.<名前>` と使う)
 WorkbookUnconverted = _WorkbookUnconverted
 workbook_for_write = _workbook_for_write
+write_rows = _write_rows

@@ -310,6 +310,7 @@ from ..uipath_selector import (
 )
 from ..uipath_selector.dynamic import web_selector_template
 from .render import (
+    _var_annotations,
     FILE_INFO_TARGET,
     VB_ADD_HELPER_NAME,
     VB_ADD_HELPER_SOURCE,
@@ -698,7 +699,8 @@ def _workflow_parts(
         _flow_split.reset(split_token)
     # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
     # 既定値が無ければ型の既定値になる。
-    params = [_param(n, annotations) for n in workflow.arguments if n not in out_only]
+    filled = {m.group(1) for line in arg_defaults if (m := re.fullmatch(r"\s*if (\w+) is None:", line))}
+    params = [_param(n, annotations, n in filled) for n in workflow.arguments if n not in out_only]
     preamble: list[str] = []
     returns = ""
     if annotations is not None and out_params:
@@ -719,22 +721,27 @@ def _workflow_parts(
     # 知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行の
     # セレクタ等)の改行が生のコード行として漏れると`compile()`できない。
     body, steps = _escape_comment_lines(body), [_escape_comment_lines(step) for step in steps]
+    # 分けるときは、引数に既定値を入れる行を `v` に移す前(`T | None` の引数のうち)に置く。欄の型は `T`
+    start = next((i for i in range(len(body)) if body[i:i + len(arg_defaults)] == arg_defaults), 0)
+    rest = [*body[:start], *body[start + len(arg_defaults):]]
     if steps:
         assert annotations is not None
-        shared = _split_workflow(name, params, body, steps, annotations)
+        shared = _split_workflow(name, params, rest, steps, annotations)
         if shared is None:  # 分けられない形(`_split_workflow`)は while の 1 関数で出し直す
             return _workflow_parts(workflow, invoke_resolver, func_name, out_arg_resolver,
                                    web_workflow_functions=web_workflow_functions, typed=typed, split=False)
         vars_class, body, step_functions = shared
+        body = [*arg_defaults, *body]
         preamble = [*preamble, *vars_class]
     else:
         step_functions = []
-        parts = _sequence_parts(name, body) if annotations is not None and split else None
+        parts = _sequence_parts(name, rest) if annotations is not None and split else None
         if parts is not None:
             shared = _split_workflow(name, params, *parts, annotations, returns="None", v_uses=len(parts[1]),
                                      steps_uses=0)
             if shared is not None:
                 vars_class, body, step_functions = shared
+                body = [*arg_defaults, *body]
                 preamble = [*preamble, *vars_class]
     if workflow.extra.get("csharp_expressions"):
         body = [
@@ -747,9 +754,9 @@ def _workflow_parts(
     imports = _collect_imports([*body, *step_functions])
     if annotations is not None:
         typed_text = "\n".join([*preamble, header, *body, *step_functions])
-        needs = (("Any", "from typing import Any"), ("TypedDict", "from typing import TypedDict"),
-                 ("datetime", "import datetime"))
-        imports += [line for word, line in needs if re.search(rf"\b{word}\b", typed_text) and line not in imports]
+        needs = ((r"\bAny\b", "from typing import Any"), (r"\bTypedDict\b", "from typing import TypedDict"),
+                 (r"\bdatetime\b", "import datetime"))
+        imports += [line for pattern, line in needs if re.search(pattern, typed_text) and line not in imports]
     return imports, [*preamble, header, *body, *step_functions]
 
 
@@ -782,7 +789,7 @@ def _split_workflow(
             shared[node.id] = None
     # `v` はディスパッチの `_steps[_flow](v)` の 1 つだけ、`_steps` はディスパッチの 2 つだけ(レビュー)
     names = [n.id if isinstance(n, ast.Name) else n.arg for n in ast.walk(tree) if isinstance(n, ast.Name | ast.arg)]
-    if "v" in shared or names.count("v") != v_uses or names.count("_steps") != steps_uses:
+    if "v" in shared or "log_fields" in shared or names.count("v") != v_uses or names.count("_steps") != steps_uses:
         return None
     field_types = {n: annotations.get(n.lower(), "dict[str, str]" if n == "_log_fields" else "Any") for n in shared}
     # クラスの欄の注釈は import のときに評価される。`list: list[str]` のように欄の名前が注釈の名前を隠すと落ちる(レビュー)
@@ -816,7 +823,9 @@ def _split_workflow(
                 if index or node.value is None or node.value.lineno != node.target.lineno:
                     return None  # 節の中で同じ名前を宣言している(VB の内側のスコープ)
                 edits.append((node.lineno, node.target.end_col_offset, node.value.col_offset, " = "))
-            if isinstance(node, ast.Name) and node.id in shared and id(node) not in annotation_names:
+            if isinstance(node, ast.Name) and node.id == "_log_fields":  # 欄は `log_fields`(`v._x` は reportPrivateUsage)
+                edits.append((node.lineno, node.col_offset, node.end_col_offset, "v.log_fields"))
+            elif isinstance(node, ast.Name) and node.id in shared and id(node) not in annotation_names:
                 edits.append((node.lineno, node.col_offset, node.col_offset, "v."))
         # except の名前(`ast.Name` でない)を節が読む・本体が節でだけ束ねた名前を読むと NameError(レビュー)
         loads = {n.id for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
@@ -837,8 +846,9 @@ def _split_workflow(
         position += 1 + len(chunk)
     class_name = f"{name}Vars"
     # shortcut: `<関数名>Vars` という名前のワークフローがあると重なる。コーパスには無い。
-    # 欄の `= _vb_nothing` は型の点検のため(reportUninitializedInstanceVariable)。値は関数の先頭で入れる。
-    fields = [f"{INDENT}{n}: {t} = _vb_nothing" for n, t in field_types.items()]
+    # 欄の `= _vb_nothing(型)` は型の点検のため(reportUninitializedInstanceVariable)。値は関数の先頭で入れる。
+    fields = [f"{INDENT}{n.lstrip('_') if n == '_log_fields' else n}: {t} = {'None' if t == 'Any' else _nothing(t)}"
+              for n, t in field_types.items()]
     vars_class = [f"class {class_name}:", f'{INDENT}"""{name} の変数(節の関数が共有する。値は {name} の先頭で入れる)。"""',
                   "", *fields, "", ""]
     for chunk in rewritten:
@@ -1010,13 +1020,15 @@ def _declared_annotations(workflow: WorkflowFile) -> dict[str, str]:
     return {n: ts.pop() if len(ts) == 1 else "Any" for n, ts in types.items()}
 
 
-def _param(name: str, annotations: dict[str, str] | None) -> str:
-    """仮引数。渡されないと None(`_vb_nothing`)で、関数の先頭で既定値を入れるものもある。`T | None` にしないのは、
-    `Any` の値を代入すると型の点検が宣言の `T | None` に戻すため(レビュー)。"""
+def _param(name: str, annotations: dict[str, str] | None, filled: bool) -> str:
+    """仮引数。渡されないと None。関数の先頭で既定値を入れるもの(`filled`)は `T | None` で、入れたあとは `T`。
+    入れないものは `T = _vb_not_passed`(値は None、型の点検では `T`)。"""
     if annotations is None:
         return f"{name}=None"
     annotation = annotations[name.lower()]
-    return f"{name}: Any = None" if annotation == "Any" else f"{name}: {annotation} = _vb_nothing"
+    if annotation == "Any":
+        return f"{name}: Any = None"
+    return f"{name}: {annotation} | None = None" if filled else f"{name}: {annotation} = _vb_not_passed"
 
 
 def _safe_func_name(class_name: str) -> str:
@@ -1315,6 +1327,7 @@ def _collect_imports(body: list[str]) -> list[str]:
             (f"{_WORKBOOK_FOR_WRITE_HELPER_NAME}(",),
             ("import os", "import openpyxl", _WORKBOOK_FOR_WRITE_HELPER_SOURCE.rstrip("\n")),
         ),
+        ((f"{_WRITE_ROWS_HELPER_NAME}(",), (_WRITE_ROWS_HELPER_SOURCE.rstrip("\n"),)),
     )
     imports: list[str] = []
     for triggers, import_line in simple_import_triggers:
@@ -1388,7 +1401,8 @@ def _todo_value(prefix: str, expr_desc: str) -> list[str]:
     return [f"{prefix}# TODO: unresolved VB expression: {single_line}"]
 
 
-def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
+def _render_value_or_todo(expr, prefix: str, todo_lines: list[str], annotation: str = "Any") -> str:
+    """`annotation` は代入先の型(`--layout package`)。変換できない値の `_vb_todo(式, 型)` の型の点検に使う。"""
     tag = expr.type_arguments.lower() if isinstance(expr, Literal) and expr.type_arguments else ""
     if tag in _SWITCH_NUMERIC_TYPES or tag in _BOOLEAN_TYPES or tag.endswith(":timespan"):
         # 知見370: 要素形の型付きリテラル(`x:Int32` の `0`・`x:Boolean` の `False`)は変数の既定値と同じく型どおりに読む。
@@ -1404,7 +1418,8 @@ def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     except NotImplementedError as e:
         todo_lines.extend(_todo_value(prefix, str(e)))
         if _var_annotations.get() is not None and isinstance(expr, VbExpr):
-            return f"_vb_todo({expr.text!r})"  # 値は前と同じ None。人が直す所(`--layout package`)
+            # 値は前と同じ None。人が直す所(`--layout package`)
+            return f"_vb_todo({expr.text!r})" if annotation == "Any" else f"_vb_todo({expr.text!r}, {annotation})"
         return "None"
 
 
@@ -1907,9 +1922,10 @@ def _generate_assign(node: AssignNode, indent: int) -> list[str]:
     target = _render_target_or_todo(node.target, prefix, todo)
     if todo:
         return todo
-    value = _render_value_or_todo(node.value, prefix, todo)
-    if value == "None" and (_var_annotations.get() or {}).get(target.lower(), "Any") != "Any":
-        value = "_vb_nothing"  # 参照型の変数に Nothing(`--layout package` の型の注釈)
+    annotation = (_var_annotations.get() or {}).get(target.lower(), "Any")
+    value = _render_value_or_todo(node.value, prefix, todo, annotation)
+    if value == "None" and annotation != "Any":
+        value = _nothing(annotation)  # 参照型の変数に Nothing(`--layout package` の型の注釈)
     return [*todo, f"{prefix}{target} = {value}"]
 
 
@@ -2127,7 +2143,7 @@ def _generate_remove_log_fields_body(node: RemoveLogFieldsNode, indent: int) -> 
         return todo
     if not names:
         return [f"{prefix}pass"]
-    lines = [f"{prefix}_log_fields.pop({name}, None)" for name in names]
+    lines = [f"{prefix}_ = _log_fields.pop({name}, None)" for name in names]
     return lines
 
 
@@ -2530,7 +2546,7 @@ def _python_type(type_arguments: str) -> str:
     # 接頭辞は名前空間(x・s・sd・sd1 など、ファイルごとに違う)。外した名前で読む
     bare = t.lower().rsplit(":", 1)[-1]
     simple = {
-        "string": "str", "boolean": "bool", "object": "Any", "datetime": "datetime.datetime",
+        "string": "str", "boolean": "bool", "object": "object", "datetime": "datetime.datetime",
         "timespan": "datetime.timedelta", "datatable": "_vb_DataTable", "datarow": "_vb_DataRow",
         "double": "float", "single": "float", "decimal": "float",
         **dict.fromkeys(("int32", "int16", "int64", "byte"), "int"),
@@ -2538,18 +2554,22 @@ def _python_type(type_arguments: str) -> str:
     return simple.get(bare, "Any")
 
 
-# `--layout package` の型の注釈: 変数の小文字の名前 → 型(ワークフローで宣言の型が 1 つに決まるもの)。注釈しないときは None
-_var_annotations: ContextVar[dict[str, str] | None] = ContextVar("_var_annotations", default=None)
 
 
 def _annotated_init(prefix: str, name: str, value: str) -> str:
     """変数の初期化の行。型の注釈が要れば付け、参照型の Nothing は `_vb_nothing`(値は None、型は宣言の型)。"""
     annotation = (_var_annotations.get() or {}).get(name.lower())
-    if annotation is None:
+    if annotation is None or annotation == "Any":  # 型の分からない変数は注釈せず、代入の値から型を読ませる
         return f"{prefix}{name} = {value}"
     if value == "None" and annotation != "Any":
-        value = "_vb_nothing"
+        value = _nothing(annotation)
     return f"{prefix}{name}: {annotation} = {value}"
+
+
+def _nothing(annotation: str) -> str:
+    """参照型の Nothing。値は None、型の点検では `annotation` の型。
+    型の式は実行時に読む。同じ名前の変数が関数にあれば、package.py の `_unshadow_types` が型を外す。"""
+    return f"_vb_nothing({annotation})"
 
 
 def _list_rows_ignore() -> str:
@@ -2557,9 +2577,15 @@ def _list_rows_ignore() -> str:
     return "  # pyright: ignore[reportAssignmentType]" if _var_annotations.get() is not None else ""
 
 
-def _rows_target() -> str:
-    """openpyxl の行を受ける変数。`--layout package` では行を Any にして、辞書行を `_vb_DataTable` に入れられるようにする。"""
-    return "_rows: list[Any]" if _var_annotations.get() is not None else "_rows"  # Write Range も辞書行を入れる
+def _read_rows_lines(prefix: str, target: str, add_headers: str) -> list[str]:
+    """Read Range: シート `_ws` の行を DataTable `target` に入れる。AddHeaders なら 1 行目を列の名前にした辞書行。
+    `--layout package` の辞書行は部品の `_vb_dt_from_rows`(openpyxl の値の型を `_vb_DataTable` に入れる)。"""
+    if add_headers == "True" and _var_annotations.get() is not None:
+        return [f"{prefix}{target} = _vb_dt_from_rows(_ws.iter_rows(values_only=True))"]
+    lines = [f"{prefix}_rows = list(_ws.iter_rows(values_only=True))"]
+    if add_headers == "True":
+        return [*lines, f"{prefix}{target} = [dict(zip(_rows[0], _r)) for _r in _rows[1:]] if _rows else []"]
+    return [*lines, f"{prefix}{target} = [list(_r) for _r in _rows]{_list_rows_ignore()}"]
 
 
 def _extract_data_table_var(name: str) -> bool:
@@ -2977,7 +3003,7 @@ def _generate_append_line(node: AppendLineNode, indent: int) -> list[str]:
         # .NET は文字列の改行を変えずに書くので newline="" で開く(Text の vbCrLf が Windows で \r\r\n にならない)。
         # 知見340: 空でないファイルには本文の前に "\r\n" を書き、末尾には書かない(Windows の run 34・35)。
         f'{prefix}with open({file_name}, "a"{encoding_kwarg}, newline="") as _f:',
-        f'{INDENT * (indent + 1)}_f.write(("\\r\\n" if _f.tell() else "") + {VB_CSTR_HELPER_NAME}({text}))',
+        f'{INDENT * (indent + 1)}_ = _f.write(("\\r\\n" if _f.tell() else "") + {VB_CSTR_HELPER_NAME}({text}))',
     ]
 
 
@@ -7016,7 +7042,7 @@ def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
         if node.browser is not None:
             browser = _render_value_or_todo(node.browser, prefix, todo)
             page = f"_web_browser_page({browser})"
-        lines.extend(todo or [f"{prefix}{page}.goto({VB_CSTR_HELPER_NAME}({url}))"])
+        lines.extend(todo or [f"{prefix}_ = {page}.goto({VB_CSTR_HELPER_NAME}({url}))"])
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -9031,14 +9057,15 @@ def _generate_merge_data_table_body(
     source = _render_value_or_todo(node.source, prefix, todo)
     if todo:
         return todo
+    if _var_annotations.get() is not None:  # 行がリストの DataTable は `_vb_DataTable` の型の外。部品の中で分ける
+        return [f"{prefix}_vb_dt_merge({destination}, {source})"]
     inner = INDENT * (indent + 1)
     return [
         f"{prefix}if {source} and isinstance({source}[0], dict):",
         f"{inner}{destination}.extend(dict(_r) for _r in {source})",
         f"{prefix}else:",
         # 行がリストの DataTable は `_vb_DataTable`(辞書行)の型の外(`--layout package` の型の注釈)
-        f"{inner}{destination}.extend(list(_r) for _r in {source})"
-        + ("  # pyright: ignore[reportArgumentType]" if _var_annotations.get() is not None else ""),
+        f"{inner}{destination}.extend(list(_r) for _r in {source})",
     ]
 
 
@@ -9770,7 +9797,10 @@ def _generate_invoke_workflow_file(
         if _out_only_type(out_args_here.get(key, "")) is None and not unbound:
             value = _render_value_or_todo(expr, prefix, todo)
             if value == "None" and _var_annotations.get() is not None:
-                value = "_vb_nothing"  # 参照型の引数に Nothing(`--layout package` の型の注釈)
+                m = re.fullmatch(r"\s*(?:in|inout)argument\((.*)\)\s*", out_args_here.get(key, ""), re.IGNORECASE)
+                annotation = _python_type(m.group(1)) if m else "Any"
+                # 参照型の引数に Nothing(`--layout package` の型の注釈)。型の分からない引数は None のまま
+                value = "None" if annotation == "Any" else _nothing(annotation)
             kwargs.append(f"{key}={value}")
     call = f"{func_name}({', '.join(kwargs)})"
     if write_back:
@@ -11376,18 +11406,7 @@ def _generate_excel_read_range_in_scope(
     target = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
         return todo
-    lines = [
-        f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]",
-        f"{prefix}{_rows_target()} = list(_ws.iter_rows(values_only=True))",
-    ]
-    if add_headers == "True":
-        lines.append(
-            f"{prefix}{target} = [dict(zip(_rows[0], _r)) for _r in _rows[1:]] "
-            "if _rows else []"
-        )
-    else:
-        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]{_list_rows_ignore()}")
-    return lines
+    return [f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]", *_read_rows_lines(prefix, target, add_headers)]
 
 
 def _generate_excel_write_range_in_scope(
@@ -11426,26 +11445,10 @@ def _generate_excel_write_range_in_scope(
     rows = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
         return todo
-    lines = [
+    return [
         f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]",
-        f"{prefix}_rows = {rows}",
-        f"{prefix}if _rows:",
+        f"{prefix}{_WRITE_ROWS_HELPER_NAME}(_ws, {rows}, {start_row}, {start_col}, {add_headers})",
     ]
-    inner = INDENT * (indent + 1)
-    if add_headers == "True":
-        lines.append(f"{inner}for _j, _h in enumerate(list(_rows[0].keys())):")
-        lines.append(
-            f"{INDENT * (indent + 2)}_ws.cell(row={start_row}, column={start_col} + _j, value=_h)"
-        )
-        lines.append(f"{inner}_row0 = {start_row + 1}")
-    else:
-        lines.append(f"{inner}_row0 = {start_row}")
-    lines.append(f"{inner}for _i, _row in enumerate(_rows):")
-    lines.append(f"{INDENT * (indent + 2)}for _j, _v in enumerate(_row.values()):")
-    lines.append(
-        f"{INDENT * (indent + 3)}_ws.cell(row=_row0 + _i, column={start_col} + _j, value=_v)"
-    )
-    return lines
 
 
 # 知見117: `ui:ExcelAppendRange`。`AddHeaders`/`StartingCell`は無く
@@ -11515,16 +11518,9 @@ def _generate_read_range_body(node: ReadRangeNode, indent: int) -> list[str]:
     lines = [
         f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
         f"{prefix}_ws = _wb[{VB_CSTR_HELPER_NAME}({sheet_name})]",
-        f"{prefix}{_rows_target()} = list(_ws.iter_rows(values_only=True))",
+        *_read_rows_lines(prefix, target, add_headers),
+        f"{prefix}_wb.close()",
     ]
-    if add_headers == "True":
-        lines.append(
-            f"{prefix}{target} = [dict(zip(_rows[0], _r)) for _r in _rows[1:]] "
-            "if _rows else []"
-        )
-    else:
-        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]{_list_rows_ignore()}")
-    lines.append(f"{prefix}_wb.close()")
     return lines
 
 
@@ -11576,28 +11572,11 @@ def _generate_write_range_body(node: WriteRangeNode, indent: int) -> list[str]:
     rows = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
         return todo
-    inner = INDENT * (indent + 1)
-    inner2 = INDENT * (indent + 2)
-    lines = [
+    return [
         f"{prefix}_wb, _ws = {_WORKBOOK_FOR_WRITE_HELPER_NAME}({workbook_path}, {VB_CSTR_HELPER_NAME}({sheet_name}))",
-        f"{prefix}_rows = {rows}",
-        f"{prefix}if _rows:",
+        f"{prefix}{_WRITE_ROWS_HELPER_NAME}(_ws, {rows}, {start_row}, {start_col}, {add_headers})",
+        f"{prefix}_wb.save({workbook_path})",
     ]
-    if add_headers == "True":
-        lines.append(f"{inner}for _j, _h in enumerate(list(_rows[0].keys())):")
-        lines.append(
-            f"{inner2}_ws.cell(row={start_row}, column={start_col} + _j, value=_h)"
-        )
-        lines.append(f"{inner}_row0 = {start_row + 1}")
-    else:
-        lines.append(f"{inner}_row0 = {start_row}")
-    lines.append(f"{inner}for _i, _row in enumerate(_rows):")
-    lines.append(f"{inner2}for _j, _v in enumerate(_row.values()):")
-    lines.append(
-        f"{INDENT * (indent + 3)}_ws.cell(row=_row0 + _i, column={start_col} + _j, value=_v)"
-    )
-    lines.append(f"{prefix}_wb.save({workbook_path})")
-    return lines
 
 
 # 知見259: `ui:ReadCell`/`ui:WriteCell`——`ReadRangeNode`/`WriteRangeNode`
@@ -12542,6 +12521,8 @@ _AUTO_RENAME_PATH_HELPER_NAME = "_auto_rename_path"
 # Windows 以外で \ を含むパスは、作らずに止める(別の名前のファイルを作ってしまうため)。
 _WORKBOOK_FOR_WRITE_HELPER_NAME = "_workbook_for_write"
 _WORKBOOK_FOR_WRITE_HELPER_SOURCE = runtime_block("excel", "_WorkbookUnconverted", "_workbook_for_write")
+_WRITE_ROWS_HELPER_NAME = "_write_rows"
+_WRITE_ROWS_HELPER_SOURCE = runtime_block("excel", "_write_rows")
 
 
 _AUTO_RENAME_PATH_HELPER_SOURCE = runtime_block("vb", "_auto_rename_path")

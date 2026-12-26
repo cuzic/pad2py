@@ -6,6 +6,7 @@ import os as _web_os
 import re as _web_re
 import time as _web_time
 import warnings as _web_warnings
+from collections.abc import Callable as _web_Callable
 from contextlib import contextmanager as _web_contextmanager
 from pathlib import Path as _web_path
 from typing import TYPE_CHECKING as _web_TYPE_CHECKING
@@ -14,7 +15,11 @@ from typing import Literal as _web_Literal
 from typing import overload as _web_overload
 
 if _web_TYPE_CHECKING:
+    from playwright.sync_api import Locator as _web_Locator
     from playwright.sync_api import Page as _web_Page
+
+# 要素を探す関数(生成コードの `lambda _deadline: ...`)。引数は期限(time.monotonic() の秒)
+_web_Find = _web_Callable[[float], "_web_Locator"]
 
 # NOTE: 自分で起動したブラウザーはスクリプト終了時に閉じる。Cookie は永続プロファイルに残る。
 _web_driver: _web_Any = None
@@ -537,14 +542,14 @@ def _web_current() -> "_web_Page":
     return page
 
 
-def _web_action(find: _web_Any, method: _web_Any, *, timeout: _web_Any = None, **options: _web_Any):
+def _web_action(find: _web_Find, method: _web_Any, *, timeout: _web_Any = None, **options: _web_Any):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
     return getattr(locator, method)(timeout=_web_remaining(deadline), **options)
 
 
-def _web_get_attribute(find: _web_Any, kind: _web_Any, key: _web_Any, *, timeout: _web_Any = None):
+def _web_get_attribute(find: _web_Find, kind: _web_Any, key: _web_Any, *, timeout: _web_Any = None):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
@@ -556,16 +561,17 @@ def _web_get_attribute(find: _web_Any, kind: _web_Any, key: _web_Any, *, timeout
 
 
 def _web_click(
-    find: _web_Any,
+    find: _web_Find,
     method: _web_Any,
     *,
     timeout: _web_Any = None,
     cursor: _web_Any = None,
     events: _web_Any = ("mousemove", "mousedown", "mouseup", "click"),
     **options: _web_Any,
-):
+) -> None:
     if cursor is None:
-        return _web_action(find, method, timeout=timeout, **options)
+        _web_action(find, method, timeout=timeout, **options)
+        return
     # Classic CursorPosition: an offset from a corner or the center of the element's
     # border box (finding 306). Playwright's `position` is relative to the padding box.
     anchor, dx, dy = cursor
@@ -585,7 +591,7 @@ def _web_click(
             locator.dispatch_event(
                 event, {**point, "bubbles": True, "cancelable": True, "detail": 1}, timeout=_web_remaining(deadline)
             )
-        return None
+        return
     locator.scroll_into_view_if_needed(timeout=_web_remaining(deadline))
     box = locator.bounding_box(timeout=_web_remaining(deadline))
     if box is None:
@@ -735,7 +741,7 @@ _web_simulate_type_js = """(element, [text, clearFirst]) => {
 
 
 def _web_type_into(
-    find: _web_Any,
+    find: _web_Find,
     text: _web_Any,
     *,
     click_before: _web_Any = False,
@@ -746,7 +752,7 @@ def _web_type_into(
     special_keys: _web_Any = False,
     literal_keys: _web_Any = False,
     events: _web_Any = False,
-):
+) -> None:
     if (
         (simulate or not special_keys)
         and not literal_keys
@@ -759,9 +765,11 @@ def _web_type_into(
     if simulate and (literal_keys or events):
         # Classic SimulateType (finding 307): replace the value with untrusted keydown and input
         # events per character, then change. No click, also with ClickBeforeTyping (finding 308).
-        return locator.evaluate(_web_simulate_type_js, [text, bool(clear and events)], timeout=_web_remaining(deadline))
+        locator.evaluate(_web_simulate_type_js, [text, bool(clear and events)], timeout=_web_remaining(deadline))
+        return
     if simulate:
-        return locator.fill(text, timeout=_web_remaining(deadline))
+        locator.fill(text, timeout=_web_remaining(deadline))
+        return
     if click_before:
         locator.click(timeout=_web_remaining(deadline))
     if clear:
@@ -772,18 +780,19 @@ def _web_type_into(
             locator.press(key, timeout=_web_remaining(deadline))
     if special_keys:
         # 知見314: UiPath はクリックと消去を済ませてから表記の誤りで失敗する。
-        return _web_type_keys(locator, _web_special_key_parts(text), delay, deadline)
+        _web_type_keys(locator, _web_special_key_parts(text), delay, deadline)
+        return
     locator.press_sequentially(text, delay=delay, timeout=_web_remaining(deadline))
 
 
 def _web_get_text(
-    find: _web_Any,
+    find: _web_Find,
     *,
     timeout: _web_Any = None,
     content: _web_Any = False,
     trim: _web_Any = False,
     input_value: _web_Any = False,
-):
+) -> str:
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
@@ -873,7 +882,7 @@ def _web_close_page(page: _web_Any):
         _web_page = pages[0] if len(pages) == 1 else None
 
 
-def _web_toggle(find: _web_Any, *, timeout: _web_Any = None):
+def _web_toggle(find: _web_Find, *, timeout: _web_Any = None):
     deadline = _web_deadline(timeout)
     locator = find(deadline)
     deadline = _web_first_action_deadline(deadline)
@@ -881,7 +890,7 @@ def _web_toggle(find: _web_Any, *, timeout: _web_Any = None):
     locator.set_checked(not checked, timeout=_web_remaining(deadline))
 
 
-def _web_extract_table(find: _web_Any, columns: _web_Any, *, timeout: _web_Any = None):
+def _web_extract_table(find: _web_Find, columns: _web_Any, *, timeout: _web_Any = None) -> "list[dict[str, _web_Any]]":
     """知見299: 1行のヘッダーと矩形の HTML 表だけを辞書行へ変換する。"""
     deadline = _web_deadline(timeout)
     locator = find(deadline)
@@ -1005,7 +1014,7 @@ _web_extract_marks = iter(range(1, 1 << 62))
 
 
 def _web_extract_data_page(
-    find: _web_Any,
+    find: _web_Find,
     names: _web_Any,
     empty_columns: _web_Any,
     deadline: _web_Any,
@@ -1040,7 +1049,7 @@ def _web_extract_data_swallowed(error: _web_Any):
 
 
 def _web_extract_data(
-    find: _web_Any,
+    find: _web_Find,
     previous: _web_Any,
     *,
     list_spec: _web_Any = None,
@@ -1088,7 +1097,7 @@ def _web_extract_data(
 
 
 def _web_extract_data_changed(
-    find: _web_Any, names: _web_Any, empty_columns: _web_Any, list_spec: _web_Any, page: _web_Any, deadline: _web_Any
+    find: _web_Find, names: _web_Any, empty_columns: _web_Any, list_spec: _web_Any, page: _web_Any, deadline: _web_Any
 ):
     """次のページへ移ったあと、対象が変わるまで読み直す。"""
     while True:
@@ -1121,7 +1130,7 @@ def _web_extract_data_merge(previous: _web_Any, pages: _web_Any, max_results: _w
     return rows[:max_results] if max_results else rows
 
 
-def _web_wait(find: _web_Any, state: _web_Any, *, timeout: _web_Any = None):
+def _web_wait(find: _web_Find, state: _web_Any, *, timeout: _web_Any = None):
     """知見298: 複数一致時の UiPath の規則は未確認。存在判定は1件以上とする。
 
     first は有無の判定にだけ使い、要素を操作しない。毎回ページから検索し、
@@ -1142,7 +1151,7 @@ def _web_wait(find: _web_Any, state: _web_Any, *, timeout: _web_Any = None):
         _web_time.sleep(min(0.05, remaining))
 
 
-def _web_find_element(find: _web_Any, *, continue_on_error: _web_Any = False, timeout: _web_Any = None):
+def _web_find_element(find: _web_Find, *, continue_on_error: _web_Any = False, timeout: _web_Any = None):
     # finding 321: hidden elements count; a missing one is an error after the timeout.
     if not _web_wait(find, "attached", timeout=timeout) and not continue_on_error:
         raise TimeoutError("Find Element: the element did not appear before the timeout")

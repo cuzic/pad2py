@@ -13196,8 +13196,7 @@ def test_excel_write_range_with_default_starting_cell_generates_real_code():
     )
     code = generate_python(wf)
     assert "_ws = ExcelWorkbookScope['Sheet2']" in code
-    assert "_ws.cell(row=1, column=1 + _j, value=_h)" in code
-    assert "_ws.cell(row=_row0 + _i, column=1 + _j, value=_v)" in code
+    assert "_write_rows(_ws, dt, 1, 1, True)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -13219,9 +13218,7 @@ def test_excel_write_range_without_headers_skips_header_row():
         ]
     )
     code = generate_python(wf)
-    assert "_row0 = 1" in code
-    assert "value=_h)" not in code
-    assert "_ws.cell(row=_row0 + _i, column=1 + _j, value=_v)" in code
+    assert "_write_rows(_ws, dt, 1, 1, False)" in code
     _compiles(code)
 
 
@@ -13260,8 +13257,7 @@ def test_excel_write_range_with_non_default_starting_cell_generates_direct_cell_
         ]
     )
     code = generate_python(wf)
-    assert "_row0 = 5" in code
-    assert "column=2 + _j" in code
+    assert "_write_rows(_ws, dt, 5, 2, False)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -13290,9 +13286,28 @@ def test_excel_write_range_overwrites_in_place_rather_than_appending_to_sheet_en
     )
     code = generate_python(wf)
     assert ".append(" not in code
-    assert "_ws.cell(row=1, column=1 + _j, value=_h)" in code
-    assert "_row0 = 2" in code
+    assert "_write_rows(_ws, dt, 1, 1, True)" in code
     _compiles(code)
+
+
+def test_write_rows_writes_from_the_starting_cell_over_what_is_there():
+    """Write Range の部品: 開始のセルから(見出しの行を付けて)上書きし、シートの末尾に足さない。"""
+    import runpy
+
+    import openpyxl
+
+    from dump_daemon.uipath_codegen.runtime_source import RUNTIME_DIR
+
+    write_rows = runpy.run_path(str(RUNTIME_DIR / "excel.py"))["write_rows"]
+    ws = openpyxl.Workbook().active
+    for r in range(1, 9):
+        ws.cell(row=r, column=1, value="old")
+    write_rows(ws, [{"a": 1, "b": "x"}, {"a": 2, "b": "y"}], 5, 2, True)
+    write_rows(ws, [], 1, 1, True)  # 空の表は何も書かない
+    assert [[c.value for c in row] for row in ws.iter_rows(min_row=4, max_row=8)] == [
+        ["old", None, None], ["old", "a", "b"], ["old", 1, "x"], ["old", 2, "y"], ["old", None, None]
+    ]
+    assert ws.cell(row=1, column=1).value == "old"
 
 
 def test_excel_write_range_with_unparseable_starting_cell_is_todo_not_guessed():
