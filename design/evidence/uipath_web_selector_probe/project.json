@@ -1,0 +1,22 @@
+{
+  "name": "pad2py_web_probe",
+  "description": "pad2py web selector probe",
+  "main": "Main.xaml",
+  "dependencies": {
+    "UiPath.System.Activities": "[26.10.1]",
+    "UiPath.UIAutomation.Activities": "[26.10.11]"
+  },
+  "webServices": [],
+  "entitiesStores": [],
+  "schemaVersion": "4.0",
+  "studioVersion": "27.0.207.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {"autoDispose": false, "isPausable": true, "requiresUserInteraction": true, "supportsPersistence": false, "excludedLoggedData": [], "executionType": "Workflow", "readyForPiP": false, "startsInPiP": false},
+  "designOptions": {"projectProfile": "Developement", "outputType": "Process", "libraryOptions": {"includeOriginalXaml": false, "privateWorkflows": []}, "processOptions": {"ignoredFiles": []}, "fileInfoCollection": [], "modernBehavior": false},
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [{"filePath": "Main.xaml", "uniqueId": "3f0c7a2e-1b7c-4d43-9b8e-5a7e0f6a1c11", "input": [], "output": []}],
+  "isTemplate": false,
+  "templateProjectData": {},
+  "publishData": {},
+  "targetFramework": "Windows"
+}

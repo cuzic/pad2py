@@ -1,0 +1,33 @@
+# run 52 (gen51.py)
+o-n1|start|02:16:22.387
+o-n1|OK|02:16:29.065
+n1|start|02:16:29.070
+n1 q=?t=n1
+n1|OK|02:16:34.677
+o-n2|start|02:16:34.692
+o-n2|OK|02:16:39.450
+n2|start|02:16:39.452
+n2|ERR|02:16:41.931|ApplicationNotFoundException: Could not find the UI element corresponding to this selector:  <html app='msedge.exe' title='p51 n2 late' />   The closest matches found are:  [89%] <html app='msedge.exe' title='p51 n2 start'/>
+n3|start|02:16:41.938
+n3|ERR|02:16:48.060|ApplicationNotFoundException: Could not find the UI element corresponding to this selector:  <html app='msedge.exe' title='p51 none' />   The closest matches found are:  [82%] <html app='msedge.exe' title='p51 n2 late'/>
+n4|start|02:16:48.063
+n4|ERR|02:17:18.251|ApplicationNotFoundException: Could not find the UI element corresponding to this selector:  <html app='msedge.exe' title='p51 none' />   The closest matches found are:  [82%] <html app='msedge.exe' title='p51 n2 late'/>
+o-i1|start|02:17:18.261
+o-i1|OK|02:17:19.307
+i1|start|02:17:19.309
+i1 q=?t=i1x
+i1|OK|02:17:21.721
+# run 53 (gen53.py)
+o-i2|start|02:20:35.691
+o-i2|OK|02:20:40.096
+i2|start|02:20:40.119
+i2|ERR|02:21:12.775|NodeNotFoundException: Could not find the user-interface (UI) element for this action.    Possible solutions:     Ensure application is opened and the UI element is visible on the screen at execution time     Edit the Target of the UI act
+i3|start|02:21:12.794
+i3|OK|02:21:15.682
+i4|start|02:21:15.714
+i4|OK|02:21:22.122
+o-i5|start|02:21:22.163
+o-i5|OK|02:21:42.808
+i5|start|02:21:42.812
+i5 q=?t=i5
+i5|OK|02:22:06.181

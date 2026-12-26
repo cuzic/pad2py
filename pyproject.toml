@@ -43,6 +43,7 @@ dependencies = [
 # `pytest.importorskip`で該当テストのみ自動skip)。
 pdf-render = ["pymupdf>=1.24.0"]
 desktop-input = ["pyautogui>=0.9.54; sys_platform == 'win32'"]
+web = ["playwright>=1.38"]
 
 [project.scripts]
 pad2py = "dump_daemon.pad2py_cli:main"
@@ -53,6 +54,8 @@ dev = [
     "pywinrm>=0.5.0",
     "reportlab>=5.1.0",
     "pymupdf>=1.24.0",
+    # `--layout package` の出力を整える(ruff が無いと整えずに出す)
+    "ruff>=0.17",
 ]
 
 [build-system]
@@ -61,6 +64,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["dump_daemon"]
+
+[tool.hatch.build.targets.wheel.force-include]
+# 実行の部品の正(runtime/)。生成で埋める・同梱するので、wheel にも入れる(runtime_source.py が読む)
+"runtime/src/pad2py_runtime" = "dump_daemon/uipath_codegen/pad2py_runtime"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

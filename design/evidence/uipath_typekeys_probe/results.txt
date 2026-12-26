@@ -1,0 +1,16 @@
+run 38（2026-12-20、pad2py-pad-host、Studio・Robot 27.0.207、Windows プロジェクト）
+入力: "a b" & vbTab & "c" & vbLf & "d" & vbCr & "e" & vbCrLf & "f"
+対象: form.ps1 の WinForms TextBox（Multiline・AcceptsReturn・AcceptsTab）。D=KeyDown の KeyCode、P=KeyPress の文字コード。
+
+== uipath（Classic ui:TypeInto、既定の入力方式、セレクタ <wnd app='powershell.exe' title='TKProbe' /><wnd ctrlname='tb' />）
+TEXT 97,32,98,9,99,13,10,100,13,10,101,13,10,13,10,102
+KEYS D A | P 97 | D Space | P 32 | D B | P 98 | D Tab | P 9 | D C | P 99 | D ControlKey | D Return | P 10 | D D | P 100 | D Return | P 13 | D E | P 101 | D Return | P 13 | D ControlKey | D Return | P 10 | D F | P 102
+== pywinauto-default（type_keys(TEXT)）
+TEXT 97,98,99,100,13,10,101,13,10,102
+KEYS D Packet | P 97 | D Packet | P 98 | D Packet | P 99 | D Packet | P 100 | D Packet | P 13 | D Packet | P 101 | D Packet | P 13 | D Packet | P 102
+== pywinauto-flags（with_spaces・with_tabs・with_newlines=True）
+TEXT 97,32,98,9,99,13,10,100,13,10,101,13,10,13,10,102
+KEYS D Packet | P 97 | D Packet | P 32 | D Packet | P 98 | D Packet | P 9 | D Packet | P 99 | D Return | P 13 | D Packet | P 100 | D Packet | P 13 | D Packet | P 101 | D Packet | P 13 | D Return | P 13 | D Packet | P 102
+== pywinauto-helper（tk2.py: 空白→{SPACE}、タブ→{TAB}、\r→{ENTER}、\n→^{ENTER}）
+TEXT 97,32,98,9,99,13,10,100,13,10,101,13,10,13,10,102
+KEYS D Packet | P 97 | D Space | P 32 | D Packet | P 98 | D Tab | P 9 | D Packet | P 99 | D ControlKey | D Return | P 10 | D Packet | P 100 | D Return | P 13 | D Packet | P 101 | D Return | P 13 | D ControlKey | D Return | P 10 | D Packet | P 102

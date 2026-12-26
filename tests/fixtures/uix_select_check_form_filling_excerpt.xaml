@@ -1,0 +1,128 @@
+<!-- 出典 https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml
+取得日 2026-11-30。Select Item と Check App State の部分木を抜粋し、
+最小の Activity/Sequence で包んだ。画像属性を除去した。
+
+MIT License
+
+Copyright (c) 2026 Marcelo Cruz
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Main">
+  <Sequence DisplayName="Main">
+    <uix:NSelectItem xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" DisplayName="Select Item 'Loan Term'" sap2010:WorkflowViewState.IdRef="NSelectItem_1" Item="[CurrentRow(&quot;Loan Term&quot;).ToString]" ScopeIdentifier="6210878a-a0ef-4cbd-9174-f110800929a0" Version="V1">
+      <uix:NSelectItem.Items>
+        <scg:List x:TypeArguments="x:String" Capacity="4">
+          <x:String>1</x:String>
+          <x:String>3</x:String>
+          <x:String>5</x:String>
+          <x:String>10</x:String>
+        </scg:List>
+      </uix:NSelectItem.Items>
+      <uix:NSelectItem.Target>
+        <uix:TargetAnchorable ElementType="DropDown" FriendlyName="'13510'" FullSelectorArgument="&lt;webctrl tag='SELECT' /&gt;" FuzzySelectorArgument="&lt;webctrl tag='SELECT' type='number' aaname='' /&gt;" ScopeSelectorArgument="&lt;html app='chrome.exe' title='UiBank' /&gt;" SearchSteps="FuzzySelector">
+          <uix:TargetAnchorable.Anchors>
+            <scg:List x:TypeArguments="uix:ITarget" Capacity="1">
+              <uix:Target ElementType="Text" FriendlyName="'Loan Term'" FullSelectorArgument="&lt;webctrl aaname='Loan Term' tag='LABEL' /&gt;" FuzzySelectorArgument="&lt;webctrl aaname='Loan Term' tag='LABEL' type='' check:text='Loan Term' /&gt;" SearchSteps="FuzzySelector, Image"/>
+            </scg:List>
+          </uix:TargetAnchorable.Anchors>
+        </uix:TargetAnchorable>
+      </uix:NSelectItem.Target>
+    </uix:NSelectItem>
+    <uix:NCheckState xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" Exists="{x:Null}" DisplayName="Check App State 'You've been'" sap2010:WorkflowViewState.IdRef="NCheckState_1" ScopeIdentifier="6210878a-a0ef-4cbd-9174-f110800929a0" Version="V1">
+      <uix:NCheckState.IfExists>
+        <Sequence DisplayName="Target appears" sap2010:WorkflowViewState.IdRef="Sequence_8">
+          <uix:NGetText DisplayName="Get Text 'With a fantastic rate of'" sap2010:WorkflowViewState.IdRef="NGetText_1" ScopeIdentifier="6210878a-a0ef-4cbd-9174-f110800929a0" Version="V1">
+            <uix:NGetText.Target>
+              <uix:TargetAnchorable FriendlyName="'6% APR'" FullSelectorArgument="&lt;webctrl tag='H4' /&gt;" FuzzySelectorArgument="&lt;webctrl tag='H4' type='' /&gt;" ScopeSelectorArgument="&lt;html app='chrome.exe' title='UiBank' /&gt;" SearchSteps="FuzzySelector">
+                <uix:TargetAnchorable.Anchors>
+                  <scg:List x:TypeArguments="uix:ITarget" Capacity="1">
+                    <uix:Target FriendlyName="'With a fantastic rate of'" FullSelectorArgument="&lt;webctrl tag='H5' /&gt;" FuzzySelectorArgument="&lt;webctrl tag='H5' type='' aaname=' With a fantastic rate of: ' check:text='With a fantastic rate of:' /&gt;" SearchSteps="FuzzySelector, Image"/>
+                  </scg:List>
+                </uix:TargetAnchorable.Anchors>
+              </uix:TargetAnchorable>
+            </uix:NGetText.Target>
+            <uix:NGetText.Text>
+              <OutArgument x:TypeArguments="x:String">[strLoanRate]</OutArgument>
+            </uix:NGetText.Text>
+          </uix:NGetText>
+          <uix:NGetText DisplayName="Get Text 'Your new loan ID is'" sap2010:WorkflowViewState.IdRef="NGetText_2" ScopeIdentifier="6210878a-a0ef-4cbd-9174-f110800929a0" Version="V1">
+            <uix:NGetText.Target>
+              <uix:TargetAnchorable FriendlyName="'61c0f20bab3e580050d3e670'" FullSelectorArgument="&lt;webctrl id='loanID' tag='H4' /&gt;" FuzzySelectorArgument="&lt;webctrl id='loanID' tag='H4' type='' /&gt;" ScopeSelectorArgument="&lt;html app='chrome.exe' title='UiBank' /&gt;" SearchSteps="FuzzySelector">
+                <uix:TargetAnchorable.Anchors>
+                  <scg:List x:TypeArguments="uix:ITarget" Capacity="1">
+                    <uix:Target FriendlyName="'Your new loan ID is'" FullSelectorArgument="&lt;webctrl idx='2' tag='H5' /&gt;" FuzzySelectorArgument="&lt;webctrl type='' tag='H5' aaname=' Your new loan ID is: ' check:text='Your new loan ID is:' /&gt;" SearchSteps="FuzzySelector, Image"/>
+                  </scg:List>
+                </uix:TargetAnchorable.Anchors>
+              </uix:TargetAnchorable>
+            </uix:NGetText.Target>
+            <uix:NGetText.Text>
+              <OutArgument x:TypeArguments="x:String">[strLoanId]</OutArgument>
+            </uix:NGetText.Text>
+          </uix:NGetText>
+          <Assign sap2010:WorkflowViewState.IdRef="Assign_1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[strLoanStatus]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">Approved</InArgument>
+            </Assign.Value>
+          </Assign>
+        </Sequence>
+      </uix:NCheckState.IfExists>
+      <uix:NCheckState.IfNotExists>
+        <Sequence DisplayName="Target does not appear" sap2010:WorkflowViewState.IdRef="Sequence_9">
+          <ui:MultipleAssign DisplayName="Multiple Assign" sap2010:WorkflowViewState.IdRef="MultipleAssign_1">
+            <ui:MultipleAssign.AssignOperations>
+              <scg:List x:TypeArguments="ui:AssignOperation" Capacity="4">
+                <ui:AssignOperation sap2010:WorkflowViewState.IdRef="AssignOperation_1">
+                  <ui:AssignOperation.To>
+                    <OutArgument x:TypeArguments="x:String">[strLoanStatus]</OutArgument>
+                  </ui:AssignOperation.To>
+                  <ui:AssignOperation.Value>
+                    <InArgument x:TypeArguments="x:String">Not Approved</InArgument>
+                  </ui:AssignOperation.Value>
+                </ui:AssignOperation>
+                <ui:AssignOperation sap2010:WorkflowViewState.IdRef="AssignOperation_2">
+                  <ui:AssignOperation.To>
+                    <OutArgument x:TypeArguments="x:String">[strLoanRate]</OutArgument>
+                  </ui:AssignOperation.To>
+                  <ui:AssignOperation.Value>
+                    <InArgument x:TypeArguments="x:String">-----</InArgument>
+                  </ui:AssignOperation.Value>
+                </ui:AssignOperation>
+                <ui:AssignOperation sap2010:WorkflowViewState.IdRef="AssignOperation_3">
+                  <ui:AssignOperation.To>
+                    <OutArgument x:TypeArguments="x:String">[strLoanId]</OutArgument>
+                  </ui:AssignOperation.To>
+                  <ui:AssignOperation.Value>
+                    <InArgument x:TypeArguments="x:String">-----</InArgument>
+                  </ui:AssignOperation.Value>
+                </ui:AssignOperation>
+              </scg:List>
+            </ui:MultipleAssign.AssignOperations>
+          </ui:MultipleAssign>
+        </Sequence>
+      </uix:NCheckState.IfNotExists>
+      <uix:NCheckState.Target>
+        <uix:TargetAnchorable FriendlyName="'You've been'" FullSelectorArgument="&lt;webctrl idx='2' tag='H1' /&gt;" FuzzySelectorArgument="&lt;webctrl type='' tag='H1' aaname=' You&amp;apos;ve been approved for a loan with UiBank! ' check:text='You&amp;apos;ve been approved for a loan with UiBank!' /&gt;" ScopeSelectorArgument="&lt;html app='chrome.exe' title='UiBank' /&gt;" SearchSteps="FuzzySelector"/>
+      </uix:NCheckState.Target>
+    </uix:NCheckState>
+  </Sequence>
+</Activity>

@@ -1,0 +1,32 @@
+<!-- 再構成フィクスチャ: design/uipath_xaml_findings.md 知見39の XAML 抜粋から
+     `uix:NApplicationCard` → `Do` → `uix:NClick` の最小形を再構成したもの
+     (実機ファイルそのものではない)。`ImageBase64` は短いダミー値、
+     `InformativeScreenshot`/`DesignTimeRectangle` もダミー。
+     design/adr-uipath-modern-ui.md 段階Aの検証用。 -->
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence DisplayName="Main">
+    <uix:NApplicationCard AttachMode="ByInstance" DisplayName="Use Application: Untitled - Notepad" Version="V1">
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do">
+            <uix:NClick ClickType="Single" DisplayName="Click 'editable text'" KeyModifiers="None" MouseButton="Left">
+              <uix:NClick.Target>
+                <uix:TargetAnchorable
+                  ElementType="InputBox"
+                  FriendlyName="'editable text'"
+                  FullSelectorArgument="&lt;wnd aaname='Horizontal' cls='Edit' /&gt;&lt;ctrl name='Text Editor' role='editable text' /&gt;"
+                  FuzzySelectorArgument="&lt;wnd aaname='Horizontal' cls='Edit' /&gt;&lt;ctrl name='Text Editor' role='editable text' automationid='' /&gt;"
+                  ScopeSelectorArgument="&lt;wnd app='notepad.exe' cls='Notepad' title='Untitled - Notepad' /&gt;"
+                  SearchSteps="Selector, FuzzySelector, Image"
+                  ImageBase64="ZHVtbXktaW1hZ2UtZGF0YQ==" InformativeScreenshot="reconstructed-dummy.png" DesignTimeRectangle="10, 10, 200, 100" />
+              </uix:NClick.Target>
+            </uix:NClick>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

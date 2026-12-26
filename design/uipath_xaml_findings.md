@@ -13698,6 +13698,585 @@ discovery-fresh-pass-13が報告した残りの候補(`ui:GetSheets`・
 `exchangelib`待ちの`GetExchangeMailMessages`/`SendExchangeMail`)は
 未実装のまま残る。
 
+## 286. Modern UI Automation 段階Aを実装——Phase 8 の「Modern はスコープ外」を design/adr-uipath-modern-ui.md で撤回し、`uix:NApplicationCard`/`uix:NClick` を Classic と同じ pywinauto 連鎖へ変換する
+
+Phase 8 の「Modern はスコープ外」(ロードマップ項目192の「`uix:`
+名前空間全体を候補から除外」を含む)を design/adr-uipath-modern-ui.md
+で撤回し、実機で XAML 形を確認済みの `uix:NApplicationCard` と
+`uix:NClick` だけを段階Aとして対応範囲へ加えた。Classic のパーサーを
+拡張するのではなく、`xaml_tree.py` に `UIX_NS` 定数を追加して別の
+ディスパッチ系統とし、そのほかの `uix:` 活動はこれまでどおり
+`UnknownActivityNode` のまま残す。
+
+**セレクタの合成規則**: 同じ `uix:TargetAnchorable` の
+`ScopeSelectorArgument` と `FullSelectorArgument` をこの順に連結し、
+`ClickNode.selector` にする。連結結果は Classic の1本のセレクタと同じ形
+(`<wnd .../><wnd .../><ctrl .../>`)になり、`selector_text_to_pywinauto`
+にそのまま渡せる。どちらかが欠けている場合、値が `{x:Null}` か空の場合、
+変数参照など文字列リテラルでない場合はセレクタを `None` にし、既存の
+「no selector captured」の `# TODO` に倒れる。`ScopeSelectorArgument`
+が無いときに祖先カードのセレクタで補うことは実機未確認のためしない。
+
+**列挙値の写像表**(実機確認済みの値のみ、知見39): `ClickType` の
+`Single` → `CLICK_SINGLE`、`MouseButton` の `Left` → `BTN_LEFT`、
+`KeyModifiers` の `None` はそのまま。それ以外の値(`Double`/`Right`
+等)は写さず生のまま保持し、既存の `_CLICK_TYPE_KWARGS`/
+`_MOUSE_BUTTON_KWARGS` に無い値として `# TODO` に倒れる。
+
+**段階Aの範囲**: `NApplicationCard` は `AttachWindow`(知見153)と同じ
+透過ラッパーとして生成する(スコープ変数無し、カード情報はコメント、
+アプリの起動は実装せず `# NOTE:` で起動済み前提を明示、起動を必要と
+する値が明示されていれば `# TODO:` を出して子の生成は続ける)。
+`NClick` は既存の `_generate_click_body` を通し、`modern_target`
+があるときは NOTE(Fuzzy/Image フォールバック非再現)・Fuzzy セレクタ
+のコメント・未知属性名の WARNING を付ける。`ImageBase64` 等の値は
+保持せず存在のみ記録する。Object Repository の解決、FuzzySelector の
+近似、アプリの起動は範囲外。段階B以降は活動ごとに実際の XAML を2件
+以上確認してから追加する(ADR 参照)。
+
+実装中の副産物として、GitHub 上の実在 Modern XAML
+(`atenbensel/AMS-Alert-Reponse` の `Main.xaml`、`CommentOut` 無し、
+2026-11-30 取得)から `NApplicationCard` 部分木を抜粋した
+`tests/fixtures/uix_nclick_github_ams.xaml` を追加した——この実例で、
+カード側のアプリセレクタが `NApplicationCard.TargetApp` 配下の
+`TargetApp` 要素の `Selector` 属性として現れること、実在の
+`TargetAnchorable` が知見39に無い属性(`BrowserURL`/`Text`/
+`TextMethod`/`TextSelector`)を持つこと、`SearchSteps` が
+`"FuzzySelector, Image"`(`"Selector"` 抜き)になりうることを確認した。
+いずれも段階Aの設計(許可リスト外は `# WARNING:`、`SearchSteps` は値
+をそのまま NOTE へ)で吸収できる。
+
+回帰テスト追加(`tests/test_uipath_dsl.py` 9件・
+`tests/test_uipath_codegen.py` 7件、知見39再構成フィクスチャ
+`tests/fixtures/uix_nclick_notepad.xaml` を含む)、リポジトリ全体で
+全2536件通過(28件skip、本対応の16件分の純増)。
+
+## 287. Modern UI Automation 段階Bの最初の一歩——`uix:NTypeInto`(実機5ファイル11件)と`uix:NGetText`(実機3ファイル7件)を Classic の `TypeIntoNode`/`GetTextNode` へ正規化し、`EmptyFieldMode="SingleLine"` は公式ドキュメント確認済みのキー連打で再現する
+
+ADR の段階B(活動ごとに実際の XAML を2件以上確認してから追加)の最初
+として、`uix:NTypeInto` と `uix:NGetText` に対応した。どちらも2件以上
+(いずれも `CommentOut` を含まないことを確認済み、2026-11-30 取得)を
+実装前に確保した——`NTypeInto`: `bogdanripa/Log-Me-In` の
+`Sequence.xaml`(2件、`ClickBeforeMode="None"`・`Reference` 付き
+ターゲット)、`DiegoReports/project-REF-Uipath` の `ACME/ACME_Login.xaml`
+(2件、`SecureText`・`VerifyOptions`・CV ターゲット、MIT License)、
+`Ciatel-Arlanta/rpa` の `5.xaml`(3件、`InteractionMode="SameAsCard"`)、
+`KB-0259/Client_Security_Hash-Project` の `ACME-Login.xaml`(2件、
+`ClipboardMode="Never"`・`Timeout`、MIT License)、`mohan-IGTM/second`
+の `Main.xaml`(2件、`Text` リテラル形)。`NGetText`:
+`RamyaP-01/220701217-OAI1903-RPA-LAB` の `Main.xaml`(3件、`TextString`
+属性形)、`UiPath-TAM-Team/UiBankTestSuiteDemo` の `Loan Result.xaml`
+(2件、`<NGetText.Text><OutArgument>` 子要素形)、`VivanThakrar-282/
+UI-PATH` の `BOT.xaml`(2件、`HealingAgentBehavior` 付き)。
+
+**確認した構造と語彙**: `Target` は `NClick` と同じ `TargetAnchorable`
+(Scope+Full 連結がそのまま使える)。`NTypeInto` の属性は `Text`(リテラル
+/VB式/省略の3通りを確認)/`SecureText`(+`IsPassword`、ただし必須では
+ない実例あり)/`ActivateBefore`(11件全て `"True"`)/
+`ClickBeforeMode`(`"Single"` 9件・`"None"` 2件)/
+`EmptyFieldMode`(11件全て `"SingleLine"`)。`NGetText` の出力先は
+`TextString` 属性(実機2ファイル)か `<NGetText.Text>` 子要素形(実機1件、
+`GetFullText`/`GetValue` と同じ抽出方法)のいずれか。列挙値の全語彙は
+UiPath 公式ドキュメント(TypeInto API リファレンスと Modern プロジェクト
+設定ページ)で裏付けを取った——`ClickBeforeMode` は
+`None`/`Single`/`Double`、`EmptyFieldMode` は `None`/`SingleLine`/
+`MultiLine` で、消去の機構まで `[End, Shift+Home, Del]`(単一行)/
+`[Ctrl+A, Del]`(複数行)と明示されている。`InteractionMode` は
+`SameAsCard`(既定)/`HardwareEvents`/`Simulate`/`DebuggerApi`/
+`WindowMessages` で、実機のカード4件全てが `"DebuggerApi"` だった。
+
+**写像の判断**(判断理由はコードの docstring に記録): 段階Aと同じく
+Scope+Full 連結・`ModernTargetInfo`・Base64 非保持。`ClickBeforeMode`
+は `None`→未設定・`Single`→`"True"`(入力前のシングルクリック)のみ写し、
+`Double` 等は生のまま既存ガードで `# TODO`。`EmptyFieldMode` は
+`"SingleLine"` だけ例外的に実コード生成する——消去の機構が公式
+ドキュメントでキー連打と確認済み(でっち上げではない)のに加え、実機
+11件全てがこの値(既定値相当)のため、ここを `# TODO` にすると実在の
+Modern 入力が1件も変換できなくなる。生成は `type_keys("{END}+{HOME}
+{DELETE}")`(キー名と Shift 修飾子 `+` は pywinauto 自身のソースで確認
+済み)をクリックの後・入力の前に置く。`"MultiLine"`(語彙のみ確認)・
+`"None"`(未確認)は実例が無いため既存ガードで `# TODO`(安全側)。
+`InteractionMode` は `"HardwareEvents"`(生成コードそのもの)・未設定
+以外→`# TODO`(`SameAsCard` はカード継承の解決が未確認のため再現
+できない)、`ClipboardMode` は `"Never"`(1文字ずつ入力、生成コードと
+同じ)・未設定以外→`# TODO`。`VerifyOptions`(実行後の検証、実機の
+`Mode` は `"Appears"` のみ)は検証を外しても入力本体は同じため
+`# WARNING:` に留める(Fuzzy フォールバックと同じ「外した堅牢性は警告、
+再現できない本体は TODO」という基準)。`Timeout`/
+`HealingAgentBehavior`/`ScopeIdentifier`/`Version` 等も同様に警告のみ。
+`NGetText` は可視テキスト取得で `full_text=False` のまま。
+
+**ついでの整合性修正**: 証拠集めで `NClick` にも `VerifyOptions` 子要素
+(`VerifyExecutionOptions`、`Mode="Appears"`、実機2件)が付くことを発見
+した——段階Aでは子要素ごと無視されていた。段階Bでターゲット抽出を
+3活動共通の `_parse_modern_target` へ切り出した際に `has_verify_options`
+を共通化し、`NClick` も警告を出すようにした。既存フィクスチャに
+`VerifyOptions` は無いため段階Aのテスト結果は変わらない(2件のテスト
+更新は `NTypeInto` 対応による意図的なもの)。
+
+**フィクスチャとライセンス**: MIT 明記(MIT License Copyright 2019
+UiPath)の `DiegoReports` のみファイル全体をそのまま収録
+(`tests/fixtures/uix_ntypeinto_acme_login.xaml`、先頭に取得元・取得日・
+ライセンスのコメントを追加)。他の参照元にライセンス表示が無いため、
+`NGetText` とデスクトップ形の `NTypeInto` 正系は確認した属性構成から
+再構成した(`tests/fixtures/uix_ngettext_reconstructed.xaml`・
+`tests/fixtures/uix_ntypeinto_desktop_reconstructed.xaml`、再構成である
+旨と参照元 URL を明記)。なお確認した8ファイル全てが Web ターゲット
+(html/webctrl)のため、デスクトップ形の実例は未発見のまま残る。
+
+回帰テスト追加(`tests/test_uipath_dsl.py` 6件・
+`tests/test_uipath_codegen.py` 8件)、リポジトリ全体で全2550件通過
+(28件skip、本対応の14件分の純増)。
+
+## 288. Modern Hover と Keyboard Shortcuts を Classic の生成経路へ追加
+
+2026-11-30 に `gh api search/code` で `"uix:NHover" extension:xaml`（102件）と
+`"uix:NKeyboardShortcuts" extension:xaml`（910件）を検索した。下記の活動は
+取得した XML で `CommentOut` の祖先を持たないことを確認した。
+
+- Hover の実例。[`MenuHoverExercise/Main.xaml`](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml)（`HoverTime="3"`、Scope+Full、`Anchors`）、
+  [`Logout TestCase.xaml`](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/Logout%20TestCase.xaml)（`HoverTime="5"`、Full のみ）、
+  [`GetStaffAndClientIdByGetAttribute.xaml`](https://github.com/RobotGod1/SandataEvvReportDispatcher.RPA.Uipath.Process/blob/797844b4671ed0f463c69182e250a57f1e1f95f2/Project/GetStaffAndClientIdByGetAttribute.xaml)（2件、`HoverTime="2"`、Scope+Full）。
+- Keyboard Shortcuts のターゲット付き実例。[`EX-07/Main.xaml`](https://github.com/ManickVishal/220701158-OAI1903-RPA-LAB/blob/adc64b79d8522aba1d3dcd6971183ac7910f2a8c/EX-07/Main.xaml)（Ctrl+A）、
+  [`DynamicWebScrapingAJAX/Main.xaml`](https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/DynamicWebScrapingAJAX/Main.xaml)（Enter、対象なしの Down と Alt+F4、複数操作）、
+  [`input_methods/Main.xaml`](https://github.com/Avinash34S/OAI1903_RPA_LAB/blob/88b9fd6f600063f5e0b20e4d75aedd1f35ca5d3d/input_methods/Main.xaml)（Ctrl+A、Alt+S）。
+- Keyboard Shortcuts のターゲットなし実例。[`FormDataEntryKeyShortcutsExercise/Main.xaml`](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryKeyShortcutsExercise/Main.xaml)（Tab、`DelayBetweenShortcuts="{x:Null}"`）、
+  [`GameStart.xaml`](https://github.com/josheph45/RPA-WordScrambler/blob/433bf717137fcc8823a12faf31113b2b9417669e/GameStart.xaml)（Ctrl+A、Ctrl+C、`InteractionMode="HardwareEvents"`、`VerifyOptions`）。
+
+どちらも対象指定は `Target` → `TargetAnchorable`。活動の Text/Value 出力
+引数は上記実例に現れなかった。Hover の対象にある `Text` はターゲットの
+メタデータ。Scope と Full の両方がある場合に連結し、片方の省略やターゲット
+なしは既存の TODO に倒す。Fuzzy/SearchSteps と未知属性名を
+`ModernTargetInfo` に記録し、画像 Base64 は属性の存在だけを保持する。
+
+Hover は `click_input(button='move')` を使い、`HoverTime` の滞留は警告する。
+`HoverTime` は秒単位の滞留（既定1秒）で、Classic の操作前の待機とは順序が
+異なる。Keyboard Shortcuts は `[d(hk)]…[u(hk)]` で囲まれた確認済みの
+単一操作（Tab、Enter、Down、Ctrl+A、Ctrl+C、Alt+S、Alt+F4）だけを
+Classic のキーと修飾子に写す。未確認形式、VB式、複数操作、明示的な非既定の
+クリック・待機・入力方式は TODO。実例の `ClickBeforeMode="None"` は
+クリックなし、`ActivateBefore="True"` はターゲットを前面化する。
+`ActivateBefore="False"` は現在のアクティブウィンドウへ送る指定なので
+TODO とする。実行後の `VerifyOptions` は既存の警告を出す。
+[UiPath Hover API](https://docs.uipath.com/activities/other/latest/ui-automation/uipath-uiautomationnext-api-models-uitargetapp-hover)、
+[UiPath Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts)。
+
+フィクスチャは、ライセンス表示のない例と利用条件の異なる例を含むため、
+確認した構造からデスクトップ用の最小 XAML を再構成した。取得元、取得日、
+確認できたライセンスと著作権表示を先頭コメントに記録した。MIT の Sandata 例は
+先頭の Hover も抜粋し、動的な Full セレクタが TODO になることを検証した。
+
+## 289. Modern Select Item、Check App State と単一ショートカットの解析
+
+2026-11-30 に `gh api search/code` で `"uix:NSelectItem" extension:xaml`
+（1,014件）、`"uix:NCheckState" extension:xaml`（1,462件）、
+`"uix:NKeyboardShortcuts" extension:xaml`（910件）を検索した。
+採用した実例は取得した XML で `CommentOut` の祖先を持たないことを確認した。
+
+- Select Item は `Item` 属性と `Items` 内の文字列候補リストを保存する。
+  `Item` のリテラル形は [Apress のフォーム入力](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml) と
+  [ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml)、VB 式は [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml)。
+  実行時に使う `Item` を Classic の `SelectItemNode` に写し、
+  設計時の `Items` 一覧は省く。[UiPath Select Item](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item)。
+- Check App State は `IfExists` と `IfNotExists` の下に `Sequence` を保存する。
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml) と [SHA1_Open](https://github.com/tp064128/hash-slinging-bot/blob/510da0432adc224b6bed92481965643b8ffbd8cb/SHA1/SHA1_Open.xaml) は `Mode` 省略で出現を待つ。
+  [Apress の Check App State](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml) は `Mode="WaitDisappear"` と
+  `Timeout="15"` を指定し、`IfExists` が消失成功側である。
+  [SHA1_Close](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Close.xaml) では `EnableIfNotExists="False"` で失敗側を無効化する。
+  [SHA1_Open_TC](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Open_TC.xaml) では結果の
+  `Exists` と `OutUiElement` が `OutArgument`／`VariableReference` で束縛される。
+- Check App State の専用ノードは、Classic Element Exists の真偽値代入よりも
+  待機と分岐を表現できる。UIA の `wait('exists')`／`wait_not('exists')` を使い、
+  待機のタイムアウトだけを失敗分岐へ送る。既定の待機は 5 秒。
+  未確認モード、非リテラルの待機時間、束縛済みの結果・UIElement 引数、
+  明示的な非既定の可視性は TODO とする。UIA の存在判定を使うため、
+  Fuzzy 等のフォールバックと Interactive 可視性は再現しない。
+  [UiPath Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state)、
+  [pywinauto WindowSpecification](https://pywinauto.readthedocs.io/en/latest/code/pywinauto.application.html)。
+- ショートカットは知見288の例に加え、
+  [Ctrl+End](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/2024/Projects/July%202024/Rushabh/Basics/Task%2025/Main.xaml)、
+  [Ctrl+Shift+S と同一括弧内の修飾キー](https://github.com/phanikvr/UiPathWorkShop/blob/83ff44f734709b8535129019fe264ae309751f56/PDF%20filling/Main.xaml)、
+  [Shift+F3](https://github.com/UiPath-LAB-TEC/OCS_OrderToCashSAP/blob/a42ef98be00cfb6f1d722ffc608581e9e5d73e53/Processes/SO_SAPEntry.xaml)、
+  [Ctrl+V](https://github.com/Kavi1711/220701121-ARPA_LAB/blob/b12354e1408f2b5b16dfeeec1ed15ffa42f46ac0/Send_Hotkey/Send_Hotkey/Main.xaml) を確認した。
+  [Del を含む複数操作](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) は単一操作に分解して生成しない。
+  `[d(hk)]…[u(hk)]` 内の `d/u/k` と一文字の英小文字・数字を解析し、
+  確認済みの名前付きキーと、逆順で解放する Ctrl・Alt・Shift だけを許可する。
+  複数打鍵、未知のキー名、修飾キーの不一致は TODO。
+  [UiPath Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts)、
+  [Type Into のキーイベント構文](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into)、
+  [Studio のキー名](https://docs.uipath.com/studio/standalone/latest/user-guide/keyboard-shortcuts)。
+
+両活動のターゲットは `TargetAnchorable` の Scope+Full を連結し、
+`ModernTargetInfo` に Fuzzy、SearchSteps、未知属性名を保持する。
+MIT の FormFilling から両活動を抜粋し、デスクトップ向けの正系は別途再構成した。
+フィクスチャの先頭に取得元・日付・ライセンスを記録し、抜粋の画像データは除いた。
+
+## 290. Modern Check、Get Attribute、Go to URL の XAML 解析と生成
+
+2026-11-30 に `gh api search/code` で `"uix:NCheck" extension:xaml`
+（1,640件）、`"uix:NGetAttribute" extension:xaml`（275件）、
+`"uix:NGoToUrl" extension:xaml`（589件）を検索した。
+以下の活動には取得した XML で `CommentOut` の祖先がないことを確認した。
+
+- Check は `Action="Check"`、`"Uncheck"`、`"Toggle"` と
+  `Target/TargetAnchorable` を確認した。Check/Uncheck は Classic の
+  UIA 状態設定、Toggle は対象の UIA TogglePattern を1回呼ぶ。
+  非確認の操作・オプションは TODO。
+  [フォーム入力時の Check](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryExercise/Main.xaml)、
+  [Check/Uncheck の例](https://github.com/CristiOprescu/MyTestGitRepository/blob/804098cf9558a0f0ff9987c5d818071714420a37/QIPS/QIPSDataEntryCheckBoxes.xaml)、
+  [Toggle の例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml)、
+  [UiPath Check/Uncheck](https://docs.uipath.com/activities/other/latest/ui-automation/n-check)。
+- Get Attribute は `Attribute` 属性と `Result/OutArgument` の VB 変数参照を
+  確認した。ターゲットのほかに `InUiElement` で渡す例もあった。
+  `GetAttributeNode` に正規化し、DOM 属性を UIA に置き換える方法が
+  検証できていないため Classic と同様に具体的な TODO を生成する。
+  [relativeVisibility](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/CodingTest/demoblaze/Sequence.xaml)、
+  [checked](https://github.com/SebSharp/CMPG-323-Project-4---25903098/blob/fd4737a57d49f266905c00cb3b301d0b69a229bb/CreateAndRead.xaml)。
+- Go to URL は `Target` を持たず、カードが指すブラウザーで遷移する。
+  `Url` 属性のリテラル・VB 式と、`Url/InArgument/CSharpValue` の形を
+  確認した。透過なカードから実行時のブラウザーを確定できないため、
+  `NavigateToNode` に正規化したあと TODO にする。C# の形は未対応として
+  明示する。
+  [VB 式](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/Utils/Browser_NavigateToUrl.xaml)、
+  [URL リテラル](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml)、
+  [C# 式](https://github.com/BiancaTest/Cristi-s-Awesome-Repository/blob/179d9ae08019515a0ff95a2659693521eb57b012/CC-OpenHomepage/Main.xaml)、
+  [UiPath Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url)。
+
+対象付きの活動は Scope+Full を連結し、Fuzzy、SearchSteps、未知属性名を
+`ModernTargetInfo` に保持する。画像 Base64 は値を保持しない。MIT 抜粋と
+再構成フィクスチャを追加した。カードの起動に TODO がある場合も子は出力し、
+Check App State の未対応条件でも両分岐を既存の `if False:` の下に残すことを確認した。
+
+## 291. Modern の要素待機、Mouse Scroll、Set Text
+
+2026-11-30 に GitHub code search で活動名を調査した。以下の採用例は
+取得した XML で `CommentOut` の祖先がないことを確認した。
+
+- 要素待機は既存の `NCheckState` を使う。UiPath 公式表は Classic
+  `WaitUiElementAppear` の Modern 相当を Check App State の Output element とする。
+  `NFindElement` 検索の5件はすべて複数要素を探す `NFindElements`。
+  `NWaitElement`、`NWaitForElement`、`NFindUIElement`、`NGetElement`、
+  `NCheckAppState` の完全な活動タグは確認できなかった。
+  `NCheckState` は [OutUiElement 属性](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/samples/common-workflows/Workflows/WebAppName/WebAppName_Launch.xaml) と
+  [OutArgument/VariableReference](https://github.com/liamsrowley/UiPath-REFramework-CalculateClientSecurityHash/blob/5af58ab4d0c6148e3492147d5cca43cfc0bf7c9b/SHA1/SHA1_Open_TC.xaml) を確認した。
+  UiElement を後続活動に束縛できない場合は、その理由を TODO に明記し、
+  両分岐を実行されない形で保持する。
+  [UiPath 活動対応表](https://docs.uipath.com/activities/other/latest/ui-automation/activities-index)。
+- `NMouseScroll`（検索215件）は `Direction`、`MovementUnits`、
+  `InteractionMode` と、任意の `Target`／`SearchedElement` 子要素を確認した。
+  [Down と明示ターゲット](https://github.com/Its-Nishant-10/Diet_Planner/blob/c3782fc66af9073fdd38ca36bffddf94fe8c8ec2/Main.xaml)、
+  [Up と対象省略](https://github.com/syedmuneeb033/UIPathWebAutomation/blob/1cbce39589ec098e60822ceba7549c36d3c97efd/Main.xaml)、
+  [SearchedElement を持つテンプレート](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NMouseScroll.xaml)。
+  固定距離の `HardwareEvents`、完全にマッピングできるインライン対象、
+  Up/Down と正の整数ノッチに限り `wheel_mouse_input` へ写す。
+  横方向、探索付き、カード継承、対象省略、式のノッチ数は TODO。
+  [UiPath Mouse Scroll](https://docs.uipath.com/activities/other/latest/ui-automation/n-mouse-scroll)、
+  [ノッチ単位の API](https://docs.uipath.com/activities/other/latest/ui-automation/uipath-uiautomationnext-api-models-uitargetapp-mousescroll)。
+- `NSetText`（検索81件）は `Text` の属性形（リテラルと VB 式）と、
+  `Text/InArgument/CSharpValue` を確認した。
+  [Notepad の VB 式](https://github.com/keerthiga-max/220701125-RPA/blob/ccc52960f5f87daa812cda04327437ce6222a236/Ex-07/Main.xaml)、
+  [リテラル](https://github.com/amiteshvsth/Automation-Exercise-UIPath/blob/8699d06fbb83679f117edbcdceb064c3055f78f1/ContactUsTest.xaml)、
+  [C# 子要素](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml)。
+  Classic の相当活動は `SetValue`。実装済みのキーボード入力とは異なるので、
+  デスクトップの編集コントロールに `set_edit_text` で値を書き込む。
+  C#、Web ターゲット、束縛済みの UiElement、非対応の明示オプションは TODO。
+  [UiPath Modern Set Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-set-text)、
+  [Classic Set Value](https://docs.uipath.com/activities/other/latest/ui-automation/set-value)。
+
+Scope+Full と ModernTargetInfo を再利用し、画像 Base64 は値を保持しない。
+MIT 抜粋と再構成の両方を収録した。各フィクスチャに出典、取得日、
+ライセンスを記録した。
+
+## 292. Modern Use Application/Browser の起動を限定的に生成
+
+2026-11-30 に `gh api search/code` で `NApplicationCard`、`OpenMode` と
+`FilePath`／`BrowserType`／`WorkingDirectory`／`CloseMode` を組み合わせて
+検索した。以下は取得した XML でカードに `CommentOut` の祖先がないことを
+確認した例。
+
+- デスクトップは [CodeEx](https://github.com/akhil888binoy/CodeEx/blob/1bd6fb392b31f83d46463356b50362aed9dd4238/Main.xaml)（`IfNotOpen` とリテラルの `FilePath`）、
+  [OpenExcel](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/Excel/OpenExcel.xaml)（完全修飾列挙定数の `Always`、`FilePath`、
+  `Arguments` と空の `WorkingDirectory/InArgument`）、
+  [CloseFakturama](https://github.com/SamuelPerroni/automacaoFakturama/blob/81b2b49a53086887121bc1de00c94e77505c3169/CloseFakturama.xaml)（`OpenMode="Never"`、`CloseMode="Always"`）。
+- ブラウザーは [FirstProcess](https://github.com/spritlesoftware/Uipath-RPA-AutomationProjects/blob/3253463da6b9b0574e46770c402c441be0eec26d/FirstProcess/Main.xaml) と [TableDataExtraction](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml)
+  （`Always`、`BrowserType="Chrome"`、リテラルの `Url`）、
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml)（`IfNotOpen`、`CloseMode="IfOpenedByAppBrowser"`）。
+
+実例では `OpenMode`／`CloseMode` はカード、`FilePath`、`Url`、
+`BrowserType`、`Arguments`、`WorkingDirectory`、`Selector` は
+`NApplicationCard.TargetApp/TargetApp` 側に置かれる。空の InArgument は未設定。
+Open の `Always`／`IfNotOpen`／`Never`、Close の `Always`／`Never`／
+`IfOpenedByAppBrowser` を公式説明と照合した。プロジェクト設定に従う省略値
+から起動モードを推定しない。
+[Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)、
+[Modern プロジェクト設定](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-next)。
+
+段階 A の起動を実装しない範囲を段階 B で一部解消した。絶対パスのリテラル
+実行ファイルで起動引数と作業ディレクトリが空なら、Classic と同じ
+`subprocess.Popen` で起動する。デスクトップの `IfNotOpen` は完全一致の
+トップレベル `wnd` に限り、UIA のクラスとタイトルを、psutil で照合した
+実行ファイルのプロセスに絞って確認する。省略、ワイルドカード、未確認の
+起動オプションは TODO。明示的な `Never` は起動済み前提の NOTE を出す。
+
+ブラウザーの `Always` とリテラルの HTTP(S) URL は `webbrowser.open(url, new=1)`
+へ写す。既定ブラウザーを使い、新規ウィンドウはサポートされる場合に限ると警告する。
+ブラウザーの `IfNotOpen` は URL とセレクタで既存のタブを判定できないため TODO。
+起動後の待機、明示的な終了モード、Go to URL のタブ遷移は TODO のまま。
+すべての経路で子活動を透過的に生成する。
+[Python webbrowser](https://docs.python.org/3/library/webbrowser.html)。
+
+MIT のカード抜粋と、ライセンス表示のない例の構造に基づく再構成を収録した。
+
+## 293. 公開 Modern XAML 25件の変換実測——未対応活動・TODO 理由・生成例外の内訳
+
+取得日は 2026-11-30。修正前は `bb7fb24`。GitHub Code Search API で
+`extension:xaml` と次の活動名の組を検索した。各組の上位から別の
+リポジトリ・所有者を最大5件ずつ選び、ルート検証用に第6組から3件を追加した。
+
+1. `NApplicationCard` と `NClick`
+2. `NCheckState` と `NGetText`
+3. `NTypeInto` と `NSelectItem`
+4. `NMouseScroll` と `NKeyboardShortcuts`
+5. `NGetAttribute` と `NGoToUrl`
+6. `ueab:SequenceX` と `uix:NApplicationCard`
+
+28候補から、有効な Modern 活動がない1件と、同じ ACME 更新手順の派生2件を
+除外した。明らかなテンプレート配布や演習の重複を検索段階でも避け、
+Modern 活動タグと属性名の並びが同じものを照合した。残した25件は別々の
+リポジトリの目的抽出標本で、母集団の利用率へは外挿できない。
+原本は作業ツリー外に保存した。
+
+| ファイルまたは活動の計数 | 現状 | If 分岐保持を仮適用（未採用） |
+| --- | ---: | ---: |
+| 採用 XAML | 25 | 25 |
+| 対応外ルート（Activity 直下の SequenceX） | 3 | 3 |
+| 上記を除くパース例外 | 0 | 0 |
+| 生成例外 | 3 | 0 |
+| 生成と `compile()` が成功 | 19 | 22 |
+| XML 上の有効な Modern 活動（N で始まる活動タグ） | 188 | 188 |
+| パーサーが到達した Modern 活動 | 162 | 162 |
+| 生成処理で到達した対応済み Modern 活動 | 108 | 134 |
+
+各原本を `parse_workflow_file`／`generate_python` に渡し、計測時だけ
+パーサー・生成ディスパッチを観測した。Unknown はパーサーが実際に返した
+ノードを集計した。TODO は対応済み Modern ノードが直接返した診断ごとに数え、
+子由来の重複と分岐保存ラベルは除外した。例外前に生成されたノードへの診断も
+含むため、ファイル成功数や活動数と同じ分母ではない。上位コンテナが子を
+パース・生成しない場合は未到達とし、Unknown／TODO に加算しない。
+たとえば標本16は生成成功だが Modern 活動14件に到達しなかった。
+生成成功には TODO を含み、Windows 上での実行成功は測っていない。
+
+| Unknown になった活動 | 件数（前後共通） |
+| --- | ---: |
+| NGetAttributeGeneric | 5 |
+| NExtractData | 3 |
+| NGetUrl | 1 |
+| NNavigateBrowser | 1 |
+
+| 対応済み Modern 活動の TODO 理由 | 現状 | If 分岐保持を仮適用（未採用） |
+| --- | ---: | ---: |
+| マッピング不能なセレクタ | 35 | 43 |
+| カードの起動条件・オプション | 17 | 20 |
+| セレクタ欠落 | 13 | 25 |
+| カードのブラウザー未束縛 | 10 | 11 |
+| 入力方式 | 9 | 9 |
+| カードの終了 | 5 | 5 |
+| 入力・出力引数の欠落 | 5 | 5 |
+| 引数の子要素形式 | 4 | 4 |
+| スクロールの探索指定 | 3 | 3 |
+| ショートカット形式 | 3 | 3 |
+| 起動後のウィンドウ待機 | 1 | 1 |
+| フィールド消去モード | 1 | 1 |
+| その他の Modern オプション | 0 | 1 |
+| 合計 | 106 | 131 |
+
+**生成例外の原因と、見送った対処**。生成例外の3ファイルは、いずれも
+`If.Condition` のレンダリング失敗（標本10 の `Math.Floor`、標本18 の未対応の
+連鎖メンバーアクセス、標本20 の LINQ ラムダ）で、Modern 活動の問題ではない。
+実装担当（codex）は「Modern を含むワークフローに限り、条件式の変換失敗を
+TODO と実行時例外に写し、Then/Else を `if False:` の下に保持する」変更を
+試作し、表の右列はその仮適用時の値である。しかしこれは「条件式を変換
+できなければ生成自体を失敗させる」という既存方針（モジュール docstring）を、
+Modern 活動の有無という無関係な条件で切り替えるもので、ADR
+（design/adr-uipath-modern-ui.md）の範囲を超えるため、レビューで差し戻して
+採用しなかった（2026-11-30）。方針を全体で変えるか、個別の VB 構文
+（`Math.Floor` 等）に対応するかは別途判断する。右列で増えた TODO は、
+例外で止まっていた経路の診断が見えるようになった分である。
+
+次の実装優先度は、頻出のセレクタ失敗とカードのブラウザー束縛。
+HTML／webctrl の DOM と UIA が同じ対象を指す保証がないため、今回の
+変更で対応範囲を広げなかった。Missing Scope を祖先から無条件に補うと
+異なるウィンドウを操作し得る。Unknown 上位の `NGetAttributeGeneric` と
+`NExtractData` も汎用属性・抽出の実行経路が必要なため保留した。
+`SequenceX` は本体の型、変数、StudioX 固有アクティビティを別途検証する。
+
+| 標本 | 取得元（コミット固定） | 結果 |
+| ---: | --- | --- |
+| 1 | [PeymanGB/NewProject](https://github.com/PeymanGB/NewProject/blob/7faa0574f310dba35ac0e776c715ee294721ba17/CheckAgeandthenClick.xaml) | 生成・compile 成功 |
+| 2 | [manju1201/RPA_UiPath](https://github.com/manju1201/RPA_UiPath/blob/24649803e7ad3bf8c48ee7b6aa56d6da299201c2/Login.xaml) | 生成・compile 成功 |
+| 3 | [jeandrad1/Bill_Dispatcher](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) | 生成・compile 成功 |
+| 4 | [Ciatel-Arlanta/rpa](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) | 生成・compile 成功 |
+| 5 | [gokulharidev/UiPath](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml) | 生成・compile 成功 |
+| 6 | [vivmatheusmartins/UiPath_ExtracaoCNPJ_WithoutQueue](https://github.com/vivmatheusmartins/UiPath_ExtracaoCNPJ_WithoutQueue/blob/7b68f7766c2cca9d75ce1aab36e0edb568d7a87a/Framework/InitAllApplications.xaml) | 生成・compile 成功 |
+| 7 | [d-4-deepak/DemoUi](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) | 生成・compile 成功 |
+| 8 | [Orica-4S/Capybara_Fin009_Performer](https://github.com/Orica-4S/Capybara_Fin009_Performer/blob/4de322acbeb7a38b5b5b07ab61910509e7e8197b/GiroProcessing.xaml) | 生成・compile 成功 |
+| 9 | [ojoaovf/avaliacao-uipath-t2c](https://github.com/ojoaovf/avaliacao-uipath-t2c/blob/e4e255b057f73836e2fa52002422972db0b395b3/wf_CapturarAvaliacoes.xaml) | 生成・compile 成功 |
+| 10 | [JCobz0714/Dermalogica_Project](https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml) | 生成例外 → 生成・compile 成功 |
+| 11 | [mlbrilliance/Autonomous-RPA-Architect](https://github.com/mlbrilliance/Autonomous-RPA-Architect/blob/527befb6e676ee422c276cee4f018cbc1411beae/proof/e2e_output/uipath_project/Framework/Process.xaml) | 除外：有効な活動なし |
+| 12 | [oddrationale/ACMESystem1.Activities](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/UpdateWorkItem.xaml) | 生成・compile 成功 |
+| 13 | [Andrew-SOA/ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) | 生成・compile 成功 |
+| 14 | [DariusDangi/GenerateYearlyReports](https://github.com/DariusDangi/GenerateYearlyReports/blob/c3f12c2c89a50aaf21d09df2aaf61230f38cb528/ACME/ACME_UpdateWorkItem.xaml) | 除外：同系の ACME 更新手順 |
+| 15 | [Aledev21/Cash2](https://github.com/Aledev21/Cash2/blob/c2e6017a14fb4907e505b406c77a566e7d081f34/System1/System1_Update_WorkItem.xaml) | 除外：同系の ACME 更新手順 |
+| 16 | [paulsamuel-w-e/UiPath-Projects](https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/pdf%20Automation/Main.xaml) | 生成・compile 成功 |
+| 17 | [ZlataShepelevich/UIPath](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) | 生成・compile 成功 |
+| 18 | [nojusta/UiPath-Automation-Projects](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) | 生成例外 → 生成・compile 成功 |
+| 19 | [Ashraaf7/TestAutomationProjectUIPath](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) | 生成・compile 成功 |
+| 20 | [MadhanVummenthala/uipathPOC](https://github.com/MadhanVummenthala/uipathPOC/blob/637a698c623e1139d243c0e27740b88101698545/TMSProcess.xaml) | 生成例外 → 生成・compile 成功 |
+| 21 | [TheGrowthHackersNovigo/Process_Design_Document](https://github.com/TheGrowthHackersNovigo/Process_Design_Document/blob/b78a6bf04de56c21994b9a6f2de6e9e72475b3f3/Workflow/Create%20Folder.xaml) | 生成・compile 成功 |
+| 22 | [mateuszmacheta/Bot-Games-Season-3](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml) | 生成・compile 成功 |
+| 23 | [DamiaNeoDon/RPA_Uipath](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) | 生成・compile 成功 |
+| 24 | [Mtheusgs/Automation_uiPath_TJRR](https://github.com/Mtheusgs/Automation_uiPath_TJRR/blob/662bf17d42fa5663330fc40acffbba4852d23670/Tjrr/Main.xaml) | 生成・compile 成功 |
+| 25 | [kosm0ssy/Estimate_RE](https://github.com/kosm0ssy/Estimate_RE/blob/eeff2f09c059117ff99abc91b8d978d15986296f/Jobs/02_1_%EC%9E%A5%EB%B0%94%EA%B5%AC%EB%8B%88%20%EB%8B%B4%EA%B8%B0(re).xaml) | 生成・compile 成功 |
+| 26 | [Apress/Robotic-Process-Automation-Using-UiPath-StudioX](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml) | SequenceX |
+| 27 | [atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | SequenceX |
+| 28 | [UiPath-Services/StudioTemplates](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | SequenceX |
+
+## 294. Math.Floor の変換と Modern セレクタ欠落25件の原因
+
+2026-11-30 に知見293の採用25件を同じ固定コミットから再取得し、前回の
+原本とバイト単位で照合した。以下の標本番号は知見293の表に対応する。
+
+### 生成を止めた VB 式
+
+| 標本 | 停止した式の要点 | 対応 |
+| --- | --- | --- |
+| 10 | `Ounces = Math.Floor(Ounces)`。変数は `x:Double` | `Math.Floor` と `System.Math.Floor` の1引数を変換 |
+| 18 | `String.IsNullOrWhiteSpace`、`Trim.Length`、`System.Text.RegularExpressions.Regex.IsMatch` を短絡評価で組み合わせる | `.Text` は静的名前空間の一部。正規表現の文字クラス差と、後続条件のキャプチャグループ連鎖を未検証のため保留 |
+| 20 | `dt_Loads.AsEnumerable.Where(Function(m) ...).Count` | ラムダ構文、DataRow 列アクセス、DBNull と評価時点の意味を揃える必要があるため保留 |
+
+`Math.Floor` は負の無限大方向に丸め、Double を `float`、Decimal を
+`Decimal` のまま返す。Double の NaN・無限大・符号付きゼロも保持する。
+Decimal は有限値のみ。引数の暗黙変換や Decimal リテラル／`CDec` の対応は
+追加していない。フィクスチャは標本10（MIT、Copyright 2019 UiPath）の
+条件式を参照して独立した最小 XAML に再構成した。
+[Microsoft Math.Floor](https://learn.microsoft.com/en-us/dotnet/api/system.math.floor?view=net-8.0)、
+[.NET 正規表現の文字クラス](https://learn.microsoft.com/en-us/dotnet/standard/base-types/character-classes-in-regular-expressions)。
+
+同じ25件を再変換した結果、生成・`compile()` 成功は **19 → 20**、
+生成例外は **3 → 2**、対応外の `SequenceX` は3件のまま。
+未対応の `If` 条件は従来どおり生成時に例外を送出する。
+
+### セレクタ欠落の分類
+
+知見293の仮適用列で観測された25件について、標本ごとの活動型と診断件数を
+再取得した XML と照合した。実装の制御フロー方針を変更して再計測してはいない。
+`Reference` は Object Repository 参照の存在を示す。外部定義の中身までは
+確認していないため、参照の有無とインライン側の状態を区別した。
+
+| 原因 | 件数 | 標本 |
+| --- | ---: | --- |
+| Scope はリテラル、Full が欠落、`Reference` あり | 10 | 7、18、24 |
+| Scope はリテラル、Full が欠落、`Reference` なし | 3 | 9、18 |
+| Full が式。うち `Reference` 付き2件 | 5 | 10、23、25 |
+| Scope だけが欠落し、Full はリテラル | 3 | 19 |
+| Target が省略。入力 `InUiElement` の指定あり | 1 | 24 |
+| Target が省略。入力 `InUiElement` の指定なし | 3 | 1、18 |
+| 合計 | 25 | |
+
+[UiPath の Full／Partial selector の説明](https://docs.uipath.com/activities/other/latest/ui-automation/full-versus-partial-selectors)
+では、部分セレクタはコンテナのトップレベル指定と分かれる。ただし標本19の
+Scope 欠落3件は Full の先頭にすでに `<html>` があり、うち2件はカードと
+異なるページタイトルだった。祖先の Selector を連結すると、ブラウザーの
+ルートを重複させたり、画面遷移前のウィンドウ条件を加えたりし得る。
+この標本からは「Scope が無い」という条件で安全に補完できる根拠が
+得られなかったため、ADR のセレクタ動作は維持した。
+
+## 295. ローカル Object Repository の Reference をプロジェクト変換で解決
+
+2026-11-30 取得。GitHub Code Search の `path:.objects` と Git Trees API で
+実際のファイル階層を確認した。UiPath 公式は Application → Version → Screen →
+UI Element と、ローカルの記述子や NuGet の UI Library 依存を説明する。
+ディスク上の対応は固定コミットの実例で確定した。
+[Object Repository の構造](https://docs.uipath.com/studio/standalone/2026.10/user-guide/about-object-repository)、
+[記述子の実行時解決](https://docs.uipath.com/studio/standalone/2026.10/user-guide/creating-an-object-repository)。
+
+| 実例 | XAML とディスクの照合 |
+| --- | --- |
+| [MinorProject_NewsHeadlineScrapper](https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/Main.xaml) | `rvyCOaprb0O7HYZFoFHM9A/0dQUY9ZyKki_p68QZVE3AQ`。ルート JSON と [要素の .metadata](https://github.com/bhanukumardev/MinorProject_NewsHeadlineScrapper/blob/d65a27af3dc457739a1fd6263196745034f3b1b7/.objects/HlHB/M3bE/z2V2/0dQU/.metadata) の ID に一致。ラッパー内に Scope と Full があり XAML と一致。 |
+| [UipathSelectorHealing](https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/Main.xaml) | `LfrtGoURm0CIQpr3LPQWHA/Fm8ZOsgLEUmD_A_GP62miw`。ルートと要素の ID に一致し、[内容ファイル](https://github.com/jbmoya/UipathSelectorHealing/blob/e71ec10301fb76f44da66c1c2094a79babda8d2c/.objects/ilpv/DdVp/9yaE/Fm8Z/.data/ObjectRepositoryTargetData/.content) のラッパーにも同じ Reference と Scope/Full が入る。 |
+| [DermalogicaProject](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/Dermalogica_Websites/GetPriceFromWeb.xaml) | `r3jqcW5wj0SvHD4YMQ6Cww/2Gg43cUV1EeuE7V_WyCwRQ`。ローカル ID に一致するが [内容ファイル](https://github.com/Luigi-code677/DermalogicaProject/blob/03042097c8bd25db0801c83332fc5695cc0332de/.objects/ahib/BtzD/ii7_/2Gg4/.data/ObjectRepositoryTargetData/.content) も Fuzzy のみで Full は無い。 |
+| [ACMESystem1.Activities](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/UpdateWorkItem.xaml) | UI Library プロジェクト。短い要素ディレクトリは `iOBu`、要素 ID は `iOBu5r9T5kOTWhKz3VDQig`。[旧形式の内容](https://github.com/oddrationale/ACMESystem1.Activities/blob/ea7891087607d011228e8c6484403de4c0205ae3/.objects/tgWP/A4rs/rbD8/iOBu/.data/TargetAnchorable/.content) は直接 `TargetAnchorable`。 |
+| [linkedin-job-scraper](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) | 同じ2節の Reference（先頭は `ljmz25pgpE2gc3jk2ec7Ig`）があるが、このコミットのプロジェクトには .objects がない。ID だけでは配布元や依存パッケージを確定できない。 |
+
+`.objects/.metadata` は BOM 付き UTF-8 JSON で `Type: Library` と `Id` を持つ。
+その下の階層の `.metadata` には App、AppVersion、Screen、Element の Type
+と各 ID がある。Reference は **ルート Id / Element の Id** で、短いパスや
+`ContentHash` ではない。要素内容は `.data/ObjectRepositoryTargetData/.content`
+の `ObjectRepositoryTargetData.Data/TargetAnchorable`、旧版は
+`.data/TargetAnchorable/.content` のルートに入る。Git Blob API でも、実際は
+UTF-8 バイトだが XML 宣言が `utf-16` の例を確認した。Scope、Full、Fuzzy、
+SearchSteps の属性だけを読み、別ファイルの画像参照や Base64 は取り込まない。
+
+`generate_project_python` と `generate_project_from_json` はプロジェクトの
+ローカル ID を照合し、足りない厳密セレクタ片を補う。両方のインライン片が
+ある場合は優先順位の衝突を確定できていないので、インラインを使って警告する。
+片側だけがあり記述子と衝突する場合、式や変数付きの記述子、厳密セレクタ無効、
+ID 重複、参照切れ、単体変換での不足は TODO。Fuzzy はメタデータとして記録し、
+実行には使わない。状態を ModernTargetInfo に残す。
+
+別プロジェクトの UI Library は公式には NuGet 依存として配布されるが、上記の
+未収録参照と特定の .nupkg を結ぶ情報は得られなかった。パッケージ取得、
+スクリーン参照を使ったカード解決、厳密セレクタの Fuzzy/CV 代替は保留。
+[UI Library 依存の説明](https://docs.uipath.com/studio/standalone/2025.10/user-guide/reusing-objects-ui-libraries)。
+
+## 296. StudioX の SequenceX を読み込み、Excel スコープを TODO として子を保持
+
+2026-11-30 取得。知見293の標本26〜28の原本と、GitHub Code Search の
+`"ueab:SequenceX" extension:xaml` および Use Excel File を加えた検索の例を
+取得した。下表の対象は `CommentOut` の外にある実例。
+
+| 実例 | XAML で確認した形 |
+| --- | --- |
+| [標本26 TableDataExtraction](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml) | Activity 直下、SequenceX.Variables が2宣言、NApplicationCard が直接の子 |
+| [標本27 Create Returns](https://github.com/atenbensel/UiPath-Create-Returns-in-CCUI-from-Subset/blob/54591320cdc2ef686eb642a61132fee230306c4c/Main%20(1).xaml) | Activity 直下、変数2宣言、NApplicationCard が直接の子 |
+| [標本28 EnterExcelDataIntoWebsite](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml) | Activity 直下、DisplayName は Single Excel Process Scope、変数2宣言 |
+| [Ciatel-Arlanta/rpa](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/7.xaml) | Classic Sequence の入れ子に SequenceX、ExcelApplicationCard が直接の子 |
+| [Studio の最小保存例](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.Excel.Activities/3.4/SequenceX.xaml) | Activity 直下、空の SequenceX |
+
+確認した名前空間は
+`clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities`。
+子活動は直接並び、変数は `SequenceX.Variables/Variable` に置かれる。
+SequenceX 自体の `Body`、`ActivityAction`、`DelegateInArgument` は
+確認しなかった。DisplayName は任意で、ビュー状態のプロパティは実行活動から除く。
+
+UiPath の公式資料では、通常の Sequence/Group は実行順を定めるコンテナ、
+SequenceX は Excel プロセスを起動または再利用してプロジェクト設定を適用する
+Single Excel Process Scope と説明されている。公式ページは型を
+`System.Activities.Business.SequenceX` と表記するが、登録は実例の CLR 名前空間と
+タグに限定した。
+[Single Excel Process Scope](https://docs.uipath.com/activities/other/latest/workflow/sequence-x)、
+[Sequence/Group](https://docs.uipath.com/activities/other/latest/workflow/sequence)。
+
+既存の Sequence と同じ規則で活動順・変数を読み、区別のため SequenceXNode に
+保持する。Excel プロセスと設定は再現できないため、生成時は TODO とし、
+変数初期化と生成した子活動を `if False:` の下に保持する。その他の Modern
+Excel 活動は知見230の方針どおり Unknown。If 条件で生成を止める方針も維持した。
+フィクスチャはライセンス表示を確認できなかった標本28と Ciatel の構造から再構成した。
+
+| 知見293の原本 | パース | Python 生成・compile() |
+| --- | --- | --- |
+| 標本26 | 成功、変数2件 | 成功 |
+| 標本27 | 成功、変数2件 | 成功 |
+| 標本28 | 成功、変数2件 | 成功 |
+
+**レビューでの修正(2026-11-30)**: 当初の実装は、子孫に Excel 活動が無い
+`SequenceX` まで本体を丸ごと `if False:` の下に入れていた。これだと Excel を
+使わないワークフローも全体が何も実行しないコードになる。`SequenceX` が
+加えるのは Single Excel Process Scope(Excel プロセスと Excel 設定)で、
+効くのは中の Modern Excel 活動だけなので、子孫に `UiPath.Excel.Activities`
+系の名前空間の活動が無ければ普通の Sequence として実行するコードを出し、
+NOTE を付けるよう改めた。1 つでもあれば上記の TODO の形のまま。
+
 ## 今後の調査候補(未着手)
 - **(解決)** ~~ドラッグ&ドロップ専用ゾーンへのアクティビティ追加~~ → 知見20で
   `drag_activity_from_panel()`ヘルパーにより解決し、`Parallel`の単一ブランチ構造
@@ -13776,3 +14355,2668 @@ discovery-fresh-pass-13が報告した残りの候補(`ui:GetSheets`・
   まずそちらを先に設計する必要がある、相対的に大きな調査候補
 - **(解決)** ~~知見189で発見した`ui:ForEachFolderX`~~ → 知見190で
   `ui:ForEachFileX`と共に実装済み
+
+## 297. Playwright で Web 活動を生成する（ADR W1）
+
+2026-11-30 に知見293の固定コミットの XAML と知見168・242・286〜292の
+活動例を照合した。標本3・5・24・25に `body>…` 形式の `css-selector`、
+標本17・18に `tag`、`id`、`name`、`type`、標本25に `href` があった。
+Classic の BrowserScope と Navigate To、Modern の Use Browser と Go to URL は
+スコープが選んだページを共有する。スコープ外の Navigate To と Go to URL は
+直近に開いたか選んだページを使う。
+[標本5](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml)、
+[標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml)、
+[標本28](https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml)、
+[UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)、
+[UiPath Open Browser](https://docs.uipath.com/activities/other/latest/ui-automation/open-browser)、
+[UiPath Navigate To](https://docs.uipath.com/activities/other/latest/ui-automation/navigate-to)、
+[UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)、
+[UiPath Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url)。
+
+- 解決済みの `html` を Playwright へ、`wnd` を既存の pywinauto へ渡す。
+  Web の子孫ノードは CSS locator を連鎖させる。要素の多重一致は Playwright の
+  strict mode で失敗し、ページの 0 件・複数一致はページ管理ヘルパーで失敗する。
+  `idx` は UiPath が一致する全子孫を数えることを文書化している。起点と順序を
+  確認できなかったため TODO にした。ワイルドカード、iframe、未確認の CSS 構文も
+  TODO とし、`class` の照合単位や `aaname` などのテキスト属性は警告に残す。
+  [UiPath Navigation tag](https://docs.uipath.com/activities/other/latest/ui-automation/navigation-tag)、
+  [Playwright Locators](https://playwright.dev/python/docs/locators)。
+- Click は確認済みボタンとクリック種別を使う。Type Into は順次入力し、確認済み
+  の単一行消去は End、Shift+Home、Delete を送る。Get Text は可視要素の DOM
+  テキストを返す。フォーム値への自動切り替えは UiPath の仕様を確認できなかった
+  ため保留した。明示されたミリ秒のタイムアウトと遅延を使用する。
+  [UiPath Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click)、
+  [UiPath Type Into](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into)、
+  [UiPath Get Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-text)、
+  [UiPath UI Activities Properties](https://docs.uipath.com/activities/other/latest/ui-automation/ui-activities-properties)。
+
+### 実行環境
+
+`pip install 'pad2py[web]'` と `playwright install chromium` で生成コードの
+実行環境を準備する。Chrome と Edge は対応する Playwright チャネル
+（`chrome`、`msedge`）を使う。Firefox は `playwright install firefox` で
+準備する。ブラウザー種別が未指定か未知なら警告を出して同梱 Chromium を使う。
+1プロセスで1ブラウザーを管理する。Chrome・Edge・Firefox の切り替えには
+別プロセスを使う。
+[Playwright BrowserType](https://playwright.dev/python/docs/api/class-browsertype)。
+
+| 環境変数 | 用途 |
+| --- | --- |
+| `PAD2PY_WEB_PROFILE` | 永続プロファイルのパス。既定は生成スクリプトの隣の `.pad2py-web` |
+| `PAD2PY_WEB_CDP_ENDPOINT` | 起動の代わりに接続する既存 Chromium 系ブラウザーの CDP エンドポイント |
+| `PAD2PY_WEB_HEADLESS` | `1` でテスト用の非表示起動。既定は表示あり |
+
+起動したブラウザーは Python プロセスの終了時に閉じ、Cookie 等は永続プロファイルに
+残る。CDP で接続したブラウザーは接続を解除する。カード終了時の `CloseMode` は
+TODO のままとし、未対応のオプションでカードのページを確定できない場合は
+本体を `if False:` の下へ保存する。
+
+### 知見293の25標本を再計測
+
+知見293と同じ25ファイルを、W1 直前の `031a2e9` と W1 レビュー再確認後の作業ツリーで
+`parse_workflow_file` → `generate_python` → `compile()` に通した。
+セレクタ先頭が `html` のノード自身が出した TODO 行を分類し、子の行の
+重複と Check App State の分岐保持コメントを除いた。
+
+| 件数 | 直前 | W1 レビュー再確認後 |
+| --- | ---: | ---: |
+| Web セレクタ由来の TODO | 38 | 22 |
+| うち W1 活動 | 27 | 11 |
+| うち W2 以降の活動 | 11 | 11 |
+| `html` ノードの TODO 全体（オプション・起動・終了等を含む） | 73 | 58 |
+| 生成・compile 成功 | 23 | 23 |
+| 既存の VB 条件式で生成例外 | 2 | 2 |
+
+W1 に残ったセレクタ TODO は `type` 7件、`href` 1件、ワイルドカードまたは
+動的指定2件、iframe 1件。この標本では入力欄・タグ未指定の Get Text と
+後続ノードの絶対 CSS が、最初に検出された TODO 理由になる例はなかった。
+両条件は再構成した回帰テストで検証した。
+標本18の連鎖メンバー参照と標本20の LINQ ラムダの例外は引き続き伝播する。
+この集計はソース生成の結果を示す。ローカル HTML を使った別のテストでは、
+ヘッドレス Chromium で入力、遅延要素のクリック、DOM テキスト取得、
+スコープ内遷移、要素とページの多重一致エラーを実行した。
+
+### W1 レビュー後の修正
+
+1. Click・Type Into・Get Text は先頭が `html` の場合に Web へ振り分ける。
+   `ctrl`、`uia`、`wnd` の各3活動を `031a2e9` と比較し、生成結果の完全一致を確認した。
+2. 要素検索ではページのタイトルと URL が揃うまで、活動の期限内で再試行する。
+   一致が複数になった時点で失敗する。既定の期限は30,000 ms。
+3. Playwright の `timeout=0` は無制限のため、UiPath の即時失敗に近づける
+   最短の1 msを使う。0以下でも待機が無制限になることはない。
+   [Playwright Locator API](https://playwright.dev/python/docs/api/class-locator)。
+4. `body` から始まる絶対 CSS パスを使えるのは最初の `webctrl`。
+   後続ノードに現れたら、親の子孫検索の条件を維持するため TODO にする。
+   [Playwright Locators](https://playwright.dev/python/docs/locators)。
+5. `IfNotOpen` では Selector で一致するタブを探し、0件の場合に起動用 URL を
+   開く。UiPath の説明には URL による照合も含まれるが、リダイレクト等を含む
+   URL 同値規則は記載されていない。W1 では起動用 URL を検索条件に追加せず、
+   Selector 内の明示的な URL は照合する。ローカルのリダイレクトで既存タブを
+   再利用し、重複タブが生じないことを確認した。
+   [UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card)。
+6. Get Text の最終要素が `input`、`textarea`、`select`、またはタグ未指定の場合は
+   TODO にする。UiPath のフォーム値の取得規則が確認できるまで保留する。
+   [UiPath Get Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-text)。
+7. ネストしたページの遷移テストは内側の遷移先と外側のページの残存を両方確認する。
+8. 要素検索は現在のページを更新しない。対象と異なる現在ページへのスコープ外の
+   Navigate To を Chromium で検証した。
+9. Type Into のページ検索、クリック、消去、入力は単一の期限を共有する。
+   Get Text の可視待機と読み取りも同じ期限を使う。
+10. Modern のカード起動が TODO でも、以前の生成と同じく本体は実行可能な
+    位置に残す。非 Web の子を実行する回帰テストを追加した。
+11. `type` は HTML の属性値と DOM の既定値をどちらで照合するか確認できず
+    TODO にした。属性を省略した `input` の DOM 上の型は text になる。
+12. `href` も生属性と解決済み URL のどちらで照合するか確認できず TODO にした。
+    両方とも条件を省いた検索は生成しない。
+    [UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)。
+13. ローカル HTTP サーバーで Chromium が空パスを `/` にするケースを検証した。
+    HTTP(S) のホスト直後の空パスと単独の `/` を同一として比較する。
+    それ以外のパスやフラグメントは完全一致を使う。
+
+### W1 レビュー再確認での修正
+
+以下は上のレビュー記録にあるカードとタイムアウトの挙動を更新する。
+
+- ページを結合できない Modern Use Browser は `_web_scope(None)` で本体を
+  実行する。直接のページ参照も、タイトルや URL が指定された要素検索も、
+  未結合を検出した時点で RuntimeError を返す。Classic の起動・接続 TODO
+  では従来の `if False:` を使う。Modern は従来実行していた非 Web の子を
+  保持するため、Web 操作だけを未結合エラーにする。Chromium で遷移と
+  要素操作を試み、以前に開いた別タブの URL とタイトルが変わらないことを
+  確認した。
+- ページは最低1回照合する。最初の操作までに期限が尽きた場合や残りが
+  20 ms 未満の場合、IPC と描画フレームを含む最初の試行に限り150 msの
+  猶予を確保する。後続の操作は同じ期限を使う。Playwright の無制限待ちを
+  指定する `timeout=0` は渡さない。0 ms と2 ms それぞれで要素の有無を
+  Chromium で検証した。
+  [Playwright Locator API](https://playwright.dev/python/docs/api/class-locator)。
+- UiPath の Use Application/Browser の Options にある If not open の説明は
+  “Open a new browser window, if none matches the selector and the URL.”
+  と記載する。URL の完全一致・前方一致・比較対象部分は明記されていない。
+  プロジェクト設定の説明にも詳細な URL 照合規則はなかった。W1 の明示的な
+  `IfNotOpen` と、URL 付きカードでのその既定動作は TODO にし、起動も
+  既存タブの再利用も生成しない。
+  [UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card#options)、
+  [UiPath UI Automation Project Settings](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-cross-platform)。
+- ページセレクタの HTTP(S) URL では、空パスを `/` に補う。クエリ・
+  フラグメントは保持する。ローカル HTTP 上の空パス、`?q`、`#f` を
+  Chromium がそれぞれ `/`、`/?q`、`/#f` に直列化することを確認した。
+  この処理は明示的な HTML ページセレクタの照合に適用する。
+
+### W1 の IfNotOpen に関するユーザー判断と再計測（2026-12-01）
+
+Modern Use Browser の明示的な `IfNotOpen` と、URL があり OpenMode を省略した
+カードは、TargetApp の HTML セレクタに一致するページを探す。1件ならその
+ページを結合し、0件なら起動用 URL を開き、複数件なら例外にする。
+セレクタ内の `url` はセレクタ条件として扱う。カードの起動用 `Url` は
+一致条件に追加せず、0件の場合にだけ評価する。title・url の両条件が空の
+セレクタは TODO にする。
+
+UiPath の説明 “Open a new browser window, if none matches the selector and the URL.”
+のうち、起動用 URL による追加照合を省く近似である。専用プロファイルは
+このワークフロー自身のタブを運用するためのもので、同名タイトルの別サイト
+と衝突する可能性は低い。CDP 接続では既存の無関係なタブが対象に入るため、
+セレクタで意図したページを一意に識別できることを確認する。両方の前提を
+生成コードの NOTE に出す。
+[UiPath Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card#options)。
+
+ACME の起動 URL では、宣言型が確認できる Dictionary 引数の文字列キーを
+添字アクセスに変換する。変換範囲はカードの起動 URL に限定する。
+UiBank の既存抜粋の本体は空のため、そのままではスコープもブラウザー
+ヘルパーも出力しない。Web の子を追加したテストで結合を確認した。
+プロジェクト変換では、呼び出し先が Web を使う場合もスコープを維持する。
+[.NET Dictionary の既定 Item プロパティ](https://learn.microsoft.com/dotnet/api/system.collections.generic.dictionary-2.item)。
+
+最初の操作には残り時間と150 msの長い方を使う。150 ms は IPC と描画
+フレームをまたぐ Chromium の初回操作に猶予を与える下限で、後続処理も
+同じ期限を共有する。HTML セレクタの `?` は一文字のワイルドカードとして
+TODO に戻した。リテラルとして比較する HTTP(S) URL は、空パスの `/`
+補完に加えてスキームとホストを小文字にする。
+[UiPath Selectors With Wildcards](https://docs.uipath.com/activities/other/latest/ui-automation/selectors-with-wildcards)。
+
+同じ25標本を単一ファイルとして再計測した。「未結合で拒否」は生成 Python の
+構文木で `_web_scope(None)` の下にある Web 要素操作と現在ページ操作を数えた。
+内側の結合済みスコープと静的に無効な `if False:` の本体は集計外。
+実行可能な構文上の件数であり、標本の実サイト上での成功件数ではない。
+
+| 版 | Web セレクタ TODO（うち W1） | html ノードの TODO 全体 | 未結合スコープで実行時に拒否 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W1 前 `031a2e9` | 38（27） | 73 | 0 | 23 |
+| 今回の修正前 `698a518` | 22（11） | 58 | 15 | 23 |
+| 今回の修正後 | 23（12） | 44 | 0 | 23 |
+
+既存 VB 式による生成例外は全版とも標本18・20の2件。修正後に増えた
+セレクタ TODO は、`?` を含むページ URL を再びワイルドカード扱いに
+したことによる。
+
+### W1 のカード起動・接続の回帰修正（2026-12-01）
+
+- 起動や接続はカード自身の操作として、本体が空の場合も生成する。ブラウザーを
+  開くカードの次に、そのページを選ぶカードを置く回帰テストを Chromium で
+  実行した。空の実例 UiBank カードにも選択と起動のコードを出す。
+- IfNotOpen の NOTE には、起動用 URL による追加照合を省く方針が未確認の
+  推測であることを明記する。セレクタ条件があり起動用 URL がない場合は、
+  1件なら接続し、0件または複数件なら停止する。
+- ACME のカード専用の辞書式変換を削除した。起動用 URL の式は一般の
+  レンダラーで変換できる範囲に限る。未対応式は TODO とし、一意な既存
+  ページがある場合は接続できる。VB の `Nothing` に対する `ToString` の
+  挙動を変えないよう、一般の変換規則は変更していない。
+- ページを開く・選ぶコードを生成できず、本体にも直接・間接の Web 操作が
+  ない場合は、ページヘルパーとスコープを出さず、本体だけを保持する。
+
+## 298. Playwright の Web 活動と iframe を追加（ADR W2）
+
+2026-12-01 に知見288〜290・293の記録と原本を照合し、GitHub Code Search で
+Modern Navigate Browser と Get Attribute の XAML を追加確認した。
+
+| 活動 | Web の生成と確認資料 |
+| --- | --- |
+| Hover | 標準の中心への移動を `hover()` に写す。カーソル座標系の違いがあるオフセットは TODO、Modern の滞留時間は警告。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-hover) · [MenuHoverExercise](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml) |
+| Select Item | HTML select の表示ラベルを `select_option(label=…)` で選ぶ。無効化された要素の操作を指定する形は TODO。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item) · [ToyotaFinancingConsumer](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) |
+| Check / Uncheck / Toggle | `check()`、`uncheck()`、現在値を読んで `set_checked()`。反転の読み取りと書き込みは同じ期限を共有する。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-check) · [Toggle 実例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml) |
+| Element Exists / Check App State | DOM への出現・消滅を attached / detached で待つ。要素待機のタイムアウトだけを False・失敗分岐へ渡す。ページ未確定、複数一致、分岐本体の例外は伝播する。未対応条件でも両分岐を保持する。[Element Exists](https://docs.uipath.com/activities/other/latest/ui-automation/ui-element-exists) · [Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state) · [WaitDisappear 実例](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_CheckAppStateExercise/Main.xaml) |
+| Get Attribute | `innerText` を DOM プロパティとして `inner_text()` で読む。Classic と Modern の実例で属性名を確認した。`checked` は返却型、`relativeVisibility` と `tableRow` は値の定義を確定できず TODO。[Get Attribute](https://docs.uipath.com/activities/other/latest/ui-automation/get-attribute) · [UiPath v23.4 の DOM innerText 記述](https://docs.uipath.com/activities/other/latest/ui-automation/release-notes-uipath-uiautomation-activities-v23-4) · [Classic 実例](https://github.com/iamgauravjoshi/Shopping-Bot-using-RPA/blob/a179a4c95ebd86fa1645ef26b7f61fc0dab92857/AmazonSequence.xaml) · [Modern 実例](https://github.com/HarshShindeTR/APISanity/blob/5ba87e5a503b8f60bb0d8d3399212b097a71f93c/CommonFunctions-SCD/Seq_SearchBinderInLowerPanel.xaml) |
+| Go Back / Refresh / Close Tab | Classic のキー送信を `go_back()`、`reload()`、`close()` へ置き換えた。Modern の `NNavigateBrowser` は Action 省略、Refresh、CloseTab を対応させた。明示ブラウザー変数、未確認の Action や追加入力は TODO。閉じた現在ページの代わりを選ぶのは残る候補が1件のときだけ。[公式](https://docs.uipath.com/activities/other/latest/ui-automation/n-navigate-browser) · [Go Back](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/references/studio-ground-truth/UiPath.UIAutomation.Activities/25.10/NNavigateBrowser.xaml) · [Refresh](https://github.com/Sundsvallskommun/RPA-SundsvallsAutomatiskaMigrering/blob/9351bced65803475e2a078173e91665a9342f4b0/Sitevision/General/Refresh%20Site.xaml) · [Close Tab](https://github.com/revaturelabs/uipath-automation-2/blob/76cbec66220a0cc94360432fa6bae4fde5ee90a5/Framework/CloseAllApplications.xaml) |
+
+セレクタでは `parentid` を直接の親の ID、`aria-label` を DOM 属性の完全一致
+として写す。`aaname`、`innertext`、`visibleinnertext`、`class` については、
+セレクタ照合時の空白・トークン・アクセシビリティ名の規則を確定できず、
+W1 と同様に警告として残す。AMS の3回目の Click では `parentid` が絞り込みに
+加わる。実サイトでの一意性は未検証。
+[UiPath About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors) ·
+[UiPath 公式 Skills の parentid 定義](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md) ·
+[AMS 実例](https://github.com/atenbensel/AMS-Alert-Reponse/blob/main/Main.xaml) ·
+[aria-label 実例](https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/2024/Projects/Feb%202024/Sirisha/Task21/Main.xaml)。
+
+標本13・19・24の `IFRAME` の後に枠内の `webctrl` が続く形を
+`frame_locator()` に写した。対象が iframe 自体の場合は通常の locator を
+使う。legacy FRAME、CSS パス内のフレーム境界、idx は引き続き TODO。
+[標本13](https://github.com/Andrew-SOA/ToyotaFinancingConsumer/blob/c73329ae335a7fd76b924472789abd9ef67b6115/Enter_Client_Details.xaml) ·
+[標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) ·
+[Playwright FrameLocator](https://playwright.dev/python/docs/api/class-framelocator)。
+
+待機付き活動は W1 の期限を共有する。ページが見つからず、起動用 URL の式も
+変換できなかったカードは、例外にその理由を添える。Chromium でフレーム内の
+Hover、ラベルによる選択、チェック状態の変化、DOM テキスト取得、遅延出現・
+消滅、履歴・再読込・タブ終了を検証した。デスクトップの5活動と3セレクタ形の
+15組は `031a2e9` と生成出力が完全に一致した。
+
+### 知見293の25標本の再計測
+
+知見297と同様に構文木で未結合スコープ下の Web 操作を数える。W2 の
+新規ヘルパーも対象に加え、取得済みの同じ25ファイルを使った。
+
+| 版 | selector_todo | html_todo | 実行時に拒否される Web 操作 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W2 前 `dda9682` | 23 | 46 | 0 | 23 |
+| W2 後 | 12 | 35 | 1 | 23 |
+
+新たな1件は標本7の Check App State。上位カードに未対応のプロパティ要素形
+OpenMode があるため、状態確認を別のページで実行せず未結合エラーにする。
+標本18・20の VB 式による既存の生成例外は両版に残る。
+
+### W2 の存在判定と属性対応のレビュー修正
+
+- Element Exists と Check App State は、共通期限内で HTML ページと要素を
+  繰り返し調べる。0件のページ一致は要素なしとして扱う。出現待ちでは
+  期限に False、消滅待ちでは True になる。待機中にページのタイトルが変わって
+  HTML 条件から外れた場合も同じ。ページの複数一致や未結合のスコープの例外は伝播する。
+- 存在確認時の複数要素一致について、公式資料に規則を確認できなかった。
+  要素を操作せず真偽値だけを判断するため、`first.count()` で1件以上を
+  存在とする。消滅は全候補がなくなった時点で成立する。クリックなどの
+  一意性の方針は維持する。
+- Classic Element Exists の公式資料は “even if it is not visible” と記載する。
+  DOM に接続されていれば存在扱いにする。Modern Check App State の
+  Visibility の None は “Does not check for visibility.”、既定の Interactive は
+  “Checks if the element is potentially visible” とあり、None は attached / detached、
+  Interactive と省略は Playwright の visible / hidden に写す。Interactive は
+  Playwright の DOM 可視性で近似する。Fully visible と未確認値は TODO。
+  [Element Exists](https://docs.uipath.com/activities/other/latest/ui-automation/ui-element-exists) ·
+  [Check App State](https://docs.uipath.com/activities/other/latest/ui-automation/n-check-state)。
+- UiPath 公式 Skills の `parentid` の説明は “Parent element's ID” に留まる。
+  直接の親か、ID を持つ直近の祖先かを公式資料と取得済み XAML から区別できず、
+  条件を無視した検索も避けるため、該当セレクタを TODO に戻した。
+  [UiPath Selector Guide](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md)。
+- Get Attribute の `innertext` は非表示の子を含むか確定できず TODO に戻した。
+  一方、UiPath v22.4 は `visibleInnerText` を “the actual innerText of the
+  underlying HTML element” と定義し、実例にも `visibleinnertext` がある。
+  この名前に限り `inner_text()` に写す。非表示の子のテキストを含まないことを
+  実ブラウザーで確認した。
+  [UiPath v22.4](https://docs.uipath.com/activities/other/latest/ui-automation/release-notes-uipath-uiautomation-activities-v22-4) ·
+  [Get Attribute の実例](https://github.com/Gayatrisyadav/Full_google_form_automation/blob/0ee96b0fe3cd802e5ef784b4216971395b012930/Main.xaml)。
+- 2段の iframe を使い、Classic と Modern の Hover で最内側のボタンを操作した。
+  デスクトップの15組の出力は引き続き `031a2e9` と完全一致した。
+
+| 版 | selector_todo | html_todo | 実行時に拒否される Web 操作 | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: |
+| W2 レビュー前 | 12 | 35 | 1 | 23 |
+| W2 レビュー後 | 17 | 40 | 1 | 23 |
+
+同じ25標本を再計測した。両版とも既存の VB 式の例外は2件。未結合の Web 操作
+1件は引き続き標本7で、ページを結合できない上位カードの下にある。
+
+**未確認のまま残る点（レビューで指摘、2026-12-01）**:
+- Check App State の Visibility の既定値は、公式ドキュメントで「Interactive
+  *(for Fuzzy Selector)*」と書かれている。この既定が Fuzzy セレクタを使う場合に
+  だけ効くのだとすると、通常のセレクタでは実際には None（DOM への接続だけを見る）
+  と同じ挙動の可能性がある。現在は省略時を Interactive（Playwright の visible/hidden）
+  として扱っており、これは近似である。
+- Playwright は大きさが 0 の要素を「表示されていない」とみなす。空の要素は既定の
+  Visibility では「出現した」と判定されない。UiPath の「potentially visible」が
+  大きさ 0 の要素を含むかは未確認（実際の対象は大きさを持つことが多く、影響は小さい）。
+
+## 299. Web ワイルドカード、Generic 属性取得、単純な表抽出（ADR W3）
+
+### 実装前の調査（2026-12-01）
+
+- UiPath は `*` を0文字以上、`?` を1文字と定義し、ケース区別の
+  既定は true と記載する。標本8に `title='*Bank Statement*'` と
+  `id='*application-BankStatement*'` がある。HTML の title/url は
+  全体に正規表現を照合し、webctrl の確認済み DOM 属性は CSS で等価な
+  先頭・末尾・包含の `*` に限る。エスケープと内部の複雑なパターンは保留。
+  [公式 Wildcards](https://docs.uipath.com/activities/other/latest/ui-automation/selectors-with-wildcards) ·
+  [公式 Case-sensitive selectors](https://docs.uipath.com/activities/other/latest/ui-automation/case-sensitive-selectors)。
+- Generic 属性取得は標本21・24・25で `x:TypeArguments` と `Attribute`、
+  `Result="[変数]"` を確認した。文字列型かつ Web セレクタが解決できるものを
+  W2 の同じマッピングに渡す。型付き数値や UIElement 経由は再現しない。
+  [公式 Get Attribute Generic](https://docs.uipath.com/activities/other/latest/ui-automation/n-get-attribute-generic)。
+- 抽出の標本23は `extract-table` 直下の `column(name, attr=text)` と
+  `ExtractDataSettings` の `Table Type=Table`、`ReferenceName`、
+  `ReferenceIdx`、`Name`、`TextColumnFormat` を持つ。標本17・18は
+  `extract` 直下の row と相対 webctrl の列チェーン、`idx`、href/fulltext を
+  持ち、標本17・26に `NextLink/TargetAnchorable` と待機・制限の組み合わせがある。
+  標本23の単一 HTML 表の形に絞り、列が順序どおりのテキスト列で、次ページ・
+  追加取り込み・継続実行がなく、制限が明示的な0件（無制限）の場合を扱う。
+  DOM は単純なヘッダー1行と矩形のデータ行に限定し、出力は既存の辞書行リスト。
+  位置 `idx` やリンク値の意味が未確定の構造化定義、次ページ、有限の制限は TODO。
+  [公式 Table Extraction](https://docs.uipath.com/activities/other/latest/ui-automation/table-extraction) ·
+  [公式 Extract Table Data](https://docs.uipath.com/activities/other/latest/ui-automation/n-extract-data) ·
+  [表の実例・標本23](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) ·
+  [構造化の実例・標本18](https://github.com/nojusta/UiPath-Automation-Projects/blob/eb86cf1ca85cb241b85f940621dd5113cd1c5f51/linkedin-job-scraper/Main.xaml) ·
+  [次ページの実例・標本26](https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_TableDataExtractionExercise/Main.xaml)。
+
+### 実装と検証
+
+HTML の title/url は文字列全体に照合する。固定の URL は W1 と同じ正規化を
+通し、ワイルドカード付き URL のパターンは記録された文字列を使う。
+webctrl の id・name・aria-label は CSS の前方・後方・包含・属性ありに
+等価な `*` の形を扱う。途中にある `*`、DOM 属性の `?`、エスケープ付き
+パターン、照合修飾は TODO。後者に Playwright のテキスト用正規表現を
+流用すると DOM 属性の値を検査できないため採用しなかった。
+[標本8の実例](https://github.com/Orica-4S/Capybara_Fin009_Performer/blob/4de322acbeb7a38b5b5b07ab61910509e7e8197b/GiroProcessing.xaml) ·
+[Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+Generic は W2 の `visibleInnerText` マッピングを再利用する。実例には
+属性形式の Result と、OutArgument の中に CSharpReference を持つ Result が
+ある。対応は Web の String と単純な VB 変数への出力に限る。C#、UIElement
+入力、未知の属性名は未対応。HTML セレクタが解決できない形には従来の
+Unknown を維持した。
+[属性形式の実例](https://github.com/dariiing/Flight-Finder-Automation/blob/bcfc74d2dfa4db1e625819ef8e50a280b52b52ed/Find%20flight.xaml) ·
+[OutArgument/CSharpReference の実例](https://github.com/bogdanripa/Order-Food-Now/blob/c9946bbe2edc2114e797fe6bacbabf7a87cc4cb3/Pick%20Options.xaml)。
+
+表抽出は W1 の期限で単一の表を特定し、ヘッダーと列設定が対応することを
+検査して `list[dict]` を作る。列設定の Name が出力キーになる。ヘッダーの
+自動推定、結合セル、入れ子の表などは扱わない。標本の抽出4件は認識するが、
+ページ送りや継続設定などがあるため生成は TODO。正系は標本23の形式を
+再構成し、自作 HTML の2行を Chromium で検証した。
+
+| 25標本 | selector_todo | html_todo | 未結合で実行時に拒否 | Unknown Generic | Unknown Extract | 生成・compile 成功 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| W3 前 `d1914eb` | 17 | 40 | 1 | 5 | 4 | 23 |
+| W3 後 | 15 | 43 | 1 | 3 | 0 | 23 |
+
+既存の VB 式による生成例外は両版とも2件。Unknown の減少には、活動を
+認識して理由付き TODO を出すケースも含まれる。
+
+**レビューで残った未確認の点（2026-12-01）**:
+- Web のセレクタで大文字・小文字を区別する（ワイルドカードの照合を含む）のは推測である。
+  公式ドキュメントは `casesensitive:` の既定値が true だとしか書いておらず、それが
+  Web のセレクタに当てはまるとは明記していない。
+- ワイルドカードを含む url は、正規化した page.url（スキームとホストを小文字に、
+  空パスを / に）と照合するが、パターン側は正規化しない。そのため
+  `url='HTTPS://Example.com/*'` は一致しない（一致しない側に倒れるので安全）。
+- `id='*'` は `[id]` になり、id 属性の無い要素には一致しない。属性が無い場合を
+  `*` に一致する空の値とみなすかは未確認（一致しない側に倒れる）。
+- 表の抽出は DOM の innerText（描画後のテキスト）を使い、非表示の行があると例外で
+  止まる。UiPath が非表示の行を黙って飛ばすかは未確認。
+- 抽出結果に対する For Each Row と Get Row Item は、レビューの実ブラウザーの試験で
+  動くことを確かめたが、リポジトリのテストにはまだ無い。
+
+## 300. W4a のブラウザー開閉とモードのプロパティ要素
+
+- 公式の Use Browser は既定の Open を `IfNotOpen`、既定の Close を
+  `IfOpenedByAppBrowser` とする。後者はこの活動が開いたブラウザーだけが対象。
+  標本3は `OpenMode="Never" CloseMode="Always"`、標本9は明示的な
+  `IfNotOpen` と `IfOpenedByAppBrowser`。標本7では両方が
+  `InArgument` 配下の `CSharpValue` で、完全修飾された `Always` と
+  `Never` の定数だった。標本9は既定値と同じ値を明示しているため、
+  属性がない場合に既定値を適用する判断は公式資料に基づく。標本9は
+  省略の実例には当たらない。
+  [Use Application/Browser](https://docs.uipath.com/activities/other/latest/ui-automation/n-application-card) ·
+  [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
+  [標本7](https://github.com/d-4-deepak/DemoUi/blob/b33137a435d645e9cf3ff608b5b1f7c1fbe7fb2e/TestCase.xaml) ·
+  [標本9](https://github.com/ojoaovf/avaliacao-uipath-t2c/blob/e4e255b057f73836e2fa52002422972db0b395b3/wf_CapturarAvaliacoes.xaml)。
+- 一意に結び付いた Playwright のページを対象にする。Close が `Always` なら
+  既存ページでも閉じる。`IfOpenedByAppBrowser` はそのカードの起動経路で
+  作成したページに限る。公式資料の browser window がタブとウィンドウの
+  どちらに対応するか、また例外終了時にも閉じるかは確定できなかった。
+  ADR の代替規則に従って正常終了時だけタブを閉じ、生成コードに NOTE を出す。
+  `IfNotOpen` は W1 のページセレクタによる照合を使用する。公式のセレクタと
+  URL の照合との差は生成コードの NOTE に残す。
+- 列挙値のプロパティ要素は直接テキスト、`InArgument` のリテラル、標本7の
+  完全修飾定数を静的に解決する。式でモードを選ぶ場合は TODO。起動 URL は
+  属性や `InArgument` のリテラル・変換可能な VB 式を使い、VB 式は起動時に
+  評価する。標本1の空の URL 引数は未設定として扱う。標本19の
+  `TargetApp.Url` の構造は確認できたが、実値は C# のグローバル変数参照で
+  あるため TODO のまま。FormFilling の URL 属性で VB 変数参照の実例を確認し、
+  プロパティ要素の VB 正系は同じ引数構造を使った再構成テストで検証した。
+  [FormFilling](https://github.com/marcelocruzrpa/uipath-ai-skills/blob/b3dad284abab20bcd064b2bb3e875558fafaeb6c/uipath-core/assets/stripped/FormFilling_Main.xaml) ·
+  [標本1](https://github.com/PeymanGB/NewProject/blob/7faa0574f310dba35ac0e776c715ee294721ba17/CheckAgeandthenClick.xaml) ·
+  [標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml)。
+
+## 301. W4b の Web 入力方式と 24 標本の再計測
+
+- 標本17・22のカードや活動に `DebuggerApi`、`HardwareEvents`、
+  `Simulate` が現れ、標本4には `SameAsCard` がある。公式では Chromium API
+  はデバッガー API、Hardware Events は OS へのハードウェア入力と説明される。
+  どちらも ADR の指定どおり Playwright の通常のブラウザー入力に写し、
+  Hardware Events には物理入力との差を警告する。Type Into の逐次入力は
+  UiPath の Chromium API が文書化する一括入力とはイベント列が異なるため、
+  生成コードで警告する。活動のモード省略と明示的な `SameAsCard` は、
+  最も近い Use Browser カードのリテラルを継承する。標本22ではカードが
+  `DebuggerApi` を指定し、子の Click と Type Into がモードを省略している。
+  カード自身のモードが省略されたときの値は、公式のカード説明と
+  ブラウザー別のプロジェクト設定から確定できなかったため TODO にする。
+  [UI Automation Modern Project Settings](https://docs.uipath.com/activities/other/latest/ui-automation/project-settings-ui-automation-next) ·
+  [Input methods](https://docs.uipath.com/activities/other/latest/ui-automation/input-methods) ·
+  [Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts) ·
+  [標本4](https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/8.xaml) ·
+  [標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) ·
+  [標本22](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml)。
+- 公式の Simulate はアクセシビリティ API によるバックグラウンド操作で、
+  Click は左単クリック、Type Into は一括入力とされる。Click は
+  `dispatch_event("click")`、Type Into は `fill()` で DOM の効果を
+  再現する。UiPath の正確なイベント列、非表示の入力欄の扱い、Type Into の
+  Complete イベントは確定できず、生成コードで差を警告する。`fill()` が
+  既存値を置き換えることも警告する。明示的な `EmptyFieldMode="None"` は
+  既存値の保持を再現できないため TODO。Simulate の
+  ショートカットは公式の一般説明と個別活動の列挙からキー送信の等価性を
+  確定できないため TODO。その他の未知・動的なモードも TODO。
+  [Click](https://docs.uipath.com/activities/other/latest/ui-automation/n-click) ·
+  [Type Into](https://docs.uipath.com/activities/other/latest/ui-automation/n-type-into) ·
+  [Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+知見293の固定コミットから用意された24標本を、提供の `measure.py` で
+生成・`compile()` し、成功した出力の `# TODO` 行を数えた。
+元リポジトリが削除された標本24は欠番。各段階で22件が成功し、標本18・20は
+既存の VB 式で生成例外になった。
+
+| TODO の理由 | W4 前 | W4a 後 | W4b 初回 | W4b レビュー後 |
+| --- | ---: | ---: | ---: | ---: |
+| Web カードの CloseMode | 5 | 0 | 0 | 0 |
+| Web カードの OpenMode | 1 | 0 | 0 | 0 |
+| Web カードの URL 式 | 1 | 1 | 1 | 1 |
+| Click・Type Into・Keyboard Shortcuts の入力方式 | 8 | 8 | 3 | 4 |
+| Type Into の入力値が取得できない | 3 | 3 | 7 | 7 |
+| デスクトップカードの OpenMode 省略 | 3 | 3 | 3 | 3 |
+| 全 TODO | 141 | 135 | 134 | 135 |
+
+W4b の解消5行のうち、標本17の Click 1件は操作を生成できた。
+残る4件は標本17・22の Type Into で、入力方式の診断に代わって入力値の
+TODO が出た。入力方式の残存3行は Web ターゲットを確定できなかった
+標本4・7・17の活動で出ている。レビュー後は、カード・活動ともに入力方式を
+省略した標本5の Type Into に TODO が1行増えた。Chromium のローカル HTML
+テストで開閉、VB の起動 URL、空でない入力欄への通常入力と Simulate による
+置換の違い、要素への Ctrl+Shift+Tab 送信を実行した。デスクトップの
+Click・Type Into・Get Text・Hover・Select Item と `ctrl`・`uia`・`wnd`
+の15組は `031a2e9` と生成コードがバイト単位で一致した。
+
+## 302. W4c の Web セレクタ属性と parentid の照合
+
+- UiPath の WEBCTRL 属性表は `class`、`parentclass`、`aaname` の
+  対応する照合修飾を示すが、`type` の定義は掲載していない。
+  属性の出所や、クラスを文字列全体・
+  トークンのどちらで照合するか、アクセシビリティ名の空白正規化、
+  `parentclass` が参照する祖先は確定できなかった。標本17に
+  `INPUT type='text'`、標本23に `TD type=''`、標本25に
+  `TD type=''` と `class=''` を確認した。元の DOM と記録時の値を
+  突き合わせられないため、`type` は TODO を維持する。Chromium の再構成
+  HTML で、属性なしの INPUT は `getAttribute('type')` が null、
+  DOM の `.type` が `text` となり、二つの規則で結果が変わることを確認した。
+  `aaname`・`class`・`parentclass` は操作で WARNING、存在確認で TODO。
+  [About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors) ·
+  [標本17](https://github.com/ZlataShepelevich/UIPath/blob/f9463be16027e801c60fae8f1131d1eb50e1cd05/ChromeParse.xaml) ·
+  [標本23](https://github.com/DamiaNeoDon/RPA_Uipath/blob/8054f06f4c2e8c37bbaea5333e7394793cdb4686/VariablesInDescriptorsDynamicUnifiedTargets_/Main.xaml) ·
+  [標本25](https://github.com/kosm0ssy/Estimate_RE/blob/eeff2f09c059117ff99abc91b8d978d15986296f/Jobs/02_1_%EC%9E%A5%EB%B0%94%EA%B5%AC%EB%8B%88%20%EB%8B%B4%EA%B8%B0(Re).xaml)。
+- 公式 Skills の `parentid` の説明は「親要素の ID」に留まり、直接の親と
+  最も近い ID 付き祖先のどちらかは確定できなかった。標本3・5・23・25
+  が実例。W4c では Playwright のカスタムセレクタで同一 DOM を一度ずつ
+  照合し、直接の親の ID と最も近い ID 付き祖先から得られる候補の集合を
+  段ごとに比較する。差があれば例外とし、集合が等しいときだけその候補を
+  返す。通常の Playwright CSS は open shadow root を探索するため、
+  ネイティブ DOM の照合範囲内に子要素を持つ open shadow root があれば
+  例外にする。Chromium で、内部の候補を黙って見落とさないことを確認した。
+  直接の子だけの DOM ではクリックでき、
+  一方の解釈だけに一致する要素を追加すると、Click・Element Exists・
+  Check App State のいずれも例外になることを確認した。
+  [UiPath 公式 Skills](https://github.com/UiPath/skills/blob/main/skills/uipath-rpa/references/legacy/selector-guide.md) ·
+  [標本3](https://github.com/jeandrad1/Bill_Dispatcher/blob/cbd34c893c610f8502b1ef8252c08f7cc217414f/Log_off.xaml) ·
+  [標本5](https://github.com/gokulharidev/UiPath/blob/eec295784ce4c036c10c2cd4023f47949e77b465/chatgpt/Main.xaml) ·
+  [Playwright selectors](https://playwright.dev/python/docs/api/class-selectors) ·
+  [Playwright CSS locator](https://playwright.dev/docs/other-locators#css-locator)。
+
+## 303. W4d の完全・動的セレクタ、引数とスクロール
+
+- 標本19では Scope がなく、Full に `html` と `webctrl` が両方ある。
+  Full を単体で使用し、カードの Selector を連結しない。ローカル Chromium
+  で、カードを別のページに結び付けたまま Full のタイトルが指すページの
+  ボタンをクリックした。標本19で認識した Click 3件は、個々の `idx`、
+  入力方式の継承、`DelayBefore` の制約による TODO が残る。
+  [標本19](https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml) ·
+  [About Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/about-selectors)。
+- 公式の動的セレクタは、属性値を変数や引数で変えられる。固定標本10・23・25
+  では `String.Format` と文字列の `+` 連結を確認した。変換対象は単純な
+  変数参照、修飾のない番号付き書式、リテラルと変数による `+` / `&`
+  の連結。XML を静的に解析し、位置が確認できた属性値だけを実行時に組み立てる。
+  実行時の値に `*`・`?`・引用符・`&`・山括弧・改行・タブがあれば、
+  XML の解釈やワイルドカードによる意味の変化を再現できないため、
+  ページ照合の前に例外にする。許可した値は16進 CSS エスケープを使う。
+  `+` は既存の VB 加算規則で式全体を評価し、値の差し込みで再現できる
+  セレクタと一致する場合に限る。`&` には既存の文字列変換を使う。
+  `String.Format` の数値・日付のカルチャ依存書式と配列引数の展開は
+  未対応のため、実行時の値が文字列でなければ警告して例外にする。標本中の
+  `aaname`、`tableRow`、`visibleinnertext` などは未確認のため TODO。
+  [Dynamic Selectors](https://docs.uipath.com/activities/other/latest/ui-automation/dynamic-selectors) ·
+  [.NET String.Format](https://learn.microsoft.com/dotnet/api/system.string.format) ·
+  [Advanced descriptor configuration](https://docs.uipath.com/activities/other/latest/ui-automation/advanced-descriptor-configuration) ·
+  [標本10](https://github.com/JCobz0714/Dermalogica_Project/blob/d5a60323bce81e1c55005d97a05416a475925eca/System_Processes/System_FindProductPrice.xaml)。
+- `Set Text.Text`、`Select Item.Item`、`Go to URL.Url`、
+  `Keyboard Shortcuts.Shortcuts` は、`InArgument` のリテラルや対応 VB 式を
+  Web で属性と同じ IR に渡す。`Literal.Value` にある角括弧は文字列の
+  一部として保持する。ショートカットは既存の単一記録形式、または
+  その形式を結果とする VB 文字列定数まで対応する。標本17・19・22の
+  対象プロパティは `CSharpValue` のため TODO。固定標本には
+  `Shortcuts` の属性例があり、プロパティ要素の正系は既知の引数構造から
+  再構成した。Set Text の Web 向け書き込み動作は従来どおり保留した。
+  [Select Item](https://docs.uipath.com/activities/other/latest/ui-automation/n-select-item) ·
+  [Set Text](https://docs.uipath.com/activities/other/latest/ui-automation/n-set-text) ·
+  [Go to URL](https://docs.uipath.com/activities/other/latest/ui-automation/n-go-to-url) ·
+  [Keyboard Shortcuts](https://docs.uipath.com/activities/other/latest/ui-automation/n-keyboard-shortcuts) ·
+  [標本22](https://github.com/mateuszmacheta/Bot-Games-Season-3/blob/3a5583ce753034262cdf7d3f73fba40317b8f76e/Main.xaml)。
+- 公式の Mouse Scroll の To element は指定対象を検索してスクロールする。
+  標本19・25の `SearchedElement.Target` と空のタイムアウト引数から、
+  Web の対象を取り出して `scroll_into_view_if_needed()` に写す。
+  異なるスクロール起点や明示的な検索タイムアウト・要素参照を伴う形は TODO。
+  元のホイール反復や遅延読み込みの誘発には相当せず、指定と逆向きにも
+  スクロールしうるため WARNING を出す。活動本体と検索対象の両方の警告を
+  保持する。Chromium で次の活動を実行する直前にスクロール位置を取得した。
+  標本17の検索対象は `idx` を含むため生成は TODO。
+  [Mouse Scroll](https://docs.uipath.com/activities/other/latest/ui-automation/n-mouse-scroll) ·
+  [Playwright Locator](https://playwright.dev/python/docs/api/class-locator)。
+
+固定24標本を同じ `measure.py` で計測した。レビュー前後で TODO の理由と
+件数は同じだった。各段階で22件が生成・
+`compile()` に成功し、標本18・20は既存の VB 式で生成例外になった。
+一つの診断が複数の未対応属性を列挙することがあり、下表は理由別の行数。
+
+| TODO の理由 | W4c 前 | W4c 後 | W4d 初回 | レビュー後 |
+| --- | ---: | ---: | ---: | ---: |
+| `parentid` の意味が未確認 | 6 | 0 | 0 | 0 |
+| `type` の意味が未確認 | 7 | 7 | 7 | 7 |
+| `aaname`・`class`・`parentclass` を無視できない存在確認 | 4 | 5 | 5 | 5 |
+| セレクタが取得できない | 13 | 13 | 5 | 5 |
+| 動的な属性の照合が未対応 | 0 | 0 | 4 | 4 |
+| Mouse Scroll の `SearchedElement` が未対応 | 3 | 3 | 0 | 0 |
+| Mouse Scroll の `idx` が未対応 | 0 | 0 | 1 | 1 |
+| W4d 対象の引数プロパティ要素が未対応 | 4 | 4 | 4 | 4 |
+| Object Repository の記述子なし | 4 | 4 | 4 | 4 |
+| 全 TODO | 135 | 132 | 130 | 130 |
+
+`parentid` の解決後、標本3の存在確認では別の未確認属性が診断に現れた。
+W4d では固定標本19・25の Mouse Scroll 2件が生成可能になった。
+動的セレクタの認識により、セレクタ欠落から属性・活動固有の診断に変わった
+ケースを含む。デスクトップの Click・Type Into・Get Text・Hover・Select Item
+と `ctrl`・`uia`・`wnd` の15組は `031a2e9` と生成出力が完全一致した。
+
+デスクトップのプロパティ要素とショートカットの回帰ケースは
+`8df9d31`（`4903de2~1`）の生成出力と一致した。
+
+## 304. Web セレクタの idx・type・class・aaname を UiPath 実機で確認した
+
+`pad2py-pad-host` VM の UiPath Robot 27.0.207-cloud、UiPath.UIAutomation.Activities
+26.10.11、Edge と UiPath 拡張で確認した。Classic の Open Browser の中で Classic の
+Get Text(`ui:GetValue`)を部分セレクタで実行し、結果か例外をファイルに書いた。
+ページ・ワークフローの生成スクリプト・結果は
+[evidence/uipath_web_selector_probe/](evidence/uipath_web_selector_probe/) にある。
+Windows プロジェクトは Robot CLI で `.xaml` を直接実行できないため、
+`UiPath.Studio.CommandLine.exe publish -g Custom` でパッケージにして
+`UiRobot.exe execute --file <nupkg>` で実行した(Assistant のサインインが必要)。
+
+- `idx` は 1 から数える(`idx='0'` は見つからない)。同じノードの全属性に一致した
+  要素を文書順(先行順)に数え、非表示の要素(`display:none`)も、一致した要素の
+  中に入れ子になった要素も数える。親ノードがあれば、その子孫の中で数える
+  (親が複数に一致するときは最初の親だけ。知見328)。
+  Playwright の `locator(css).nth(idx - 1)` と同じ母集団・順序になる。
+- `idx` が無く複数に一致すると、UiPath は最初の要素を使う(エラーにならない)。
+  変換は Playwright の strict mode のまま(複数一致は例外)にしている。
+  無視した属性(`aaname` など)で一致が広がった場合に、別の要素を黙って
+  操作しないためで、UiPath とは「失敗する」側に違う。
+- `type` は HTML 属性の値と大文字小文字を区別して比べる。DOM プロパティは見ない
+  (属性の無い INPUT は `type='text'` に一致せず、`type='TEXT'` も一致しない)。
+  属性が無い要素、空の属性の要素は `type=''` に一致する(SPAN・DIV・BUTTON・INPUT)。
+  CSS の `[type=...]` は HTML では大文字小文字を区別しないため、カスタムエンジンで
+  `(getAttribute('type') ?? '') === 値` と比べる。知見302 の「属性とプロパティが
+  食い違えば例外」は、この結果で置き換えた。
+- `class` は class 属性の文字列全体との完全一致で、大文字小文字を区別する。
+  トークン単位ではない(`class='q'` は `class="q r"` に一致せず、`'r q'` も一致しない)。
+  ワイルドカード(`q*`)も大文字小文字を区別する。CSS の `[class="..."]` で写せる。
+- ワイルドカードは `class`・`id`・`aaname` で効く(`*` は 0 文字以上、`?` は 1 文字)。
+- `aaname` は完全一致で大文字小文字を区別し、`*` が効く。BUTTON は表示テキスト、
+  入れ子の DIV は自分の直下のテキストだけ(`M1outer`。子の DIV の文字は含まない)。
+  他の要素での値の決まり方は未確認のため、変換は引き続き写さない。
+- 非表示の要素も Get Text で文字列を返した。変換後の Get Text は表示を待つため、
+  `idx` が非表示の要素を指すとタイムアウトで失敗する(次の要素にはずれない)。
+
+- 変換の `idx` は Playwright の CSS ではなくカスタムエンジンの `querySelectorAll` で
+  数える。Playwright の CSS は open shadow root の中の一致を文書順の後ろに回すため
+  (独立レビューで確認)、エンジンは open shadow root があれば例外にする。UiPath の
+  shadow DOM の扱いは未確認。`css-selector` との組み合わせと、値が `*` だけの属性との
+  組み合わせは測っていないので TODO のまま。
+
+この結果で、ブラウザー関連の TODO 行は 247 → 226 行になった。
+
+## 305. aaname の値・ワイルドカード・css-selector と idx を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Get Attribute(`aaname`・`innertext`・
+`visibleinnertext`)を 34 種類の要素に、Get Text を 18 通りのセレクタに使った
+(`gen3.py`・`p3.html`、結果は `results.txt` の run 3)。
+
+- `aaname` の値:
+  - BUTTON は中のテキスト全体(`Save <b>All</b> now` → `Save All now`)。`aria-label` は使わない。
+  - INPUT・SELECT・TEXTAREA は `<label for>` のテキスト。無ければ `title`。どちらも無ければ空。
+    `aria-label`・`aria-labelledby`・`placeholder`・`value`・囲む `<label>` は使わない。
+    `<label for>` と `aria-label` の両方があれば `<label for>`。
+  - INPUT の submit・button は `value`。IMG は `alt`。
+  - それ以外(DIV・P・A・LABEL・TD・LI・H1)は自分の直下のテキストノードだけを
+    つなげる(`x <span>y</span> z` → `x  z`、`line1<br>line2` → `line1line2`、
+    IMG だけを含む A → 空)。`aria-label` は使わない。
+  - 改行は空白 1 つになる。前後や連続の空白は残す。
+- `aaname` の照合は大文字小文字を区別する完全一致で、空白を詰めない
+  (`aaname='padded'` は `  padded  ` に一致しない)。`?`・`*` が効く。
+- ワイルドカード: `?` は 1 文字、`*` は途中にも置ける(`class='a*2'`)。
+  `class='*'` は属性の無い要素にも一致し、`class=''` は属性の無い要素と空の要素に一致する。
+- `css-selector`(`body>div>div`)と `idx`: CSS パスに一致した要素を文書順に数える
+  (それより深い要素は含まない)。`idx` が無く複数一致すれば最初の要素。
+- 変換: `aaname`・`class` の空・`?`・途中の `*` はカスタムエンジンで照合する。
+  `aaname` は上で測った要素の種類だけ計算し、測っていない形(子要素を持つ A・LABEL・
+  SPAN など、submit で value が無いもの、`<label for>` と `title` の両方があるもの、
+  タブ・CR・NBSP を含む値)は実行時に例外にする。`id`・`name` などの `*` だけの値と
+  `idx` の組み合わせは測っていないので TODO のまま。
+  (2026-12-19 追記) `id`・`name`・`aria-label` の `?`・途中の `*` も同じエンジンの条件で照合する。
+  実機で測ったのは run 1 の `id='t?' idx='2'`(どの INPUT にも id がある)だけで、属性の無い要素を
+  空として扱うこと・大文字小文字の区別は class の測定からの類推(空でない文字を含む値は空に一致しない)。
+  エンジンを通るので、open shadow root のある文書では実行時に例外になる(class と同じ)。
+
+この結果で、ブラウザー関連の TODO 行は 226 → 204 行になり、`aaname` を無視して
+警告にしていた 49 か所は照合するようになった。
+
+## 306. Type Into の特殊キー・Click の位置・Get Text・aaname の続きを UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Type Into・Click・Get Text・Get Attribute を測った
+(`gen4.py`〜`gen6.py`・`p4.html`〜`p6.html`、結果は `results.txt` の run 4〜6)。
+Robot をコンソールで動かすには、RDP を切った後に `tscon 1 /dest:console` が要る
+(画面がロックされていると「Windows session is locked」で失敗する)。
+
+- Type Into の特殊キー:
+  - `[k(x)]` は押下、`[d(x)]`・`[u(x)]` は押し続け・離す。キー名は大文字小文字を区別しない。
+  - Shift を押し続けた間の `y` は `Y` になる。Ctrl を押し続けて `a` で全選択できる。
+  - 測ったキー名: enter back tab del ins esc up down left right home end pgup pgdn
+    f1 f4 f8 f12 ctrl shift alt。`space`・`num0`・`lwin`・`a` などはエラーになる。
+  - `[[` は文字の `[`、`]` はそのまま。それ以外の `[` はエラー。
+  - 既存の値には先頭から入力する(`orig` に `zz` → `zzorig`)。
+  - 未測定の F2・F3・F5〜F7・F9〜F11 は変換しない。`[d()]`・`[u()]` は測った Ctrl・Shift だけ変換する。
+  - 押したまま終わる入力(`[d(shift)]ab` で離さない)の後に UiPath がキーを離すかは測っていない。
+    変換では入力の最後に必ず離す。
+  - EmptyField=True の消去は INPUT で測った。TEXTAREA では確かめていない。
+- `%[k(end)]q` は `%`・End・`q` を入力した(`%` の後に `]` で終わらないので `%` は残る)。
+- XAML の `%[...]`: 式に見えるリテラルは先頭に `%` を付けて保存される。
+  `%[abc]` は文字列 `[abc]`。`%%x`・`50%`・`a%[b`・`%x` はそのまま。
+- Click の CursorPosition: 要素の border box(枠線を含む)の角・中心からのオフセット。
+  枠線 10px・padding 7px の要素で TopLeft(10,5) → (10,5)、Center → 中心、
+  BottomRight(-5,-5) → 右下から (-5,-5)。どれも trusted なクリック。
+  TopRight(0,0)・BottomLeft(0,0) はエラーにならず、要素の外(右端・下端のちょうど外)を
+  クリックして要素には届かなかった。Playwright で座標を計算しても同じ結果になる。
+  表示倍率は 100% で測った。倍率が違う環境では確かめていない。
+- Classic の Get Text は textContent をそのまま返す。空白・改行を詰めず、`<br>` は
+  何も入れず、`script`・`style` の中身や非表示の子要素も含む。非表示の要素自体も読める。
+- `aaname` の続き:
+  - INPUT の email・password・tel・radio・search・url・date・type なしは `<label for>`、
+    無ければ `title`。reset は `value`、image は `alt`。
+  - BUTTON と A は textContent 全体(非表示の span、SVG の `<title>` も含む。IMG の alt は含まない)。
+  - LABEL・SPAN・LI は子要素(`<b>` で測った)があっても直下のテキストノードだけ
+    (`Lab <b>el</b>` → `Lab `)。変換はこの 4 種類(と DIV)の子要素を種類で制限しない。
+    子要素の無い要素は種類を問わず直下のテキストにする(測ったのは P・TD・H1 など)。
+- 変換: Classic の Type Into は特殊キーを Playwright のキー操作に変換し、押し続けた
+  修飾キーの間は英字だけを許す。リテラルで変換できない入力は生成時に TODO、式の値なら
+  何も押す前に実行時の例外にする。押し続けたキーは、例外でも入力の最後でも必ず離す。Modern は未確認なので TODO のまま。
+  Classic の Get Text は `text_content()` にした。Web の Click は CursorPosition を
+  bounding box(border box)から計算してクリックする。
+
+## 307. tableRow・tableCol、SimulateClick の位置、SimulateType を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen7.py`・`p7.html`、結果は `results.txt` の run 7)。
+
+- `tableRow`・`tableCol` は、要素を囲むセル(`td`・`th`。要素自身を含む)の位置:
+  - `tableRow` は表の中の行番号(1 始まり、`th` だけの見出し行も数える)。
+  - `tableCol` は行の中のセルの番号。`colspan="2"` のセルは 1 つと数えた
+    (`r2c1`・`r2c23` の行で `tableCol='3'` は見つからない)。
+  - セルの中の DIV はセルと同じ値を持つ。表の外の要素は空。
+  - Get Attribute でも同じ値が返る。複数の表があれば、どの表の行・列でも一致し、
+    `idx` は文書順に数える。
+- Classic の SimulateClick は、CursorPosition の位置を合成クリックの座標に入れる
+  (TopLeft(10,5) → (10,5)、Position="Center" → 中心)。`isTrusted` は false、mousedown も送る。
+  CursorPosition を省いた形は測っていないが、変換では既定の Center として扱う。
+  SendWindowMessages は trusted なクリックだった。
+- Classic の SimulateType:
+  - EmptyField の有無にかかわらず既存の値を置き換える(`orig` → `new`)。
+  - 1 文字ずつ keydown・input を送り、最後に change を送る(どれも untrusted)。
+  - `a[k(enter)]b` は特殊キーにせず、そのまま入力した。
+- 変換:
+  - `tableRow`・`tableCol` はカスタムエンジンで照合する。測っていない形(セルより前の
+    colspan、rowspan、thead・tfoot、複数の tbody、入れ子の表)は実行時に例外にする。
+  - SimulateClick は位置を `dispatch_event` の座標に入れる。
+  - SimulateType は同じ順序のイベントを JavaScript で送る(focus だけは trusted になり、
+    すでにフォーカスがあれば送られない)。測った INPUT・TEXTAREA 以外と、無効・読み取り専用の
+    入力欄は例外にする。値は React などが追える prototype の setter で書く。
+  - tfoot が tbody より前に書かれた表は、`table.rows` と文書の順序が違うので例外にする(未測定)。
+  - Classic の EmptyField=True(Web)は End・Shift+Home・Delete で消す(知見306 の run 4)。
+
+## 308. 表の区画・結合セル・入れ子と、SimulateType のクリックを UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen8.py`・`p8.html`、結果は `results.txt` の run 8)。
+
+- `tableRow` は thead・tbody・tfoot を通した表の行番号(`table.rows` の順)。
+  thead の見出しが 1、tbody の行が 2、tfoot の行が 3。
+- `tableCol` は結合を展開しない行の中のセル番号(`cellIndex`)。rowspan のセルの下の行の
+  最初のセルは 1、colspan="2" のセルの次のセルは 2。
+- 入れ子の表: 内側のセルは内側の表で数える(1,1)。外側の行で入れ子の表の後のセルは
+  `tableCol=3` になり、`cellIndex`(2)と合わない。変換では入れ子の表と、複数の tbody を
+  持つ表は実行時に例外にする。
+- Classic の SimulateType に ClickBeforeTyping=True を付けても、mousedown・click は
+  起きなかった(EmptyField=True を付けても同じ)。イベントの順序は知見307 と同じ。
+
+## 309. 押したままのキー・TEXTAREA の消去・aaname の子要素を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen9.py`・`p9.html`、結果は `results.txt` の run 9)。
+
+- `%[d(shift)]ab`(離さない)の後、別の入力欄への Type Into `cd` も Shift 付き
+  (`C+S`・`D+S`)になった。UiPath は押したキーを次の活動まで押したままにする。
+  変換は活動をまたいだキーの状態を再現しないので、離さずに終わる入力はリテラルなら TODO、
+  式の値なら実行時の例外にする。
+- EmptyField=True で 3 行の TEXTAREA に `new` を入力すると `newine1/line2/line3` になり、
+  消しきれなかった。変換は TEXTAREA の消去を実行時の例外にする。
+- SimulateClick で CursorPosition を省くと中心(117,67)をクリックした(知見307 の推定を確認)。
+- `aaname`: SPAN(`<i>` の子)・LI(`<a>` の子)・H2(`<a>` の子)も直下のテキストだけ
+  (` Edit`・` tail`・` own`)。子要素の無い H2・EM はそのテキスト。
+
+## 310. webctrl の属性(aria-role・isleaf・parentclass など)と Get Full Text を UiPath 実機で確認した
+
+知見304 と同じ環境で、17 個の要素に Get Attribute を、16 通りのセレクタに Get Text(`ui:GetValue`)を、
+5 個の要素に Get Full Text を使った(`gen10.py`・`p10.html`、結果は `results.txt` の run 10)。
+
+- `aria-role` は HTML の `role` 属性の値。`<button>`・`<h2>`・`<a>` の暗黙の役割は使わず空になり、
+  `tag='BUTTON' aria-role='button'` は見つからない。
+- `isleaf` は子要素が無ければ `1`、あれば `0`(`text<br>` も `0`、空の要素は `1`)。
+  `tag='DIV' isleaf='1' idx='2'` は子要素の無い DIV を文書順に数えた 2 番目。
+- `parentclass` は class 属性を持つ最も近い祖先の class(`<div class="p1"><span><button>` の
+  button は `p1`)。照合は値全体の完全一致(`p1` は `p1 x` の子に一致しない)。
+- `tabindex`・`placeholder`・`data-testid` は属性の値そのもの(無ければ空)。完全一致で照合する。
+- `innertext` は textContent の改行(LF)を空白にした値(非表示の子も含む。g1 の
+  `  a   b\n   c  ` は `  a   b    c  `)。`visibleinnertext` は innerText と同じ
+  (非表示の子を除き、ブロック要素と `<br>` の区切りが改行、visibility:hidden の子の前後の空白は残る)。
+  照合は値全体。`innertext='showntail'` は非表示の子を含む要素に一致しない。
+- `htmlwindowname` は Edge の html ノードでは「Attribute not supported」。セレクタの html ノードに
+  使うと既定の `iexplore.exe` を探して失敗した。Internet Explorer 用の属性として拒否する。
+- Get Full Text は IgnoreHidden が True でも False でも textContent をそのまま返した
+  (非表示の子も含む、空白・改行を詰めない、`<br>` は何も入れない)。
+- 未測定: `placeholder` の照合(一致した INPUT の値が空で、属性を無視しても同じ結果になる)、
+  `isleaf='0'` の照合、空の値(`tabindex=''` など)、parentclass の空の class を持つ祖先、
+  visibleinnertext の照合は g5 だけ。
+- 変換: `aria-role`(role)・`tabindex`・`placeholder`・`data-testid` は CSS の属性の完全一致、
+  それ以外はカスタムエンジンで計算して完全一致で照合する(ワイルドカードと空の値は未測定なので拒否)。
+  parentclass は空の class の祖先を数える読み方と飛ばす読み方で結果が違うときだけ例外にする。
+  Web の Get Full Text は Classic の Get Text と同じく textContent を返す。
+
+## 311. Modern の Use Browser の入力方式と、Modern の Click・Type Into を UiPath 実機で確認した
+
+知見304 と同じ環境で、`uix:NApplicationCard`(Edge、OpenMode=Always)の InteractionMode を
+なし・Simulate・HardwareEvents・DebuggerApi にして、カードの中で NClick と NTypeInto を
+InteractionMode を付けずに(SameAsCard)使った(`gen11.py`・`p11.html`、結果は `results.txt` の run 11)。
+
+- InteractionMode の無いカードは、HardwareEvents・DebuggerApi と同じく trusted の入力だった
+  (mousemove・mousedown・mouseup・click が中心で trusted、キーも trusted)。3 つの違いはイベントでは
+  見分けられない。変換は HardwareEvents と同じにし、プロジェクトの設定で変わりうると WARNING を出す。
+- Simulate 以外の NTypeInto:
+  - EmptyFieldMode=SingleLine は End・Shift+Home・Delete を押してから入力する。
+  - EmptyFieldMode=None は既存の値の先頭に入力する(`orig` → `neworig`)。
+  - ClickBeforeMode=Single は mousedown・click の後に入力、None はクリックしない。
+  - `a[k(enter)]b` は Enter を押した(Classic と同じ特殊キー)。
+- Simulate:
+  - NClick は中心の座標で untrusted の mousemove・mousedown・mouseup・click を送る。
+  - NTypeInto は EmptyFieldMode=SingleLine なら focus・change(空)・focus の後、None でもそのまま、
+    1 文字ずつ keydown・input を送り最後に change。どちらも既存の値を置き換える。
+  - ClickBeforeMode=Single でもクリックしない。
+  - 特殊キーは `NotSupportedException: Cannot type special keys using Simulate Input mode`。
+- 変換: Modern の Simulate の Type Into は Classic の SimulateType と同じ JavaScript のイベント列にし、
+  SingleLine なら先に空の値で change を送る。特殊キーはリテラルなら TODO、式の値なら実行時の例外。
+  Simulate の Click は中心の座標で 4 つのイベントを送る。Simulate 以外の Modern の Type Into は
+  Classic と同じく特殊キーを変換する。Simulate のキー間の遅延は未測定なので TODO のまま。
+
+## 312. Modern の Type Into の既定値・Modern の Get Text・未測定だった照合を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen12.py`・`p12.html`、結果は `results.txt` の run 12)。
+
+- Web の NTypeInto(Version V5)で ClickBeforeMode・EmptyFieldMode を省くと、mousedown・click の後に
+  End・Shift+Home・Delete を押して入力した。省略時の既定は ClickBeforeMode=Single・
+  EmptyFieldMode=SingleLine。変換は Web の NTypeInto で省略された値をこの既定にする
+  (他の Version とデスクトップは測っていない)。
+- Modern の NGetText(InteractionMode なしのカード)は textContent の前後の空白を除いた値を返した
+  (`  a   b\n   c  ` → `a   b\n   c`、非表示の子も含む、`<br>` は何も入れない、display:none の
+  要素自体も読める)。変換は `text_content()` を `strip()` する。
+- Classic の SimulateClick も untrusted の mousemove・mousedown・mouseup・click を送る(知見307 では
+  mousedown と click だけを記録していた)。
+- `placeholder='Ask anything'` は placeholder を持つ INPUT に一致し、`isleaf='0'`・`isleaf='1'` は
+  子要素の有無で別の DIV に一致した(知見310 の未測定を確認)。
+- 知見311 の補足: Modern で測った特殊キーは `a[k(enter)]b` だけなので、Modern では特殊キーを含む
+  リテラルだけを変換した(知見313・314 で Classic と同じ規則と確認し、この制限は外した)。入力方式の無い
+  Use Browser の既定は、測った Click・Type Into だけに使い、Keyboard Shortcuts は TODO のまま。
+
+## 313. Modern の Type Into の既定値の Version 差・Modern の `[`・Get Text の空白除去を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen13.py`・`p13.html`、結果は `results.txt` の run 13)。
+
+- ClickBeforeMode・EmptyFieldMode を省いた NTypeInto は、Version="V5"・"V3"・Version なしのどれでも
+  クリックしてから End・Shift+Home・Delete で消して入力した(知見312 の既定は Version によらない)。
+  ただし省略時の値はプロジェクトの UI Automation 設定で変わりうる(この環境は既定の設定)。
+- Modern の NTypeInto(InteractionMode なしのカード)でも `a[[b` は `a[b`、`a]b` はそのまま、
+  `x[1] item` は Classic と同じ「special key character '['」のエラーになった。この run で測ったのは
+  入力方式なしのカードのリテラルだけで、式・HardwareEvents・DebuggerApi・SecureText は知見314 で測った。
+- Modern の NGetText は、カードの InteractionMode がなし・Simulate・DebuggerApi のどれでも、前後の
+  NBSP・空白・改行を除いた(`&nbsp; nb &nbsp;` → `nb`)。Python の `strip()` は NBSP も除く。
+- 測定中に VM のディスクの空きが無くなり(Robot の実行が「There is not enough space on the disk」で
+  失敗)、プローブのパッケージを消して再実行した。
+
+## 314. Modern の Type Into の式・入力方式・SecureText と特殊キー表記を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen15.py`・`p15.html`、結果は `results.txt` の run 15)。入力方式なし・
+HardwareEvents・DebuggerApi の 3 つのカードで、Version="V5" の NTypeInto に次を入力した。
+
+- `Text="a[[b"` と式 `Text="["a[[b" + String.Empty]"` は、どのカードでも `a[b` になった。
+  式の値も特殊キー表記として解釈される。
+- 式 `"x[1] y" + String.Empty` は、どのカードでも「special key character '['」のエラーになった。
+  ロボットは先にクリックし、End・Shift+Home・Delete で消してから失敗した(入力欄は空になる)。
+- `SecureText`(`NetworkCredential` で作った SecureString)の `a[[b` は `a[[b`、`x[1] y` は `x[1] y` の
+  まま入力された。SecureText は特殊キー表記を解釈しない。Classic の TypeSecureText は未測定。
+- 変換: Modern の SecureText は文字どおり入力する。特殊キー表記の解析はクリックと消去の後で行い、
+  ロボットと同じく消してから失敗する(例外の型は ValueError で、ロボットの UiAutomationException とは違う)。
+
+## 315. Classic の Extract Structured Data(HTML 表)と TypeSecureText を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen14.py`・`p14.html` が run 14、`gen16.py`・`p16.html` が run 16)。
+`ExtractMetadata="<extract-table get_columns_name='1' get_empty_columns='1' columns_name_source='Longest' />"`
+の `ui:ExtractData` で `<webctrl id='…' tag='TABLE' />` を抽出し、Output Data Table で書き出した。
+
+- 列名: `table.rows` の先頭から続く「TH だけの行」(thead でも tbody でもよい)が見出し。値は innerText の
+  前後の空白を除いたもの(`" Name "` → `Name`)。空の TH は `Column-<列番号>`、同じ名前の 2 つ目は `Dup1`。
+  見出しが 2 行なら列ごとに空白でつなぐ(colspan の `Group` と `G1` → `Group G1`)。TH の行が無ければ
+  全列 `Column-<番号>` で、全行がデータ。columns_name_source を省いても同じ結果だった。
+- データ: 行は `table.rows` の順(tfoot は最後)。TH と TD が混ざる行はデータ。値は innerText の前後の
+  空白(NBSP を含む)を除いたもの。非表示の SPAN は入らず、`display:none` の行は入り、`<br>` は改行、
+  INPUT の value は入らない。colspan・rowspan は同じ値で埋める。
+- 入れ子の表: 外側の行に内側の TD が余分な列(`Column-2` など)として足され、外側のセルは内側の表の
+  innerText(タブ区切り)になる。変換は再現せず NotImplementedError にする。
+- `get_empty_columns='0'` は全データ行が空の列を落とす。`get_columns_name='0'` は列名を `Column-<番号>`
+  にし、見出し行はデータに入れない。`<column>` 子要素は表の抽出に影響しなかった。
+- MaxNumberOfResults は先頭 N 行、0 は無制限。
+- 出力先の DataTable に既に表が入っていると、置き換えずに列名で合わせて行を足し(無い列は追加し、
+  前の行のその列は空)、合計を MaxNumberOfResults 行で打ち切った(run 14 の同じ変数への連続抽出と、
+  run 16 の `merge-a`・`merge-b`)。
+- Classic の TypeSecureText(`NetworkCredential` で作った SecureString)も `a[[b` は `a[[b`、`x[1] y` は
+  `x[1] y` のまま入力した(知見314 の Modern と同じ)。SecureText は Classic も文字どおり入力する。
+- 変換: `<extract-table>` の Web の表は `_web_extract_data` に変換する。DataTable は辞書行のリスト。
+  リスト抽出(`<extract>`)と Web 以外(PDF・SAP)は未測定の TODO。3 行以上の見出しの重複名・
+  rowspan を含む複数行見出し・データ行の後の見出し行も未測定として NotImplementedError にする。
+
+## 316. Extract Structured Data のページ送りと ContinueOnError を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen17.py`・`gen18.py`、`p17a`〜`p17c.html` はリンクで遷移するページ、
+`p17j.html` は JS で表を書き換え、最後のページでも Next が残るページ。結果は run 17・18)。
+Target の TimeoutMS は 3000。
+
+- ContinueOnError="True" で要素が見つからないと、タイムアウト(約 3.2〜4 秒)の後、変数が Nothing なら
+  列も行も無い空の表になり、表が入っていればそのまま残った。ContinueOnError="False" は
+  SelectorNotFoundException。
+- NextLinkSelector(この run では SimulateClick を付けていない。知見318 で省略は True と同じと確認)は、
+  ページを読み、Next を押して次のページを読む。
+  MaxNumberOfResults に達すると(3 なら a1・a2・b1)エラーなしで止まり、ブラウザーはそのページに残る。
+- リンクで遷移する型で最後のページに Next が無いと SelectorNotFoundException(約 12.8 秒)。
+  JS の型で押しても表が変わらないと ActivityTimeoutException(TimeoutMS 3000 で約 8.4 秒、10000 で約 16 秒)。
+- ContinueOnError="True" なら、どちらのエラーも握りつぶし、それまでに読んだ全行が変数に入った。
+- 変換: 知見318 を参照。
+
+## 317. Extract Structured Data のリスト抽出(`<extract>`)を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen19.py`・`p19.html` が run 19、`gen20.py`・`p20.html` が run 20)。
+対象は `<webctrl id='…' tag='DIV' />`、列は `<column exact='1' name=… attr=…>` の中の webctrl の並び。
+
+- 各段は、ひとつ前の要素の**直接の子要素**から、tag(大文字小文字を区別しない)と class 属性の文字列の
+  完全一致で選ぶ(`class='a'` は `class="a b"` に一致せず、末尾の空白も区別し、`*` も一致しない)。
+  `idx='n'` はその条件(tag と class)に合う子要素の n 番目(知見319 で class の違う兄弟で確認)、
+  idx の無い段は合う子要素すべて(繰り返し)。
+  繰り返しの段が 2 つあれば全部の組み合わせを文書順に展開する(`ul` × `li` → x1, x2, y1)。
+- 行: `<row>` が無いと、最初の列の繰り返しの段までが行で、最初の列の要素が無い行は出ない
+  (`a` の無い card が消え、列の順を入れ替えると `span` の無い card が消えた)。`<row>` があれば
+  その要素ごとに 1 行で、要素の無い列は空。繰り返しの段で終わる列はその要素自身を読む。
+- 値: `attr='text'` と `attr='fulltext'` はどちらも innerText(前後の空白も除かない。非表示の要素は
+  textContent)。`attr='href'` は絶対 URL、href の無い `<a>` は空(知見319)、要素が無い列も空。`name2`/`attr2` は同じ要素から 2 列目を作る。
+- MaxNumberOfResults は先頭 N 行。既存の表への出力は表の抽出と同じく列名で合わせて足し、合計で打ち切る
+  (`list-merge-a`・`list-merge-b`)。ページ送り(ContinueOnError="True")も表と同じく全ページを読んだ。
+- `<row>` と同じ要素で終わる列、`<row>` と先頭の段が違う列は 0 行になった。変換はこの形と、
+  tag・class・idx 以外の属性を持つ段、exact が 1 以外、text・fulltext・href 以外の attr を TODO にする。
+
+## 318. ページ送りの変化の判定と SimulateClick、Classic Type Into のエラーの順を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen21.py`・`p21j.html`、結果は run 21)。p21j は Next を押すと表を
+「Loading」の 1 行に作り直し、800 ms 後に次のページを描く。最後のページでは押しても変わらない。
+
+- SimulateClick="True" と省略は、Next に untrusted な mousedown・mouseup・click を送った。
+  SimulateClick="False" は trusted なクリックだった。
+- どれも結果は j1, j2, Loading, Loading, j5(j3 は読まれない)。ロボットは Next を押した後、表の行が
+  作り直されたら(中身が同じ Loading でも)次のページとして読み、すぐ次の Next を押した。
+- Classic の Type Into(ClickBeforeTyping・EmptyField が True、式 `"x[1] y" + String.Empty`)も、
+  クリックと End・Shift+Home・Delete の後で「special key character '['」の ElementOperationException になった。
+- 変換: 読んだ行と表(リストでは対象と行の要素)に印を付け、Next の後に印の無い要素が現れたら次の
+  ページとして読む(この判定は知見320 で改めた)。現れないまま Target の TimeoutMS が過ぎたらエラー(ロボットは約 5 秒長かった)。
+  ContinueOnError="True" が握りつぶすのは要素が見つからない・時間切れのエラーだけ。既に行がある表へ
+  のページ送りは未測定として NotImplementedError。DelayBetweenPagesMS は次のページを読んだ後に待つ
+  (位置は知見321 で改めた)。ページのタイマーで行が何度も作り直されるページでは、押す速さで読む回数が変わる。
+- 変数の既定値 `[New System.Data.DataTable]` は、Extract Structured Data の出力先の変数だけ空の表(`[]`)に
+  変換する(AddDataColumn・AddDataRow は空のリストで列を保てないため、ほかは従来どおり)。
+
+## 319. 中身だけ書き換わるページ送り、class と idx、href の無い A を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen22.py`・`p22.html`、結果は run 22)。
+
+- Next で既存の TD の textContent だけを書き換えるページ(要素は作り直さない)でも、ロボットは
+  i1〜i6 の 6 行を読んだ(ContinueOnError="True"、約 34 秒。同じページで run 23 は約 14 秒で、時間の差の
+  原因は分かっていない)。次のページの判定は知見320 で改めた。
+- `<p class='x'>a1</p><p class='y'>a2</p><p class='y'>a3</p>` で `p class='y' idx='1'` は a2、idx='2' は a3、
+  `p class='x' idx='1'` は a1。idx は tag と class が合う子要素の中で数える。
+- href の無い `<a>` の `attr='href'` は空、`attr='text'` はその文字。
+- 行が 0 のリスト抽出は列も無い表になる(run 19・20 の 0 行の結果)。既存の表へは列を足さない。
+
+## 320. ページ送りで次のページとみなす変化を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen23.py`・`p23.html`、結果は run 23)。p23 は Next でセルの textContent を
+書き換える。`m=st` は先に「Loading」を入れて 500 ms 後に、`m=st2` は 5000 ms 後に本当の値を入れる。
+最後のページでは押しても何もしない。ページ側でクリックの時刻を記録した。
+
+- すぐ書き換える場合、ロボットは変化をすぐ読み、クリックの間隔は 1.7〜3 秒だった。最後の変わらない
+  クリックの待ちは、ページの時刻と抽出の開始の対応が取れないので下限しか言えない(3000 で 3.6 秒以上、
+  10000 で 10.7 秒以上)。正確な値は知見321 で測った。
+- `m=st2` では、既に「Loading」のセルへ「Loading」を入れ直しただけ(テキストノードが作り直されただけ)
+  の 2 回目のクリックも、次のページとして読んだ(i1, i2, Loading×2, Loading×2, i3, i4, i5, i6)。
+- `m=st` では、ページを読んだ後、次のクリックの前に入った値の書き換えも、そのクリックの直後に
+  次のページとして読んだ(i1, i2, Loading×2, Loading×2, i5, i6)。
+- どの結果も「前回読んだ後に、対象の下で子ノードかテキストが変われば次のページ」で説明できる。
+  変換は、読んだときに対象へ MutationObserver(childList・subtree・characterData)を付け、変化が
+  記録されているか対象が作り直されていれば次のページとして読む。属性だけの変化は変化とみなさない
+  (知見321 で確認)。中身が変わり続ける表では Next が残る限り読み続ける(ロボットでは未測定の推測)。
+
+## 321. Web の Find Element と、ページ送りの待ち方を UiPath 実機で確認した
+
+知見304 と同じ環境で測った(`gen24.py`・`p24.html` は run 24、`gen25.py`・`p25.html` は run 25)。
+run 25 はページ側のクリック時刻とロボット側の開始時刻を、どちらも Unix ミリ秒で記録した。
+
+- Classic の Find Element(`ui:WaitUiElementAppear`、TimeoutMS=3000):
+  - WaitVisible="False" は、display:none・visibility:hidden・空の div・画面外(left:-9999px)・
+    スクロールしないと見えない要素も、すぐ見つけた。後から足される要素は現れた時点(約 1.7 秒)で見つけた。
+  - 無い要素は TimeoutMS 後に ActivityTimeoutException。ContinueOnError="True" は握りつぶして続けた。
+  - WaitVisible="True" は、上の非表示・空・画面外に加え、一部だけ画面外の要素、スクロールが要る要素も
+    時間切れ。後から表示される要素は表示された時点で見つけた。可視の境界が分からないので変換は TODO。
+  - WaitActive="True" は、div・input・非表示の要素でもすぐ通った(Web では効かない)。
+  - WaitVisible が `{x:Null}` でも、属性が無くても、非表示の要素をすぐ見つけた("False" と同じ、run 26)。
+  - 変換: DOM に 1 つ以上あるまで待つ(Element Exists と同じ探し方)。時間切れで TimeoutError、
+    ContinueOnError="True" なら続ける。FoundElement は従来どおり TODO。
+- Extract Structured Data のページ送り(TimeoutMS=3000、ContinueOnError="True"):
+  - すぐ書き換わるページで、クリックの間隔は DelayBetweenPagesMS 未設定で 1.6〜2.2 秒(cdata を含む)、3000 で 4.3〜4.5 秒。
+    最後の変わらないクリックから終わるまでは、未設定で 3.8 秒、3000 で 6.4 秒。DelayBetweenPagesMS は
+    クリックの後に待ち、そこから TimeoutMS まで変化を待つ。未設定のときの待ちは 0.3〜0.4 秒と見積もった
+    (run 23 の st で、500 ms しか出ない Loading を読んでいるので 0.5 秒未満)。
+  - DelayBetweenPagesMS="0" ではクリックの間隔が 1.35・1.52 秒で、未設定(同じ run で 1.67・1.62 秒)より短い。
+    0 は本当に待たない(run 26)。
+  - 変化を見つけてから次のクリックまでは約 1.3 秒(run 23 の st2 で 1.30・1.36 秒)。
+  - 属性だけを変えるクリックは次のページにならず、時間切れで終わった。テキストノードの中身だけを
+    書き換える(`firstChild.data`)クリックは次のページとして読んだ。
+  - 変換: 読んだ後 1.3 秒待ってクリックし、DelayBetweenPagesMS(未設定なら 300 ms)待ってから TimeoutMS
+    まで変化を待つ。これで run 21 の p21j と run 23 の 3 種のページが実機と同じ行になった。
+
+## 322. Classic の動的 Web セレクタ(String.Format・連結)と aaname を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Element Exists(`ui:UiElementExists`)の
+Selector に VB 式を書いて測った(`gen27.py`・`p27.html`、結果は `results.txt` の run 27)。
+
+- `String.Format("<webctrl aaname='      {0}        ' tag='DIV' />", v)` は、前後の空白まで同じ
+  `      INV123        ` の DIV に一致した。空白の無い `aaname='{0}'` は一致しなかった(知見305 の
+  完全一致のまま。差し込んだ値も同じ規則で照合する)。
+- `"<webctrl aaname='" + v + "' tag='BUTTON' />"` は `@alice` の BUTTON に一致し、`@bob` では False。
+- コーパス(MalikaRPA)と同じ `aaname='     {0}     ' tableCol='2' tableRow='1' idx='1'` は、
+  1 行目 2 列目のセルの値で True、2 行目の値で False。
+- `title='p*'` と `id='{0}'` の完全セレクタも一致した。
+- 値に `*` があるとワイルドカードとして効いた(`INV*` が `      INV123        ` に一致)。値に `'` が
+  あると XML が壊れ、例外ではなく False になった。整数の引数(`{0}` に 123)は文字列と同じに一致した。
+- 変換: Classic の活動の Selector が、Modern で扱っている形(知見303 の `String.Format` と `+`/`&` の
+  連結)なら、Modern と同じく目印を置いたセレクタと変数の束縛にして、実行時に値を差し込む。
+  動的に変えてよい属性に `aaname` を足した(`*`・`?` を含む値、`'` などは従来どおり実行時に例外、
+  文字列でない `String.Format` の引数も例外にする。実機とは「失敗する」側に違う)。
+  aaname は測っていない要素で例外にするので、tableRow などほかの条件で絞ってから計算する
+  (tag の無い MalikaRPA の形で `<html>` の aaname を計算して失敗しないように)。代わりに、入れ子の
+  表など tableRow を測っていない配置では、aaname が合わない要素でも table の例外になる(失敗側)。
+  差し込む値が空のときは測っていないので例外にする(空の属性が無視されて別の要素に一致しうるため)。
+  動的な aaname は Modern の活動にも効く(測ったのは Classic だけだが、値を差し込む仕組みは共通)。
+  Classic の Send Hotkey・Type Secure Text は、静的なセレクタと同じく TimeoutMS を読まない(既存の制約)。
+  これで Web の TODO 行は 137 → 129 になった。
+
+## 323. Window にブラウザーを渡した Maximize / Minimize / Restore Window を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser(`UiBrowser="[browser]"`)の中で
+`ui:RestoreWindow`・`ui:MaximizeWindow`・`ui:MinimizeWindow` の `Window` に
+`[browser.Element]` と `[browser.Element.GetTopLevelWindow]` を渡し、操作の後に
+ページの `outerWidth x outerHeight / screen.availWidth x availHeight` と `document.hidden` を
+読んだ(`gen28.py`・`p28.html`、結果は `results.txt` の run 28)。
+
+- 開いた直後は最大化(1920x1040、画面の作業領域と同じ)。Restore で 841x722 になり、
+  Maximize で 1920x1040 に戻った。`browser.Element` と `GetTopLevelWindow` のどちらも同じ
+  ブラウザーのウィンドウを操作した。
+- Minimize で 160x28・`document.hidden=true`。続く Restore は最小化する前の最大化に戻った
+  (通常の大きさではない)。最大化済みのウィンドウへの Maximize も例外にならなかった。
+- 変換: `Window` が `変数.Element` か `変数.Element.GetTopLevelWindow` なら、その変数(UiBrowser
+  のタブ)のウィンドウを Chromium の CDP(`Browser.setWindowBounds` の `windowState`)で変える。
+  Restore は、最小化を自分でした場合は最小化する前の状態に戻し、それ以外は通常の大きさにする。
+  ほかで最小化されたウィンドウの Restore、タブでない値、CDP の無いブラウザー(Firefox)は
+  実行時に NotImplementedError。ContinueOnError があれば従来どおり TODO。
+  変換後は Playwright がページの表示領域(viewport)を 1280x720 に固定しているので、変わるのは
+  ウィンドウだけで、ページのレイアウトは実機と違って変わらない(CDP 接続モードを除く。生成コードに
+  WARNING を出す)。headless では最小化しても `document.hidden` は false のまま(独立レビューで確認)。
+- 測るときに、VM のユーザー領域にあった UiPath 21.4.4 の Robot サービスが立ち上がっていて、
+  27.0 の `UiRobot.exe execute` が `Too many parameters for GetFeeds()` で失敗した。
+  そのプロセスを止めて実行した。
+
+## 324. 動的な tableRow(String.Format に Int32)と「変数 + *」の title を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text(`ui:GetValue`)と Element Exists に、
+コーパス(Uipathtutorials の Selectors.xaml、allenlooplee の Demo4)と同じ形の VB 式のセレクタを
+書いて測った(`gen29.py`・`p29.html`、結果は `results.txt` の run 29)。
+
+- `String.Format("<webctrl id='t' tag='TABLE' /><webctrl tableRow='{0}' tag='TD' tableCol='1' />", n)`
+  (n は Int32)は、n=2・3 で 2・3 行目 1 列目のセルの文字を返した。n=0・-1・9(範囲外)は
+  SelectorNotFoundException(エラーメッセージの中では `tableRow='-1'` と書かれていた)で、Element Exists は False。
+- 文字列の連結で `"2"` は 2 行目に一致し、`"02"` は見つからなかった。行番号は数値ではなく文字列として照合している。
+- `"<html app='msedge.exe' title='" + v + "*' />..."` は、v=`p29` でタイトル `p29 dyn` に一致した。
+  `P29`(大文字小文字が違う)と `zz` は False。v が空文字のときは `title='*'` になり True だった。
+- 変換: Web セレクタの webctrl ノードで、値全体が 1 つの変数である tableRow・tableCol を、
+  実行時に値を差し込めるようにした。照合は既存のエンジンの文字列一致なので、0・-1・02 は
+  実機と同じく一致しない。`-?[0-9]+` 以外の値(前後の空白・全角数字など)は測っていないので実行時に例外にする。
+  動的な tableCol は測っておらず、tableRow と同じ照合だと類推して同じに扱う。String.Format の引数が整数なら 10 進の文字列にする(知見322 の 123 と
+  ここの -1)。html ノードの title は、静的な部分の `*`・`?` をワイルドカード、差し込んだ値を
+  文字どおりに照合する正規表現にする(値の `\` はワイルドカードのエスケープになりうるので例外。値の `*`・`?`・空文字は従来どおり実行時に例外。実機では
+  ワイルドカードになる・`*` に一致するので、実機とは「失敗する」側に違う)。url の動的な値と
+  ワイルドカードの組み合わせ、値の一部だけを差し込む tableRow は測っていないので TODO のまま。
+  これで Web の TODO 行は 126 → 124 になった(Yahoo の aaname に `*` を含む動的な値は残る)。
+
+## 325. Web の TODO のうち、ブラウザーの変換では当面扱わないものの理由
+
+Web の TODO 行を数えるスクリプト(`web`・`browser` などの語を含む TODO を拾う)に入るが、ブラウザー
+(Playwright)の変換としては実機で意味を確かめられない、または今は確かめる価値が低いものを記録する。
+変換は変えず、TODO のまま残す。
+
+- 「Extract Structured Data outside a Web page」(16 行。「Web page」の語で数に入る): 外側のスコープの
+  app は Adobe Acrobat Reader(`acrord32.exe`、cameronmcnz の PDF 系 10 ファイルで 14 行)と SAP GUI
+  (`saplogon.exe`、MalikaRPA の 2 ファイルで 2 行)で、Web ページではない。PDF の表は Acrobat の
+  アクセシビリティ木(タグ付きかどうか)に、SAP の GridView は SAP GUI Scripting に依存し、実機の VM には
+  どちらも入っていない(2026-12-18 にアンインストール情報と Program Files で確認)。ブラウザーの変換の対象外で、
+  デスクトップの変換で扱うなら Acrobat・SAP のある環境での測定が要る。
+- `htmlwindowname`(BrowserScope・Type Into・Select Item・Click で計 5 行、2 ファイル): どちらも UiPath の
+  練習用サイト ACME System 1 の `htmlwindowname='WI-Update'`。upenbendre(4 行)は html ノードに app が無く
+  `BrowserType="IE"` の Internet Explorer 用で、IE は提供が終わっていて測れない。Aledev21(1 行、BrowserScope)は
+  Studio 25.0 の Chrome 拡張で作った `app='chrome.exe'` のセレクタで、Chrome がこの属性を生成している。
+  知見310 で測ったのは Edge(「Attribute not supported」)なので、Chrome での意味は未測定。
+  `window.open(url, 'WI-Update')` で開くローカルのページを作れば Chrome で測れるが、変換が進むのは
+  この 1 行だけなので優先度は低い(候補として残す)。
+
+## 326. innertext・parentid のワイルドカードと matching:innertext='regex' を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text(`ui:GetValue`)と Element Exists に、
+コーパス(SuneetPatil の IRCTC BookingTrain、Uipathtutorials の DsTablesUsecase、rpapub の
+AutomateWebapp)と同じ形のセレクタを書いて測った(`gen30.py`・`p30.html`、`gen31.py`・`p31.html`、
+結果は `results.txt` の run 30・31)。
+
+- `innertext` の `*`・`?` は値全体のワイルドカード(`*` は 0 文字以上、`?` は 1 文字)で、大文字小文字を
+  区別する(`*SHOW*` は `Show 10 entries` に一致しない、`10 ent*` は一致しない)。照合する値は知見310 と
+  同じ textContent(非表示の子を含む `*hid*` が一致、`*sp*` が `  sp  ` に一致)。
+  `visibleinnertext` は `vis*` が一致し、非表示の子の `*hid*` は一致しなかった(innerText)。
+- `parentid` の `*`・`?` も値全体のワイルドカードで大文字小文字を区別する(`ui-panel-*-content` が
+  `ui-panel-12-content` の子に、`ui-panel-?-content` は `ui-panel-7-content` の子だけに一致、
+  `ui-PANEL-*` は `Ui-panel-9-content` に一致しない)。
+- `matching:innertext='regex'` は、innertext の値を正規表現として、知見310 の値(改行を空白にした textContent)
+  に照合する。値の前後に `^` と `$` を文字列として付けた照合と同じ結果になった: `tart` は `Start` に一致せず、
+  `Start.` は `StartX` に一致、`Start|xStart` は `StartX` にも一致した(`^Start|xStart$`。idx='2' が `StartX`、
+  idx='3' が `xStart`)。大文字小文字を区別する(`RESET` は `reset` に一致しない)。`a b` は `a`・改行・`b` の
+  P に一致し、` *sp *` は `  sp  ` に一致、`sp` は一致しない。idx は正規表現に一致した要素を文書順に数える。
+  `(Round.*|Start|Reset)` は 3 つの一致のうち最初の `Round 1` を返した。
+  `matching:innertext='exact'` は「The value 'exact' for option 'matching:innertext' is invalid」の例外。
+- 変換: innertext・visibleinnertext・parentid の `*`・`?` を既存のワイルドカード照合で変換する(parentid は
+  直接の親と ID を持つ最も近い祖先の両方に同じパターンを当て、結果が違えば従来どおり例外)。
+  `matching:innertext='regex'` は、ブラウザーの JavaScript の `RegExp('^' + 値 + '$')` で照合する。
+  .NET と JavaScript で意味が変わりうる `\`(`\w`・`\d` の Unicode の扱いなど)、`(?` で始まる構文、
+  文字クラスの減算 `-[`、`]` で始まる文字クラス(`[]`・`[^]`。JavaScript では空・任意の 1 文字になる)、
+  `[:` を含む値と、ほかの属性の `matching:`・`regex` 以外の値・`fuzzylevel:` は TODO のまま。
+  照合するテキストに CR・U+2028・U+2029 があると、JavaScript の `.` がそれらに一致しないので実行時に例外にする。
+  値が `*` だけの parentid・innertext・visibleinnertext は、id の無い親・空のテキストに一致するかを
+  測っていないので TODO にする。UiPath は複数の一致から最初の要素を選ぶが、変換は従来どおり複数の一致を曖昧として失敗させる。
+  これで Web の TODO 行は 124 → 118 になった(MalikaRPA の `idx='*'` と空白を含む innertext は残る)。
+
+## 327. body から始まらない css-selector(class の連結・子孫結合)を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text と Element Exists に、コーパス
+(lezwon の uipath_deoldify の `css-selector='div.focused.pending'`・`'div.focused iframe'`)と同じ形の
+セレクタを書いて測った(`gen32.py`・`p32.html`、結果は `results.txt` の run 32)。
+
+- `css-selector` はページ全体に CSS を当てた一致を、同じノードの `tag` などで絞り、文書順の最初の要素を選ぶ。
+  `.pending` + `tag='P'` は、先に現れる DIV(`class="focused pending"`)ではなく P に一致した
+  (最初の一致を絞るのではない)。`span` + `idx='2'` は 2 番目の SPAN。
+- class の連結(`div.focused.pending`・`div.focused.running` は `class="focused running x"` に一致)、id(`#a2`)、
+  子孫結合(`div.focused span`、`body div.other span`)、子結合(`.cell > div`)、`:not(.pending)` が効いた。
+- 標準モード(doctype のあるページ)で、class 名は大文字小文字を区別し(`DIV.FOCUSED.PENDING` は False)、タグ名は区別しない(`DIV.focused.pending` は True)。
+  CSS の一致と `tag` は AND(`div.focused.pending` + `tag='SPAN'` は False)。
+- `div.focused iframe` + `tag='IFRAME'` は iframe 自体に一致した(Element Exists が True)。
+- tag の無いノード(`css-selector='div.focused.running'` だけ)でも Get Text は一致した要素の文字を返した。
+- 変換: タグ名・class・id の複合と、子孫・子の結合子だけからなる css-selector を、既存の body からの CSS パスと
+  同じく Playwright の CSS(末尾に `:is(tag)`)に写す(class・id の大文字小文字は書かれたとおり)。
+  `:not` などの擬似クラス、属性セレクタ、`,`・`+`・`~` は測った範囲が狭いか未測定なので TODO のまま。
+  iframe・frame は最後の複合だけに許し、css-selector で選んだ iframe の後にノードが続く形(枠の中を探すか)は
+  測っていないので TODO にする(知見298 で測ったのは css-selector の無い IFRAME ノード)。
+  idx の無いときは Playwright の CSS で探すので open shadow root の中にも一致するが、UiPath が shadow root を
+  貫くかは測っていない(body からのパスの変換も同じ)。
+  これで Web の TODO 行は 118 → 114 になった。
+
+## 328. 途中のノードが複数に一致したときの子ノードの探し方を UiPath 実機で確認した
+
+知見304 と同じ環境で、Classic の Open Browser の中の Get Text に、親の webctrl が複数の要素に一致する
+2 ノードのセレクタを書いて測った(`gen33.py`・`p33.html`、結果は `results.txt` の run 33)。
+コーパスの tudor555 Minimum gas price(`id='tabelaRezultate' tag='TABLE'` の下の `idx='2' tableCol tableRow tag='SPAN'`)と
+upenbendre Lesson 4 web.xaml(`parentid='prices' tag='TABLE'` の下の `idx='1' tableCol tag='TD'`)が、
+子ノードの `idx` のために TODO になっていた。
+
+- 途中のノード(`idx` なし)が複数に一致すると、UiPath は文書順で最初の要素の子孫だけを探す。
+  次の要素へは進まない。class='grp' の DIV 2 つ(SPAN 2 つと 3 つ)の下で、`idx='1'` は A1、
+  `idx='3'`・`idx='5'` は見つからない(和集合なら B1・B3)。`idx` の無い `id='b2'` も、2 つ目の DIV の中に
+  あるのに見つからない。最初の DIV が SPAN を持たないと(class='z')、`idx='1'` も `idx` 無しも見つからない。
+- 入れ子の親(class='nest' の DIV の中の class='nest' の DIV)では外側の子孫を文書順に数え、`idx='4'` は X4、
+  `idx='5'` は見つからない(内側の DIV の子孫を重ねて数えない。ただし「最初の親だけ」でも
+  「重複なしの和集合」でも同じ結果になるので、最初の親だけを探すことの根拠はほかのケースによる)。
+- 親が 1 つに決まれば(`id='g2'`、または親に `idx='2'`)、その子孫の中で数える(知見304 と同じ)。
+- 測ったのは 2 ノード(webctrl が 2 つ)のセレクタと Classic の Get Text だけ。3 ノード以上でも
+  ノードごとに同じ規則が働くとみなして変換している(推論。iframe の中の途中ノードも同じとみなす)。
+- 変換: Playwright の連鎖は親の一致すべての子孫の和集合を探すので、最後ではない webctrl ノードで `idx` が
+  無いものには `.first` を付ける。これで子ノードの `idx` も UiPath と同じ母集団で数えられるので、
+  2 つ目以降の webctrl の `idx` を TODO にするのをやめた。`idx` の無い子ノードの変換も
+  `.first` で UiPath に揃った(以前は 2 つ目以降の親の子孫に一致して、UiPath では失敗する操作が成功した)。
+- 例外: そのノードか祖先のノードに写せない属性があると、最初の要素が UiPath と変わりうるので `.first` を
+  付けず(子孫の和集合に複数一致すれば strict mode で失敗する)、その下の `idx` は TODO のまま。
+  iframe のノード(`frame_locator`)は複数一致で失敗する Playwright の動作のままにし、iframe の中の
+  文書で数える `idx` も測っていないので TODO のまま。
+  これで Web の TODO 行は 114 → 112 になった。
+
+## 329. 残る Web の TODO 112 行の内訳と、変換しない理由
+
+知見328 の後(コミット 7894aa5)に、Web の TODO 行を数えるスクリプトが拾う 112 行を 1 行ずつ、
+生成コードと元の XAML(セレクタ・BrowserType・project.json)で確かめて分類した。このスクリプトは
+1 ファイルずつ `generate_python` で変換し、TODO の文に `web`・`browser`・`navigat`・`url`・`chrome`・
+`extract data` などの語があれば数える。そのため、ブラウザーの操作ではない TODO が 66 行入っている。
+変換は変えない。
+
+ブラウザーの操作ではないもの(66 行):
+
+- Invoke Workflow File の未解決(20 行): 呼び出し先のパス(ファイル名かフォルダ名)に `Browser`・`Web`・`Navigat` を含むだけ。
+  `generate_python` は 1 ファイルだけを変換するので、Invoke Workflow File はいつも未解決の TODO になる
+  (呼び出し先を解決するのはプロジェクト単位の変換)。
+- Extract Structured Data の外側が Acrobat Reader・SAP GUI(16 行): 知見325。
+- Out/InOut 引数の書き戻し(10 行): 引数名に `Web`・`Browser`・`ExtractData` などを含む。
+- VB 式(5 行): `in_strProfileURL.Split(...)`(2)、`New System.Net.WebException(...)`(2)、
+  `ExtractDataTable.Rows(0)(0).ToString`(1)。
+- Form の活動(6 行。属性に `Url` を含む)、Get Asset(2 行、アセット名 `URL_DCS_VH`)、
+  Log Message(`in_strUrl`)・Add to Dictionary(値に `website`)・Delay(注釈に `website`)各 1 行、
+  HTTP Request(2 行。UiPath.Web.Activities の NetHttpRequest)、
+  Start Process の Arguments(2 行。chrome.exe をプロファイル付きで起動する。コマンドラインの分割規則の TODO)。
+
+画像の照合(8 行): ClickImage 6 行(GSA 3、PacktPublishing 2、MahmoudKhaled007 1)、Image Exists(ImageFound)1 行、
+Wait Image Vanish 1 行。表示名に `chrome.exe` を含むので数に入る。画面の画像を Accuracy(コーパスの画像の活動はすべて 0.8)で
+照合する活動で、知見264 のとおりセレクタで要素を探す変換とは方式が違うので扱わない。GSA の Chrome Extension.xaml の
+ClickImage 3 行は Chrome のウィンドウ(`<wnd app='chrome.exe' cls='Chrome_WidgetWin_1' .../>`)で、拡張機能のストアや
+新しいタブの画面を画像で操作している。ほかの GSA の 2 行は `<html app='chrome.exe' />` の中と、Open Browser で開いたページの中。
+
+ブラウザーの操作で、TODO のままにするもの(38 行):
+
+- C# の式のプロジェクト(Aledev21、`expressionLanguage` が CSharp、Studio 25.0、4 行): Modern の Use Browser の
+  `TargetApp.Url`、Navigate To の `Url`、Attach Browser のセレクタ(`string.Format("<html app='chrome.exe' url='{0}*' />", ...)`)が
+  CSharpValue で、Modern の Extract Table Data(`uix:NExtractData`)は出力の DataTable が CSharpReference、
+  NextLink・ContinueOnError="True" もある。C# の式は変換しておらず、Modern の Extract Table Data も測っていない
+  (測ったのは Classic の Extract Structured Data)。
+- Internet Explorer(upenbendre、`BrowserType="IE"`、7 行): htmlwindowname 4 行(知見325)、Open Browser の
+  `Hidden="True"` 2 行と `NewSession="False"` 1 行。IE は提供が終わっていて測れない。
+- Modern の測っていない設定(8 行): marcelocruzrpa の Use Browser 3 行(OutUiElement・InUiElement・IsIncognito。
+  未測定)、同じリポジトリの Modern の Use Application/Browser(`NApplicationCard`、OutUiElement)1 行と
+  Modern の Extract Data(`NExtractDataGeneric`)2 行。marcelocruzrpa のこれらは lint ツールの
+  テスト用・サンプルの XAML(`lint-test-cases/bad_*`、`generator-snapshots`、`samples`、`simple-sequence`)。rpapub CloseTabs の
+  Use Browser の ContinueOnError 1 行と、bogdanripa の Modern の Click の ContinueOnError 1 行。
+- ページではないものを対象にしたセレクタと、ウィンドウのスコープの中の部分セレクタ(5 行): GSA の Click は `<html app='chrome.exe'/><ctrl .../>`
+  (Chrome の拡張機能の削除ダイアログ)で、Close Window は `<html app='chrome.exe' />` だけ。
+  MahmoudKhaled007 の Element Exists は、`<html app='chrome.exe' />` だけ(「Chrome Window Exists?」)のものと、
+  Attach Window(`<wnd app='chrome.exe' title='* / X - Google Chrome' />`)の中の部分セレクタ
+  `<webctrl isleaf='1' parentid='layers' tag='SPAN' aaname='...' />`(ページの要素だが、外側が Attach Browser ではない)の 2 行。spritlesoftware の
+  Extract Structured Data の NextLinkSelector は `<ctrl name='Booking.com : ...' role='document' />`(文書全体)。
+- セレクタの値が測っていない形(8 行): HarshadRanganathan の Get Text(TR の aaname に `*` と変数、未測定の
+  `colName` 属性)、MalikaRPA の Get Text 2 行(tag が無く長い空白を含む innertext と `idx='*'` の行と、aaname が `'   *   '` の行)、
+  PacktPublishing の Attach Browser の `title='{{strBrowserTitle}}'`(セレクタの中の変数の記法)、
+  SuneetPatil の Click・Hover 4 行(VB 式の値。`quota.ToUpper`、`"(" + in_Config("trainNo").ToString + ") "`、
+  `idx='" + (row_index + 1) + "'`)。知見322・324 の動的なセレクタは差し込む値が単純な変数 1 つ(String.Format の引数や連結の項)の場合だけで、
+  メソッド呼び出し・辞書の参照・算術の式と、動的な idx は扱っていない(row_index はその前の VB 式が未解決)。
+- UiElement の変数(5 行): Find Children 4 行(Uipathtutorials 1、bogdanripa 1、lezwon 2。結果の要素の一覧を
+  後の活動が `Element="[...]"` で使う)と、lezwon の Close Window の `UseWindow`(`[browser.Element]`)1 行。
+- Chrome の htmlwindowname(Aledev21、1 行): 知見325。
+
+まとめ: 112 行のうちブラウザーの操作は 38 行で、C# の式・IE・Modern の測っていない設定・ページ以外の対象・
+UiElement の変数で 29 行、値の形が測っていないものが 8 行、Chrome の htmlwindowname(知見325)が 1 行。
+実機で測れて変換が進むものは、どれも形ごとに 1〜2 行ずつ(Modern の Click の ContinueOnError、`{{変数}}` の title、
+html ノードだけの Element Exists、Chrome の htmlwindowname、VB 式の値)で、ループの題材としては優先度が低い。
+今後の指標は、上の 66 行(と画像の 8 行)を除いた「ブラウザーの操作の TODO」(38 行)で見る。
+
+## 330. ブラウザー変換のループを、ここで終える判断
+
+知見329 で「実機で測れて変換が進む」とした候補を、コーパス(`~/flowir-corpus/uipath`)の XAML で数え直した。
+どれも、形ごとに変換すれば消える TODO は 1〜2 行だけ。変換は変えない。
+
+- `{{変数}}` の記法: `{{` を含む XAML は 5 ファイルあるが、セレクタの属性の値に `{{...}}` があるのは
+  PacktPublishing の ZOHOAutomation.xaml の `title='{{strBrowserTitle}}'` だけ。
+- Modern の UI の活動(`uix:N*`)の開始タグにある `ContinueOnError="True"`: 5 ファイルの 6 個(`NClick` 2・`NSelectItem` 1・`NApplicationCard` 1・`NExtractData` 1・
+  `NExtractDataGeneric` 1)。このうち「Click Web input options ['ContinueOnError']」の TODO は bogdanripa の Order.xaml の 1 行。
+  同じファイルの `NSelectItem` は「Select Item with unsupported Modern options (ContinueOnError)」の TODO で、TODO の文に
+  Web の語が無いので指標の 38 行には入っていない。Order.xaml にはほかに「Click with unsupported Modern options ['DelayBefore']」の
+  TODO もあり、ContinueOnError を変換してもファイルは変換し終わらない。Clean up.xaml の `NClick` は `InUiElement` の要素で、
+  「Click with no selector captured」の TODO になる。38 行にはほかに rpapub CloseTabs の Use Browser の
+  「Modern Use Browser with unsupported options (ContinueOnError)」が 1 行ある。
+- `<html app='chrome.exe' />` だけのセレクタで TODO になるのは 2 ファイルの 2 行(MahmoudKhaled007 の Element Exists と
+  GSA の Close Window)。ページの要素ではなくブラウザーのウィンドウそのものを指す(知見329 の「ページではないもの」)。
+  rpapub CloseTabs の Use Browser と MahmoudKhaled007 の Attach Browser のセレクタも html だけだが、スコープとしての普通の使い方で、TODO ではない。
+- 値が VB 式のセレクタ(SuneetPatil の 4 行)のうち、`ToUpper` を使うのは BookingTrain.xaml の 1 行だけで、コーパスのほかに無い。
+- Chrome の htmlwindowname は Aledev21 の 1 行(知見325)。
+
+1〜2 行のために実機(共用の VM)で新しい意味を測るのは価値が低いので、これらは変換せず、理由をここに記録して
+ブラウザー変換の作業を終える。
+終了時の指標は「ブラウザー操作の TODO 行」38(知見329 の内訳のまま)。
+
+## 331. Web の Get Attribute を、実機で値を測った属性だけ変換する
+
+知見305〜310 の probe(run 3・5・7〜10)は、Get Attribute で読んだ値を `results.txt` に残している
+(aaname のエンジンの計算は、もともとこの値から作った)。セレクタの照合のために同じ値をエンジン
+(`dump_daemon/uipath_codegen/web.py` の `_web_parent_engine`)で計算していたが、Get Attribute 自体は
+`visibleinnertext` 以外を TODO にしていた。
+
+- 変換: 実機で使った綴り(`aaname`・`innertext`・`isleaf`・`parentclass`・`aria-role`(role 属性)・`tabindex`・
+  `placeholder`・`data-testid`・`tableRow`・`tableCol`)との完全一致だけを、照合と同じ計算で読む
+  (`_web_get_attribute`)。`innerText`・`TabIndex` などの別の綴りは、DOM のプロパティと紛らわしく測っていないので TODO。
+- 実行時の例外にする未測定の形: 照合と同じもの(aaname の未測定の要素・タブ・CR・NBSP、表の入れ子など)に加え、
+  空の class の祖先を数えるかで値が変わる parentclass、タブ・CR を含む innertext(測ったのは LF を空白にする変換だけ)、
+  表の中のセルでない要素(TR・TBODY など)の tableRow・tableCol(測ったのはセル・セルの中・表の外)。
+- 値はどれも文字列で返す。probe は `o.ToString` を出力したので、UiPath が String 以外の型で返すかは測っていない。
+- 実機との比較(tests/test_uipath_probe_runs.py、出力した文字列での比較): match は run 3 65→114、5 6→26、
+  7 19→23、8 2→4、9 4→9、10 21→129。値のずれは 0(下の a21 を除く)。増えた refuse は、セレクタの aaname が
+  測っていない要素(run 8 の入れ子の表を含む TD、run 7 の子に DIV を持つ TD)に当たったものと、run 3 の a30
+  (Get Attribute の aaname の値に NBSP がある。実機では読めたが、変換は保守的に拒否する)。
+- run 3 の a21(`<div><span>only child</span></div>`、section の中、SPAN に id なし)の innertext だけ、ロボットが
+  SelectorNotFound(最も近い一致 100%)で失敗した。同じセレクタの aaname・visibleinnertext は直前・直後に成功し、
+  よく似た形の run 10 の l2(SPAN に id あり)は innertext を読めた。一時的な失敗と見て、比較から外した
+  (`ROBOT_ANOMALIES`。生成コードの値 `only child` は固定して比べる)。暫定の扱いで、VM が空いたら a21 と
+  id の無い SPAN の形を何度か測り直す。
+- コーパスには Web の Get Attribute が無く、指標(変換し終えた単位の数)は変わらない。
+
+## 332. DataTable の行数・列数と Output Data Table を、probe の実機出力で確かめた形だけ変換する
+
+Extract Structured Data の probe(run 14・16・19・20)は、`dt.Columns.Count.ToString`・`dt.Rows.Count.ToString` と
+Output Data Table の文字列(`t.Replace(vbCr, "\r").Replace(vbLf, "\n")...Replace(ChrW(160), "~")`)を
+`results.txt` に残している。変換器は `.Rows`・`.Columns`(ラウンド 3 で TODO にした)と `ChrW` で止まっていたので、
+この行はずっと比べられていなかった。
+
+- `dt.Rows.Count`・`dt.Columns.Count`(宣言型が DataTable の変数・引数、Microsoft Learn の DataRowCollection.Count・
+  DataColumnCollection.Count): 実行時ヘルパー `_vb_dt_count`。数えるのは辞書行のリストだけで、リスト行の表現は
+  例外。列数(辞書のキーの数)は、実機で確かめた Extract Structured Data の出力先の変数だけで変換し、ほかは TODO
+  (ほかの活動の辞書行は、キーが列と一致するか確かめていない)。行の無い表の列数はこの表現から分からないので例外。
+  `.Rows`・`.Columns` のほかの使い方(`dt.Rows(0)` など)と、括弧付きの形(`dt.Rows.Count()`・
+  `dt.Rows.Count.ToString()`)は今までどおり TODO。
+- `ChrW(n)`(Microsoft Learn「Strings.ChrW」): 整数のリテラル 0〜65535 だけを文字にする。
+- Output Data Table: 実機の出力は、見出し行(列名)と各行のセルを `,` でつなぎ、行末を CRLF にした。LF を含む
+  セル(`Dan\nLee`・`Three\n3b`)も引用符で囲まなかった(Python の csv モジュールは囲むので、今までの近似は値が
+  違った)。前後の空白は残る(`One `)。列の無い表(行の無いリストの抽出、知見 317)は `\r\n` だけだった。
+  変換は実行時ヘルパー `_vb_output_data_table`: 辞書行が 1 行以上あり、どのセル・列名もカンマ・引用符・CR を
+  含まない文字列のときだけ書く。行の無い表(列があるかが表現から分からない)、文字列でない値、カンマ・引用符・
+  CR を含むセル、リスト行は測っていないので例外。今までの `csv.writer` の近似(`# WARNING` 付き)はやめた。
+  形を確かめたのは Extract Structured Data の表だけで、ほかの活動の表は「辞書のキーが列」という表現に頼る。
+  そのため、表現が列とずれる変換を直した: Add Data Row・Generate Data Table(CSV 解析なし)は、値の数が列と
+  違う行を `zip` で切り詰めていた(列が減る)ので `strict=True`(ValueError)にした。Build Data Table は
+  TableInfo のデータ行を捨てて空の表にしていた(行数が黙って違う)ので、データ行があれば TODO にした。
+- 実機との比較(tests/test_uipath_probe_runs.py): match は run 14 0→11、16 3→23、19 0→14、20 1→11。値のずれは 0。
+  refuse は run 19 の r1-b2・run 20 の class-star(行の無い表の Output Data Table)と、run 16 の t7(入れ子の表の
+  Extract Data、もとからの拒否が TODO に隠れていた)。比べるときは URL のポート(生成コードはローカルの空きポート)を
+  実機の 8765 に揃えた。
+- コーパス: 変換し終えた単位 124→123、拒否 120→109、TODO 756→768(拒否が減った単位の多くは別の TODO が残る。
+  変換し終えた単位は `.Rows.Count` で 1 増え、データ行のある Build Data Table で 2 減った)。
+  1 ファイル変換で例外になるファイル 118→107。Output Data Table を使う単位の生成コードは、カンマなどを含むセルで
+  実行時の例外になるようになった(今までは引用符の付け方が実機と違いうる CSV を黙って返していた)。
+
+## 333. TimeSpan の `.TotalMilliseconds` などを、日時の差(timedelta)のときだけ読む
+
+probe の run 17・18・21〜26 は、待ち時間を `CInt((DateTime.Now - st).TotalMilliseconds).ToString` で出力している。
+変換器は `.TotalMilliseconds` を TODO にしていたので、その try ブロック全体(待ちの結果の OK・ERR)が比べられていなかった。
+
+- 文書: `DateTime - DateTime` は TimeSpan(Microsoft Learn「DateTime.Subtraction 演算子」)、
+  `TimeSpan.TotalMilliseconds` などは小数部を含む Double(「TimeSpan.TotalMilliseconds」)。
+- 生成コードの日時の差は、今までどおり `_vb_num(a) - _vb_num(b)`(`_vb_num` は日時を素通し)で timedelta になる。
+  `.TotalMilliseconds`・`.TotalSeconds`・`.TotalMinutes`・`.TotalHours`・`.TotalDays` を実行時ヘルパー
+  `_vb_timespan_total` にし、timedelta のときだけ値を返す(ほかは例外)。裸の名前の形は点の無い変数
+  (`span.TotalSeconds`)だけ。`sw.Elapsed.TotalSeconds` のように前に点がある形は、前の部分を変換できず素通しに
+  なる(今までも実行時の AttributeError だった)ので TODO にした。
+- 値は Python の timedelta の割り算(マイクロ秒の整数を正しく丸めた値)。.NET Framework の計算方法とは最後の 1 桁
+  (1 ulp)ずれうる(文書では未確認)。`CInt`・文字列にすると見えないが、`=` で比べると違いうる。
+- 日時の差の片方が `Today`(生成コードでは date)や初期値の無い変数(None)だと、引き算が TypeError になる
+  (VB では値が出る)。黙って違う値にはならない。
+- probe(tests/test_uipath_probe_runs.py): match は run 17 6→8、18 7→11、21 3→6、22 0→5、23 4→8、24 4→16、
+  25 9→14、26 5→10、wrong 0。run 17 の coe-missing-fresh は行の無い表の Output Data Table(知見 332)で refuse。`ms=` の値は実行ごとに
+  違うので比べていない(比べたのは待ちの結果の行)。
+- コーパスの生成コードと指標は変わらない(`(now-StartTime).TotalSeconds` の 5 か所は、別の理由で変換しないファイルにある)。
+
+## 334. Web の Get Text を、タグ未指定と INPUT でも実行時に要素を見て変換する
+
+W1(知見の「W1 レビュー後の修正」6)から、Get Text の最終ノードのタグが未指定・`input`・`textarea`・`select` なら
+TODO にしていた(フォームの値の取り方が未確認だったため)。probe の run の多くは `<webctrl id='…' />` だけで
+Get Text していて、この規則が probe の残りの TODO の最大の種類だった(run 5・10・12・13・28 などで 1〜11 か所)。
+
+- 実機の結果(results.txt、Classic Get Text):
+  - タグ未指定のノードでも、一致した要素の textContent を返した(run 5 の g1〜g8、知見327 の css-selector だけのノード)。
+  - INPUT は value を返した: run 1 `type-text`(`type="text" value="v-attr"` → `v-attr`)、run 2 `empty-input-noattr`・
+    `empty-input-emptyattr`(type なし・`type=""`、`value` 属性あり → その値)。どれも value 属性と value(プロパティ)が同じ。
+  - value 属性の無い空の INPUT は空文字: run 3 `an-label-input`(`type="number"`)・`an-empty-input-idx1`(`type="text"`)、
+    run 10 `S placeholder`(type なし)。textContent・value 属性・value のどの読み方でも空文字になる形。
+- 変換: タグ未指定と `INPUT` のノードは静的に拒否せず、`_web_get_text` が実行時に要素を見る。
+  INPUT・TEXTAREA・SELECT 以外は今までどおり textContent。Classic の Get Text(Get Full Text・Modern は除く)だけ
+  `input_value=True` を渡し、type が無い・空・`text` で value 属性と value が同じ INPUT は value、type が無い・`text`・
+  `number` で value 属性が無く value が空の INPUT は空文字を返す。それ以外のフォーム要素(入力後に値が属性と違う
+  INPUT、checkbox など、TEXTAREA・SELECT、Get Full Text・Modern の Get Text の INPUT)は NotImplementedError。
+  タグが `textarea`・`select` と書かれたノードは今までどおり生成時に TODO。
+- 入力した後の値(属性と value が違う INPUT)を UiPath がどちらで返すかは測っていない。VM で測れば広げられる。
+- これで probe の各 run の最後にあるイベントの記録の読み取り(`<webctrl id='log' />` の Get Text、`LOG …` の行)も
+  変換されるようになった。ログは前の活動の TODO・拒否、イベントの trusted・focus/blur の有無と順序、時刻で変わり、
+  読んだ Get Text の正しさを表さないので、tests/test_uipath_probe_runs.py では LOG の行のラベルを比べない。
+  ログで見えた差(未対応。イベントの細部で、値の比較では見えない):
+  - Simulate の Type Into(run 7・8・11)で、focus の trusted が実機は false、変換は true。変換は blur(trusted)も出す。
+  - run 11 の default・chromium・hardware で、i1 の change と i2 の mousedown の順序が逆。
+  - run 4 の i6(`[d(ctrl)]a[u(ctrl)]X`)で、実機は大文字の X を Shift の keydown と Shift 付きの X で送り、
+    変換は Shift 無しの X だけ。表記の誤りで失敗する i7(`a[b]c`)・i8(`[k(nosuchkey)]`)で、実機は失敗の前に
+    要素へ focus し、変換は focus しない。
+  - run 9・13・15・16・21 は、片方が TODO・拒否・例外にした活動の分だけログが違う。
+  - run 5・6 は TODO・拒否が無いのに違った(独立レビューで指摘)。run 5 は k1(`[k(alt)][k(up)]…[k(pgup)]`)の Alt の後、
+    k3・k4 も含めてキーがページに届かず(状態は OK)、run 6 は up〜enter(F1・F4・F12 を含む q0〜q12)の記録が消えて
+    q13 から始まった(F4 のアドレスバーと Enter で再読み込みしたとみられる。実機では確かめていない)。知見306 の
+    「測ったキー名」はエラーにならなかったことで、効果は測れていなかった。Alt・F1・F4・F12 はブラウザーの画面が
+    受け取りうるキーで、Playwright はページにだけ送るため、Type Into の `[k(alt)]`・`[k(f1)]`・`[k(f4)]`・`[k(f12)]` を
+    TODO(式の値なら実行時の ValueError)にした。ほかの up・left・right・esc・pgup・ins の効果も run 5・6 では
+    見えていないが、ブラウザーの画面には作用しないキーなので変換を残した。
+  - run 23・25・26 の時刻のログ(`LOG … L <時刻>`)は、時刻の個数は実機と一致していた(比べていない)。
+- 同じ変更で表に出た既存のセレクタ: aaname の値が空白で囲まれたワイルドカード(コーパスの `'   *   '`・`'Yes * '`)は、
+  UiPath が前後の空白を詰めて照合するか測っていない(詰めると一致が広がる)ので、生成時に TODO にした
+  (コーパスの Get Text 1 か所が新たに変換対象になりかけ、Click 2 か所は今まで変換していた)。指標は変わらない
+  (変換し終えた 123、拒否 109、TODO 768)。空白を含む完全一致の値(`'[ ]        '` など)は今までどおり
+  (実機は aaname の前後の空白を詰めずに照合した: run 3 `an-padded` は不一致、`an-padded-raw` は一致)。
+  innertext・class・id などのワイルドカードの前後の空白も同じく未測定だが、コーパスに無いので拒否していない。
+- 未測定のまま値を返す形: value 属性が空(`value=""`)の text 型 INPUT(どの読み方でも空文字)、非表示の INPUT。
+- probe(tests/test_uipath_probe_runs.py)の全 run の合計: match 636 → 674、todo 131 → 55、refuse 37 → 42、crash 0、wrong 0
+  (LOG のラベルを除いた分も含む)。増えた refuse は、run 5・6 の Alt・F1・F4・F12(上)と、タグ未指定のノードが複数に
+  一致した strict mode(run 30 `pid-star-any`)。コーパスの生成コードはヘルパー以外変わらず、1 ファイル変換で例外の
+  ファイルは 107 のまま。
+
+## 335. Web の Get Attribute `value` と、System.Activities の Delay を変換する
+
+- Get Attribute の `value`: 実機 probe の run 4・7・9(`gen4.py`・`gen7.py`・`gen9.py`、結果は `results.txt`)で、
+  type 属性の無い INPUT に Type Into で入力した後に読んだ。値は入力後の値ではなく HTML の `value` 属性だった:
+  run 4 の i1(`change=abcd` の後に `""`)・i10(`zzorig` の後に `orig`)・i11(`new` の後に `orig`)、
+  run 7 の s1〜s4(SimulateType で値が `new` になった後に `orig`。スクリプトの入力に近い信頼されないイベント)。
+  i3(`value="hello"` に Backspace 2 回、change が出ていない)は値が変わっていないので区別の根拠にならない。
+  属性の無い INPUT は空文字(`Nothing` ではない)。変換は `getAttribute('value') ?? ''`。測っていない要素
+  (type 属性のある INPUT、TEXTAREA・SELECT など)は実行時に例外にする。セレクタの照合には使わない
+  (`value` を条件に書いた照合は測っていない)。測っていないもの: スクリプトの `setAttribute('value', …)`、
+  属性の値に改行・タブ・前後の空白を含む場合(placeholder などほかの属性の読みと同じく、そのまま返す)。
+- 既定の名前空間の `Delay`(System.Activities.Statements.Delay、`Duration` は `InArgument<TimeSpan>`)を
+  `ui:Delay`(知見151)と同じ活動として読む。リテラルの TimeSpan は `time.sleep`、式は従来どおり TODO。
+  TimeSpan のリテラルは .NET の `TimeSpan.Parse` が受け付ける範囲(時 0〜23・分秒 0〜59・小数 7 桁まで)だけを
+  変換する(`00:00:75` は例外、`24:00:00` は 24 日になるので TODO。`ui:Delay` も同じ。独立レビューの指摘)。
+- Parallel・ParallelForEach は枝を順に実行する変換なので、枝の中に Delay(どちらの名前空間も)があると、
+  Delay の間に他の枝が進む元の順序と変わる。枝・本体のどこかに Delay があれば全体を TODO にする
+  (独立レビューの指摘。コーパスに該当は無い)。
+- run 28 の `Delay Duration="00:00:01.5"` の後の読みは状態の行(`|OK`)だけを比べる。読む値はページの
+  ウィンドウの大きさと `document.hidden` で、変換では一致しない(知見323: Playwright は viewport を 1280x720 に
+  固定、headless では最小化しても hidden にならない)。さらに headless では Maximize の後が 800x600 で、
+  Restore の後の 1280x720 より小さかった(独立レビューで確認)。ウィンドウの操作の効果は probe のテストでは
+  確かめていない。
+- コーパス: 変換し終えた単位 123 → 125、TODO の単位 768 → 766。probe: match 675 → 702(うち run 28 の 9 は
+  状態の行だけの一致)、todo 54 → 27、wrong 0。
+
+## 336. `String.Empty` を空文字列に変換する
+
+- .NET の文書(String.Empty Field)では、値は空文字列 `""`。VB は大文字小文字を区別しないので `string.Empty` も同じ
+  (`String` は VB の予約語なので、同名の変数とは重ならない)。`_STATIC_PROPERTY_TRANSLATIONS` に 1 行足して `''` にする。
+- 実機 probe(`gen15.py`・`gen21.py`、結果は `results.txt`): run 15 の b2(`"a[[b" + String.Empty` を Type Into)は
+  3 つの入力方法とも `a[b` を入力し、b5(`"x[1] y" + String.Empty`)と run 21 の classic-type は `[` の特殊キーの
+  例外になった。どちらも `String.Empty` を足さない場合の Type Into の `[[`・`[` の扱いと同じで、変換後の生成コードも
+  一致した(probe の run 15: match 15 → 18・todo 3 → 0、run 21: match 6 → 7・todo 1 → 0、wrong 0)。
+- コーパス: `string.Empty`・`String.Empty` の TODO が 10 単位から消えた(変換し終えた単位は 125 のまま。ほかの TODO が残る)。
+  生成コードの差は 10 ファイルで、TODO のコメント 20 行と `= None` 20 行が `''` を使う代入に変わった。そのうち
+  `UiPath-Services__OrchestratorManager/Entities/Users/CreateUserRequest.xaml` の
+  `in_UserName.Replace("@"+in_UserDetails("Domain").ToString,String.Empty)` は式全体が既存の変換で変換されるように
+  なり、同じファイルに `_vb_add` のヘルパーが入った。`System.String.Empty` など変換していない表記は TODO のまま。
+
+## 337. `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds` をエポックからのミリ秒に変換する
+
+- .NET の文書(DateTimeOffset.ToUnixTimeMilliseconds)では、1970-01-01T00:00:00Z から経過したミリ秒の数(Int64)。
+  変換は `(time.time_ns() // 1000000)`(整数。UtcNow は 1970 年より後なので切り捨てと床は同じ)。
+  変換するのは VB で括弧を省いた呼び出しの形(`…ToUnixTimeMilliseconds`、probe で使った形)だけで、括弧付きの
+  `…ToUnixTimeMilliseconds()` や `ToUnixTimeSeconds`、`DateTimeOffset.Now` などは TODO のまま。
+- 実機 probe の run 25・26(`gen25.py`・`gen26.py`)の `T0` の行: ロボットの値(例 `1797463293267`)は、同じ run の
+  ページの `Date.now()`(LOG の行)より 1〜2 秒前の同じ桁の値だった。変換後の生成コードも同じ関係
+  (手元で probe を流した結果で `T0 imm-None 1797665439296` の後に LOG `1797665440658`)。`T0` の行は時刻なので probe の比較からは外している
+  (状態の行 `t0-…|OK` は以前から一致)ため、probe の分類の数は変わらない(run 25: match 14・todo 2、run 26: match 10)。
+- コーパスには `DateTimeOffset` を使う XAML が無い。
+
+## 338. 利用者名が空の `New NetworkCredential(空, x).Password`・`.SecurePassword` を x の文字列に変換する
+
+- .NET の文書(NetworkCredential の構築子・Password・SecurePassword): 構築子には (String, String) と
+  (String, SecureString) があり、どちらも渡したパスワードを Password に設定する。Password は資格情報に結び付いた
+  パスワードの文字列で、password に null を渡して構築すると空文字列を返す。String のパスワードで構築したときの
+  SecurePassword の中身は文書に書かれていない。
+- 実機 probe(知見314・315、`gen15.py`・`gen16.py`): `New System.Net.NetworkCredential("", "a[[b").SecurePassword` などを
+  Modern の SecureText・Classic の TypeSecureText に渡すと、渡した文字どおりに入力された。
+- 生成コードは SecureString を str で持つ(GetSecureCredential の出力、IMAP の SecurePassword など)。そこで
+  利用者名が `""`・`String.Empty`(描画すると `''`)、引数が 2 つ、メンバーが `.Password` か `.SecurePassword` だけの形を
+  `_vb_cstr(x)` にする(null は空文字列)。利用者名が空でないもの、ドメイン付きの 3 引数、`.UserName` などは TODO のまま。
+  String のパスワードが null のときの `.SecurePassword` を空文字列にするのは、Password の文書からの類推(未測定)。
+- probe: run 15・16 の TODO の行が無くなった。状態の行(`…|OK`)は TODO のときも書かれていたので分類の数は変わらない
+  (run 15 match 18、run 16 match 23・refuse 1、wrong 0)。比較から外している LOG の行(入力イベントの列)は、
+  変換後の生成コードの出力がロボットの出力と run 15 の 3 行・run 16 の 1 行とも完全に一致した。
+- コーパス: NetworkCredential の TODO が 6 か所(代入 4・IMAP の受信・SMTP の送信の Password)で `_vb_cstr(x)` に
+  変わり、IMAP・SMTP は活動全体が変換されるようになった。ほかの 9 か所(引数の既定値・Excel Application Scope の
+  Password・不明な活動の中など)の生成コードは変わらない。変換し終えた単位は 125 のまま(同じ単位にほかの TODO が残る)。
+
+## 339. `Environment.NewLine` を `os.linesep` に変換し、テキストファイルの活動は改行を変えずに書き読みする
+
+- .NET の文書(Environment.NewLine Property): Unix 以外のプラットフォームでは "\r\n"、Unix では "\n" を返す。
+- Python の文書(os.linesep): 今のプラットフォームで行を区切る文字列で、POSIX では '\n'、Windows では '\r\n'。
+  どちらも動いているプラットフォームで決まるので、Portable(クロスプラットフォーム)のプロジェクトも同じ意味になる。
+  完全な名前の一致(大文字小文字は区別しない。コーパスには `Environment.Newline` もある)だけを変換する。
+  `System.Environment.NewLine` は TODO のまま(`System.Environment.CurrentDirectory` と同じ扱い)。実機では測っていない。
+- Python の文書は、テキストモードで開いたファイルに os.linesep を書かないよう注意している(Windows で "\r\n" が "\r\r\n" になる)。
+  .NET の File・StreamWriter・ReadAllText は文字列の改行を変えないので、Append Line・Write Text File・Read Text File を
+  `newline=""` で開くようにした。Append Line の行末は、以前のテキストモードの "\n" が書いていたのと同じ os.linesep。
+  (Append Line の改行の位置は知見340 の実測で置き換えた。)
+  これで以前からあった vbCrLf・vbLf の書き込みの変換(Windows で "\r\n" → "\r\r\n"、"\n" → "\r\n")と、Read Text File の
+  "\r\n" → "\n"(`content.Split(vbCrLf)` が分かれない)も直る。Append Line の行末が UiPath で何かは測っていない(以前と同じ)。
+- コーパス: TODO の行が 102 行減った(`Environment.NewLine` 104・`Environment.Newline` 2 の TODO の行が消え、そのうち 4 行は
+  同じ式の次の `StringSplitOptions` の TODO に変わった)。変換し終えた単位は 125 → 127、TODO 766 → 764。拒否していた 3 単位は
+  次の `StringSplitOptions.RemoveEmptyEntries` で拒否するようになり、拒否の単位は 109 のまま。テキストファイルの活動の
+  `newline=""` は生成コードの開く行だけを変え、指標は変わらない。
+
+## 340. 実機 run 34・35: outerHTML・Append Line の改行・DelayMS・ContinueOnError・WaitVisible の境界
+
+知見304 と同じ環境(pad2py-pad-host、Robot 27.0、Edge、Classic の活動)。`gen34.py`・`p34.html`、`gen35.py`・`p35.html`、
+結果は results.txt の run 34・35。時刻は T0(UTC のエポックからのミリ秒)とページの `Date.now()` で比べた。
+
+- **outerHTML は DOM の直列化**(run 34): 単引用符・引用符の無い属性は二重引用符に、値の `"` は `&quot;` に、
+  `disabled` は `disabled=""` に、大文字のタグ・属性名は小文字になり、スクリプトで足した属性・style
+  (`style="color: red;"`)も入り、注釈(`<!-- c -->`)と `&amp;`・`&nbsp;` はそのまま残った。
+  綴り `outerHtml` も同じ値を返した。変換: Get Attribute の `outerHTML`・`outerHtml` を `element.outerHTML` で読む
+  (run 12 の 3 か所と run 34 の 6 か所がロボットと一致)。ほかの綴りは測っていない。
+- **Append Line は空でないファイルに本文の前に "\r\n" を書き、末尾には書かない**(run 34・35)。ファイルのバイト列:
+  無いファイルに x、y\nz、p\r\n を足すと `EF BB BF` `x\r\ny\nz\r\np\r\n`。run 35 で、無いファイルに x、p\r\n、q を足すと `EF BB BF x\r\np\r\n\r\nq`(改行で
+  終わっていても前に書く)。0 バイトのファイルに r は `EF BB BF r`(改行なし)。BOM の無い `k` に m は `k\r\nm`
+  (BOM を足さない)。Text の中の vbLf・vbCrLf は変えずに書く。変換: `newline=""` で開き、`_f.tell()` が 0 でなければ
+  "\r\n" を前に書く。Linux のロボットの改行は測っていない("\r\n" をそのまま書く)。
+  - Encoding・UseDefaultEncoding のどちらも無い Append Line は、この「Windows」プロジェクト(project.json の
+    targetFramework)で、空・無いファイルにだけ BOM 付きの UTF-8 で書いた(Python の `utf-8-sig` の追記と同じ)。
+    ただしコーパスでどちらも無い Append Line は、targetFramework の無い Studio 18.3〜19.10 のプロジェクトと Legacy の
+    プロジェクト(8 リポジトリ)だけで、その形は測っていないので、知見108 の読み(OS の既定)のまま変えていない。
+  - Read Text File は BOM 付きのファイルから BOM を外して読んだ(run 35 の `AL0 [r]`)。UTF-8 で読むものを
+    `encoding="utf-8-sig"` にした(BOM が無ければ utf-8 と同じ)。
+- **DelayMS は操作の後に待つ時間**(run 34、Web): 既定は操作の後に約 300ms 待つ(Click 303・313ms、Type Into 325・321ms)。
+  DelayMS="1500" の Click は click の後 1509ms(本物のクリック・SimulateClick とも)、DelayMS="1000" の Type Into は
+  最後の input の後 1026・1005ms(本物の入力・SimulateType とも)で、キーの間隔は変わらなかった(10〜26ms)。
+  変換: Web の Click・Type Into で DelayAfter が無いとき、操作の後に `time.sleep(DelayMS / 1000)`。既定の 300ms は
+  従来どおり待たない。測ったのはリテラルの 1500・1000、左ボタンの単クリック、文字だけの Text。ダブルクリック・
+  右ボタン・特殊キー・DelayBefore との併用・300 未満の値も、同じ「操作の後の待ち」として変換している(測っていない)。デスクトップ・Get Text・Hover・Activate・Send Hotkey の DelayMS は測っていないので TODO のまま。
+- **ContinueOnError="True"** は、要素が見つからないとき時間切れ(TimeoutMS 3000 で 3169〜3375ms)の後に例外を出さずに
+  進み、出力の変数は前の値のまま(Get Text の t、Get Attribute の o とも "before")だった(Classic の Get Text・
+  Get Attribute・Click・Type Into)。False は SelectorNotFoundException。変換はしていない(ほかの種類の失敗を測っておらず、
+  コーパスでこれだけが残る単位は 1)。
+- **Find Element の WaitVisible="True" の境界**(知見321 の続き): 通った: opacity:0、4x4・10x10 の要素、左上の角・中央・
+  右下の角を 5〜10px 覆った要素。時間切れ: 全体を別の要素で覆った要素、右端・下端が 1px だけ画面の外、
+  overflow:hidden の親で全部・半分切られた要素、1x1・2x2 の要素。角・中央の当たり判定や面積の割合では説明できず、
+  規則を決められないので変換しない。
+- 比較: probe のテストに run 34・35 を足した。BOM のバイト列は probe では比べない(読み戻した文字列だけ)。run 34 の DelayMS・ContinueOnError・WaitVisible の行は、時刻の
+  `DateTime.UtcNow`(未変換)や WaitVisible の TODO で todo になる。ContinueOnError・WaitVisible の一部の行は、TODO で
+  活動を飛ばした結果がたまたまロボットと同じ行になり match に数えられる。
+- コーパス: Web の DelayMS の TODO が 38 行(Type Into 22・Click 16)消え、残りは 12 行。outerHTML は効果 0(知見の
+  判断の記録のとおり)。Append Line は、Text を解決できないとき TODO の行と一緒に空の行を書いていた 82 か所が書かなくなった。
+  Read Text File の UTF-8 の読み込み 42 か所が `utf-8-sig` になった。変換し終えた単位は 127 のまま。
+
+## 341. 実機 run 36: Invoke Workflow File のパスの解決・Out/InOutArgument と例外・Log Message の Level
+
+環境: pad2py-pad-host、Studio・Robot 27.0.207（`targetFramework: Windows` のプロジェクト）。道具と XAML は
+design/evidence/uipath_invoke_probe/（gen36.py が proj36/ を作る）。
+
+- **基準はプロジェクトの直下**。Sub/Caller.xaml の中の `T.xaml` はプロジェクト直下の T.xaml を呼んだ
+  （Sub/T.xaml ではない）。`Sub\T.xaml` も呼ぶ側に関係なく直下から。発行（コンパイル）は、呼ぶ側のフォルダに
+  しか無い `OnlySub.xaml` を `proj36\OnlySub.xaml` として、`..\T.xaml` を `proj36\..\T.xaml` として
+  「invoked workflows are missing」で失敗させた。存在しない呼び出し先（`Missing.xaml`）も同じく発行が失敗する。
+- `Sub/T.xaml`（`/` 区切り）は `Sub\T.xaml` と同じく呼べた。
+- 実行時は**大文字小文字を区別する**: `sub\t.xaml` は発行は通るが、実行時に InvalidOperationException
+  「The sub\t.xaml workflow cannot be found. Make sure that it is part of the project.」。
+- `.\T.xaml`・`.\Sub\T.xaml`・絶対パス（`C:\pad2py-verify\proj36\Sub\T.xaml`）も実行時に同じ例外
+  （絶対パスは `..\..\…\pad2py-verify\proj36\Sub\T.xaml` と相対にされたうえで見つからない）。
+- **Out/InOutArgument**: 呼び出し先が正常に終わると書き戻す（Out は "set"、InOut は "before+changed"）。
+  呼び出し先が例外で終わると、Out も InOut も書き戻さない（呼ぶ側の変数は "before" のまま）。
+- **Log Message の Level**: 実行ログ（%LOCALAPPDATA%\UiPath\Logs\<日付>_Execution.log）に、Info は
+  `"level":"Information"`、Warn は `"Warning"`、Error は `"Error"`、Fatal は `"Fatal"` で出た。**Trace は
+  出なかった**（ロボットの既定の最低レベルが Info のため、と推測。設定は確かめていない）。
+- 未確認: Legacy（.NET Framework、XAML を実行時に読む）のプロジェクトで同じかどうか。コーパスの多くは
+  Legacy 時代のもので、大文字小文字の区別・`.\` は Legacy では違う可能性がある。
+
+## 342. 実機 run 37: 呼び出し先で何も代入しない Out/InOutArgument
+
+環境は知見341 と同じ（Studio・Robot 27.0.207、`targetFramework: Windows`）。道具と XAML は
+design/evidence/uipath_invoke_probe/gen37.py（proj37/ を作る。発行と実行の手順は gen36 と同じ）。
+
+呼ぶ側で `v = "before"`（String、Out に束ねる）・`w = "beforeW"`（String、InOut）・`n = 5`（Int32、Out）にして、
+何も代入しない呼び出し先を呼んだ。
+
+- 呼び出し先の中の最初の値: Out の String は Nothing、Out の Int32 は 0（**呼ぶ側の値は渡らない**、型の既定値）。
+  InOut は呼ぶ側の値（"beforeW"）。
+- 呼び出しの後: `v` は Nothing、`n` は 0（**代入しなかった Out も既定値で書き戻す**）、`w` は "beforeW"。
+- 生成器（Out は仮引数にせず型の既定値で始め、正常に終わったら Out・InOut を辞書で返し、呼ぶ側が代入する）の
+  コードを Linux で動かすと、run 36（o1・o2）・run 37 とも実機と同じ出力になった。
+- 未確認: 呼び出し先で Out 引数に既定値（`this:X.o` 属性）があるとき。Legacy のプロジェクト。
+
+## 343. 実機 run 38: Type Into（Classic・デスクトップ・既定の入力方式）が空白・タブ・改行で送るキー
+
+環境は知見341 と同じ。道具と結果は design/evidence/uipath_typekeys_probe/（results.txt に生の記録）。
+WinForms の複数行 TextBox（AcceptsReturn・AcceptsTab）に `"a b" & vbTab & "c" & vbLf & "d" & vbCr & "e" & vbCrLf & "f"`
+を Type Into で入れ、KeyDown・KeyPress と最後の内容を記録した。
+
+- UiPath: 空白→Space、vbTab→Tab、**vbLf→Ctrl+Enter**、vbCr→Enter、vbCrLf→Enter・Ctrl+Enter。
+  TextBox の内容は `a b<TAB>c<CRLF>d<CRLF>e<CRLF><CRLF>f`。
+- pywinauto の `type_keys(text)`（既定）: 空白・タブ・`\n` を**捨てる**（内容は `abcd<CRLF>e<CRLF>f`）。`\r` は
+  文字（VK_PACKET）として送る。`with_spaces`・`with_tabs`・`with_newlines=True` にすると内容は UiPath と同じだが、
+  `\n` を Enter、`\r`・空白・タブを文字として送り、キーは UiPath と違う。
+- エスケープで 空白→`{SPACE}`、タブ→`{TAB}`、`\r`→`{ENTER}`、`\n`→`^{ENTER}` にすると、内容も、
+  空白・タブ・改行のキーも UiPath と同じになった。生成器はこの形にした。
+- 残る違い: 英字は UiPath が仮想キー（`D A`）、pywinauto は VK_PACKET（Unicode）で送る（前から）。
+  Modern の NTypeInto（デスクトップ）・SimulateType・SendWindowMessages は測っていない（後の 2 つは前から TODO）。
+
+## 344. 条件・反復対象・Switch の式を変換できないとき、単位ごと拒否せず TODO にする（知見155・156 の方針を変える）
+
+If・ElseIf・While・Do While・For Each・Parallel For Each・Switch・Flowchart の Decision と Switch の式を変換できないと、
+これまでは `NotImplementedError` で生成を止めていた。`generate_project_python` はプロジェクトの全ファイルを生成するので、
+1 か所の条件で**呼び出し元を含むプロジェクト全体**が拒否になり、人が仕上げる下書きにもならず、ほかの TODO も数えられ
+なかった（コーパスの拒否 147 のうち 89 がこれ: If 65・For Each 21・Do While 2・Flowchart 1）。
+
+知見155・156 の理由（真偽値や反復対象をでっち上げると分岐・ループ全体を誤る）は守ったまま、生成は止めない:
+`# TODO: unresolved VB expression: …` を残し、式の位置には評価すると `NotImplementedError` を出す
+`_unresolved_vb_expr("…")` を置く。実行すれば、その分岐・ループに入る前に止まる（値の `None` と違い、黙って進まない）。
+出す例外は `BaseException` の子（`UnresolvedVbExpression`）: `Exception` の子だと、生成した TryCatch（System.Exception
+の Catch は `except Exception`）や RetryScope に捕まり、Catch を通って先へ進んでしまう（レビューで実行して確認）。
+For Each File・For Each Folder の Folder も同じ扱い。Switch・FlowSwitch は既定の分岐しか無くても先に式を評価して止める。
+ElseIf の条件の TODO は `elif` の前に文を置けないので、その `elif` の本体の先頭に置く。
+
+## 345. `Now`・`Today` の `.ToString(書式)`（文書で確認、カルチャに依らない指定子だけ）
+
+Microsoft Learn「Custom date and time format strings」「Standard date and time format strings」による。受け手が
+`Now`・`Today`・`DateTime.Now` など（生成器が `datetime.datetime.now()`・`datetime.date.today()` にするもの）で、
+書式が文字列リテラルのときだけ変換する。`Today` は 0 時の DateTime なので `datetime.combine(today, time())` にする。
+
+- 変換する: `y`（0〜99、0 埋め無し）・`yy`・`yyy`（3 桁以上）・`yyyy`・`yyyyy`、`M`・`MM`、`d`・`dd`、`H`・`HH`、
+  `h`・`hh`（1〜12）、`m`・`mm`、`s`・`ss`、`f`〜`ffffff`（切り捨て）、`"…"`・`'…'`・`\c` の文字、`%`（単独指定子の印）、
+  ほかの文字はそのまま。1 文字の書式は標準の書式で、カルチャに依らない `"s"`（`yyyy-MM-ddTHH:mm:ss`）だけ。
+- 変換しない（TODO）: `/`（日付の区切り）・`:`（時刻の区切り）・`t`/`tt`・`MMM`/`MMMM`・`ddd`/`dddd`（名前）は
+  カルチャで変わる。`z`・`K`（タイムゾーン）・`g`（年号）・`F`・`fffffff`（Python の時刻は 6 桁）、`"s"` 以外の標準の書式。
+  受け手の型が式から分からない `x.ToString("…")`（数値の `"D2"` など）。
+- `%` は書式全体が `%` と 1 文字（`"%d"` など）のときだけ。ほかの位置の `%`・空の書式・引用の中の `\` は確かめて
+  いないので TODO（レビューで、.NET はそれぞれ 1 文字だけを指定子にする・"G" 扱い・エスケープすると指摘）。
+- 前提: 年・月・日はグレゴリオ暦（ja-JP・en-US などの既定）。th-TH（仏暦）などの暦では値が変わる。
+- 既存の問題: `now`・`today` という名前のユーザー変数があっても `Now`・`Today` として扱う（知見273 の Ident の処理から）。
+- コーパスでは `/`・`:`・`tt` を含む書式が多く（`"hh:mm:ss tt"`・`"dd/MM/yyyy"` など）、それらは TODO のまま
+  （ロボットのカルチャが分かれば変換できる）。
+
+## 346. `# TODO:` の文面に、何が足りないか・どうすれば進むかを書く（コーパスの TODO 行 5072 件を読んで）
+
+- 変換できない VB 式の TODO は、部分式の理由（`unsupported chained member access: .Text` など）だけで、どの式か
+  分からなかった。`render_expr` が `NotImplementedError` に元の式を ` — in VB: <式>` として足す（構文解析の失敗は前から
+  式を含むので足さない）。実行時に止める `_unresolved_vb_expr("…")` のメッセージにも入る。
+- 未知の活動・SendOutlookMail・HttpClient の TODO の属性から、デザイナーの配置（`VirtualizedContainerService.HintSize`・
+  `WorkflowViewState.IdRef`。実行に関係しない）を外した。TODO 行 942 件に入っていた。同じ名前空間でも
+  `Annotation.AnnotationText` は人が書いた注記（「キューを使わないならこの活動を置き換える」など）なので残す（レビューで指摘）。
+- 解決できない Invoke Workflow File に理由を書く: 呼び出し先が実行時の式（`[…]`）、単体のファイルとして生成した、
+  プロジェクトの直下から知見341 の規則で見つからない（project.json が無いときも含む）、の 3 つ。
+- C# 式のワークフロー（`CSharpValue`・`CSharpReference` を含む、知見129）は、生成器が C# を読まないので値が
+  「captured されていない」と出る（例: Log Message の Message 無し 88 単位はこれ）。関数の先頭に、その理由の TODO を 1 行置く
+  （コーパスで 97 単位。どれも前から TODO を含む単位で、変換し終えた数は変わらない）。この行は理由の説明なので
+  `tools.uipath_todo_rank` の種類には数えない（数えると、ほかの種類の「だけ」の数が下がる）。
+- 条件・反復対象の式が無い（`None`）ときも、知見344 と同じく `# TODO` と `_unresolved_vb_expr(…)` にする。前は
+  `if _vb_bool(None):` で黙って偽に進み、`for x in None:` は TypeError だった（C# の 97 単位で 60・64 か所、レビューで指摘）。
+  .NET の `If.Condition` は RequiredArgument（空では検証エラーで動かない、と理解している。実機では未確認）。
+  どちらにしても、読めない条件を黙って偽にするより止めるほうが安全側。
+  これで変換し終えた単位が 1 減った（185→184）: `marcelocruzrpa__uipath-ai-skills/…/if_else_control_flow.xaml` は
+  `<If.Condition><InArgument x:TypeArguments="x:Boolean">[式]</InArgument></If.Condition>` の形で、パーサーが条件を
+  読めず、前は黙って偽に進んでいた。この形を読めないのは未対応（コーパスでは同じリポジトリの合成サンプル 3 単位だけ）。
+- TODO 行の長さ: 中央値 104→144 字、90 パーセンタイル 483→260 字。`tools.uipath_todo_rank` の種類分けは
+  ` — in VB: ` 以降を見ない。
+
+## 347. 実機 run 39: UiBrowser 変数を入力に取る Classic の Web 活動（Attach Browser・Navigate To・Go Back・Refresh・Close Tab）
+
+環境: 知見304 と同じ（Robot 27.0.207・UIAutomation 26.10.11・Edge）。道具は design/evidence/uipath_web_selector_probe/
+gen39.py・p39.html・p39b.html・p39c.html、出力は results.txt の run 39。tests/test_uipath_probe_runs.py で生成コードの
+headless Chromium の出力と比べ、33 ラベルすべて一致（match 33）。
+
+- 72faead で「UiPath の説明どおり」に入れた変換（UiBrowser 変数 = 1 つのタブ = Playwright の Page）を、ロボットで確かめた。
+- 別のタブ c を開いて c が前面にある間に、`Browser=[b]` の Navigate To・Go Back・Refresh は b のタブに効き、c は変わらない
+  （b と c の両方を読んだ。Refresh はクリックで変えた文字が元に戻ることで見た）。Attach Browser `Browser=[b]` の出力
+  `UiBrowser`（b3）も、c が前面でも b と同じタブ（b3 で移動すると b で読め、c は変わらない）。
+- Open Browser の出力は、スコープを出た後も同じタブを指す。2 つ目の Open Browser の後も b は最初のタブのまま。
+  `Close Tab Browser=[b]` の後も c は使える。
+- Browser の無い Close Tab を Attach Browser `Browser=[d]` の中に置くと、d のタブを閉じる（その後 d は使えず、b・c は使える）。
+- 閉じたタブを指す変数の Attach Browser・Navigate To・Refresh・Close Tab・Go Back は
+  `BrowserOperationException: Uninitialized UI node.`。代入していない変数の Attach Browser は同じ例外、Navigate To・
+  Close Tab・Go Back・Refresh は `BrowserNotSetException`。閉じたタブの Close Tab も何もせず通るのではなく失敗する。
+  生成コードはどれも `_web_browser_page` の RuntimeError で止まる（例外の型は比べない。失敗するかどうかは一致）。
+- この比較の限界: 閉じたタブへの Navigate To・Refresh は、`_web_browser_page` の検査が無くても Playwright の Error
+  （REFUSALS）で ERR になるので、検査の退行はこの probe では見つからない（代入していない変数の行は見つかる）。
+- これで、実コーパスの生成コードが呼ぶ Web ヘルパー 21 種は、どれも probe のどれかの run で、ラベルを書く try の中で
+  一度は動いた（`tools.uipath_web_probe_coverage`。前は `_web_browser_page`（5 単位）・`_web_close_page`（3 単位）・
+  `_web_close_tab`（8 単位。run 1〜3 の Close Tab はラベルの外で、どのタブを閉じたかを比べていなかった）が未比較）。
+  引数の組み合わせ（入力方式・クリックの種類など）や、そのラベルで効果を読んだかまでは数えていない。
+  `_web_browser_page`・`_web_close_page` を使うコーパスの単位（5・3）は、どれもほかに TODO が残り、変換し終えた単位は無い。
+
+## 348. Catch の型: System.Exception・BusinessRuleException 以外は `except Exception` にせず TODO にする
+
+- 前は、`_EXCEPTION_TYPE_MAP` に無い型（SelectorNotFoundException・FormatException・ExcelException など）の Catch も
+  `except Exception` にしていた。.NET ではその型だけを捕まえ、ほかの例外は外へ伝わるのに、生成コードはすべての例外
+  （Python だけで起きた TypeError なども）を捕まえて先へ進んでいた（並行稼働の手順書のレビューで指摘、知見347 の後）。
+- 変換しない Catch は `# TODO: Catch of <型> not converted …` にして落とす（その例外は捕まえずに伝わる。黙って別の
+  処理に進むより、止まるほうが安全側）。Catch が全部落ちて Finally も無ければ、本体を try なしで書く。
+- .NET（CoreWF）の TryCatch は、Catch を上から順に試すのではなく、型がちょうど一致する Catch、無ければ合う Catch の
+  うち一番狭い型の Catch に入る（UiPath/CoreWF `TryCatch.FindCatch`。同じ型の Catch 2 つは追加できない）。Python の
+  `except` は上から順なので:
+  - 変換しない Catch と System.Exception の Catch が同じ TryCatch にあれば、順序に関係なく TryCatch 全体を TODO にする
+    （落とすと、その例外が System.Exception のハンドラに入ってしまう）。
+  - BusinessRuleException の Catch は、XAML で System.Exception の後ろに書かれていても先に出す（前は後ろに出して
+    一度も入らない死んだコードだった。コーパスに 8 件以上。REFramework の業務例外の処理が黙って変わっていた）。
+  （レビューで指摘。UiPath/CoreWF develop の src/UiPath.Workflow.Runtime/Statements/TryCatch.cs の `FindCatch`・
+  `CatchList.InsertItem` で確認。実機では未確認）
+- 同じソースの読み（未変換・実機未確認）: どの Catch にも合わない例外では Finally を実行しない（`OnExceptionFromTry` が
+  何もせず戻り、Finally は `OnCatchComplete` からしか予定されない）。Python の `finally:` は必ず実行するので、
+  捕まらない例外のときに Finally の処理が Python だけで動く。VM で測ると確かめられる。
+- Catch の型の接頭辞は任意（コーパスに `s1:Exception` が 9 件）。パーサーが名前空間で解決し、clr-namespace なら
+  `System.Exception`、UiPath の活動の名前空間なら `ui:BusinessRuleException` の形にする。前は `s1:Exception` が
+  未知の型扱いで、ほかの Catch と並ぶと知見76 の衝突の TODO になっていた（含む 18 単位 → 0）。
+- コーパスの Catch の型: System.Exception 460、BusinessRuleException 38、ほか 14 種 35 件。
+
+## 349. 日時の文字列化を ja-JP にし、VB の CStr と ToString の違いを再現する（実機 run 40）
+
+- 前は、`"a" & Now`・`CStr(Now)`・`Now.ToString`・DateTime 変数の `.ToString`・補間 `$"{Now}"`・String 型の引数への
+  暗黙の変換が、Python の `str(datetime)`（`2026-12-20 07:28:20.237872`）になっていた。TODO も付かなかった。
+  括弧の付いた `Now.ToString()` は受け手の `Now` を変換せず `_vb_cstr(Now)` になり、実行時に NameError だった
+  （呼び出しの形の連鎖で先頭の名前を `_render_node` に通していなかった）。
+- 実機 run 40（VM、Windows プロジェクト、Robot 27.0）で、`New DateTime(…)` を Append Line に書いて測った:
+  - `.ToString`・`.ToString()`・補間・`String.Format("{0}", …)` はいつも "G"（短い日付＋長い時刻。0 時でも `00:00:00` が付く）。
+  - `&`・`CStr` は、時刻が 0 時ちょうどなら短い日付だけ、日付が 0001/01/01 なら長い時刻だけ、ほかは "G"
+    （VB の `Conversions.ToString(Date)` の規則）。
+  - ja-JP（`CultureInfo.GetCultureInfo("ja-JP")`）: ShortDatePattern `yyyy/MM/dd`、LongTimePattern `H:mm:ss`、
+    午前/午後（U+5348 U+524D・U+5348 U+5F8C、文字コードで確認）。`ToString(ja)` は `2026/12/20 7:08:09`、
+    `"tt hh:mm:ss yyyy/MM/dd"` は `午後 07:08:09 2026/12/20`、`"d"` は `2026/12/20`、`"T"` は `7:08:09`。
+  - **この VM の Robot の CurrentCulture は Invariant（Name が空、`MM/dd/yyyy`・`HH:mm:ss`）だった**（CurrentUICulture は
+    en）。ロボットのカルチャは環境で変わる。変換はユーザーの決定どおり ja-JP を前提にする（並行稼働の手順書に、
+    Robot のカルチャを記録する手順を足した）。
+- 変換: `_vb_cstr(x, g=False)` が実行時に `datetime.date`/`datetime.datetime` を見て ja-JP の書式にする（変数の型を
+  推測しない。`datetime.date` は 0 時の DateTime として扱う）。`.ToString` と補間は `g=True`（いつも "G"）。
+  `.ToString(書式)` は `/`・`:`・`t`（午）・`tt`、標準の書式 `d`・`T`・`G`、空の書式（"G"）も変換する。
+  `MMM`・`ddd` などの名前、`g`（短い時刻のパターン `H:mm` は測っていない）は TODO のまま。
+- 再現しないもの: ユーザーが Windows の地域設定で書式を変えた ja-JP（上書きされたパターン）。DateTime 型の変数の
+  初期値（.NET は 0001/01/01 0:00:00、生成コードは None で空文字列）。タイムゾーン付きの datetime の扱い。
+- 独立レビューの指摘で直したもの: `String.Concat` の引数は Object として ToString() されるので "G"（前は CStr の規則で
+  0 時の時刻が落ちた）。VB の `Conversions.ToString(Date)` は 1899/12/30（OA 日付の 0）も時刻だけにする（dotnet/runtime
+  `Conversions.vb`）。`Now`・`Today` は予約語ではない（Microsoft Learn「Keywords (Visual Basic)」）ので、同じ名前の
+  変数が宣言されていれば変数として扱う（前は変数を無視して現在の日時にしていた）。書式の `/`・`:` は 1 文字ずつの
+  指定子なので `//`・`::` も変換する（前は拒否）。
+- 残したもの（どれも前からある。未測定）: Log Message の Message は多くが Object 型（コーパスで 294 対 String 8）で、
+  活動が ToString() するなら 0 時の日時は "G" になるはずだが、生成コードは CStr の規則（測れば確かめられる）。
+  Caption の無い Message Box は `print` で文字列化しない（`2026-12-20` の形）。Format Value の `MMMM`・`dddd` は
+  strftime の英語の名前（ja-JP なら `3月`・`金曜日`）。`CType(Today, String)` は変換しない。`"a" + Today` は TypeError。
+  `ttt`・`hhh` は .NET では有効だが TODO のまま。openpyxl の時刻だけのセル（`datetime.time`）は `str` のまま。
+
+## 知見350: 引数の既定値と変数の既定値の式（2026-12-20、実機 run 41・42）
+
+- 書き方（コーパス）: 既定値はルートの属性 `this:Cls.arg="値"`（113 ファイル。`[式]` か型の文字列）か、要素
+  `<this:Cls.arg><InArgument x:TypeArguments="…">[式]</InArgument></this:Cls.arg>`（45 ファイル。多くは中身の無い
+  `<InArgument />` で既定値なし。C# のプロジェクトは `<CSharpValue>`）。InOut の既定値はコーパスに無く、式にすると
+  BC30035 で発行できない（run 42 で一度失敗）。
+- 実機 run 41（~/tmp/r41、gen41.py・run41.txt）: 呼ばれる側 `s`（"dflt"）・`n`（Int32、5）・`e`（`["x" & "y"]`）・`el`（要素形）と
+  既定値の無い `z`・`zi`・`zb`。Invoke で渡さない → 既定値（s=dflt n=5）。空の `<InArgument x:Key="s" />` で束ねる → String は
+  既定値、Int32 は **0**。`Nothing` を渡す → String は既定値、Int32 に 0 を渡す → 0。既定値の無い引数は型の既定値
+  （Nothing・0・False）。入口の Main の In 引数も、入力なしで既定値になる。UiPath は値が Nothing の引数を渡さないとみなす
+  （String の空・Nothing が既定値になる）。値型の空は 0 として渡る。
+- 実機 run 42（gen42.py・run42.txt）: InOut を渡さないか Nothing の変数で束ねる → String は Nothing、Int32 は 0。
+- 変換: In・InOut の仮引数はすべて `=None`。関数の先頭で `if x is None:` に XAML の既定値を入れ、既定値が無ければ
+  値型だけ型の既定値（0・False）を入れる。Invoke は値を束ねていない In・InOut を渡さない（前は TODO）。前は In 引数が
+  必須で、渡さないと TypeError、既定値は捨てていた。C# の既定値は `# TODO` にして None。
+- 再現しないもの: 値型の引数に既定値があり、呼ぶ側が実行時に Nothing になる式を束ねたとき（UiPath は 0、Python は
+  既定値。空とリテラルの `Nothing` は呼ぶ側が型の既定値を渡すので一致する）。既定値の式は呼ばれるたびに評価する
+  （.NET も引数ごとに評価するはず、未測定）。TimeSpan・Double の引数のリテラルの既定値は文字列・int のまま（変数と同じ）。
+  引数の既定値がほかの引数を参照する場合と、InOut のリテラルの既定値は未測定。
+- 同じ描き方で直した前からのバグ: 変数の既定値 `Default="[式]"` を式として読まず、Int32 なら `k = [1+2]`（Python の
+  リスト）、String なら `'[…]'` の文字列にしていた（コーパスに 478 件）。`%[abc]`（知見306）・`{x:Null}` も解釈して
+  いなかった。式が変換できないもの（`New List(Of String)` など）は TODO として表に出た。
+- 独立レビューの指摘で直したもの: 同じスコープの後ろ（か自分）の変数を参照する変数の既定値は TODO にする（式を
+  変換したら `distroDir` より前に参照して UnboundLocalError になった。UiPath の評価は未測定）。引数の既定値もスコープの
+  中で変換する（Dictionary の引数の索引など）。値型の In に空かリテラルの `Nothing` を束ねた Invoke は 0 を渡す。
+  要素形の `<Literal Value="10" />`・`<mva:VisualBasicValue ExpressionText="…" />` を変数・引数の既定値で読む（前は変数で
+  型の既定値になった。コーパスに Value の例 4・VisualBasicValue 18）。`this:Cls.arg` の Cls を x:Class と照合する。
+- 残したもの: C# の変数の既定値（`<CSharpValue>`）は本文を VB のリテラルとして読む（前から）。
+
+## 知見351: 既定値・Invoke・Log Message の残りのずれ（2026-12-20、実機 run 43・44）
+
+- 実機 run 43（~/tmp/r41、gen43.py・run43.txt）:
+  - 同じ Sequence の変数の既定値で、後ろの変数を参照すると、その変数はまだ型の既定値として評価される（`va=[vb & "x"]`・
+    `vb="B"` → `va="x"`。`vc=[vd + 1]`・`vd=5` → `vc=1`）。前の変数を参照すると、その既定値が見える（`vf="Ef"`）。
+  - 引数の既定値で、ほかの引数を参照すると発行できない（BC30451 'q' is not declared）。参照の順序は気にしなくてよい。
+  - Log Message の Message（Object）は、0 時の日時も時刻付きで出す（Invariant で `12/20/2026 00:00:00`）。つまり
+    CStr の規則ではなく ToString()（"G"）。Robot の CurrentCulture は Invariant（Name 空）のまま。
+- 実機 run 44（gen44.py・run44.txt）: Invoke の引数名が、呼ばれる側の宣言と大文字小文字だけ違う（`INNAME`・`outval`）と、
+  Studio の発行が「argument … that does not exists」で失敗する。UiPath は名前を大文字小文字まで区別する。
+- 変換:
+  - 変数の既定値の式が同じスコープの変数名を含むときは、先にスコープの全変数を型の既定値で初期化し、それから宣言順に
+    既定値を入れる。名前を探すときは、文字列リテラル・`.名前`・`Of 型` を除く（再レビューで、判定がこれらを拾っていた）。
+  - Log Message は `_vb_cstr(x, g=True)`。
+  - 呼ばれる側に無い名前の引数を渡す Invoke は `# TODO`（前は実行時の TypeError）。コーパスで 6 種・12 単位あり、どれも
+    呼ばれる側の引数の変更に追いついていない古いテスト用のワークフロー。
+  - DateTime の型の既定値は `datetime.datetime(1, 1, 1)`（.NET の default、前は None）。TimeSpan は `timedelta(0)`。
+    `_vb_cmp` は Date と Nothing の比較で Nothing を 0001/01/01 として比べる（`dt = Nothing` が真のまま）。
+  - リテラルの既定値は型に合わせる。Double・Single・Decimal は float、整数は int、Boolean は True・False、String・Object は
+    文字列、TimeSpan の `HH:MM:SS` は timedelta。ほか（DateTime の文字列など、XAML の型変換器のカルチャ次第）は TODO。
+  - C# の変数の既定値（`<CSharpValue>`）は TODO（前は本文を VB のリテラルとして読んだ）。
+  - Send Hotkey の `Key=" "` は `{SPACE}`（type_keys は裸の空白を捨てる）。
+- 値型の引数に、実行時に Nothing になる式を束ねる場合: VB では式の型が値型なので、Nothing にはならない（リテラルの
+  `Nothing` は 0 になり、知見350 で扱った）。Python で None が来るのは、別の変換のずれの結果だけなので、ここでは扱わない。
+- 再レビュー（690efc7・3a2e372・9048064・cd8b6d4）の指摘で直したもの:
+  - `Now`・`Today` は、同じ名前の変数がワークフローのどこかで宣言されていれば TODO（変数のスコープは追わないので、
+    隣の Sequence の変数を指して UnboundLocalError か誤った値になっていた）。引数なら変数として扱う（どこからも見える）。
+  - TryCatch 全体を TODO にしたとき（型の衝突・System.Exception との混在）と、Do While の条件が無いときは、その位置で
+    止める（前は本体ごと落として黙って先へ進んだ。知見344・346 と同じ方針）。
+  - 変換しない Catch があるとき、その Try の中の例外は `except Exception` で受けて止める（前は外側の
+    `except Exception` に捕まって先へ進んだ。.NET ではその Catch が受けたかもしれない）。
+  - 要素形の変数の既定値 `<Literal Value="[abc]" />` は文字列 `[abc]`（前は式として読んだ）。
+- 3504954 の独立レビューの指摘で直したもの: 補間文字列 `$"{vb}x"` の中の変数も、後ろの変数の参照として見る（前は
+  文字列として消して UnboundLocalError）。`<Literal Value="[abc]x" />` に `%` が残った退行（`[` で始まり `]` で終わる
+  ときだけ `%` を付ける）。TimeSpan と Nothing の比較は TimeSpan.Zero と比べ、`_vb_cstr` は timedelta を TimeSpan の "c"
+  形式（`00:05:00`・`1.02:00:03.0005000`、Microsoft Learn「TimeSpan.ToString」）にする。`Today`（date）と DateTime の
+  比較は 0 時の datetime にして比べる（前は TypeError）。呼ばれる側に無い引数名の Invoke は、呼ばずにその位置で止める
+  （前は書き戻しを落として進んだ）。Double の既定値が範囲外（`1e400`）なら TODO（前は `inf` で NameError）。
+  Log Message の測定結果を ~/tmp/r41/run43-log.txt に保存した（Robot の Execution.log の行。0 時は `12/20/2026 00:00:00`）。
+- 戻したもの: 実行時ヘルパーの例外を BaseException の子にする変更（再レビューの指摘）。Web の probe（実機の run 17・19・20
+  と比べるテスト）は活動ごとに XAML の Catch で失敗を受けて記録し、次へ進む作りなので、1 件目でラン全体が止まり比べ
+  られなくなった。ヘルパーは NotImplementedError のまま（XAML の System.Exception の Catch に捕まる。既知の違い）。
+- 残したもの: 要素形の変数の既定値 `<Literal Value=" [abc]" />`（先頭が空白）は式として読む（前から）。`Now` と同じ名前の引数が DateAndTime.Now より優先されるかは実機で確かめていない（コーパスの例は
+  どちらの解釈でも TODO）。DateTime の In 引数を空で束ねたときの値（Int32 と同じく型の既定値になると推測）。
+
+## 知見352: 変数のスコープと Now・Today、DateTime の In 引数（2026-12-20、実機 run 45）
+
+- 実機 run 45（~/tmp/r41、gen45.py・run45.txt）:
+  - String 型の引数 `now` を持つワークフローで `now.ToString` → 渡した "ARG"。引数は組み込みの `Now` より優先。
+  - DateTime・TimeSpan の In 引数は、渡さない・空で束ねる・`Nothing` を束ねる、のどれでも型の既定値
+    （`0001-01-01 00:00:00`・`00:00:00`）。知見350 の Int32 と同じ。生成コードも同じ値を渡す（変更なし、確かめた）。
+  - Sequence A の変数 `today`（String "abc"）は A の中では変数（"abc"）。隣の Sequence B の `Today.ToString("yyyy")` は
+    組み込みの今日（"2026"）で、B から A の変数は見えない。
+- 変換: Sequence・SequenceX・TryCatch・Flowchart を生成する間、その `<Variable>` を「見える変数」として積む
+  （`render.vars_in_scope`）。`Now`・`Today` は、引数か見える変数なら変数、ほかのスコープの変数だけなら組み込み。
+  Variable 以外の宣言（ForEach の項目など）と同じ名前なら、見えるかを追わないので TODO（知見351 では、どこかに
+  同じ名前の変数があればすべて TODO にしていた）。
+- 前からのバグ（知見130 の続き）: 別のスコープに大文字小文字だけ違う同名の変数（`today` と `Today`）があると、参照は
+  最初の宣言の表記にそろえるのに、初期化の行は宣言の表記のままで、別の Python 変数になっていた。初期化の行も
+  そろえる。
+- a4dd07f の独立レビューの指摘で直したもの: 補間文字列の判定が `$"…"` の閉じ引用符から照合をずらし、後ろの変数の
+  参照を見落としていた（`$"{a}" & vb & "x"` の vb）。文字列リテラルを左から読み、`$"…"` は `{…}` の中だけ残す。
+  要素形の `<Literal Value="…">` は式として読まず、そのままの文字列にする（`VariableDecl.default_literal`。前は
+  `Value=" [abc]"` を式として読んだ）。`&`・CStr で TimeSpan を文字列にすると TypeError（.NET の Conversions.ToString(Object)
+  は IConvertible でない値で InvalidCastException。`.ToString`・補間・Log Message は "c" 形式のまま）。Double・Single の
+  範囲外のリテラルの既定値は TODO（前は桁の多い整数を int にし、Single の 1e39 をそのまま入れた）。
+- 残したもの（前から）: DateTime と文字列、TimeSpan と数値の比較は Python の TypeError（.NET は CDate で変換して比べる）。
+- 0533fa6 の全テストで Web の待ち時間のテスト（`test_short_element_timeout_attempts_click`、0〜2 ms）が 2 件落ちたが、
+  単独では 3 回とも通った（同時に別のテストを流していた負荷による揺れ）。
+
+## 知見353: Date と文字列、TimeSpan と数値の比較（2026-12-20、.NET のソース）
+
+- dotnet/runtime の Operators.vb `CompareObject`（~/tmp/review349/Operators.vb の 716・750 行付近）: DateTime と String の比較は
+  `CompareDate(…, CDate(Convert.ToString(…)))`。`CDate(String)` は `Conversions.TryParseDate`＝現在のカルチャ（ja-JP）の
+  `DateTime.TryParse`（AllowWhiteSpaces・NoCurrentDateDefault）で、読めなければ InvalidCastException。TimeSpan は TypeCode.Object
+  なので、数値との比較は UserDefined に回り、`<` などの演算子が無いので例外。
+- 変換: `_vb_cmp` が Date と文字列の組で、文字列が `yyyy/M/d`・`yyyy-M-d`（時刻 `H:mm[:ss]` 付きも）か時刻だけ（日付は
+  0001/01/01、NoCurrentDateDefault）なら datetime にして比べる。ja-JP の CStr(Date) の出力（知見349）はこの形。TryParse が
+  受けるほかの形（月の名前・和暦など）は NotImplementedError（前は Python の TypeError で、同じく例外だった）。
+- TimeSpan と数値は Python でも TypeError（例外どうしで一致）。変換は変えない。
+
+## 知見354: 本体を包む Sequence の変数、MessageBox の Text の型、0533fa6・2137600 のレビュー対応（2026-12-20、実機 run 46）
+
+- 前からの大きなバグ（レビューで見つかった）: `_unwrap_body_sequence`（ForEach・ForEachRow・While・DoWhile・TimeoutScope・
+  Excel Application Scope・Modern のカードなどの本体）が、包みの Sequence の `<Variable>` を読み捨てていた。コーパスで
+  ForEach 161・ForEachRow 92・TimeoutScope 75・ExcelApplicationScope 57・While 10・DoWhile 5 か所。生成コードはその変数を
+  初期化せず、NameError か、ほかのスコープの同名の変数の値になっていた。
+  - 直し方: 包みの Sequence が変数を持つときは Sequence ごと IR に残す（変数が無ければ今までどおりほどく）。子を直接見る
+    生成（Excel・Word の Application Scope、Modify Text・Modify Date）は `_unwrap_scope_body` でほどき、変数の初期化を先に
+    出す（ほどかないと Excel の活動が「スコープの外」の TODO になり、変換し終えた単位が 183→180 に減った）。
+  - 指標: 変換し終えた 183 のまま。本体の変数が見えるようになって `NewProcessRow(…)` などの「関数呼び出し」の TODO が
+    消え（変数の索引になった）、黙って落としていた既定値の式が TODO として出た。
+- 実機 run 46（~/tmp/r41、gen46.py・run46.txt）: MessageBox の Text に TimeSpan の変数を渡したワークフローが発行でき、
+  AutoCloseAfter で閉じて最後まで動いた。Text は Object（String なら TimeSpan からの暗黙の変換が無く、コンパイルできない）。
+  活動が ToString() するので、Caption の有無によらず `print(_vb_cstr(text, g=True))`（前は Caption 無しで `print(x)`、
+  有りで g=False。2137600 で TimeSpan が TypeError になった退行を含む）。
+- ほかのレビュー対応:
+  - 補間文字列の字句解析を左から読む関数にした（`_strip_vb_string_literals`。穴の中の `"yyyy"` で照合がずれ、後ろの
+    変数を見落としていた）。
+  - ForEach の項目・Catch の変数と同じ名前の `Now`・`Today` は TODO（前は登録されず組み込みになった）。
+  - ループの変数と `except … as` の名前も `_canonical_name` でそろえる（大文字小文字だけ違う同名の変数と別の Python 変数に
+    なっていた）。
+  - 要素形の `<Literal>[abc]</Literal>`（中身を文字で書く形）も文字列として読む。
+  - 整数（Byte・Int16・Int32・Int64）の範囲外、Single（float32 に丸めて表せない）、Decimal（約 7.9e28 を超える）の
+    リテラルの既定値は TODO。
+- 残したもの: 入れ子のスコープで同名の変数を隠す場合（外側 `today`、内側 `Today`）は 1 つの Python 変数にまとまる
+  （平坦化の限界。内側を出たあと外側の値に戻らない）。
+
+## 知見355: 研修のサンプル(受注取込)で使う .NET の式（2026-12-23、実機 run 47）
+
+研修(2027-01-28)用の架空の UiPath プロジェクト(~/src/tokyo-eiwan/jan27/uipath/JuchuTorikomi)で TODO になっていた
+VB の式を変換した。測定は ~/tmp/r47(gen47.py・out47.txt、73 項目。各項目を TryCatch で包み、例外は型名を書く)。
+VM の Robot のカルチャは Invariant なので、カルチャで変わらない項目だけを根拠にした。
+
+- パーサー: `"x"c`(Char のリテラル、1 文字の文字列)、`x(0)("列")`(呼び出しの結果をさらに呼ぶ Invoke)、
+  `Function(r) 式`(1 引数のラムダ)を読む。
+- `dt.Rows(i)("列")`(dt の宣言型が DataTable): `_vb_dt_row(dt, i)["列"]`。表が辞書行のリストでない、i が Integer でない、
+  範囲外(負を含む)なら実行時に止める。`.ToString` は今までどおり `_vb_cstr(x, g=True)`(DBNull は空文字列)。
+- LINQ: `dt.AsEnumerable()`(`_vb_dt_rows`)・配列リテラル・Split の結果・配列か List の変数に対する `Select(Function …)`・
+  `Distinct()` を、`ToList`・`ToArray`・`String.Join` で使うときだけ変換する(遅延実行のまま使う形は TODO)。
+  Distinct は最初に出た順で、大文字小文字を区別する(di1・di2)。Where・Sum・Any・OrderBy などは TODO のまま。
+- 日付: 宣言型が DateTime の変数・引数(`ScopeInfo.datetime_vars`)と `DateTime.Today`・`Now` に対する
+  `.ToString("書式")`(知見345 の書式)・`.AddDays(n)`(整数の n だけ。端数の丸めは測っていないので実行時に止める。
+  Today.AddDays(-1) は 0 時、ad1)。`DateTime.ParseExact(s, 書式, CultureInfo.InvariantCulture)` は書式が yyyy・MM・dd と
+  区切り `/ - .` だけのとき: ASCII の数字でちょうどその桁数、前後の空白・1 桁の月日・全角数字・存在しない日付は
+  FormatException(pe0〜pe15・pf0〜pf2。Python では ValueError)。
+- `String.Format("…", 引数…)`(書式が文字列リテラル): `{n}` は `_vb_cstr(x, g=True)`(ToString と同じ。fm5 と fm6 が一致、
+  TimeSpan も例外にならない fm13)、`{n:書式}` は日付なら日付の書式、文字列なら書式を無視(fm10)、ほかの型は実行時に
+  止める(`{0:D3}` など)。`{{`・`}}`(fm3)、`{0 }` の空白(fm12)。各引数は 1 度だけ評価する。対になる `}` が無い(fm11)、
+  引数が足りない(fm7)、幅の指定、1 つの Nothing か配列(ParamArray そのものになり fm4 は ArgumentNullException)は TODO。
+- 文字列: `Trim`・`TrimEnd`・`TrimStart`(引数なし)は Char.IsWhiteSpace の文字だけを消す `_vb_trim` など(前は Python の
+  strip() で、U+001C〜U+001F も消していた。tr1・tr2)。`TrimEnd("/"c)` などの Char の引数は rstrip(te1)。
+  `Split({区切り…}, StringSplitOptions.None か RemoveEmptyEntries)` は `_vb_split`: 同じ位置では配列の先の区切り(sp9)、
+  空の区切りは使わない(sp6)、空の区切りだけなら割らない(sp7。この形は TODO)。
+- Path: `GetDirectoryName` は .NET(Windows)の手順の `_vb_path_dirname`(区切りを `\` にそろえ、続く区切りを 1 つに、
+  ルート・空文字列・`C:` は Nothing。gd0〜gd13・gde)。`GetFullPath` は Windows では .NET と同じ GetFullPathNameW
+  (`nt._getfullpathname`。末尾の区切りを残し、末尾の `. ` を消す。gf0〜gf7)、ほかの OS では os.path.abspath に末尾の
+  区切りを足す(.NET の Unix 版と同じ形。実機では測っていない)。空文字列は例外。
+- 残したもの: `dt.Select("列 = '値'").CopyToDataTable`(DataTable の式の比較は大文字小文字・かなの種類・幅を無視するなど
+  規則が多く、確かめていない)。Retry Scope の待ち時間・Send Outlook Mail・Invoke Code・動的セレクタなどは演習の材料として
+  そのまま。
+- サンプルの変換: TODO 34 → 11(VB の式の TODO は dt.Select の 1 件だけ)。コーパスの指標は変換し終えた 183 → 186、TODO 735 → 732。
+- ついでに直したもの: 知見353 の `_s2d` の正規表現がヘルパーの文字列の中で `\s`・`\d` の不正なエスケープ
+  (SyntaxWarning)になっていた。
+- e236666 のレビュー対応:
+  - `dt.AsEnumerable().ToList` は表と同じリストを返していた(.NET は新しいリスト。ToList してから行を消す定石で
+    行を飛ばす)。コピーを返す。
+  - String.Format・String.Join に配列・リスト・DataRow を渡すと Python の表記になっていた(.NET は型名、
+    1 つだけ渡した配列は ParamArray そのもの)。`_vb_scalar` で実行時に止め、1 つだけの引数が配列になる式は TODO。
+  - `Convert.ToInt32("5"c)` などの変換に Char を渡すと 1 文字の文字列として変換していた(.NET は文字コードの 53)。TODO。
+  - Distinct は Python の ==(1 と 1.0 と True を同じとみなす)なので、文字列だけ(`_vb_distinct`、ほかは実行時に止める)。
+  - DataRow の列は `_vb_dt_cell(row, 名前)`: 名前がその行の列に無ければ止める(.NET は列の番号・大文字小文字の違う
+    名前でも読める)。代入先にはならない(新しい列を黙って足さない)。
+  - ラムダの引数と本体の大文字小文字が違う(`Function(R) r("a")`)ときも引数の名前で書く。
+  - `\\\a` のように区切りが 3 つ続く始まりの GetDirectoryName は止める(測っていない)。
+  - 先読みのために同じ部分式を何度も描き、入れ子の深さに対して指数の時間がかかっていた。1 回の render_expr の中で
+    部分式の描画を覚える。
+
+## 知見356: 確かめた変換の無いメンバーを素通しせず TODO にする(2026-12-23)
+
+- design/uipath_vb_expression_coverage.md の表で、括弧なしのメンバー(`ex.Source`・`d.Year`・`arr.First`・`dict.Keys`・
+  `row.ItemArray`・`CultureInfo.InvariantCulture` など)と VB の組み込み(`vbNewLine`・`Timer`)を VB の表記のまま
+  Python に書いていた(実行すると AttributeError・NameError。TODO の印が無いので指標は「変換し終えた」に数えていた)。
+- 変更:
+  - 点付きの名前で、どの確かめた変換にも当たらないものは `unsupported member access` の TODO にする(render.py の Ident の
+    分岐の最後。以前は `return node.name`)。`ex.GetType.Name` も `GetType` が TODO になるので止まる(以前は
+    `os.path.basename(ex.GetType)`)。
+  - 括弧なしで書ける Microsoft.VisualBasic の関数・プロパティで変換の無いもの(Timer・TimeOfDay・TimeString・DateString・
+    Err・Erl・Command・CurDir・Dir・Rnd)は、同じ名前の宣言が無ければ TODO。
+  - Microsoft.VisualBasic.Constants の vbNewLine(= vbCrLf)・vbNullChar・vbBack・vbFormFeed・vbVerticalTab・
+    vbNullString(Nothing の String、`None`)を変換する(文書・参照ソースの定数の値)。
+  - 配列・List の変数(sequence_vars)へのメソッド呼び出しは Contains だけ変換し、ほかは TODO(以前は `lst.IndexOf(x)` を
+    文字列の `.find` にしていた)。
+  - DateTime の変数・Today・Now の Year・Month・Day・Hour・Minute・Second・Millisecond・DayOfYear(.NET の文書の
+    DateTime のプロパティ。各部分の Int32)と Date(同じ日付の 0 時)を変換する。Nothing の DateTime は MinValue
+    (`_vb_to_datetime`)。DayOfWeek は列挙型なので TODO のまま。
+- 表: 素通し 24 → 0、誤り 1 → 0、変換する 83 → 87。`ex.Source` は「変換しない」(Python の例外に相当する値が無い)。
+- 指標: done 186 → 168、todo 732 → 750(DateTime の Year などを足したあと)(素通ししていた単位が TODO に数えられるようになった)。
+- レビュー(90a3667・5663b68・fd3c481、独立した Opus)への対応:
+  - `X.Date.Equals(Today)` が常に False になっていた(Python の datetime と date の == は False)。`.Equals` は `_vb_equals`
+    (DateTime と Today の date を 0 時の datetime に揃えてから ==)で描く。前からある `d.Equals(Today)` も同じ。
+  - `Convert.ToInt32(ChrW(53))` などが 1 文字の文字列として 5 になっていた(.NET は文字コードの 53)。ChrW・Chr・
+    Convert.ToChar を渡す Convert.*・C* も TODO。
+  - 配列・List の ToString(括弧なしを含む。.NET は `System.String[]` など型の名前)・Equals(参照の比較)・IndexOf・
+    LastIndexOf は、変数でも `s.Split(","c).ToList` のような連鎖でも TODO。配列・List の変数へのほかのメソッド
+    (`lst.Count()`・`lst.First()`)は以前の変換に戻した(fd3c481 で TODO にしたのは退行)。
+  - 変換の無い Microsoft.VisualBasic.Constants(vbObjectError・vbYes・vbTrue など)と FreeFile は、宣言が無ければ TODO。
+  - ラムダの引数が Python の予約語・組み込みの名前・`_` で始まる名前と重なれば TODO(`Function(len) len.Length` が
+    `len(len)` になっていた)。
+  - 残したもの(前から。値は黙って違わず実行時の例外になる): `Len(vbNullString)` → `len(None)`(.NET は 0)、ラムダの中の
+    `r("A")` の列名を確かめない。
+
+## 知見357: DataRow と分かる変数の列アクセスを列の確認つきで読む(2026-12-24)
+
+- ForEachRow の項目・ラムダの `r` など DataRow と分かる変数(data_row_vars)の `row("列")`・`row.Item("列")`・`row(i)` を
+  `_vb_dt_cell(row, 列)` で描く。以前は `row['列']`・`row[i]` で、`row.Item("列")` は TODO だった。
+  - 辞書行(Extract Structured Data・列の分かる AddDataRow など)は列名がそのままある時だけ読む。リスト行(列名の
+    分からない AddDataRow の行、Excel の Read Range の AddHeaders=False)は列の番号で読み、範囲外・負の番号は
+    IndexError(.NET は IndexOutOfRangeException。前は `row[-1]` で末尾を黙って返していた)。
+  - Assign などの左辺の `row("列")` は `_vb_dt_column(row, "列").value = 値` で書く。読むときと同じ列だけ書き、無い列は
+    止める(.NET は ArgumentException。前は `row['列'] = 値` で辞書にキーを足していた)。型のある列への値の変換は
+    前と同じくしない。
+  - 知見356 で残した「ラムダの中の `r("A")` の列名を確かめない」はこれで解消。
+  - 同じ名前の変数が DateTime・配列などとしても宣言されているときは、メンバーの連鎖(`row.Year` など)は前の扱い。
+  - 辞書行を番号で読む形、大文字小文字の違う列名は .NET では読めるが、辞書の順と列の順が同じかを活動ごとに
+    確かめていないので NotImplementedError で止める(黙って違う値にはならない)。
+  - `row.Item("a", 1)`・`row.Delete`・`row.Table` などほかのメンバーは TODO。
+- 変換しない(表に `fixed="refuse"`):
+  - `New DataTable`: 生成コードの DataTable は辞書行のリストで、空のリストは列を持てない。後の AddDataColumn・
+    AddDataRow(列の数の確認)の意味が変わる。Extract Structured Data の出力先の既定値だけ `[]` にする(前から)。
+  - `dt.Select("フィルター")`: DataTable の式の比較規則(大文字小文字・かな・幅)を確かめていない。
+- 残した課題: `.Columns(i).ColumnName`(70)・`.ItemArray`(22)・`.Columns.Count` は、行の無い表の列や辞書の順と列の
+  順の一致が分からないと描けない。コーパスの `.Columns(i).ColumnName` は BuildDataTable・Excel Read Range の表に使われて
+  いる。列を持つ DataTable の表現(行のリスト + 列名のリスト)を入れるなら活動ごとの出力をそろえる大きな変更になる。
+- 表: 変換する 87 → 88、一部 11 → 10、未対応 176 → 174、変換しない 1 → 3。指標: done 168 → 170、todo 750 → 748
+  (左辺の `row("列")` の TODO は 45 → 43 単位)。
+- レビュー(独立した Opus)で、最初の版が左辺の `row("列")` を `_vb_dt_cell(...)` と描いて代入できず TODO にしていた
+  (コーパスで 184 か所)のが分かり、上の `_vb_dt_column` にした。前からある問題として指摘されたもの: 型の分からない
+  `x.AddDays(1)` が定義の無い `VB_ADD_DAYS_HELPER_NAME` で変換時に NameError(`_vb_add_days` にして直した)。未対応: 列名の分からない
+  AddDataRow が ArrayRow のリストをコピーせずに追加する、Excel の Read Range の読み始めの位置(A1 か使われている
+  範囲の先頭か)を実機で確かめていない。
+
+## 知見358: New ArgumentException などの例外と ex.GetType.Name(2026-12-24)
+
+- `New ApplicationException(msg)`・`New SystemException(msg)`・`New ArgumentException(msg)`(System. 付きも)を同じ名前の
+  クラスで作る。継承は .NET と同じ(ArgumentException は SystemException の子、どれも Exception の子)。Message は
+  渡した文字列(Microsoft Learn の各コンストラクタ。ArgumentException は ParamName が Nothing なら Message に足さない)。
+  - 以前は ApplicationException を組み込みの Exception に潰し、ほかは TODO だった。Catch の型の表(`_EXCEPTION_TYPE_MAP`)は
+    変えていない(System.Exception と BusinessRuleException だけ)。これらの型の Catch は前と同じく TODO。
+  - メッセージが Nothing なら .NET は既定の文(Exception of type ... was thrown.)なので、実行時に NotImplementedError。
+    ヘルパーの NotImplementedError は XAML の System.Exception の Catch に捕まる(知見の既知の違いと同じ)。
+  - 2 引数(paramName つき)・内側の例外つきのコンストラクタ、ExcelException・WebException は TODO のまま。
+- 例外の変数(Catch の変数・Exception 型の変数)の `ex.GetType.Name`・`ex.GetType().Name` を `_vb_exception_type_name(ex)`
+  で描く。上の 3 つと BusinessRuleException(同じモジュールで定義したもの)の時だけ名前を返す。組み込みの Exception
+  (`New Exception`、Verify Expression・Should Stop などの活動の失敗)や Python の例外(ヘルパーの ValueError など)は
+  .NET の型が分からないので止める。FullName・ToString は名前空間を確かめていないので TODO。
+- 変換しない(表に `fixed="refuse"`): `ex.InnerException`(内側の例外を渡すコンストラクタを変換しないので生成コードの例外は
+  内側を持たない。活動の例外の内側は .NET の実装しだい)、`ex.StackTrace`(.NET の呼び出し履歴の文で Python の traceback と
+  対応しない)。
+- 表: 一部 10 → 12、未対応 174 → 170、変換しない 3 → 5。指標: done 170 → 173、todo 748 → 745。
+- レビュー(独立した Opus)への対応:
+  - 止めるつもりのヘルパーの NotImplementedError が外側の TryCatch(`except Exception`)に捕まり、別の Catch が走っていた
+    (`ex.GetType.Name` は必ず Catch の本体で呼ばれるので、外側に Catch があれば必ずそうなる。メッセージが Nothing の
+    New ArgumentException も同じ)。どちらも BaseException の子を投げて本当に止める。
+  - コーパスの「GetType」28 件は `in_TransactionItem.GetType Is GetType(QueueItem)` 25 件と ToString・FullName で、
+    `ex.GetType.Name` の形は 0 件(この変換で減った TODO は無い)。
+  - 残したもの: 生成するクラス(ArgumentException など)と同じ名前の変数があると、その変数を呼んでしまう(REFramework の
+    Main.xaml は `SystemException` という変数を持つ。コーパスで New と両方あるファイルは 0 件。BusinessRuleException も
+    前から同じ)。`ex.GetType().Name.ToString`・`.Contains` などの連鎖は TODO。前からある問題: `ex.ToString` が Message だけ
+    (.NET は `型名: Message` と呼び出し履歴)、Catch の変数名が `Exception` だと `except Exception as Exception:` になり
+    UnboundLocalError(例: OrchestratorManager の DeleteUser.xaml)。
+
+## 知見359: LINQ の Where・Any・All・First・Last・Count(2026-12-24)
+
+- 元が配列・List(Of T) の変数、`AsEnumerable()` の行、Split の結果のとき(`_eval_chain_steps`)、次を変換する。意味は
+  Microsoft Learn の Enumerable の各メソッドの文書。
+  - `.Where(Function(x) 条件)` はジェネレーター `(x for x in 元 if _vb_bool(条件))`。.NET の Where は遅延で、使う側が
+    取り出した分だけ条件を評価するので、First・Any で途中で止まると後ろの要素の条件(例外を投げるかもしれない)を評価
+    しないのも同じ。遅延のまま使う形(Assign の右辺が Where だけ)は Select と同じく TODO。
+  - `.Any`・`.Any(条件)`・`.All(条件)` は Python の any・all(空なら False・True、途中で止まる)。
+  - `.First`・`.First(条件)`・`.Last` は `_vb_first`・`_vb_last`。空なら ValueError(.NET は InvalidOperationException)。
+  - `.Count(条件)` と Where の後の `.Count()` は `sum(1 for _ in …)`。`lst.Count`(List の Count プロパティ)は前と同じ len。
+  - 元が行の列(AsEnumerable・`DataRow[]`・`List(Of DataRow)` の変数)なら、ラムダの引数を行として読み(`r("列")`)、
+    First・Last の結果も行。`DataRow[]`・`List(Of DataRow)` の変数は ScopeInfo.data_row_sequence_vars で覚える。
+  - `_vb_distinct` は Where の結果(ジェネレーター)も受けるよう、先にリストにする。
+- TODO のまま: Select・Distinct の後の First・Any など(どちらも先に全部を評価するリストなので、.NET の途中で止まる評価と
+  回数が違う)、`.Last(条件)`(.NET Core 以降は IList を後ろから調べる)、`.FirstOrDefault`(既定値が要素の型で違い、
+  要素の型を追っていない)、`Row.ItemArray.Any(...)`(ItemArray が未対応)。
+- 変換しない(表に `fixed="refuse"`): `.OrderBy`・`.OrderByDescending`。文字列の既定の比較(Comparer(Of String).Default)は
+  カルチャの規則で、Python の文字コード順と違う。
+- 表: 変換する 88 → 90、一部 12 → 14、未対応 170 → 165、変換しない 5 → 6。指標: done 173 → 174、todo 745 → 744
+  (コーパスの Where の多くは同じ式の ItemArray.Any か、同じ単位の別の式で止まる)。
+- レビュー(独立した Opus。コーパスの全式・全 XAML を前のコミットと比べて退行 0)への対応:
+  - VB_NET_HELPERS のヘルパー(`_vb_distinct`・`_vb_scalar`・`_vb_dt_cell`・`_vb_dt_rows` など 11 か所)が「確かめていない形」で
+    NotImplementedError を投げ、生成した外側の `except Exception` に捕まって Catch が走っていた(Where で届く式が増えた)。
+    `_unresolved_vb_expr`(BaseException の子 UnresolvedVbExpression)で止める。ヘルパーが使うヘルパーも足すよう、
+    `_build_imports` のトリガーは前に足したヘルパーのソースも見る。
+  - ラムダの引数が生成コードの import する名前(os・datetime・re など)を隠すと本体が壊れるので TODO にする。
+  - `.Where(…).Last` は .NET 9 で後ろから調べる実装がある(レビューの記憶、未確認)ので Last(条件) と同じく TODO。
+    Select の後の Where は .NET が要素ごとに交互に評価するので TODO。
+  - 空の列の例外の文を .NET と同じにする(条件つきの First は `Sequence contains no matching element`)。
+  - 残したもの: ToList・ToArray の後は行の列でなくなる(`rows.ToList.First()("a")` は TODO、取りこぼしで誤りではない)。
+
+## 知見360: String の Substring・Insert・Remove の範囲(2026-12-24)
+
+- 知見144 の `Substring` は Python のスライスで描いていたので、範囲の外が .NET と違っていた(誤り)。.NET は位置・長さが
+  負、または文字列の外なら ArgumentOutOfRangeException(Microsoft Learn の String.Substring)。スライスは黙って切り詰め、
+  負の位置は後ろから数える。例: `y.Substring(0, y.LastIndexOf("."))` で `.` が無いと、.NET は例外、前の変換は最後の
+  1 文字を落とした文字列。
+- `_vb_substring`・`_vb_str_remove`・`_vb_str_insert` で描き、共通の `_vb_str_range` で確かめる。
+  - 範囲の外は IndexError(Catch に捕まる。.NET の ArgumentOutOfRangeException と同じ文)。`Substring(Length)` は空文字列、
+    `Insert(Length, v)` は末尾に足す(文書)。`Insert` の値が Nothing は TypeError(ArgumentNullException)。
+    文字列が Nothing は AttributeError(NullReferenceException)。
+  - 実行時に止める(UnresolvedVbExpression): `Remove(startIndex)` で startIndex が長さと同じ(.NET Framework は例外、.NET
+    Core 以降は元の文字列と記憶しているが確かめていない)、BMP の外の文字(サロゲートペア)を含む文字列(.NET の位置は
+    UTF-16 の単位で Python の位置とずれる)、文字列でない値(Dictionary.Remove・JObject.Remove など同じ名前のメソッド)、
+    Integer でない位置。
+  - 配列・List の変数の `.Insert`・`.Remove`・`.Substring` は変換時に TODO(`_STRING_ONLY_ON_SEQUENCES`)。
+- 残したもの: `IndexOf(String)`・`LastIndexOf(String)`・`StartsWith(String)`・`EndsWith(String)` は .NET ではカルチャの
+  規則の比較(文書。.NET 5 以降の ICU では `"\r\n".IndexOf("\n")` が -1 など)で、Python の find・startswith(文字コード)と
+  違う場合がある。知見146 では「序数比較」と書いていたが、序数なのは Char の引数と Contains・Replace だけ。次の題材の候補。
+- 表: 変換する 90 → 91、未対応 165 → 164。指標: done 174 → 175、todo 744 → 743。
+- レビュー(独立した Opus。コーパスの全 XAML を前のコミットと比べ、出力の違いは意図したものと TODO が 3 件減っただけ)への対応:
+  - 省略した count と位置の None を同じ None で表していたので、位置が None(Integer の Nothing を代入した変数、変換
+    できなかった代入の後の変数)だと残り全部を返していた(誤り)。省略は `...` で表し、位置の None は止める。
+  - Dictionary・List・配列・JSON・DataTable と宣言した変数の `.Remove`・`.Insert` は変換時に TODO(前は TODO、この
+    コミットで実行時に止めるようになっていた)。宣言型の接頭辞が `scg1:` の Dictionary・List も添字・配列として扱う。
+  - `Insert` は .NET と同じく値の Nothing を位置より先に調べる。BMP の外の文字の確かめは UTF-16 に符号化した長さで(速い)。
+  - 例外の文は .NET の文に「(… in .NET)」を足したもの(同じ文ではない)。
+
+## 知見361: String の IndexOf・LastIndexOf・StartsWith・EndsWith(String) のカルチャの規則(2026-12-24)
+
+- 知見144・146 は `(s).find(v)`・`rfind`・`startswith`・`endswith`(文字コードの比較)で描いていたが、.NET の
+  String 引数の版はカルチャの規則の比較(Microsoft Learn。序数なのは Char の引数・Contains・Replace)。
+- 実機 run 48・49(VM の UiPath Robot、.NET 10.0.15、ICU。Robot の CurrentCulture は Invariant)で、String のメソッド・
+  `CultureInfo.GetCultureInfo("ja-JP").CompareInfo` の IndexOf・LastIndexOf・IsPrefix・IsSuffix・Ordinal を 95 組で測った
+  (~/tmp/r50/gen48.py・gen49.py、結果は run48.txt・run49.txt)。文字コードの比較と違ったもの:
+  - ja-JP は全角と半角・ひらがなとカタカナを同じとみなす(`"Ａ".IndexOf("A")` が 0、`"か"` と `"カ"`、U+3000 と空白、
+    `"～"` と `"~"`)。Invariant は区別する。
+  - 無視される文字: U+00AD・U+0000・U+001F・DEL・U+200B・U+200D・U+2060・U+FEFF・U+180E・U+034F・タグ文字・異体字セレクタ
+    (`"a" & ChrW(&HAD) & "b"` に `"ab"` が 0、末尾にあると EndsWith が True)。U+0085・私用領域・ハングルの埋め字は無視しない。
+  - 結合文字: `"e" & ChrW(&H301)` に `"e"` は -1(一致が結合の途中で切れる)。正準等価(`"é"` と `"e" & U+0301`、`"ñ"`)。
+  - 正準分解で ASCII 1 文字になる文字: Kelvin 記号 U+212A と `K`、U+037E と `;`、U+1FEF と `` ` ``。
+  - BMP の外の文字: 位置が UTF-16 の単位(`"😀a".IndexOf("a")` は 2、Python は 1)。
+  - タイ文字の前置母音(`"เก".IndexOf("ก")` は -1)。
+- 同じだったもの: `"\r\n".IndexOf("\n")` は 1(.NET 5 の頃の文書の例と違う。この版の ICU)、空文字列(IndexOf 0、
+  LastIndexOf は長さ、StartsWith・EndsWith は True)、大小文字、`ß` と `ss`、`æ` と `ae`、合字・丸数字・上付きの数字、
+  ダッシュ・引用符の類、NBSP・U+2002 と空白(Invariant でも ja-JP でも区別)、`"café"` に `"cafe"` は -1・`"caf"` は 0。
+- `_vb_str_search(method, s, v)` で描く。探す文字列 v が ASCII の表示できる文字とタブだけで、s のすべての文字が
+  安全(ASCII の表示できる文字・タブ・CR・LF、または BMP の中の M・C 以外の分類で、NFKD に ASCII を含まない文字か、ASCII の
+  英字 + 結合文字に正準分解される文字)なら Python の結果を返す。ほかは実行時に止める(UnresolvedVbExpression)。
+  s が Nothing は AttributeError(NullReferenceException)、v が Nothing は TypeError(ArgumentNullException)。
+  測った 95 組 × 4 メソッドで、変換した 136 件はすべて Invariant と ja-JP の両方に一致、244 件は止める。
+- 残したもの: 日本語などを探す形(v が ASCII でない)は止める。ja-JP の長音(`"カード".IndexOf("ー")` が ja-JP で -1)や
+  かなの種類の規則を測ってから広げる。`" "C` のような Char の引数は .NET では序数だが、描いた後は区別しないので同じ
+  ヘルパーで(安全側に)確かめる。IndexOf(v, startIndex) などの 2 引数は前から TODO。
+- レビュー(独立した Opus。コーパスの全 XAML を親と比べ、違いは find などからヘルパーへの置き換えだけ、TODO・拒否・構文
+  エラーの数は同じ)への対応:
+  - ほかの文字体系の数字(`〇` U+3007 と `0`、タイの `๑` と `1`、アラビア・インドの数字、蘇州数字)を ICU は ASCII の
+    数字と同じとみなすのに、NFKD が ASCII にならないので「安全」と判定していた(`"令和〇年".IndexOf("0")` が .NET は 2、
+    変換は -1)。分類 N の文字は止める。タトウィール U+0640 などの無視される文字、半角の濁点・半濁点 U+FF9E・U+FF9F
+    (前の文字と結合する)など 8 文字も止める。レビューは Linux の ICU 78 の照合(第 3 段階)で BMP の全文字を試した
+    (run 48・49 と 742/760 一致、残りは止める入力と近似の差)。直した後は安全と判定する 52,699 文字でずれ 0。実機では
+    この 8 文字と数字は測っていない(止めるので結果は変わらない)。
+  - NBSP は空白と区別する(実機 run 49、ICU でも同じ)ので安全に足した(仏語の PDF のテキストに多い)。
+  - 前提: Robot の CurrentCulture が Invariant・ja-JP・en のときに正しい。cs-CZ(`"chata".IndexOf("c")` が -1、ch が
+    1 文字)・da-DK(aa)・hu・hr・sk・cy は ASCII だけでも違う(ICU 78 で確かめた。親のコミットの変換も同じ)。
+  - 探す文字列に改行(vbLf・vbCrLf・Environment.NewLine)があると止める(前は変換していた。コーパスには無い)。.NET 10 では
+    `"\r\n".IndexOf("\n")` が 1 だが、.NET 5 の文書の例では -1 なので、版による違いを確かめるまで止める。
+
+## 362. 研修サンプル(受注取込)の不具合: 生成したファイルの入口と、Workbook 系 Write Range・Write Cell のブック作成
+
+研修サンプル `JuchuTorikomi`(別セッションからの依頼)を変換して Linux で動かしたときの不具合のうち 3 件。
+
+- 入口: `generate_project_python` の出力の最後に `if __name__ == "__main__":` を出し、`logging.basicConfig(level=INFO)`
+  の後に入口のワークフロー(project.json の main)を引数なしで呼ぶ。Info なのは、ロボットの既定では Trace が記録されない
+  ため(知見341)。単一ファイルの `generate_python` には出さない。
+- Write Range・Write Cell(Workbook 系、`ui:WriteRange`・`ui:WriteCell`)を実機 run 50(UiPath.Excel.Activities 2.24.3、
+  `gen50.py`・`cmd50.ps1`、作業ファイルは ~/tmp/r51)で測った。文書には「シートが無ければ SheetName で作る」としか無い。
+  - 無いブックは作る。シートは指定したものだけ(`Sheet1` は残らない)。無いフォルダも作る。
+  - 有るブックの無いシートは末尾に足す。有るシートは消さず、その位置から上書きする(AddHeaders=False で 2 行を
+    3 行のシートに書くと 3 行目が残る)。
+  - 拡張子が `.xlsx`・`.xlsm`・`.xltx`・`.xltm` 以外は `ArgumentException`(`.csv` で確かめた)。
+  - 変換: ヘルパー `_workbook_for_write(path, sheet)`。無いブックを新しく作るのは `.xlsx` だけ(openpyxl は `.xlsm` などの
+    形式で新しいブックを書けない)、ほかは ValueError。大文字小文字だけ違うシート名は測っていないので ValueError。
+    `.xlsm` の既存ブックを読み書きするとマクロが落ちるのは前から(`keep_vba` を付けていない)。
+  - レビュー(独立した Opus。コーパスの全 XAML を親と比べ、違いは入口と Write Range・Write Cell の置き換えだけ)への対応:
+    変換しない場合(新しい `.xlsm` など・大文字小文字だけ違うシート名)を ValueError にしていたので、生成した TryCatch に
+    捕まって Catch に進んでいた。BaseException の子(`_WorkbookUnconverted`)で止める。`.csv` などは UiPath でも
+    ArgumentException なので ValueError のまま。Windows 以外で `\` を含むパス(`Data\x.xlsx`、コーパスに多い)は、前は
+    FileNotFoundError だったのが、`Data\x.xlsx` という名前の 1 ファイルを作るようになっていたので、作らずに止める。
+    相対パスの基準(ロボットはプロジェクトのフォルダ、生成コードはカレントディレクトリ)は前から。
+- Take Screenshot(Target なし)は文書が「Selector が無ければ画面全体を撮る」とするので `PIL.ImageGrab.grab()` のまま。
+  Linux のヘッドレスで X に繋がらず止まるのは実行環境の問題(Xvfb などで画面を用意する)。ページの screenshot は撮るものが
+  違うので変換しない。
+- 前からの問題: `design/evidence/uipath_xaml_probe` の Main.xaml はループの外に Break があり、生成コードが構文エラーになる
+  (UiPath の検証でも弾かれる形の、活動を並べただけのファイル)。
+
+## 363. Modern の Use Browser がページを待つか(OpenMode・Timeout)を UiPath 実機で確かめた
+
+研修サンプル(受注取込)の不具合 1: 画面が移った直後の Use Browser が `Web page selector matched 0 pages` で止まる。
+手元の模擬システムに 3 秒の遅延を入れると再現した。知見304 と同じ環境(UIAutomation 26.10.11、Edge)で、題が 4 秒後に
+`start` から `late` に変わるページ(`p51a.html`)を使って測った(`gen51.py`・`gen53.py`、結果は
+design/evidence/uipath_web_card_wait_probe/results.txt の run 52・53)。
+
+- OpenMode=Never: 題が後から合うページを待って結び付いた(既定の Timeout)。合わないままだと Timeout(秒)の後に
+  ApplicationNotFoundException(Timeout=2 で約 2.5 秒、6 で約 6 秒、省略で約 30 秒)。
+- OpenMode=IfNotOpen で Url があると、待たずに約 2 秒で新しいタブを開いた(今の変換と同じ)。
+- IfNotOpen で Url が無いと、題が合わなくても待たずエラーにもならずに進み、中の Get Text が 30 秒後に
+  NodeNotFoundException になった(何に結び付いたかは未確認)。変換は今までどおり 1 回探して無ければ止める。
+- 変換: Never のカードは `_web_select(..., timeout=<Timeout 秒 × 1000、既定 30000>)` で探し直す。DSL でカードの
+  Timeout を読むようにした(前は読んでいなかった)。
+- 推定(実機では測っていない): Playwright の `page.title()` は、クリックで移った後、新しい文書の `<title>` を読むまで空を
+  返す。ブラウザーのタブはその間も前の題を出す。題が空なら DOMContentLoaded まで(最大 30 秒)待って読み直す
+  (`_web_title`)。研修サンプルの 3 か所のうち Never は GetOrders の 1 か所で、残りの 2 か所(RegisterOrder、
+  Url の無い IfNotOpen)はこちらで直った。遅延 3 秒の模擬システムで、Retry Scope のやり直し 3 回が 0 回になった。
+- レビュー(独立した Opus。コーパスの全 XAML を親と比べ、違いは `_web_title` と Never の 9 か所の `timeout=30000` だけ)への対応:
+  - 題の空のまま読み込みの終わらない別のタブがあると、照合のたびに 1 タブ 30 秒止まり、期限も無視していた。どのページも
+    一致しないときだけ、期限(期限の無い 1 回の照合は 30 秒)まで待つ。要素があるかを見る probe は待たない。
+  - `Timeout=""` は実行時に ValueError、解析できない式はカードの結び付きごと消えていた。どちらも既定の 30 秒にする
+    (解析できない式は WARNING を残す)。0・負は `_web_deadline` で 1 回だけ探す(UiPath の動きは測っていない)。
+  - 未確認: 移動の前後で題が違うとき、UiPath が前の題で結び付くか(変換は新しい文書の題で比べる)。run 53 の i5
+    (IfNotOpen、Url と Timeout=10)は既存のタブに 23 秒で結び付いたが、直前のタブを開くのに 20 秒かかっていて、
+    Timeout が効いたかは分からない。
+
+## 知見364: 数値の ToString(書式)（実機 run 54、2026-12-24）
+
+証拠: design/evidence/uipath_numfmt_probe/（gen54.py・run54.txt）。値ごとに `ToString(書式, CultureInfo.GetCultureInfo("ja-JP"))`
+と `ToString(書式)`（VM の Robot は Invariant）を出した。Robot 27.0.207（.NET の版は知見363 の記録どおり）。
+
+- ja-JP の NumberFormat: 区切り `,`・小数点 `.`・NumberDecimalDigits **3**（Invariant は 2）・負の形 1（`-n`）・区切りは 3 桁。
+- `D`・`d`（整数だけ）: 最低の桁数まで 0 で埋め、負の数は `-` の後ろを埋める（`-5` の D3 は `-005`）。Double・Decimal・Single は
+  FormatException。
+- 0 だけのカスタム書式（`"000"`）: 整数は D と同じ。Double は **0 から遠い方へ**丸める（2.5 → 003、0.5 → 001）。
+  1E20 程度の Double は 15 桁で丸めた数字（`123456789012346000000`）。
+- `N0`〜`N2`: Double は 2 進の値そのままを**偶数丸め**（2.5 → 2、3.5 → 4、0.125 → 0.12、2.675 → 2.67、1.005 → 1.00、
+  1E20 は正確な桁 `123,456,789,012,345,683,968`）。-0.4・-0.0 は `-0`。Single 2.5 も 2。**Decimal は 0 から遠い方**
+  （2.5D → 3、1.005D の N2 → 1.01）。NaN は `NaN`、∞ は記号。桁を書かない `N` は ja-JP で小数 3 桁・Invariant で 2 桁。
+- 変換: `x.ToString("D…")`（2 桁まで）・`"0…"`・`"N0"`〜`"N2"` を `_vb_num_format(x, 書式)` に。値の型は実行時に調べる
+  （Python の int だけ D・0 の書式、int と有限の float だけ N）。Python の `format(float, ",.Nf")` は 2 進の値を偶数丸め
+  するので .NET の Double と同じ。整数の N は float にせず桁区切りを付ける。ほかの型（bool・Decimal・文字列・日付、
+  NaN・∞）は止める（`_unresolved_vb_expr`）。
+- 変換しない: 桁の無い `N`（カルチャで変わる）、`"0.00"`・`"#,##0"` などのカスタム書式、`C`・`P`・`E`・`F`・`X`・`G` は
+  測っていない。
+- コーパス 44 件のうち変換するのは `D3`・`D9`・`"0000000000"`・`N0` など。受け手の型が分からない変数に `ToString("d")`
+  （日付の短い書式）を使うと、前は変換時の TODO、今は実行時に止まる。
+- レビュー対応（c128fd5 の独立レビュー）:
+  - Decimal・Single の変数・引数も生成コードでは float で持つ（`_render_default_value`）。そのため Decimal の N0 が偶数丸め
+    （2.5 → 2、.NET は 3）になっていた。float の N は、Double の規則（2 進の値を偶数丸め）と Decimal の規則（書いた値
+    `repr` を 0 から遠い方へ）の両方で計算し、同じ結果のときだけ返す。違うとき・結果が負の 0 のとき（Decimal で
+    測っていない）は止める。2.5 N0・0.125 N2・1.005 N2 などのちょうど半分の値と、2^53 を超える大きな値は止まる。
+    TotalSeconds の N0 のような普通の値はそのまま。Single は 7 桁を超える値で float32 の丸めとずれうる（shortcut）。
+  - DateTime と分かっている変数の `ToString("D")` は、変換時の TODO に戻した（日付の標準の書式）。
+  - 残る制限: .NET で Double になる値が Python では int のとき（`2 ^ 3`、Double の変数に整数を Assign）、`D` は
+    FormatException にならず数字を返す。生成コードは数値の型を追っていない。D を Double に付ける形は元のワークフローでも
+    必ず例外になるので、実際のワークフローには無いと見て記録だけにした。
+  - 前からの問題: `CInt(s)` の変換（`round(_vb_cdbl(s))`）は Int32 の範囲を調べない（10 桁の口座番号で .NET は
+    OverflowException、生成コードは数字を返す）。この変更で `CInt(…).ToString("0000000000")` が変換されるようになり、
+    その経路に届くようになった。
+
+## 知見365: Convert.ToDouble・TimeSpan.FromX（実機 run 55）と GetType（変換しない）（2026-12-24）
+
+証拠: design/evidence/uipath_todouble_probe/（gen55.py・run55.txt）。文字列は `ChrW(…)` を `&` でつないで作った
+（XAML の属性の中のタブ・改行は空白に変わるため）。そのため 1 文字の文字列は VB では Char になり、`cs12`（∞）・`cs14`（空白）・
+`cs41`（アラビア数字）の `_cur` が InvalidCastException になった。これは probe の作り方による結果で、String の結果ではない。
+
+- `Convert.ToDouble(String)`（ja-JP を明示した結果と現在のカルチャ＝Invariant の結果は、Infinity の書き方を除いて同じ）:
+  - 受け付ける書き方: 前後の ASCII の空白（タブ・改行を含む）、先頭の `+`・`-`、`1.`・`.5`、指数（`1e3`・`1E+3`）。
+    桁区切りの `,` は数字の間ならいくつでも（`1,2,3` → 123、`1,,2` → 12）。
+  - 範囲を超える値: `1e400` は Infinity、`1e-400` は 0、`-0` は -0。
+  - FormatException になるもの: `(1)`、`$1`、全角数字、`1_0`、空・空白だけ、`&H10`、`,5`、`1 000`、`0x10`、U+2212 の負号、
+    `1.5e`、`5-`、`1.5.`、全角の空白、`1.234,5`、`1d`。
+  - カルチャで変わるもの: `NaN` は ja-JP でも NaN。`Infinity` は ja-JP だと FormatException、Invariant だと Infinity。
+- `Convert.ToDouble(Object)`:
+  - Nothing は 0、True は **1**（CDbl の -1 とは違う）、Integer・Long・Decimal は数値。
+  - DateTime・Char は InvalidCastException。
+- `TimeSpan.FromSeconds` など（Robot は .NET 10）:
+  - 値 × 1 単位の tick（100 ns）を Double で掛け、0 の方向へ切り捨てる（1.23456789 ms → 12345 tick、-0.5 tick → 0）。
+    .NET Framework のようにミリ秒へは丸めない（0.5 ms は 5000 tick）。
+  - NaN は ArgumentException、1E15 秒は OverflowException。
+- 変換:
+  - `Convert.ToDouble(x)`（`System.` 付きも）は `_net_to_double`。数値・bool・None と、上の書き方の文字列（正規表現、ASCII の
+    数字だけ）を扱う。ほかは止める（FormatException になるはずの文字列も止める。止めるほうが安全なので）。
+  - `TimeSpan.FromDays/Hours/Minutes/Seconds/Milliseconds(x)` は `_vb_timespan_from(x, tick の数)` で timedelta にする。
+    int・float だけを受け、文字列（Object からの暗黙の変換）・bool は止める。
+  - timedelta の単位はマイクロ秒なので、tick が 10 で割り切れないときは止める。
+  - NaN は ValueError、範囲外は OverflowError を投げる（どちらも Catch に捕まる。.NET も例外）。
+- 変換しないもの:
+  - `Convert.ToDecimal`: Decimal を float で持つので、知見364 と同じ理由で変換しない。
+  - `GetType(…)`: refuse。コーパスの 25 件はほとんど REFramework の `in_TransactionItem.GetType Is GetType(QueueItem)`。
+    Orchestrator のキュー（Get Transaction Item）を変換していないし、.NET の型を Python の型に対応させる表も無い。
+- 次の候補: Delay の Duration が式のとき（`[TimeSpan.FromSeconds(10)]`）は、活動の側（`_generate_delay_body`）でまだ TODO。
+  負の Duration の扱いを測ってから、`time.sleep(…total_seconds())` にできる。
+- レビュー対応（501bbb5 の独立レビュー）:
+  - 直したもの:
+    - `Today + TimeSpan.FromHours(9)` が時刻を捨てていた。生成コードは Today を Python の date で持ち、date + timedelta は
+      日数しか使わないため。`_vb_add`・`_vb_num`（`-` で使う）で date を 0 時の datetime にした。`Today - Now` も前は
+      TypeError だったが、TimeSpan になる。
+    - `TimeSpan / 数`（`_vb_div`）が timedelta の割り算でマイクロ秒に丸めていた（`FromSeconds(1) / 3` は .NET では
+      0.3333333 秒）。tick で割り切れて、マイクロ秒で表せるときだけ返し、ほかは止める（.NET の丸め方は測っていない）。
+      0 で割ると OverflowError（.NET は OverflowException）。
+  - 残る制限（記録だけ）:
+    - `TimeSpan * 数` は `_vb_num(a) * _vb_num(b)` のままで、timedelta の掛け算がマイクロ秒に丸める。`*` は TimeSpan か
+      どうかを見ないので、直すにはすべての `*` の出力を変える必要がある。コーパスには無い。
+    - `TimeSpan / TimeSpan` で割る数が 0 のとき、.NET は Double の割り算（Infinity・NaN、未測定）だが、生成コードは
+      ZeroDivisionError になる。
+    - 前からの問題: `_vb_cstr` は Double を `%.15g` で文字列にする。.NET 10 は往復できる最短の桁を使う
+      （`0.30000000000000004`、`1.2345678901234568E+29`）。`Convert.ToDouble(x).ToString` で目に見える。
+    - Char の変数（値は 1 文字の str）の `Convert.ToDouble`・`Convert.ToInt32` は、.NET では InvalidCastException だが
+      止まらない（リテラルの Char だけ止める）。
+    - `Convert.ToDouble("1,5")` は fr-FR などでは 1.5。生成コードは ja-JP か Invariant を前提にしている。
+
+## 知見366: 数値リテラルの指数と型文字（2026-12-24）
+
+根拠: Visual Basic の言語仕様（Integer literals・Floating-point literals、Type characters）。実機では測っていない。
+
+- VB の数値リテラル:
+  - 指数（`1E3`・`1.5e-3`・`2E+2`）の付いたものは、小数点が無くても Double。
+  - 型文字: `S`（Short）・`I`（Integer）・`L`（Long）・`US`・`UI`・`UL`（符号なし）は整数、`R` は Double、`D` は Decimal、
+    `F` は Single。大文字小文字は区別しない。整数の型文字を小数・指数に付けるとコンパイルエラー。
+  - 記号の型文字（`%`・`&`・`@`・`!`・`#`）もあるが、`&` は文字列の連結と紛れるので解析しない。
+- 変換（uipath_expr の NUMBER トークン、`NumberLiteral.type_char`）:
+  - 指数付き・`R` は float、整数の型文字は int。
+  - `D`・`F` は変換時に TODO（項目は `fixed="refuse"`）。生成コードは Decimal・Single を float で持つので、
+    Decimal の桁（`1.50D` の ToString は "1.50"）や Single の丸めを再現できない。
+  - Double の範囲を超えるリテラル（`1E400`、VB ではコンパイルエラー）と、整数の型文字を小数・指数に付けたものは解析しない（TODO）。
+- コーパス: 型文字・指数のリテラルは文字列の中に現れるだけで、式としての使用は無かった。テストで `TimeSpan.FromSeconds(1E15)`
+  のような式を書けるようにするのが主な目的。
+- 記録だけの制限: 整数の型文字の範囲（Short の 32767 など）を検査しない（CInt の Int32 の範囲を検査しないのと同じ）。
+  `2 ^ 1E4` の float の `**` は OverflowError（.NET は Infinity）。`^` の前からの問題で、指数のリテラルで書きやすくなっただけ。
+- レビュー（4949746、ローカルの dotnet 10 の VB で確かめたもの）への対応:
+  - 型文字が無いときに先読みが効き、`3And 1`・`10Mod 3` が解析できなくなっていた（退行）。先読みを型文字の後ろだけにした。
+    型文字の大文字小文字の混在（`5Ui`）も受ける。
+  - `-1UL` は単項マイナスで Decimal になる（`CStr(-1UL / 3)` は 28 桁）。UL も D・F と同じく変換しない。
+  - `_vb_cstr` の `%.15g` は指数表記が小文字の `e` で、指数にする桁の境も .NET 10 と違う（`CStr(1E15)` は .NET 10 で
+    "1000000000000000"、`CStr(1E-5)` は "1E-05"）。指数表記になる値は実行時に止める。
+  - `Mod` と `\` が float の割り算を経由していたので、大きい Long でずれた（`9223372036854775807L Mod 10L` が -513）。
+    整数は整数の演算（余りの符号は被除数、商は 0 の方向へ切り捨て）、float の Mod は `math.fmod` にした。
+
+## 知見367: Char.IsX と String.Chars（実機 run 56）（2026-12-24）
+
+証拠: design/evidence/uipath_charis_probe/（gen56.py、run56.txt は真になる文字コードを範囲にまとめたもの、cmp56.py は Python と比べるスクリプト）。
+
+- `Char.IsUpper` など 8 つを、BMP の全文字（0〜FFFF）について Robot（.NET 10.0.15）で調べた。どれも Microsoft Learn どおり
+  UnicodeCategory で決まる: IsUpper は Lu、IsLower は Ll、IsDigit は Nd、IsLetter は L*、IsLetterOrDigit は L* と Nd、
+  IsNumber は Nd・Nl・No、IsPunctuation は P*、IsWhiteSpace は Zs・Zl・Zp と U+0009〜000D・U+0085。サロゲート（U+D800〜DFFF）はどれも偽。
+- Python の `unicodedata.category` との違いは、Unicode の版の違いだけだった:
+  - Python 3.13（Unicode 15.1）: .NET 10（Unicode 16）で追加された文字（U+1C89・U+A7CB など）が Python では Cn。
+  - Python 3.15 相当（Unicode 17）: Unicode 17 で追加された文字（U+088F・U+A7CE など 8 文字）と、分類が Ll から変わった U+0295。
+- `"abc".Chars(-1)`・`Chars(3)` は IndexOutOfRangeException、Nothing の Chars は NullReferenceException。
+- この probe の project.json は Option Strict On で、`Char.IsUpper(CStr("ab"))` のような String → Char の暗黙の変換はコンパイルエラーだった
+  （最初の run は発行できなかった）。
+- 変換:
+  - `Char.IsX(c)`（`System.` 付きも）は `_net_char_is("IsX", c)`。値が 1 文字の str（BMP）でなければ止める。Python 側で Cn の文字、
+    上の Unicode 17 の 9 文字、Python の Unicode が 17 より新しいときも止める。
+  - `s.Chars(i)` は `_vb_str_chars(s, i)`。範囲の外は IndexError（Python のように後ろから数えない）、None は AttributeError。
+    str でない値・int でない位置・BMP の外の文字を含む文字列は止める。
+  - `s(i)`（String の変数の添字）は、変数が String だと分かる仕組みが無いので TODO のまま（コーパスに 2 件）。
+  - IsControl・IsSymbol・IsSeparator と、2 引数の `Char.IsDigit(s, i)` は TODO。
+- レビュー（b2cdacc）への対応:
+  - `s.Chars(0).Equals("a")` は .NET では偽（String は Char に暗黙に変換できないので Equals(Object) が選ばれ、型が違う）。
+    生成コードは Char を 1 文字の str で持つので真になっていた。受け手が `.Chars(i)` の `.Equals` は TODO にした。
+    `"a"c.Equals("a")` も同じ問題があるが、描画した文字列からは Char のリテラルと区別できないので残した（前からの問題）。
+  - `_vb_str_chars` は BMP の外の文字を `encode("utf-16-le")` で調べていて、対になっていないサロゲートで UnicodeEncodeError
+    になった。文字コードで調べるようにした（.NET もその 1 単位を返す）。
+  - テスト: run56.txt を読み、BMP の全文字で「止めないなら .NET 10 と同じ値」を確かめる。Unicode 17 より新しいときに止めることも。
+  - 記録だけの制限:
+    - Legacy（.NET Framework）のプロジェクト（コーパスの 115 のうち 28）では分類の表が違う（referencesource の Latin-1 の表で
+      `IsLower("ª"c)` が True、`IsPunctuation("§"c)` が False など。実機では測っていない）。コード生成は targetFramework を見ていない
+      ので、Char.IsX は .NET 10（Windows のプロジェクト）の結果に合わせている。コーパスで Char.IsX を使う 2 プロジェクトは Windows。
+    - Object の変数に入れた Char（1 文字の str）を数と足す・比べると、.NET は InvalidCastException だが生成コードは計算する。
+
+## 知見368: Path.GetFileName・GetExtension・GetFileNameWithoutExtension と FileInfo（実機 run 57）（2026-12-24）
+
+証拠: design/evidence/uipath_path_probe/（gen57.py と paths.py が probe、run57.txt が Robot の出力、py57.txt は同じ VM の
+Python 3.12 で候補のヘルパー（cand.py、mkcheck.py で check57.py にまとめた）を同じ作業フォルダーで動かした出力、cmp57.py が比べるスクリプト）。
+
+- 40 のパス（相対・末尾の . と空白・`C:\`・`.bashrc`・`a.`・UNC・`\\?\`・`C:a.txt`・`con`・`:stream`・`...`・`..`・空・空白だけ・Nothing など）で、
+  Robot（.NET 10.0.15）の `Path.GetFileName`・`GetExtension`・`GetFileNameWithoutExtension` と、`New FileInfo(p)` の
+  FullName・Name・DirectoryName・Extension・ToString を測った。
+- Path の 3 つは、次のヘルパーが全 40 件で .NET と同じだった:
+  - `_vb_path_filename(p)` = `ntpath.basename(p)`（Nothing は Nothing）。
+  - `_vb_path_ext(p)`: 後ろから見て、区切り（`\`・`/`）より先に . があればそこから。末尾の . は空。Nothing は Nothing。
+  - `_vb_path_stem(p)`: ファイル名の最後の . より前。前の `os.path.splitext(os.path.basename(p))[0]` は `.bashrc`（.NET は空）と
+    `...`（.NET は `..`）で違っていた。
+- FileInfo:
+  - Name は元のパスのファイル名で、FullName は GetFullPath の結果（run 47 の `_vb_full_path`）。Windows は末尾の . と空白を消すので、
+    `New FileInfo("C:\x\a.txt.")` は FullName が `C:\x\a.txt`、Name が `a.txt.`。`C:\x\con` は FullName が `\\.\con`、`C:\x\..` は Name が `..`。
+  - DirectoryName は FullName の `Path.GetDirectoryName`（run 47 の `_vb_path_dirname`）。Extension は FullName を後ろから見て、
+    区切りか `:` で止まり、末尾の . もそのまま返す（`\\?\C:\x\a.txt.` は `.`）。
+  - ToString は元のパス（`..\a.txt` のまま）。
+  - Length は大きさ。無いファイルもフォルダーも FileNotFoundException。
+  - Nothing は ArgumentNullException、空は ArgumentException、空白だけは ArgumentException（Python の GetFullPathNameW は OSError）。
+- 変換:
+  - FileInfo は前からの方針（ForEachFileX の項目、知見190）どおり FullName の文字列で持つ。`New FileInfo(p)`（`System.IO.` 付きも）は
+    `_net_file_info(p)`。元のパスのファイル名と FullName のファイル名が違うとき（上の `a.txt.`・`con`・`..`・`.` など）は、
+    Name を FullName から作れないので止める。
+  - 宣言型が FileInfo（`si:FileInfo`・`System.IO.FileInfo`、引数も）の変数を `ScopeInfo.file_info_vars` で追う。
+    `New FileInfo(p)` と、その変数のメンバー: FullName はそのまま、Name は `_vb_path_filename`、DirectoryName は `_vb_path_dirname`、
+    Extension は `_vb_path_ext(…, info=True)`。
+  - `New FileInfo(p).Length` は `_net_file_length`（フォルダーは FileNotFoundError、シンボリックリンクは測っていないので止める）。
+  - 変数の Length は TODO。.NET は最初に読んだ状態を Refresh まで持ち続けるので、ファイルが変わった後に読むと違う。測っていない。
+  - ToString・Exists などほかのメンバーは TODO。
+  - `Path.GetFileName`・`Path.GetExtension` を変換し、`Path.GetFileNameWithoutExtension` は `_vb_path_stem` にした。
+- 記録だけの制限:
+  - 相対パスの基準は、Robot はパッケージの content フォルダー（run 57 の Environment.CurrentDirectory）、生成コードはプロセスの作業フォルダー（前からの問題）。
+  - 空白だけのパスは、.NET の ArgumentException に対して Python は OSError（どちらも Exception の子なので Catch には同じように捕まる）。
+  - ForEachFileX の項目（`CurrentFile`）は file_info_vars に入れていない。`CurrentFile.Length` は今も `len()`（文字数）になる。
+    コーパスに `CurrentFile.Length` は 0 件。項目は `os.path.join(folder, 名前)` で、folder が相対なら FullName も相対になる（前からの問題）。
+  - FileInfo の配列（`si:FileInfo[]`）と ForEach の項目（`si:FileInfo`）は追っていない（作る変換が無い）。
+- レビュー（9aeed95）への対応:
+  - FileInfo の変数を文字列にする形（`String.Format("{0}", fi)`・`$"x{fi}"`・Object の引数）は、.NET では元のパス（ToString）だが
+    生成コードは FullName になっていた。FileInfo の変数をメンバー無しで使う式は TODO にした（代入先だけは描く。`fi Is Nothing` も TODO）。
+    `String.Format("{0}", New FileInfo(p))` のように New をそのまま文字列にする形は残した（コーパスに 0 件）。
+  - Nothing の FileInfo の変数の Name・Extension・DirectoryName・FullName は、.NET では NullReferenceException だが None を返していた。
+    `_net_fi(fi)` で AttributeError にする。
+  - `Path.GetFileName("1:x")` は .NET では `1:x`（ドライブは A〜Z だけ）だが、ntpath は `1:` をドライブと読んで `x` を返していた。
+    2 文字目が `:` で 1 文字目が ASCII の英字でないパスと、`\??\` で始まるパスは止める（レビューが .NET の GetRootLength を写して総当たりで比べた）。
+  - `New FileInfo("C:\x\a.txt\").Length`（末尾の区切り）は Name が空で検査を通り、Windows では os.stat が失敗するはず。.NET は
+    区切りを除いて読むらしいが測っていないので止める。
+  - 記録だけ:
+    - 名前はワークフロー全体で集めるので、別のスコープで同じ名前の String の変数の `x.Length` などが TODO になる（コーパスに 0 件）。
+    - ForEachFileX の `CurrentFile` などを FileInfo の変数に入れると、folder が相対なら DirectoryName も相対になる（前からの問題）。
+    - `_vb_path_dirname`（run 47）も ntpath.splitdrive を使うので、`1:x` のようなパスで同じずれがあるかもしれない（確かめていない）。
+
+## 知見369: String の変数の `s(i)` を Chars として読む（2026-12-24）
+
+- VB の言語仕様では、String の既定のプロパティは Chars なので、String の変数・引数の `s(i)` は `s.Chars(i)` と同じ。
+  `s.Chars(i)` は知見367（実機 run 56）で `_vb_str_chars(s, i)` に変換している。
+- 宣言型が String（`x:String`・`s:String`・`System.String`、`InArgument(x:String)` などの引数も）の名前を `ScopeInfo.string_vars` で追う。
+  名前はワークフロー全体で集めるので、ほかの型（Int32 など）でも宣言された名前と、ForEach の項目・Catch の変数と同じ名前は入れない（TODO のまま）。
+  ラムダの引数が同じ名前を隠すときも入れない。
+- `s(i)` は `_vb_str_chars(s, i)`。範囲の外・Nothing・Char.Equals の扱いは知見367 と同じ（`s(0).Equals("a")` は TODO）。
+- コーパスの 2 件（PercentageOfDataMatched.xaml の `in_AddressToMatch(index)`、ExtraireNumeroSocietaire.xaml の `Char.IsUpper(input(0))` など）が変換される。
+  どちらの単位にもほかの TODO があるので、指標（done）は変わらない。
+- レビュー（56aed8d）への対応:
+  - Char を Convert・Len に渡す形が .NET と違っていた（知見367 の `s.Chars(i)` からの問題が `s(i)` にも広がった）:
+    `Convert.ToInt32(s(0))` は .NET が文字コード（"5" なら 53）、生成コードは 5。`Convert.ToDouble(s(0))` は .NET が InvalidCastException、
+    生成コードは 5.0。`Len(s(0))`・`Len("a"c)` は .NET が 2（Char の大きさ）、生成コードは 1。Char のリテラルと同じく、
+    `_vb_str_chars` になる引数を Convert.X・CInt などと Len に渡す式は TODO にした。
+  - ラムダの引数が隠すことを確かめるテストが、引数の名前（input）が Python の組み込みの名前と重なる理由で先に拒否されて空振りしていた。名前を w にした。
+  - 記録だけ:
+    - `s(0) = Nothing` は .NET では NUL 文字のとき真（Nothing が ChrW(0) になる）、生成コードは偽。
+    - 外す名前（other_declared_names）は ForEach・Catch の項目だけで、ParallelForEach・ForEachFileX などの項目と同じ名前の String の変数は
+      `item(0)` を Chars として描く。値が str でなければ `_vb_str_chars` が実行時に止める。
+    - `CInt(s(0))` 以外にも、`s(0) + 1`・`s(0) > 5`・`s(0).Length` など VB ではコンパイルエラーの式を値にする（実在の XAML には出ない）。
+    - PercentageOfDataMatched.xaml の `<InArgument x:TypeArguments="x:Int32">0</InArgument>` が `'0'`（文字列）になるので、
+      `_vb_str_chars(in_AddressToMatch, index)` は実行時に「位置が Integer でない」で止まる（前からの問題）。
+
+## 知見370: 要素形の型付きリテラル（`<InArgument x:TypeArguments="x:Int32">0</InArgument>`）は型どおりに読む
+
+- 前は Assign・MultipleAssign の値と InvokeWorkflowFile・InvokeCode の引数の角括弧の無いリテラルを、型にかかわらず文字列にしていた。
+  コーパスに String・Object 以外が 244 件（Assign の Boolean 96・Int32 86、MultipleAssign の Int32 23・Double 3・Single 2・Boolean 2、
+  InvokeWorkflowFile の Int32 18・Boolean 8、InvokeCode 1。InvokeMethod の 2 件は活動ごと未対応）。
+  `out_new = 'False'` は Python では真なので、分岐が逆になっていた（Silamir-RPA__PerformerProjet1LRE の getIntValue.xaml など）。
+- XAML の `InArgument<T>` の文字列は変数の既定値（`Default="0"`）と同じく T の型変換器で読まれる。`Literal` に `type_arguments` を持たせ
+  （比較・repr には出さない）、`_render_value_or_todo` で変数の既定値と同じ `_render_default_value` を通す。
+  整数は範囲内の `-?\d+`、Double・Single・Decimal は小数の形、Boolean は True・False（大文字小文字を問わない）だけを変換する。
+  対象は整数・小数・Boolean・TimeSpan の型だけ。Char・GenericValue・DateTime・列挙などは前と同じく文字列のまま。
+- レビュー（703be00、dotnet 10 の TypeConverter と InvariantCulture で確かめた。WF の InArgument<T> の文字列が型変換器を
+  通ることは Linux では確かめられず、変数の既定値と同じ仕組みと見なしている）への対応:
+  - 読めない形（`1,000`・範囲外、それに .NET は読むがここでは変換しない `+5`・`&H10`・`0x10`・`NaN`・`Infinity`）は、
+    型の既定値（`0`）で進まず、TODO を付けて評価すると止まる `_unresolved_vb_expr(...)` を置く。
+  - 数字と前後の空白は ASCII だけを読む（Python の `\d`・`strip()` は全角の数字・空白を通すが、.NET は読まない）。
+    変数の既定値にも効く。
+  - 記録だけ: Decimal・Single は変数の既定値と同じく float。コーパス全体の出力差分は 85 ファイル 326 行で、すべて
+    `'0'`→`0`・`'False'`→`False`・`'0'`→`0.0` の形だった。
+- 属性形（`Timeout="3000"`）と `_in_argument_property_expr` の形は、活動ごとに値を見ているので変えていない（コーパスに型付きの例が無い）。
+
+## 知見371: コレクション初期化子 `New List(Of T) From {…}`・`New Dictionary(Of K, V) From {{k, v}, …}`
+
+- 前は文法に無く、コーパスの 13 件はすべて「構文を読めない」だった。文法に `_FROM`（`From\b`、LALR の文脈つき字句解析なので
+  `From` という名前の変数はそのまま）を足し、`NewObject.from_items` に項目を持たせる。
+- VB の初期化子は項目ごとに Add を呼ぶ（言語仕様のコレクション初期化子）。List は `[a, b]`、Dictionary は `{k: v}`。
+  - 変換するのは、項目が要素の型のまま入ると字面から分かるものだけ: Object は何でも、String は文字列・Char のリテラル・Nothing・
+    String とだけ宣言された変数、Boolean は True・False、整数の型は型文字の無い範囲内の整数のリテラル（単項の `-` も）。
+    それ以外（`List(Of String) From {1}` は Option Strict Off なら "1" に変わる、`List(Of Int64) From {x}` は x の型が分からない）は TODO。
+  - Dictionary.Add は同じキーで ArgumentException、Nothing のキーで ArgumentNullException。Python の dict は上書きするので、
+    キーは重ならないリテラル（String・整数）だけにする。
+  - 入れ子の型引数（`List(Of Dictionary(Of String, Object))`）は文法に無いので、今も「構文を読めない」。HashSet などは TODO。
+- 指標は変わらない（変換されるようになった式の単位にほかの TODO がある）。表は「変換する」99。
+- レビュー（cde8f7c、dotnet 10 の VB で Option Strict On・Off の両方を確かめた）への対応:
+  - `New List(Of Object) From {{1}, 2}` の `{1}` は Add の引数の並びで配列ではない（.NET は [1, 2]）のに、`[[1], 2]` にしていた。
+    List の項目に `{…}` があれば TODO にした。Dictionary の値の `{1, 2}` は配列でよい。
+  - 記録だけ:
+    - For Each で Dictionary を回すと生成コードはキーを回す（.NET は KeyValuePair。`item.ToString` は "[a, x]"）。前からの問題。
+      Rotomator の Dictionary2DT.xaml はこの変換でループに入るようになったが、項目を使わないので結果は同じ。
+    - Object のコレクションでは Char と String、1 と 1.0 と True が Python では等しい（`.Contains`）。生成コードの値の持ち方の問題。
+    - `uipath_expr.render_expr`（VB に戻す描画、テストだけが使う）は From の項目を落とす。
+  - コーパスの出力差分は 6 ファイル（3 つが変換、3 つは TODO の理由が「構文を読めない」から具体的な理由に変わった）。
+
+## 知見372: `--layout package`（ワークフロー 1 本を 1 モジュール、実行の部品は `pad2py_runtime`）
+
+研修の依頼（点検を通す形の出力）の段階 1 の土台。`python -m dump_daemon.uipath_codegen PROJECT --layout package -o OUT`。
+- 出力: `OUT/pad2py_runtime/{__init__,vb,web}.py` と `OUT/<package>/{__init__,<ワークフロー>,__main__}.py`。入口は `python -m <package>`。
+  `<package>` の既定はプロジェクトのフォルダ名を小文字にしたもの。1 ファイルの出力（既定の `--layout file`）はバイト単位で今と同じ。
+- 部品の正は今までどおり `render.py`・`web.py` の文字列。プロジェクトで使われた部品だけを `vb.py` に 1 つずつ書く。
+  1 ファイルの出力では部品がワークフローごとに重ねて定義され、後のものが残っていた（F811 の元）。文字列は同じなので意味は変わらない。
+  例外のクラス（BusinessRuleException など）も 1 つになるが、前も最後の定義が全関数から見えていたので同じ。
+- 各モジュールは関数の中で読まれる名前（ast の Name の Load）だけを import する。Web の部品の `_web_re` なども生成コードが直に使うので、
+  部品のモジュールの import で束ねた名前も import できる。ほかのワークフローは `from .X import X`。
+  呼び出しが輪になるプロジェクト（A→B→A）は先頭の import では読めないが、コーパスの 69 プロジェクトには無い。
+- JuchuTorikomi をテンプレートの設定で点検（部品は依存として src の外に置いた）: ruff 327 → 197（E402・F811・F821 は 0。
+  残りは E501 150、UP031・I001・C901・F841・B905）、basedpyright のエラー 152 → 97。残りのエラーは部品の型が無いことから来る
+  （`_web_select` の戻り値の推論が tuple、Optional など）。import の並び（I001）と行の長さは ruff format・`--fix` で直す予定。
+- レビュー（c4d7fab。1 ファイルの出力はコーパス 976 単位で親と同じ、と確かめた）への対応:
+  - 全角数字などの名前（`処理１`）は Python が識別子を NFKC にするので `処理1` になる。モジュールのファイル名・import・入口を NFKC の名前に揃えた。
+  - 呼ばれる側に呼ぶ側と同じ名前の変数（`Main`）があると `from .Main import Main` が出て、輪の import で起動できなかった。
+    import する名前は symtable で関数が外から読む名前だけにした。
+  - 既定のパッケージ名が標準のモジュール（`selectors` など）と同じだと、`python -m` の cwd がそれを隠す。後ろに `_` を付ける。
+  - Web の既定のプロファイルは、1 ファイルの出力ではスクリプトの隣。package では `web.py` の隣（依存に入れると site-packages の中）
+    になっていたので、`__main__` のファイルの隣（`<package>/.pad2py-web`）にした。
+  - 記録だけ: Windows ではファイル名の大文字・小文字を区別しないので、`Main` と `main` のワークフローがあるとモジュールが重なる（未対応）。
+
+## 知見373: `--layout package` の出力を ruff で整える（研修のテンプレートの ruff を通す）
+
+- ワークフローのモジュールは、長いコメントの行を 120 字で折り返したあと（続きは `#   `）、ruff（dev の依存に足した。無ければ警告して整えない）で
+  `--select I,UP034 --fix`（import の並び・余分な括弧）、`--select B905 --fix --unsafe-fixes`（`zip` に既定の `strict=False` を書くだけ）、
+  `format`、`--select F841,B007,E501 --add-noqa`、`format` の順に整える。設定は `--isolated --line-length=120 --target-version=py312`。
+  `pad2py_runtime` は依存（src の外）に置く想定なので third-party に並ぶ（src に入れると I001 になる）。
+- 使わない変数（F841・B007）は、TODO に残った活動が使うはずの変数（例: Send Outlook Mail の `subject`・`body`、TODO の
+  Invoke Code に渡す変数）なので消さずに `# noqa` を付けた。折り返せない長い文字列のデータの行（E501）にも `# noqa`。
+- 意味が変わらないことは、コーパスの 126 ワークフローで、1 ファイルの出力の関数と package の関数の AST が一致する（足した `strict=False` を
+  除く）ことで確かめた。
+- JuchuTorikomi: ワークフロー側の ruff は C901 の 1 件（段階 2 で直す）、ruff format の差分なし。basedpyright のエラーは 97 のまま（部品の型）。
+- コーパスの全プロジェクトの package 出力（264 ファイル）に テンプレートの ruff をかけると C901 6・B023 2・B904 1 が残る。B023（ループの
+  変数を lambda が後で読む）と B904 は生成コードの本当の注意点かもしれないので、黙らせずに残した（JuchuTorikomi には無い）。
+- レビュー（f54f2fd。コーパスと JuchuTorikomi の AST は一致、動きを変える所は無し）への対応:
+  - ruff が 0 以外で終わる（構文エラーなど）と生成ごと失敗していた。警告に stderr を出し、整えずに返す。
+  - コメントの折り返しを、ruff と同じく全角を 2 桁で数えるようにした（前は字数で数え、日本語のコメントに noqa が付くだけだった）。
+    空白の無い長い語は字の途中で切る。幅は最低 40。
+
+## 知見374: 実行の部品を実ファイルのパッケージ `runtime/`（pad2py-runtime）にし、`--runtime vendor|package` を選べるようにする
+
+- 部品の正を `runtime/src/pad2py_runtime/` の実ファイルにした（自前の `runtime/pyproject.toml`、配布の名前 `pad2py-runtime`、
+  版は `__init__.py` の `__version__` と pyproject の version を同じにする。テストで照らし合わせる）。モジュールは要るライブラリで分けた:
+  `vb`（標準ライブラリだけ）、`web`（playwright。関数の中で import）、`excel`（openpyxl: `_workbook_for_write`）、
+  `credentials`（pywin32: `_win32_cred_read`）。`vb` を import するだけで pywin32 などを要求しないため。
+- 1 ファイルの出力で使う `*_SOURCE` 定数（72 個）は `runtime_source.runtime_block(module, first, last)` で実ファイルから取り出す
+  （定義の行と、すぐ上のコメントの行）。`WEB_HELPER_SOURCE` は web.py の docstring を除いた本体で、既定のプロファイルの場所だけを
+  1 ファイル向け（`globals().get("__file__", ...)`）に戻す。72 個の値が HEAD と同じこと、コーパス 976 単位の 1 ファイルの出力が
+  バイト単位で HEAD と同じことを確かめた。
+- `--layout package --runtime vendor`（既定）は使うモジュールのファイルをそのまま同梱し、`--runtime package` は同梱しない。
+  ワークフローの import はどちらも同じ。ただし vendor の部品は src の中に入るので、テンプレートの ruff は first-party と見る。
+  整えるときに vendor では `known-first-party = ['pad2py_runtime']` にした（package では third-party）。vendor から package に移ると
+  import の並びの空行が 1 つ変わる（`ruff check --fix` で直る）。
+- 変換結果のパッケージの `__init__.py` に、部品の版（`PAD2PY_RUNTIME_VERSION`）と、要るライブラリの `uv add` の 1 行を残す。
+  ライブラリは、ワークフローの import のうち標準でないもの（import 名 → 配布の名前の表: PIL → pillow、win32* → pywin32 など）と、
+  使う部品のモジュールが要るもの。package では先頭に `pad2py-runtime==<版>`。
+- JuchuTorikomi: package は前と同じ（ruff C901 1、format 差分なし、basedpyright エラー 97）。vendor は同梱した部品の分が増える
+  （ruff 50: E501 20・UP031 19・C901 8・B905 2・I001 1、format の差分 3 ファイル、basedpyright エラー 120）。部品を点検に通すのは次の段階。
+- レビュー（05251bd）への対応:
+  - wheel に `runtime/` が入らず、wheel で入れた pad2py は `dump_daemon.uipath_codegen` の import で落ちていた。hatch の
+    force-include で `dump_daemon/uipath_codegen/pad2py_runtime` に写し、`runtime_source` はそれがあれば読む（wheel を作って確かめた）。
+  - 部品を実ファイルで直したとき、1 ファイルの出力の import と部品どうしの依存（`_collect_imports` の表）を直し忘れると、
+    1 ファイルの出力だけが実行時に壊れる。部品ごとに「表が足すものだけで、部品が読む名前が全部ある」ことを symtable で調べるテストを足した。
+    このテストで前からの不具合が見つかった: 表は登録の順に 1 回だけ見るので、後ろの部品が前の部品を使うと入らない
+    （`_vb_dt_column` → `_vb_dt_cell`。コーパスの 17 単位で `_vb_dt_cell` の定義が抜け、実行すると NameError だった）。
+    1 回目は今までどおりにし、足りない部品が無くなるまで見直す。コーパスの差はこの 17 単位に `_vb_dt_cell` が入ることだけ。
+  - `runtime_block` は名前を全部並べて書かせ、続けて並んでいなければ止める（間に足した定義が黙って入る・順を入れ替えると空になる、を防ぐ）。
+    `async def` と型注釈付きの代入も名前として読む。部品の区切りのコメントは次の定義との間に空行を置く（置かないと部品に入る）。
+  - web.py の既定のプロファイルの式の置き換えが 1 回だけ当たることを assert に戻した。
+  - package の `uv add pad2py-runtime==<版>` は PyPI に無い名前で、他人が登録しうる。取得元を明示する行（git の subdirectory か社内の index）にした。
+  - 記録だけ: 部品の中身と版を結び付ける仕組みは無い（部品を直したら `__version__` と runtime/pyproject.toml を手で上げる）。
+  - 前の「976 単位がバイト単位で同じ」の比べ方は、どちらも editable の新しいコードを読んでいた（`sys.path[0]` がスクリプトの場所）。
+    PYTHONPATH にワークツリーを入れ、読み込んだ場所を確かめて比べ直した（レビューも同じやり方で同じと確かめた）。
+
+## 知見375: 同梱する部品 pad2py_runtime を研修のテンプレートの ruff・ruff format・basedpyright に通す
+
+- ruff（E/F/I/B/UP/C90、行 120、複雑さ 10）: `%` 書式は f-string（`%d` は整数だけに使っていたので `{x:d}`）、`zip` に `strict=False`、
+  長いコメントと JS の行は折り返し、空白の文字の表（`_vb_trim` など）は文字列を 2 つに分けた。複雑さ 10 を超える 8 関数を分けた:
+  - `_vb_cstr` → `_vb_cstr_date`・`_vb_cstr_timespan`・`_vb_cstr_double`。`_vb_cmp` → `_vb_cmp_nothing`（相手の型の Nothing。前の
+    2 つの if の連なりと同じ結果になる: 片方だけが None のとき、もう片方の型で決まる）・`_vb_cmp_s2d`・`_vb_cmp_dates`。
+    `_vb_div` → `_vb_timespan_div`。1 ファイルの出力では範囲でまとめて取り出す（`runtime_block` に名前を全部並べる）。
+  - `_vb_cmp`・`_vb_add`・`_vb_div`・`_vb_mod` がそれぞれ中に持っていた `_s2f`（&H・&O も読む文字列 → Double）と、Boolean → -1・0、
+    算術の項（Nothing → 0、文字列 → Double）は、独立した部品 `_vb_s2f`・`_vb_from_bool`・`_vb_arith_operand` にした（VB_NET_HELPERS に
+    登録し、知見374 の「足りない部品を見直す」で 1 ファイルの出力に入る）。
+  - web.py: `_web_select`（ブラウザーの種類の照合・期限まで探し直す）、`_web_special_key_parts`（1 つの特殊キー・押したままの点検）、
+    `_web_extract_data`（次のページで変わるまで読み直す・前の DataTable に足す）。
+- basedpyright: `_unresolved_vb_expr` に `-> NoReturn`（止める関数だと伝わる。1 ファイルの出力にも `from typing import NoReturn` を
+  部品と一緒に足す）。web のモジュール変数 `_web_driver`・`_web_contexts` は `Any`。`datetime(*ymd, *hms)` は引数を明示、新しいブックの
+  `wb.remove(wb.active)` は `wb.worksheets[0]`、`_vb_str_insert` は assert で str と伝える。VB の遅延束縛の `+`・`/` と
+  `nt._getfullpathname` は理由付きの `# pyright: ignore[...]`。
+- 結果（JuchuTorikomi、点検用の環境に変換結果の `uv add` の行どおり openpyxl・pillow・playwright を入れて測った）:
+  vendor・package とも ruff はワークフローの C901 1 件だけ、format の差分なし。部品の basedpyright のエラーは Linux に pywin32 が
+  入らないことによる 2 件（reportMissingModuleSource。Windows では解決する見込み、未確認）。全体のエラーは vendor 97・package 95で、
+  ほとんどがワークフロー側（None で始まる変数、部品の戻り値の推論: `_web_select` が tuple か page を返す、など）。次の段階で部品に型を付ける。
+- 確かめたこと: UiPath のテスト 1904 件と Web（Playwright）のテスト 388 件（関数を分けた後）が通る。コーパスの 1 ファイルの出力 918 件が
+  コンパイルできる（SyntaxWarning の 2 件は前から）。package 出力の点検（ok 69）、1 ファイルと package の関数の AST（126 件 same）。
+
+## 知見376: package 形の出力は部品を `from pad2py_runtime import vb, web` で読み、`vb.cstr(...)` と使う。部品に型を付ける
+
+- 依頼 1・4: 今までは `from pad2py_runtime.vb import _vb_cstr` と private な名前を直に import していた（basedpyright の
+  reportPrivateUsage、研修で読みにくい）。部品の各モジュールの末尾に公開の名前の並び（`cstr = _vb_cstr`）を置き、package 形の生成コードは
+  `vb.cstr(...)`・`web.select(...)`・`excel.workbook_for_write(...)` と書く。1 ファイルの出力は今までどおり private な名前のまま。
+  - 公開の名前は「先頭の `_` とモジュールの名前を外す」（`_vb_cstr` → `cstr`、`_TimeSpan` → `TimeSpan`）。予約語・組み込みと重なる
+    ものだけ別の名前: `_vb_and` → `and_`、`_vb_or` → `or_`、`_vb_bool` → `cbool`（VB の CBool）、`_web_open` → `open_browser`。
+    並びは `runtime_source.public_block` が作るものと一致することをテストで確かめる（部品を足したら末尾の並びも足す）。
+  - web.py は 1 ファイルの出力に丸ごと入る（`module_body`）ので、`# 公開の名前` の行から後ろは入れない。
+  - `_web_re`（web の中の `re` の別名）は `import re` の `re` にする。
+  - 書き換えは tokenize で名前のトークンだけ（文字列・コメント・属性の `.x` は変えない）。Python 3.11 までの tokenize は f 文字列の中を
+    分けないので漏れる（KillProcess の `f"{_vb_cstr(name)}.exe"`、レビューの指摘）。書き換えの後に残っていたら止める（3.12 以上で変換する）。
+  - ワークフローに `vb` という変数（や同じ名前のワークフロー）があれば、部品のモジュールは `vb as vb_rt` で読む（`vb_rt` も使われていれば
+    `vb_rt_`。レビューの指摘で、空いているかを見るようにした）。shortcut: `re` という変数があると `re.compile` が隠れる（`os` なども前から
+    同じ）。コーパスには無い。
+  - 公開の名前を足したので部品の版を 0.2.0 にした。`py.typed` を置いた（入れた部品の型を型の点検が読む）。
+- 型: 引数は VB の遅延束縛の値なので `Any`（web は `_web_Any`）。演算の部品（`_vb_num`・`_vb_add`・`_vb_div`・`_vb_mod`・`_vb_intdiv`・
+  `_vb_scalar`・`_vb_dt_cell`）の戻り値は `Any`、`_vb_cmp` は `tuple[Any, Any]`、型の決まるもの（`_vb_cstr -> str`、`_vb_bool -> bool`、
+  `_vb_cdbl -> float`、`_vb_dt_count -> int`、`_vb_split -> list[str]`、`_vb_dt_rows -> list[dict[str, Any]]` など）は具体的な型。
+  `_web_select` は track_open の有無で Page か (Page, bool) を返すので overload（Page は TYPE_CHECKING の中で import し、注釈は文字列）。
+  資格情報は `(target_name: str, cred_type: int)`、Excel は `(path: str, sheet: str)`。
+  - 1 ファイルの出力: 部品の定義が `Any` を使うときは先頭に `from typing import Any` を足す（注釈は定義のときに評価される）。
+- 結果（JuchuTorikomi、~/tmp/r57/check.sh）: basedpyright のエラーは package 95 → 24、vendor 97 → 26（`web.select(...).locator` の
+  54 件と演算の union の件が消えた）。残りはワークフロー側の None で始まる変数（reportOptional*）・DataTable のページを足す式・pywin32。
+- 確かめたこと: コーパスの 1 ファイルの出力 976 単位が、型の注釈・typing の import・overload・TYPE_CHECKING を除けば親（6c30ed0）と
+  AST で同じ（PYTHONPATH でワークツリーを分けて比べた）。`Any` の import が使う前にある（733 件）。package 出力の関数は公開の名前を
+  元に戻すと 1 ファイルの関数と同じ（126 same）、pkg_corpus ok 69。レビュー（独立した Opus）も 1 ファイルの出力の一致を別に確かめた。
+
+## 知見377: package 形は XAML の宣言の型で引数・変数・戻り値に型を付ける。参照型の Nothing は `vb.nothing`、変換できない値は `vb.todo("元の VB の式")`
+
+- 研修の依頼 5・7。`--layout package` だけに付ける（`_workflow_parts(typed=True)`、`_render_project(typed=True)`）。1 ファイルの出力は
+  変えない（コーパスの 976 単位が親 012392a とバイト単位で同じ）。
+- 型の対応（`_python_type`）: 接頭辞（x・s・sd・sd1 …）を外した名前で読む。String → str、Int32/Int16/Int64/Byte → int、
+  Double/Single/Decimal → float（既定値が 0.0 なのに合わせた）、Boolean → bool、DateTime → datetime.datetime、TimeSpan →
+  datetime.timedelta、DataTable → `vb.DataTable`（`list[dict[str, Any]]`、依頼元と取り決めた形）、DataRow → `vb.DataRow`、
+  `T[]`・List(T) → list[T]、Dictionary(K, V) → dict[K, V]、Object とほかの型 → Any。同じ名前を違う型で宣言していれば Any。
+  `workflow.variables` には Flowchart の変数が入らないので、木を歩いて `VariableDecl` を集める。
+- Nothing の扱い（意味を変えないための選択）: VB の参照型は Nothing で始まり、使えば NullReferenceException。Python で
+  `T | None` にすると使う所ごとに reportOptional* のエラーが残り、注釈だけ（値なし）にすると読む前の確認（`Is Nothing`）が
+  UnboundLocalError になる。そこで値は前と同じ None のまま、型は宣言の型として扱う `vb.nothing`（`_vb_nothing: Any = None`）を置く:
+  `dtOrders: vb.DataTable = vb.nothing`。値型（0・False・DateTime の既定値）はそのまま。
+  - 仮引数: Any でなければすべて `T = vb.nothing`（Any は `Any = None`）。既定値を入れるもの（値型・XAML の既定値）も同じ。
+    `T | None` にすると、`Any` を返す部品の値を代入した後で型の点検が宣言の `T | None` に戻し、InOut の return でエラーになる
+    （レビューで自作の XAML から確かめた）。先頭の `if x is None:` は型の点検からは通らない所に見える（警告だけ）。
+  - Assign の値が Nothing（`None`）で、代入先が Any でない型の変数なら `vb.nothing`。呼ぶ側の `[Nothing]` も `vb.nothing` を渡す。
+- Out・InOut は `class <関数名>Out(TypedDict)` にして関数の戻り値の型にする。呼ぶ側の `_invoke_out["out_x"]` に型が付く。
+  shortcut: `<関数名>Out` という名前のワークフローがあると重なる（コーパスには無い）。
+- 変換できない値（`_render_value_or_todo` が前は `None` にしていた所）は `vb.todo('元の VB の式')`。値は前と同じ None を返す
+  （止めない。止めると模擬のシステムでの動きが変わる）。TODO のコメントは前のまま残る。
+- 型の外の所: openpyxl の行（`_rows`）は `list[Any]` と注釈した（Write Range も同じ名前に辞書行を入れる。前の
+  `list[tuple[Any, ...]]` はぶつかった、レビュー）。行がリストの表（Merge DataTable の分岐、AddHeaders なしの Read Range）は
+  `vb.DataTable` の型の外なので `# pyright: ignore[...]` を付けた。部品の `_vb_and`・`_vb_or`・`_vb_path_filename` に `-> Any` を
+  付けた（推論が `Any | Literal[0]` などになって型付きの変数に入らなかった。1 ファイルの出力は 79 単位がこの注釈だけ変わる）。
+- 部品: vb.py の先頭に `_vb_nothing`・`_vb_DataRow`・`_vb_DataTable`・`_vb_todo`。公開の名前は vb の `_vb_` で始まる代入も含める
+  （`public_names`）。版を 0.3.0 にした。
+- 結果（JuchuTorikomi、~/tmp/r57/check.sh）: basedpyright のエラーは package 24 → 2、vendor 26 → 4。残りはどちらも pywin32
+  （Linux に無い、reportMissingModuleSource）だけ。ruff は Main の C901 1 件、format の差分なし。コーパスの package 出力の ruff は前と
+  同じ（C901 6・B023 2・B904 1、未定義の名前なし）。
+- 確かめたこと: package 出力の関数から注釈・`vb.nothing`・`vb.todo(...)` を外すと 1 ファイルの関数と AST で同じ（126 same、
+  ~/tmp/r59/ast_eq.py）。
+- レビュー（独立した Opus）の後: コーパスの package 出力（70 件、vendor）の basedpyright のエラーは親 140 → 57（前のコミットは 71）。
+  消えたのは reportOptional* と None の演算。残りは見つからない import（27・13）と前からの名前の重なりのほかに、型が見せるように
+  なった前からの食い違い: InputDialog の文字列を Int32 の変数に入れる（p074・p086・p092、VB は暗黙に変換する。変換が CInt を
+  入れていない）、`os.environ.get` の None を String に入れる（p011）、AddDataRow のリストの行（p039）、文字列のリテラルを入れた
+  String の `.split` が `list[LiteralString]` で `list[str]` に入らない（p015 の 2 件。shortcut: `vb.split` を使うようにすれば消える、
+  研修の題材に出たら直す）。JuchuTorikomi には出ない。
+- 割り切り（レビューの指摘）: `vb.nothing` は、変換が TODO にして代入を落とした変数の None の誤り（p022 の Read Range の後の
+  `for row in dataTable` など）も型の点検から隠す。TODO のコメントは残る。接頭辞が `x:` でない値型（`doodc:Boolean`）は注釈は bool、
+  値は前と同じ None（`_default_value_literal` が `x:` しか値型と見ない、前からの誤り）。
+
+## 知見378: package 形の根のフローチャートは節ごとにモジュール直下の関数にし、変数は `v`（`<名前>Vars`）で共有する
+
+- 依頼 3（C901 を 10 以下）。ruff の C901 は入れ子の関数を親の関数に数える（`def outer(): def a(): ...` で確かめた）ので、節を
+  入れ子の関数にしても親の複雑さは減らない。節はモジュール直下の `def _<名前>_<番号>(v: <名前>Vars) -> int | None:` にし、
+  次の節の番号を返す。`<名前>` の本体は `v = <名前>Vars()`、仮引数を `v.<名>` に移し、変数の初期化（`v.x = 値`）、
+  `_steps = (...)` と `while _flow is not None: _flow = _steps[_flow](v)`。Out の戻り値も `v.` から読む。
+- 書き換え（`_split_workflow`）: 本体（節の外）で束ねる名前と仮引数を共有の名前とし、本体と節の関数の `ast.Name` の位置に
+  `v.` を差し込む（文字列の位置で書くのでコメントは残る。col_offset は UTF-8 の byte）。宣言の `x: T = 値` は `v.x = 値` にし、
+  型はクラスの欄に置く。欄の `= vb.nothing` は basedpyright の reportUninitializedInstanceVariable のため（値は関数の先頭で入れる）。
+- 意味が変わりうる形は分けずに前の while の 1 関数で出す: 節の中で共有の名前を宣言する（VB の内側のスコープ。Python では
+  節の関数の全体でローカルになる）、lambda・内包・except・`:=` が共有の名前を束ねる、節の中の return（Return の活動）、
+  ループの外の break・continue、`v` という名前が既にある、global・nonlocal・yield。節の中のフローチャートは while のまま。
+- 例外の扱いは前と同じ: 節の途中で例外が出ても、それまでの `v.` への代入は残る（前の 1 関数のローカル変数と同じ）。
+- 1 ファイルの出力は変えない（コーパス 976 単位がバイト単位で同じ）。大きいシーケンス（コーパスの C901 の残り 4 件）はまだ。
+- 結果: JuchuTorikomi は vendor・package とも ruff 0 件・format の差分なし・basedpyright のエラーは pywin32 の
+  reportMissingModuleSource だけ（package 2・vendor 4）。コーパスの package 出力の ruff は C901 6 → 4（p39・p73 の Main が消えた）、
+  basedpyright のエラーは 57 → 57。分けた関数を while に戻し `v.` を外すと 1 ファイルと AST で同じ（126 same、うち分けたもの 10、
+  ~/tmp/r60/ast_eq2.py）。
+- レビュー（独立した Opus）の指摘で while に戻す形を足した: 欄の名前が欄の注釈の名前を隠す（`list: list[str]`・`dict`・
+  `datetime`。クラス本体の注釈は import のときに評価されるので親では動く形が落ちた）、`_steps` という変数（NameError）、
+  仮引数が `v` の lambda、本体で束ねず節で束ねる名前を別の節が読む（VB のスコープでは作れない形の守り）。
+  警告（reportUnusedParameter の `v`、欄の reportAny）は増えるがエラーは増えない（割り切り）。`_flow` という VB 変数は親から壊れている。
+
+## 知見379: package 形の C901 を超える関数は、続いた文のかたまりをモジュール直下の関数にする（大きいシーケンス）
+
+- 依頼 3 の「大きいシーケンスも関数に」。根のフローチャートで分けなかった関数で、ruff と同じ数え方（`_complexity`。if・elif・
+  for・while・except・case を数える。コーパスの 4 件で ruff の値 13・19・17・11 と一致）が 10 を超えたら分ける（`_sequence_parts`）。
+- 本体の文を前から詰め、かたまりの複雑さ（関数の 1 を除く）が 9 を超える前で切る。1 つで超える with・try・if（elif は行が
+  `elif` で始まり切り出せないので、その本体と先へ降りる）・for・while は、分かれ道のある中の本体（except の本体も）に降りて分ける。
+  変数の宣言（`x: T = 値`）と Out の戻り値の `return {...}` は本体に残す。活動の一時の変数（`_wb`・`_rows: list[Any]` など、
+  `_` で始まり `_log_fields` でないもの）を読む文は、それを束ねた文と同じかたまりに入れる。かたまりは `_<名前>_<番号>(v) -> None`。
+  変数の共有と、分けると意味が変わる形を分けない判定は知見378 の `_split_workflow` をそのまま使う。
+- ループの変数が共有に入ると `for v.x in v.y:` になり、ruff は B020（ループの変数が反復の対象を上書き）と見る。意味は前の for と
+  同じ（属性への代入）なので `# noqa: B020` を付けた。
+- 結果: コーパスの package 出力の ruff は C901 6 → 1。残りの 1 件（p27 BookingTrain）は 11 分岐の Switch 1 つなので、関数に
+  分けても減らない（Switch を表で引く形に変える話で、意味の確認が要る。研修の題材には無い）。basedpyright のエラーは 57 → 57。
+  分けた関数を戻すと 1 ファイルと AST で同じ（126 same、うち分けたもの 14、~/tmp/r60/ast_eq2.py）。1 ファイルの出力は変わらない。
+  JuchuTorikomi は Main 以外が 10 以下なので変わらない。
+- レビュー（独立した Opus）の後: Catch の本体が例外の変数を読むのにその本体をかたまりに移すと NameError になった（except の
+  名前は `ast.Name` でないので `v.` に移らない）。`_split_workflow` で、節・かたまりが本体の except の名前を読む形と、本体が
+  節・かたまりでだけ束ねた名前を読む形を断るようにした。一時の変数を読む大きい文（RetryScope の `for _retry_attempt in
+  range(_retry_max)`・RangeNumbered）は、その一時の変数を束ねる文と一緒に本体に残して中に降りる。break・continue も本体に残す。
+  分けても本体が 10 を超える（11 分岐の Switch）なら分けない（コーパスの分けたものは 14 → 13、p27 BookingTrain は前と同じ形）。
+- 割り切り: 共有に入ったループの変数（ForEach の項目、`_retry_attempt`）は欄の型が Any（reportAny の警告が増える。エラーは
+  増えない）。Catch の本体が例外の変数を読み、かつ大きい形・ループの中の break を含むかたまりは、分けずに C901 が残る。
+
+## 知見380: package 形の部品の呼び出しを読める形にする（依頼 4。1 ファイルの出力は変えない）
+- 依頼 4 は `(lambda _t: _t[0] > _t[1])(_vb_cmp(_vb_dt_count(dtOrders, 'Rows'), 0))` を `vb.count(dtOrders) > 0` に、
+  `_vb_bool((...))` の重ねを減らすこと。package 形の後処理 `package._dsl_calls` で、内側から変わらなくなるまで書き換える
+  （ast の位置で文字列を継ぐ。col_offset は UTF-8 の byte。式の中にコメントがある複数行の式は書き換えない）。
+  - `_vb_dt_count(t, "Rows")` → `vb.count(t)`（部品に `_vb_count` を足した。Columns は前のまま）。
+  - 比較の lambda と `_vb_cmp` → `vb.eq/ne/lt/le/gt/ge(a, b)`（部品の中で `_vb_cmp` してから比べる。意味は前と同じ）。
+    両方が数（int・float の定数、`vb.count`・`vb.dt_count`・`len`）なら `_vb_cmp` は何も変えないので素の演算子 `a > b`。
+  - Not の lambda → `vb.not_(x)`。x が必ず bool の式（比較・not・bool の式だけの and/or・`vb.eq` など）なら `not x`、
+    x が `not y` なら `bool(y)`。
+  - `_vb_bool(x)` は x が必ず bool の式なら外す。
+  - 演算子の式に変わるものは、置く場所（文・引数・and/or・not・条件式・リスト・タプル以外、例えば `-(...)`・`(...) == y`）で
+    括弧に包む。and/or を and/or・not の中に置くときも包む。
+- 割り切り: 比較の結果を bool とみなすのは、比べる値が組み込みの型（VB の値）だから。比較を変える型の値が来るなら外す
+  （`_is_bool` に shortcut の印）。変数の型（XAML の Boolean）からは決めない（`vb.cbool(found)` は残る。Nothing がありうる）。
+- 確かめ: 同じ書き換えを AST の上でした 1 ファイルの出力と、package 出力が AST で同じ（コーパス 126 same、~/tmp/r61/ast_eq3.py）。
+  コーパスの比較の lambda は 0 になった（vb.eq 43・vb.gt 4・vb.ne 1・vb.count 8）。ruff・basedpyright は前と同じ
+  （C901 1・B023 2・B904 1、エラー 57）。1 ファイルの出力はコーパス全体でバイト単位で同じ。JuchuTorikomi は vendor・package とも
+  ruff 0 件・format 差分なし・basedpyright のエラーは pywin32 だけ。
+- レビュー（独立した Opus）の後: 文字列を継ぐとき、`not(...)`・`if(...)else` のように空白なしで続いていた所では
+  `not1 < 2` になった（今の生成器は出さない形）。前後が名前・数の文字どうしなら空白を挟む。`not not x` は `bool(x)` にした。
+  部品の版（0.3.0）は未公開なので上げていない。公開した版に部品を足すときは版を上げる（古い版では `vb.eq` が無い）。
+
+## 知見381: pywin32 の reportMissingModuleSource は Linux では可とする（依頼元の判断、2026-12-24）
+
+- JuchuTorikomi の点検（jan27/template の pyproject の設定のまま）で、basedpyright のエラーとして残るのは reportMissingModuleSource だけ（package 形 2 件・vendor 形 4 件）。どれも pywin32（win32cred・pywintypes）が Linux に入らないために出る。
+- 依頼元の判断: (b)「Linux では pywin32 が入らないため」と記録して可とする。受講者は Windows に pywin32 を入れて動かすので、そこでは出ない想定。Windows での確認は、依頼元の VM での通しの試しのときにする。テンプレート側の設定でこのルールを下げること（c）はしない。テンプレートの点検は緩めない方針。
+- これで完了条件のうち basedpyright の部分は満たした扱い。残りは模擬システムでの同じ結果の確認（VM 待ち）。

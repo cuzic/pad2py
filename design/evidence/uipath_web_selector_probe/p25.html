@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><title>p25</title></head><body><div id="log">L</div>
+<table id="t"><thead><tr><th>Name</th></tr></thead><tbody><tr><td id="c1">i1</td></tr></tbody></table>
+<a id="next" href="#">Next</a>
+<div id="part" style="position:absolute;left:-50px;top:40px;width:100px">part</div>
+<div id="below" style="position:absolute;top:3000px">below</div>
+<script>
+const m = new URLSearchParams(location.search).get('m') || 'imm';
+let cur = 1;
+document.getElementById('next').addEventListener('click', e => {
+  e.preventDefault();
+  log.textContent += ' ' + Date.now();
+  if (cur >= 3) return;
+  cur++;
+  if (m === 'imm') c1.textContent = 'i' + cur;
+  else if (m === 'attr') c1.setAttribute('data-x', String(cur));
+  else if (m === 'cdata') c1.firstChild.data = 'i' + cur;
+});
+</script></body></html>

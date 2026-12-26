@@ -1,0 +1,45 @@
+<!-- 再構成フィクスチャ: 実在の `uix:NTypeInto` 5ファイル11件の属性構成から
+     `uix:NApplicationCard` → `Do` → `uix:NTypeInto` の最小形を再構成したもの
+     (実機ファイルそのものではない)。確認した5件全てが Web ターゲット
+     (html/webctrl セレクタ)のため、デスクトップ (wnd/ctrl) 形の正系は
+     この再構成で確認する。オプション値は全て実例で確認済みのもののみ使う
+     (`Text` リテラル、`EmptyFieldMode="SingleLine"`、`ClickBeforeMode="Single"`、
+     `ActivateBefore="True"`)。
+     参照元(いずれも `CommentOut` を含まないことを確認済み、2026-11-30 取得):
+     - https://github.com/mohan-IGTM/second/blob/main/Main.xaml
+       (`Text` リテラル形の確認)
+     - https://github.com/DiegoReports/project-REF-Uipath/blob/main/ACME/ACME_Login.xaml
+       (`SecureText`/`VerifyOptions`/CV ターゲットの確認、MIT License)
+     - https://github.com/bogdanripa/Log-Me-In/blob/main/Sequence.xaml
+       (`ClickBeforeMode="None"`/`Reference` 付きターゲットの確認)
+     - https://github.com/Ciatel-Arlanta/rpa/blob/main/5.xaml
+       (`InteractionMode="SameAsCard"`/`HealingAgentBehavior` の確認)
+     - https://github.com/KB-0259/Client_Security_Hash-Project/blob/main/ACME-Login.xaml
+       (`ClipboardMode="Never"`/`Timeout` の確認、MIT License)
+     design/adr-uipath-modern-ui.md 段階Bの検証用。 -->
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence DisplayName="Main">
+    <uix:NApplicationCard AttachMode="ByInstance" DisplayName="Use Application: Untitled - Notepad" Version="V1">
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do">
+            <uix:NTypeInto ActivateBefore="True" ClickBeforeMode="Single" DisplayName="Type Into 'editable text'" EmptyFieldMode="SingleLine" Text="hello">
+              <uix:NTypeInto.Target>
+                <uix:TargetAnchorable
+                  ElementType="InputBox"
+                  FriendlyName="'editable text'"
+                  FullSelectorArgument="&lt;wnd aaname='Horizontal' cls='Edit' /&gt;&lt;ctrl name='Text Editor' role='editable text' /&gt;"
+                  FuzzySelectorArgument="&lt;wnd aaname='Horizontal' cls='Edit' /&gt;&lt;ctrl name='Text Editor' role='editable text' automationid='' /&gt;"
+                  ScopeSelectorArgument="&lt;wnd app='notepad.exe' cls='Notepad' title='Untitled - Notepad' /&gt;"
+                  SearchSteps="Selector, FuzzySelector, Image" />
+              </uix:NTypeInto.Target>
+            </uix:NTypeInto>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

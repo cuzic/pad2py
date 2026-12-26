@@ -1,0 +1,49 @@
+<!-- 取得日 2026-11-30。実例の属性と子要素から再構成した最小 XAML。
+     セレクタ・変数・URL・Base64 はテスト用。
+     https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_FormDataEntryRecorderExercise/Main.xaml
+     NCheck の Toggle。Freeware License, Copyright (c) 2021 Adeel Javed, Anum Sundrani, Nadia Malik, Sidney Madison Prescott。
+     https://github.com/CristiOprescu/MyTestGitRepository/blob/804098cf9558a0f0ff9987c5d818071714420a37/QIPS/QIPSDataEntryCheckBoxes.xaml
+     NCheck の Check/Uncheck。ライセンス表示なし。
+     https://github.com/vajrang-b/UiPathIn30Days/blob/3e27fd466d9143ca0b6ddb783667947f93de6e16/SourceCode/CodingTest/demoblaze/Sequence.xaml
+     NGetAttribute の Result。ライセンス表示なし。
+     https://github.com/SebSharp/CMPG-323-Project-4%2D%2D-25903098/blob/fd4737a57d49f266905c00cb3b301d0b69a229bb/CreateAndRead.xaml
+     NGetAttribute の checked。ライセンス表示なし。
+     https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml
+     NGoToUrl のカード配下のリテラル URL。ライセンスは未確認のため再構成のみ。 -->
+<Activity x:Class="Demo" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence>
+    <uix:NApplicationCard OpenMode="IfNotOpen">
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence>
+            <uix:NGoToUrl Url="https://example.test/demo" Version="V3" />
+            <uix:NCheck Action="Check">
+              <uix:NCheck.Target>
+                <uix:TargetAnchorable
+                  ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                  FullSelectorArgument="&lt;ctrl name='Option' /&gt;"
+                  FuzzySelectorArgument="&lt;ctrl name='Opt*' /&gt;"
+                  SearchSteps="Selector, FuzzySelector, Image"
+                  ImageBase64="TEST_ONLY_BASE64" Guid="demo-check" />
+              </uix:NCheck.Target>
+            </uix:NCheck>
+            <uix:NGetAttribute Attribute="checked">
+              <uix:NGetAttribute.Result><OutArgument x:TypeArguments="x:Boolean">[isChecked]</OutArgument></uix:NGetAttribute.Result>
+              <uix:NGetAttribute.Target>
+                <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                                      FullSelectorArgument="&lt;ctrl name='Option' /&gt;" />
+              </uix:NGetAttribute.Target>
+            </uix:NGetAttribute>
+            <uix:NCheckState Mode="WaitWindowInactive">
+              <uix:NCheckState.IfExists><Sequence><WriteLine Text="success stays" /></Sequence></uix:NCheckState.IfExists>
+              <uix:NCheckState.IfNotExists><Sequence><WriteLine Text="failure stays" /></Sequence></uix:NCheckState.IfNotExists>
+            </uix:NCheckState>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

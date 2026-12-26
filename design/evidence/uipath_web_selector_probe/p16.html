@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><title>p16</title></head><body>
+<table id="t1"><thead><tr><th> Name </th><th>Age</th><th></th><th>Link</th></tr></thead>
+<tbody>
+<tr><td>  Alice
+  Smith </td><td>30</td><td>x</td><td><a href="/a">A</a></td></tr>
+<tr><td>Bob<span style="display:none">HID</span></td><td></td><td>y</td><td><a href="b.html">B</a></td></tr>
+<tr><td colspan="2">Carol-span</td><td>z</td><td>w</td></tr>
+<tr><td>Dan<br>Lee</td><td>40</td><td>&nbsp;</td><td></td></tr>
+</tbody></table>
+<table id="t4"><tr><th>A</th><th>Empty</th><th></th><th>B</th></tr><tr><td>1</td><td></td><td></td><td>2</td></tr><tr><td>3</td><td> </td><td></td><td>4</td></tr></table>
+<table id="t5"><tr><th>K</th><th>V</th><th>W</th></tr><tr><td rowspan="2">k1</td><td>v1</td><td>w1</td></tr><tr><td>v2</td><td>w2</td></tr><tr><td>k3</td><td>v3</td><td>w3</td></tr></table>
+<table id="t6"><thead><tr><th>H</th><th>X</th></tr></thead><tfoot><tr><td>F</td><td>f</td></tr></tfoot><tbody><tr><th>r1</th><td>a</td></tr><tr><th>r2</th><td>b</td></tr></tbody></table>
+<table id="t7"><tr><th>Out</th><th>In</th></tr><tr><td>o1</td><td><table><tr><td>n1</td><td>n2</td></tr></table></td></tr><tr><td>o2</td><td>p</td></tr></table>
+<table id="t8"><tbody><tr><th>P</th><th>Q</th></tr><tr><td>p1</td><td>q1</td></tr></tbody></table>
+<table id="t9"><tr><td>h1</td><td>h2</td></tr><tr><td>v1</td><td>v2</td></tr></table>
+<table id="t10"><thead><tr><th colspan="2">Group</th></tr><tr><th>G1</th><th>Long header</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table>
+<table id="t11"><tr><th>S</th></tr><tr><td>shown</td></tr><tr style="display:none"><td>hidden</td></tr><tr><td><input value="inp"> txt</td></tr></table>
+<table id="t3"><tr><th>Dup</th><th>Dup</th><th>Other</th></tr><tr><td>1</td><td>2</td><td>3</td></tr></table>
+<div id="list">
+<div class="item"><a class="title" href="/p/1"> One </a><span class="price">$1</span></div>
+<div class="item"><a class="title" href="p/2">Two</a></div>
+<div class="item"><a class="title" href="https://example.com/3">Three<br>3b<span style="display:none">HID</span></a><span class="price">$3</span></div>
+<div class="item"><a class="title">Four</a><span class="price">$4</span></div>
+<div class="item"><span class="price">$5</span></div>
+<div class="item" style="display:none"><a class="title" href="/h">Hidden</a><span class="price">$6</span></div>
+</div>
+<input id="s1" value=""><input id="s2" value="">
+<div id="log"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+for (const el of [s1,s2]) el.addEventListener('input', e => L(el.id+' v='+el.value));
+</script>
+</body></html>

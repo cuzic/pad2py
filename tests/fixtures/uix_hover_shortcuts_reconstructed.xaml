@@ -1,0 +1,51 @@
+<!-- 段階Bの再構成フィクスチャ。属性と子要素の構造を参照し、セレクタと
+     Base64 はテスト用に作成した。以下の XAML はいずれも 2026-11-30 に取得。
+     Hover:
+     https://github.com/Apress/Robotic-Process-Automation-Using-UiPath-StudioX/blob/f844067098bd3856161260304ff070321ae030ef/Chapter_4_MenuHoverExercise/Main.xaml
+     Freeware License, Copyright (c) 2021 Adeel Javed, Anum Sundrani, Nadia Malik, Sidney Madison Prescott
+     https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/Logout%20TestCase.xaml
+     ライセンス表示なし。
+     https://github.com/RobotGod1/SandataEvvReportDispatcher.RPA.Uipath.Process/blob/797844b4671ed0f463c69182e250a57f1e1f95f2/Project/GetStaffAndClientIdByGetAttribute.xaml
+     MIT License, Copyright 2019 UiPath。
+     Keyboard Shortcuts:
+     https://github.com/ManickVishal/220701158-OAI1903-RPA-LAB/blob/adc64b79d8522aba1d3dcd6971183ac7910f2a8c/EX-07/Main.xaml
+     https://github.com/paulsamuel-w-e/UiPath-Projects/blob/c61a6c454b293dd9840d852ff24c1adb1e70a63e/DynamicWebScrapingAJAX/Main.xaml
+     ライセンス表示なし。 -->
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence DisplayName="Main">
+    <uix:NApplicationCard DisplayName="Use Application: Demo">
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do">
+            <uix:NHover DisplayName="Hover menu" HoverTime="3" Version="V4">
+              <uix:NHover.Target>
+                <uix:TargetAnchorable
+                  ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                  FullSelectorArgument="&lt;ctrl name='Menu' /&gt;"
+                  FuzzySelectorArgument="&lt;ctrl name='Men*' /&gt;"
+                  SearchSteps="Selector, FuzzySelector, Image"
+                  Guid="demo-target"
+                  ImageBase64="TEST_ONLY_BASE64" />
+              </uix:NHover.Target>
+            </uix:NHover>
+            <uix:NKeyboardShortcuts ActivateBefore="True" ClickBeforeMode="None"
+                                    Shortcuts="[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]">
+              <uix:NKeyboardShortcuts.Target>
+                <uix:TargetAnchorable
+                  ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                  FullSelectorArgument="&lt;ctrl name='Editor' /&gt;"
+                  SearchSteps="Selector" />
+              </uix:NKeyboardShortcuts.Target>
+              <uix:NKeyboardShortcuts.VerifyOptions>
+                <uix:VerifyExecutionOptions Mode="Appears" />
+              </uix:NKeyboardShortcuts.VerifyOptions>
+            </uix:NKeyboardShortcuts>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

@@ -1,0 +1,1554 @@
+# UiPath Robot 27.0.207-cloud / UiPath.UIAutomation.Activities 26.10.11 / Edge + UiPath extension
+# Classic GetValue (Get Text) inside Classic OpenBrowser, http://127.0.0.1:8765/<page>, 2026-12-16
+# run 1: gen.py -> idx.html
+multi-noidx|OK|A1
+idx1|OK|A1
+idx2|OK|A2hidden
+idx3|OK|A3nested
+idx4|OK|A4
+idx0|ERR|SelectorNotFoundException
+nested-idx2|OK|M2inner
+nested-idx3|OK|M3
+nested-noidx|OK|M1outerM2inner
+rel-idx2|OK|Q2
+rel-idx1-from-s2|OK|M2inner
+aaname-exact|OK|A4
+aaname-case|ERR|SelectorNotFoundException (closest: [99%] <webctrl aaname='A4' tag='BUTTON'/>)
+aaname-wild|OK|A1
+aaname-div|OK|M3
+aaname-div-outer|ERR|SelectorNotFoundException (closest: aaname='M1outer', aaname='M2inner')
+type-text|OK|v-attr
+type-text-idx2|ERR|SelectorNotFoundException
+type-submit|OK|b-attr
+type-submit-idx2|ERR|SelectorNotFoundException
+class-wild|OK|Q2
+id-wild|OK|v-attr
+# run 2: gen2.py -> p2.html
+empty-span|OK|span-noattr
+empty-input-noattr|OK|in-noattr
+empty-input-emptyattr|OK|in-emptyattr
+empty-button-noattr|OK|btn-noattr
+empty-input-text|ERR|SelectorNotFoundException
+empty-div|OK|div-noattr
+submit-button-noattr|ERR|SelectorNotFoundException
+class-token|ERR|SelectorNotFoundException (closest: class='q r')
+class-full|OK|qr
+class-reorder|ERR|SelectorNotFoundException
+wild-case|ERR|SelectorNotFoundException
+exact-case-class|ERR|SelectorNotFoundException
+# run 3: gen3.py Main.xaml p3.html (GetAttribute aaname/innertext/visibleinnertext; GetText probes)
+attr-a1-aaname|OK|[Go]
+attr-a1-innertext|OK|[Go]
+attr-a1-visibleinnertext|OK|[Go]
+attr-a2-aaname|OK|[Save All now]
+attr-a2-innertext|OK|[Save All now]
+attr-a2-visibleinnertext|OK|[Save All now]
+attr-a3-aaname|OK|[X]
+attr-a3-innertext|OK|[X]
+attr-a3-visibleinnertext|OK|[X]
+attr-a4-aaname|OK|[Log Out]
+attr-a4-innertext|OK|[Log Out]
+attr-a4-visibleinnertext|OK|[Log Out]
+attr-a5-aaname|OK|[Link text]
+attr-a5-innertext|OK|[Link text]
+attr-a5-visibleinnertext|OK|[Link text]
+attr-a6-aaname|OK|[]
+attr-a6-innertext|OK|[]
+attr-a6-visibleinnertext|OK|[]
+attr-a7-aaname|OK|[Age]
+attr-a7-innertext|OK|[]
+attr-a7-visibleinnertext|OK|[]
+attr-a8-aaname|OK|[]
+attr-a8-innertext|OK|[]
+attr-a8-visibleinnertext|OK|[]
+attr-a9-aaname|OK|[]
+attr-a9-innertext|OK|[]
+attr-a9-visibleinnertext|OK|[]
+attr-a10-aaname|OK|[]
+attr-a10-innertext|OK|[]
+attr-a10-visibleinnertext|OK|[]
+attr-a11-aaname|OK|[Titled]
+attr-a11-innertext|OK|[]
+attr-a11-visibleinnertext|OK|[]
+attr-a12-aaname|OK|[]
+attr-a12-innertext|OK|[]
+attr-a12-visibleinnertext|OK|[]
+attr-a13-aaname|OK|[Next]
+attr-a13-innertext|OK|[]
+attr-a13-visibleinnertext|OK|[]
+attr-a14-aaname|OK|[Press]
+attr-a14-innertext|OK|[]
+attr-a14-visibleinnertext|OK|[]
+attr-a15-aaname|OK|[]
+attr-a15-innertext|OK|[]
+attr-a15-visibleinnertext|OK|[]
+attr-a16-aaname|OK|[Loan Term]
+attr-a16-innertext|OK|[Loan Term]
+attr-a16-visibleinnertext|OK|[Loan Term]
+attr-a17-aaname|OK|[Pick]
+attr-a17-innertext|OK|[onetwo]
+attr-a17-visibleinnertext|OK|[one\ntwo]
+attr-a18-aaname|OK|[]
+attr-a18-innertext|OK|[alpha]
+attr-a18-visibleinnertext|OK|[alpha]
+attr-a19-aaname|OK|[  a   b    c  ]
+attr-a19-innertext|OK|[  a   b    c  ]
+attr-a19-visibleinnertext|OK|[a b c]
+attr-a20-aaname|OK|[x  z]
+attr-a20-innertext|OK|[x y z]
+attr-a20-visibleinnertext|OK|[x y z]
+attr-a21-aaname|OK|[]
+attr-a21-innertext|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='a21' />   The closest matches found are:  [100%] <webctrl id='a21'/> [ 80%
+attr-a21-visibleinnertext|OK|[only child]
+attr-a22-aaname|OK|[div text]
+attr-a22-innertext|OK|[div text]
+attr-a22-visibleinnertext|OK|[div text]
+attr-a23-aaname|OK|[line1line2]
+attr-a23-innertext|OK|[line1line2]
+attr-a23-visibleinnertext|OK|[line1\nline2]
+attr-a24-aaname|OK|[cell]
+attr-a24-innertext|OK|[cell]
+attr-a24-visibleinnertext|OK|[cell]
+attr-a25-aaname|OK|[item]
+attr-a25-innertext|OK|[item]
+attr-a25-visibleinnertext|OK|[item]
+attr-a26-aaname|OK|[Heading]
+attr-a26-innertext|OK|[Heading]
+attr-a26-visibleinnertext|OK|[Heading]
+attr-a27-aaname|OK|[Picture]
+attr-a27-innertext|OK|[]
+attr-a27-visibleinnertext|OK|[]
+attr-a28-aaname|OK|[Notes]
+attr-a28-innertext|OK|[body]
+attr-a28-visibleinnertext|OK|[]
+attr-a29-aaname|OK|[Agree]
+attr-a29-innertext|OK|[]
+attr-a29-visibleinnertext|OK|[]
+attr-a30-aaname|OK|[�]
+attr-a30-innertext|OK|[�]
+attr-a30-visibleinnertext|OK|[�]
+attr-a31-aaname|OK|[  padded  ]
+attr-a31-innertext|OK|[  padded  ]
+attr-a31-visibleinnertext|OK|[padded]
+attr-a32-aaname|OK|[]
+attr-a32-innertext|OK|[]
+attr-a32-visibleinnertext|OK|[]
+attr-a33-aaname|OK|[Both]
+attr-a33-innertext|OK|[]
+attr-a33-visibleinnertext|OK|[]
+attr-a34-aaname|OK|[TT]
+attr-a34-innertext|OK|[]
+attr-a34-visibleinnertext|OK|[]
+css-idx1|OK|R1a
+css-idx3|OK|R2aR2deep
+css-idx4|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl css-selector='body&gt;div&gt;div' tag='DIV' idx='4' />   The closest matches found are: 
+css-noidx|OK|R1a
+css-deep|OK|R2deep
+wc-q|OK|B
+wc-mid|OK|A
+wc-star-idx3|OK|C
+wc-star-idx4|OK|D
+wc-empty-idx1|OK|C
+wc-empty-idx2|OK|D
+an-ws-exact|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' aaname='a b c' />   The closest matches found are:  [83%] <webctrl aaname='
+an-ws-raw|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' aaname='  a   b&#xA;   c  ' />   The closest matches found are:  [95%] <webct
+an-label-input|OK|
+an-padded|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' aaname='padded' />   The closest matches found are:  [99%] <webctrl aaname
+an-padded-raw|OK|  padded  
+an-empty-input-idx1|OK|
+an-q|OK|Log Out
+
+## run 4
+type-i1|OK
+type-i2|OK
+type-i3|OK
+type-i4|OK
+type-i6|OK
+type-i7|ERR|ElementOperationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+type-i8|ERR|ElementOperationException: Special keys syntax error. Encountered invalid special key at text position: 4
+type-i9|OK
+type-i10|OK
+type-i12|OK
+type-i11-empty|OK
+c-tl-10-5|OK
+c-center|OK
+c-center-10-0|OK
+c-br-m5-m5|OK
+c-tl-0-0|OK
+c-tr-0-0|OK
+c-bl-0-0|OK
+LOG i1:focus | i1:kd:a | i1:kd:b | i1:kd:Enter | i1:change=ab | f1:submit | i1:kd:c | i1:kd:d | i1:change=abcd | i2:focus | i2:kd:x | i2:kd:Shift+S | i2:kd:Y+S | i2:kd:z | i2:change=xYz | i3:focus | i3:kd:Backspace | i3:kd:Backspace | i4:focus | i4:kd:a | i4:kd:Tab | i4:change=a | i5:focus | i5:kd:b | i5:change=b | i6:focus | i6:kd:Control+C | i6:kd:a+C | i6:kd:Shift+S | i6:kd:X+S | i6:change=X | i7:focus | i8:focus | i9:focus | i9:kd:Enter | i9:kd:q | i9:change=q | i10:focus | i10:kd:z | i10:kd:z | i10:change=zzorig | i12:focus | i12:kd:ArrowDown | i12:kd:Delete | i12:kd:F8 | i12:kd:PageDown | i12:kd:e | i12:change=e | i11:focus | i11:kd:End | i11:kd:Shift+S | i11:kd:Home+S | i11:kd:Delete | i11:kd:n | i11:kd:e | i11:kd:w | box:mousedown:10,5 btn0 trusted=true | i11:change=new | box:click:10,5 btn0 trusted=true | box:mousedown:117,67 btn0 trusted=true | box:click:117,67 btn0 trusted=true | box:mousedown:127,67 btn0 trusted=true | box:click:127,67 btn0 trusted=true | box:mousedown:229,129 btn0 trusted=true | box:click:229,129 btn0 trusted=true | box:mousedown:0,0 btn0 trusted=true | box:click:0,0 btn0 trusted=true
+log|OK
+VAL i1=[]
+val-i1|OK
+VAL i2=[]
+val-i2|OK
+VAL i3=[hello]
+val-i3|OK
+VAL i4=[]
+val-i4|OK
+VAL i5=[]
+val-i5|OK
+VAL i6=[sel]
+val-i6|OK
+VAL i7=[]
+val-i7|OK
+VAL i8=[]
+val-i8|OK
+VAL i9=[]
+val-i9|OK
+VAL i10=[orig]
+val-i10|OK
+VAL i11=[orig]
+val-i11|OK
+VAL i12=[]
+val-i12|OK
+DONE
+
+## run 5
+type-k1|OK
+type-k2|ERR|ElementOperationException: Special keys syntax error. Encountered invalid special key at text position: 26
+type-k3|OK
+type-k4|OK
+type-k5|ERR|ElementOperationException: Special keys syntax error. Encountered invalid special key at text position: 13
+blur|OK
+TEXT g1=[  a   b\n   c  ]
+text-g1|OK
+TEXT g2=[line1line2]
+text-g2|OK
+TEXT g3=[R2aR2deep]
+text-g3|OK
+TEXT g4=[visvar hiddenScript=1;.z{}ible]
+text-g4|OK
+TEXT g5=[shownHIDDENtail]
+text-g5|OK
+TEXT g6=[  padded  ]
+text-g6|OK
+TEXT g7=[ab]
+text-g7|OK
+TEXT g8=[c1c2c3c4]
+text-g8|OK
+AANAME e1=[Mail]
+aaname-e1|OK
+AANAME e2=[Pass]
+aaname-e2|OK
+AANAME e3=[Tel]
+aaname-e3|OK
+AANAME e4=[Radio]
+aaname-e4|OK
+AANAME e5=[Srch]
+aaname-e5|OK
+AANAME e6=[Url]
+aaname-e6|OK
+AANAME e7=[Date]
+aaname-e7|OK
+AANAME e8=[NoType]
+aaname-e8|OK
+AANAME e9=[NoTypeTitle]
+aaname-e9|OK
+AANAME b1=[Span text]
+aaname-b1|OK
+AANAME b2=[Icon]
+aaname-b2|OK
+AANAME b3=[Img]
+aaname-b3|OK
+AANAME b4=[TSvg]
+aaname-b4|OK
+AANAME b5=[vishid]
+aaname-b5|OK
+AANAME l1=[Log Out]
+aaname-l1|OK
+AANAME l2=[Lab ]
+aaname-l2|OK
+AANAME l3=[Sp ]
+aaname-l3|OK
+AANAME l4=[it ]
+aaname-l4|OK
+AANAME e10=[ResetV]
+aaname-e10|OK
+AANAME e11=[ImgIn]
+aaname-e11|OK
+LOG k1:kd:Alt+A | k1:value= | k5:value=
+log|OK
+DONE
+
+
+
+## run 6
+key-up|OK
+key-left|OK
+key-right|OK
+key-home|OK
+key-end|OK
+key-esc|OK
+key-pgup|OK
+key-f1|OK
+key-f4|OK
+key-f12|OK
+key-ins|OK
+key-pgdn|OK
+key-enter|OK
+key-back|OK
+key-del|OK
+key-down|OK
+z1|OK
+z2-percent|OK
+[abc]
+pct-bracket|OK
+%%x
+pct-pct|OK
+50%
+pct-tail|OK
+a%[b
+pct-mid|OK
+%x
+pct-only|OK
+blur|OK
+LOG q13:Backspace | q13=mid@0 | q14:Delete | q14=id@0 | q15:ArrowDown | q15=mid@3 | z1:a | z1:] | z1:b | z1:[ | z1:c | z1=a]b[c@5 | z2:Shift | z2:% | z2:End | z2:q | z2=%q@2
+log|OK
+DONE
+
+## run 7
+sim-tl-10-5|OK
+sim-center|OK
+sim-br-m5|OK
+win-tl-10-5|OK
+simtype-empty|OK
+simtype-keep|OK
+simtype-click|OK
+simtype-keys|OK
+TEXT tr2c3=[r1c3]
+text-tr2c3|OK
+TEXT tr1c1=[x11]
+text-tr1c1|OK
+TEXT th1c2=[H2]
+text-th1c2|OK
+text-tr3c3|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='TD' tableRow='3' tableCol='3' />   The closest matches found are:  [67%] <webctrl tableCol='3' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [67%] <webctrl tableCol='2' tableRow='3' tag='TD'/> [67%] <webctrl tableCol='3' tableRow='4' tag='TD'/> [33%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='1' tableRow='4' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='4' tag='TD'/> [33%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/>
+TEXT tr3c2=[r2c23]
+text-tr3c2|OK
+TEXT div-r4c2=[d32]
+text-div-r4c2|OK
+text-div-r3c2|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' tableRow='3' tableCol='2' />   The closest matches found are:  [67%] <webctrl tableCol='2' tableRow='4' tag='DIV'/> [33%] <webctrl tableCol='' tableRow='' tag='DIV'/> [33%] <webctrl tableCol='' tableRow='' tag='DIV'/> [33%] <webctrl tableCol='1' tableRow='4' tag='DIV'/> [33%] <webctrl tableCol='' tableRow='' tag='DIV'/>
+TEXT tr1-only=[x11]
+text-tr1-only|OK
+TEXT tr2-idx2=[r1c2]
+text-tr2-idx2|OK
+TEXT t2-r2c1=[x21]
+text-t2-r2c1|OK
+TEXT t2-x21=[x21]
+text-t2-x21|OK
+ATTR ga-r2c3 tableRow=[3]
+attr-ga-r2c3-tableRow|OK
+ATTR ga-r2c3 tableCol=[2]
+attr-ga-r2c3-tableCol|OK
+ATTR ga-d32 tableRow=[4]
+attr-ga-d32-tableRow|OK
+ATTR ga-d32 tableCol=[2]
+attr-ga-d32-tableCol|OK
+ATTR ga-th tableRow=[1]
+attr-ga-th-tableRow|OK
+ATTR ga-th tableCol=[2]
+attr-ga-th-tableCol|OK
+blur|OK
+VAL s1=[orig]
+val-s1|OK
+VAL s2=[orig]
+val-s2|OK
+VAL s3=[orig]
+val-s3|OK
+VAL s4=[orig]
+val-s4|OK
+LOG box:mousedown trusted=false | box:click:10,5 trusted=false detail=1 | box:mousedown trusted=false | box:click:117,67 trusted=false detail=1 | box:mousedown trusted=false | box:click:229,129 trusted=false detail=1 | box:mousedown trusted=true | box:click:10,5 trusted=true detail=1 | s1:focus trusted=false v=orig | s1:keydown=n trusted=false v=orig | s1:input trusted=false v=n | s1:keydown=e trusted=false v=n | s1:input trusted=false v=ne | s1:keydown=w trusted=false v=ne | s1:input trusted=false v=new | s1:change trusted=false v=new | s2:focus trusted=false v=orig | s2:keydown=n trusted=false v=orig | s2:input trusted=false v=n | s2:keydown=e trusted=false v=n | s2:input trusted=false v=ne | s2:keydown=w trusted=false v=ne | s2:input trusted=false v=new | s2:change trusted=false v=new | s3:focus trusted=false v=orig | s3:keydown=n trusted=false v=orig | s3:input trusted=false v=n | s3:keydown=e trusted=false v=n | s3:input trusted=false v=ne | s3:keydown=w trusted=false v=ne | s3:input trusted=false v=new | s3:change trusted=false v=new | s4:focus trusted=false v=orig | s4:keydown=a trusted=false v=orig | s4:input trusted=false v=a | s4:keydown=[ trusted=false v=a | s4:input trusted=false v=a[ | s4:keydown=k trusted=false v=a[ | s4:input trusted=false v=a[k | s4:keydown=( trusted=false v=a[k | s4:input trusted=false v=a[k( | s4:keydown=e trusted=false v=a[k( | s4:input trusted=false v=a[k(e | s4:keydown=n trusted=false v=a[k(e | s4:input trusted=false v=a[k(en | s4:keydown=t trusted=false v=a[k(en | s4:input trusted=false v=a[k(ent | s4:keydown=e trusted=false v=a[k(ent | s4:input trusted=false v=a[k(ente | s4:keydown=r trusted=false v=a[k(ente | s4:input trusted=false v=a[k(enter | s4:keydown=) trusted=false v=a[k(enter | s4:input trusted=false v=a[k(enter) | s4:keydown=] trusted=false v=a[k(enter) | s4:input trusted=false v=a[k(enter)] | s4:keydown=b trusted=false v=a[k(enter)] | s4:input trusted=false v=a[k(enter)]b | s4:change trusted=false v=a[k(enter)]b
+log|OK
+DONE
+
+## run 8
+type-c1|OK
+type-c2|OK
+ATTR a11 tableRow=[2]
+attr-a11-tableRow|OK
+ATTR a11 tableCol=[1]
+attr-a11-tableCol|OK
+ATTR f1 tableRow=[3]
+attr-f1-tableRow|OK
+ATTR f1 tableCol=[1]
+attr-f1-tableCol|OK
+ATTR f2 tableRow=[3]
+attr-f2-tableRow|OK
+ATTR f2 tableCol=[2]
+attr-f2-tableCol|OK
+ATTR h2 tableRow=[1]
+attr-h2-tableRow|OK
+ATTR h2 tableCol=[2]
+attr-h2-tableCol|OK
+ATTR b-rs tableRow=[1]
+attr-b-rs-tableRow|OK
+ATTR b-rs tableCol=[1]
+attr-b-rs-tableCol|OK
+ATTR b12 tableRow=[1]
+attr-b12-tableRow|OK
+ATTR b12 tableCol=[2]
+attr-b12-tableCol|OK
+ATTR b22 tableRow=[2]
+attr-b22-tableRow|OK
+ATTR b22 tableCol=[1]
+attr-b22-tableCol|OK
+ATTR c13 tableRow=[1]
+attr-c13-tableRow|OK
+ATTR c13 tableCol=[2]
+attr-c13-tableCol|OK
+ATTR inner tableRow=[1]
+attr-inner-tableRow|OK
+ATTR inner tableCol=[1]
+attr-inner-tableCol|OK
+ATTR outer2 tableRow=[1]
+attr-outer2-tableRow|OK
+ATTR outer2 tableCol=[3]
+attr-outer2-tableCol|OK
+LOG c1:focus trusted=false v=orig | c1:keydown trusted=false v=orig | c1:input trusted=false v=n | c1:keydown trusted=false v=n | c1:input trusted=false v=ne | c1:keydown trusted=false v=ne | c1:input trusted=false v=new | c1:change trusted=false v=new | c2:focus trusted=false v=orig | c2:keydown trusted=false v=orig | c2:input trusted=false v=n | c2:keydown trusted=false v=n | c2:input trusted=false v=ne | c2:keydown trusted=false v=ne | c2:input trusted=false v=new | c2:change trusted=false v=new
+log|OK
+DONE
+
+## run 9
+sim-nopos|OK
+AANAME a1=[ Edit]
+aaname-a1|OK
+AANAME a2=[ tail]
+aaname-a2|OK
+AANAME a3=[Head2]
+aaname-a3|OK
+AANAME a4=[ own]
+aaname-a4|OK
+AANAME a5=[Emph]
+aaname-a5|OK
+held|OK
+after|OK
+ta-empty|OK
+release|OK
+VAL k1=[]
+val-k1|OK
+VAL k2=[]
+val-k2|OK
+TA=[newine1/line2/line3]
+ta-text|OK
+LOG box:click:117,67 trusted=false | k1:kd:Shift+S | k1:kd:%+S | k1:kd:Shift+S | k1:kd:A+S | k1:kd:B+S | k2:kd:C+S | k2:kd:D+S
+log|OK
+DONE
+
+## run 10
+A r1 aria-role=[button]
+A r1 aria-role|OK
+A r1 isleaf=[1]
+A r1 isleaf|OK
+A r1 parentclass=[]
+A r1 parentclass|OK
+A r1 tabindex=[]
+A r1 tabindex|OK
+A r1 placeholder=[]
+A r1 placeholder|OK
+A r1 data-testid=[]
+A r1 data-testid|OK
+A r2 aria-role=[]
+A r2 aria-role|OK
+A r2 isleaf=[1]
+A r2 isleaf|OK
+A r2 parentclass=[]
+A r2 parentclass|OK
+A r2 tabindex=[]
+A r2 tabindex|OK
+A r2 placeholder=[]
+A r2 placeholder|OK
+A r2 data-testid=[]
+A r2 data-testid|OK
+A r3 aria-role=[]
+A r3 aria-role|OK
+A r3 isleaf=[1]
+A r3 isleaf|OK
+A r3 parentclass=[]
+A r3 parentclass|OK
+A r3 tabindex=[]
+A r3 tabindex|OK
+A r3 placeholder=[]
+A r3 placeholder|OK
+A r3 data-testid=[]
+A r3 data-testid|OK
+A r4 aria-role=[]
+A r4 aria-role|OK
+A r4 isleaf=[1]
+A r4 isleaf|OK
+A r4 parentclass=[]
+A r4 parentclass|OK
+A r4 tabindex=[]
+A r4 tabindex|OK
+A r4 placeholder=[]
+A r4 placeholder|OK
+A r4 data-testid=[]
+A r4 data-testid|OK
+A r5 aria-role=[tab]
+A r5 aria-role|OK
+A r5 isleaf=[1]
+A r5 isleaf|OK
+A r5 parentclass=[]
+A r5 parentclass|OK
+A r5 tabindex=[]
+A r5 tabindex|OK
+A r5 placeholder=[]
+A r5 placeholder|OK
+A r5 data-testid=[]
+A r5 data-testid|OK
+A r6 aria-role=[]
+A r6 aria-role|OK
+A r6 isleaf=[1]
+A r6 isleaf|OK
+A r6 parentclass=[]
+A r6 parentclass|OK
+A r6 tabindex=[]
+A r6 tabindex|OK
+A r6 placeholder=[]
+A r6 placeholder|OK
+A r6 data-testid=[]
+A r6 data-testid|OK
+A r7 aria-role=[]
+A r7 aria-role|OK
+A r7 isleaf=[1]
+A r7 isleaf|OK
+A r7 parentclass=[]
+A r7 parentclass|OK
+A r7 tabindex=[]
+A r7 tabindex|OK
+A r7 placeholder=[]
+A r7 placeholder|OK
+A r7 data-testid=[]
+A r7 data-testid|OK
+A l1 aria-role=[]
+A l1 aria-role|OK
+A l1 isleaf=[1]
+A l1 isleaf|OK
+A l1 parentclass=[]
+A l1 parentclass|OK
+A l1 tabindex=[]
+A l1 tabindex|OK
+A l1 placeholder=[]
+A l1 placeholder|OK
+A l1 data-testid=[]
+A l1 data-testid|OK
+A l2 aria-role=[]
+A l2 aria-role|OK
+A l2 isleaf=[0]
+A l2 isleaf|OK
+A l2 parentclass=[]
+A l2 parentclass|OK
+A l2 tabindex=[]
+A l2 tabindex|OK
+A l2 placeholder=[]
+A l2 placeholder|OK
+A l2 data-testid=[]
+A l2 data-testid|OK
+A l3 aria-role=[]
+A l3 aria-role|OK
+A l3 isleaf=[1]
+A l3 isleaf|OK
+A l3 parentclass=[]
+A l3 parentclass|OK
+A l3 tabindex=[]
+A l3 tabindex|OK
+A l3 placeholder=[]
+A l3 placeholder|OK
+A l3 data-testid=[]
+A l3 data-testid|OK
+A l4 aria-role=[]
+A l4 aria-role|OK
+A l4 isleaf=[0]
+A l4 isleaf|OK
+A l4 parentclass=[]
+A l4 parentclass|OK
+A l4 tabindex=[]
+A l4 tabindex|OK
+A l4 placeholder=[]
+A l4 placeholder|OK
+A l4 data-testid=[]
+A l4 data-testid|OK
+A pc1 aria-role=[]
+A pc1 aria-role|OK
+A pc1 isleaf=[1]
+A pc1 isleaf|OK
+A pc1 parentclass=[p1 x]
+A pc1 parentclass|OK
+A pc1 tabindex=[]
+A pc1 tabindex|OK
+A pc1 placeholder=[]
+A pc1 placeholder|OK
+A pc1 data-testid=[]
+A pc1 data-testid|OK
+A pc2 aria-role=[]
+A pc2 aria-role|OK
+A pc2 isleaf=[1]
+A pc2 isleaf|OK
+A pc2 parentclass=[p1]
+A pc2 parentclass|OK
+A pc2 tabindex=[]
+A pc2 tabindex|OK
+A pc2 placeholder=[]
+A pc2 placeholder|OK
+A pc2 data-testid=[]
+A pc2 data-testid|OK
+A pc3 aria-role=[]
+A pc3 aria-role|OK
+A pc3 isleaf=[1]
+A pc3 isleaf|OK
+A pc3 parentclass=[]
+A pc3 parentclass|OK
+A pc3 tabindex=[]
+A pc3 tabindex|OK
+A pc3 placeholder=[]
+A pc3 placeholder|OK
+A pc3 data-testid=[]
+A pc3 data-testid|OK
+A t1 aria-role=[]
+A t1 aria-role|OK
+A t1 isleaf=[1]
+A t1 isleaf|OK
+A t1 parentclass=[]
+A t1 parentclass|OK
+A t1 tabindex=[0]
+A t1 tabindex|OK
+A t1 placeholder=[]
+A t1 placeholder|OK
+A t1 data-testid=[]
+A t1 data-testid|OK
+A ph1 aria-role=[]
+A ph1 aria-role|OK
+A ph1 isleaf=[1]
+A ph1 isleaf|OK
+A ph1 parentclass=[]
+A ph1 parentclass|OK
+A ph1 tabindex=[]
+A ph1 tabindex|OK
+A ph1 placeholder=[Ask anything]
+A ph1 placeholder|OK
+A ph1 data-testid=[]
+A ph1 data-testid|OK
+A dt1 aria-role=[]
+A dt1 aria-role|OK
+A dt1 isleaf=[1]
+A dt1 isleaf|OK
+A dt1 parentclass=[]
+A dt1 parentclass|OK
+A dt1 tabindex=[]
+A dt1 tabindex|OK
+A dt1 placeholder=[]
+A dt1 placeholder|OK
+A dt1 data-testid=[sendDM]
+A dt1 data-testid|OK
+A g1 innertext=[  a   b    c  ]
+A g1 innertext|OK
+A g1 visibleinnertext=[a b c]
+A g1 visibleinnertext|OK
+A g5 innertext=[shownHIDDENtail]
+A g5 innertext|OK
+A g5 visibleinnertext=[showntail]
+A g5 visibleinnertext|OK
+A g3 innertext=[R2aR2deep]
+A g3 innertext|OK
+A g3 visibleinnertext=[R2a\nR2deep]
+A g3 visibleinnertext|OK
+A g2 innertext=[line1line2]
+A g2 innertext|OK
+A g2 visibleinnertext=[line1\nline2]
+A g2 visibleinnertext|OK
+A g9 innertext=[x vh y]
+A g9 innertext|OK
+A g9 visibleinnertext=[x  y]
+A g9 visibleinnertext|OK
+A l2 innertext=[child]
+A l2 innertext|OK
+A l2 visibleinnertext=[child]
+A l2 visibleinnertext|OK
+A html htmlwindowname|ERR|ElementOperationException: Attribute not supported by the current UiNode.
+S role-div-button=[R1]
+S role-div-button|OK
+S role-button-button|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' aria-role='button' />   The closest matches found are:  [50%] <webctrl aria-role='' tag='BUTTON'/> [50%] <webctrl aria-role='' tag='BUTTON'/> [50%] <webctrl aria-role='' tag='BUTTON'/> [50%] <webctrl aria-role='' tag='BUTTON'/>
+S role-h2-heading|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='H2' aria-role='heading' />   The closest matches found are:  [50%] <webctrl aria-role='' tag='H2'/>
+S role-a-link|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='A' aria-role='link' />   The closest matches found are:  [50%] <webctrl aria-role='' tag='A'/>
+S isleaf-div-1-idx2=[R5]
+S isleaf-div-1-idx2|OK
+S isleaf-div-1-idx3=[R7]
+S isleaf-div-1-idx3|OK
+S pc-whole=[PC1]
+S pc-whole|OK
+S pc-token=[PC2]
+S pc-token|OK
+S tabindex0=[T1]
+S tabindex0|OK
+S placeholder=[]
+S placeholder|OK
+S testid=[DT1]
+S testid|OK
+S innertext-g5=[shownHIDDENtail]
+S innertext-g5|OK
+S innertext-g5b|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' innertext='showntail' />   The closest matches found are:  [87%] <webctrl innertext='shownHIDDENtail' tag='DIV'/> [71%] <webctrl innertext='child' tag='DIV'/> [59%] <webctrl innertext='T1' tag='DIV'/> [58%] <webctrl innertext='DT1' tag='DIV'/> [58%] <webctrl innertext='leaf' tag='DIV'/> [58%] <webctrl innertext='text' tag='DIV'/> [57%] <webctrl innertext='x vh y' tag='DIV'/> [56%] <webctrl innertext='R2aR2deep' tag='DIV'/> [55%] <webctrl innertext='  a   b    c  ' tag='DIV'/> [50%] <webctrl innertext='R1' tag='DIV'/>
+S vit-g5=[shownHIDDENtail]
+S vit-g5|OK
+S winname|ERR|SelectorNotFoundException: No open windows found for 'iexplore.exe'. Please check if the application is running.
+S winname-bad|ERR|SelectorNotFoundException: No open windows found for 'iexplore.exe'. Please check if the application is running.
+F g1 ih=True=[  a   b\n   c  ]
+F g1 ih=True|OK
+F g1 ih=False=[  a   b\n   c  ]
+F g1 ih=False|OK
+F g5 ih=True=[shownHIDDENtail]
+F g5 ih=True|OK
+F g5 ih=False=[shownHIDDENtail]
+F g5 ih=False|OK
+F g3 ih=True=[R2aR2deep]
+F g3 ih=True|OK
+F g3 ih=False=[R2aR2deep]
+F g3 ih=False|OK
+F g2 ih=True=[line1line2]
+F g2 ih=True|OK
+F g2 ih=False=[line1line2]
+F g2 ih=False|OK
+F g9 ih=True=[x vh y]
+F g9 ih=True|OK
+F g9 ih=False=[x vh y]
+F g9 ih=False|OK
+DONE
+
+
+
+## run 11
+default-click|OK
+default-type-i1|OK
+default-type-i2|OK
+default-type-i3|OK
+default-type-i4|OK
+LOG default box:mousemove trusted=true | box:mousedown:117,67 trusted=true | box:mouseup:117,67 trusted=true | box:click:117,67 trusted=true | i1:focus trusted=true v=orig | i1:keydown=End trusted=true v=orig | i1:keydown=Shift trusted=true v=orig | i1:keydown=Home trusted=true v=orig | i1:keydown=Delete trusted=true v=orig | i1:input trusted=true v= | i1:keydown=n trusted=true v= | i1:input trusted=true v=n | i1:keydown=e trusted=true v=n | i1:input trusted=true v=ne | i1:keydown=w trusted=true v=ne | i1:input trusted=true v=new | i1:change trusted=true v=new | i2:focus trusted=true v=orig | i2:mousedown trusted=true v=orig | i2:click trusted=true v=orig | i2:keydown=End trusted=true v=orig | i2:keydown=Shift trusted=true v=orig | i2:keydown=Home trusted=true v=orig | i2:keydown=Delete trusted=true v=orig | i2:input trusted=true v= | i2:keydown=n trusted=true v= | i2:input trusted=true v=n | i2:keydown=e trusted=true v=n | i2:input trusted=true v=ne | i2:keydown=w trusted=true v=ne | i2:input trusted=true v=new | i2:change trusted=true v=new | i3:focus trusted=true v=orig | i3:keydown=n trusted=true v=orig | i3:input trusted=true v=norig | i3:keydown=e trusted=true v=norig | i3:input trusted=true v=neorig | i3:keydown=w trusted=true v=neorig | i3:input trusted=true v=neworig | i3:change trusted=true v=neworig | i4:focus trusted=true v=orig | i4:keydown=End trusted=true v=orig | i4:keydown=Shift trusted=true v=orig | i4:keydown=Home trusted=true v=orig | i4:keydown=Delete trusted=true v=orig | i4:input trusted=true v= | i4:keydown=a trusted=true v= | i4:input trusted=true v=a | i4:keydown=Enter trusted=true v=a | i4:change trusted=true v=a | i4:keydown=b trusted=true v=a | i4:input trusted=true v=ab
+default-log|OK
+default|OK
+simulate-click|OK
+simulate-type-i1|OK
+simulate-type-i2|OK
+simulate-type-i3|OK
+simulate-type-i4|ERR|NotSupportedException: Cannot type special keys using Simulate Input mode.
+LOG simulate box:mousemove trusted=false | box:mousedown:117,67 trusted=false | box:mouseup:117,67 trusted=false | box:click:117,67 trusted=false | i1:focus trusted=false v=orig | i1:change trusted=false v= | i1:focus trusted=false v= | i1:keydown=n trusted=false v= | i1:input trusted=false v=n | i1:keydown=e trusted=false v=n | i1:input trusted=false v=ne | i1:keydown=w trusted=false v=ne | i1:input trusted=false v=new | i1:change trusted=false v=new | i2:focus trusted=false v=orig | i2:change trusted=false v= | i2:focus trusted=false v= | i2:keydown=n trusted=false v= | i2:input trusted=false v=n | i2:keydown=e trusted=false v=n | i2:input trusted=false v=ne | i2:keydown=w trusted=false v=ne | i2:input trusted=false v=new | i2:change trusted=false v=new | i3:focus trusted=false v=orig | i3:keydown=n trusted=false v=orig | i3:input trusted=false v=n | i3:keydown=e trusted=false v=n | i3:input trusted=false v=ne | i3:keydown=w trusted=false v=ne | i3:input trusted=false v=new | i3:change trusted=false v=new
+simulate-log|OK
+simulate|OK
+hardware-click|OK
+hardware-type-i1|OK
+hardware-type-i2|OK
+hardware-type-i3|OK
+hardware-type-i4|OK
+LOG hardware box:mousemove trusted=true | box:mousedown:117,67 trusted=true | box:mouseup:117,67 trusted=true | box:click:117,67 trusted=true | i1:focus trusted=true v=orig | i1:keydown=End trusted=true v=orig | i1:keydown=Shift trusted=true v=orig | i1:keydown=Home trusted=true v=orig | i1:keydown=Delete trusted=true v=orig | i1:input trusted=true v= | i1:keydown=n trusted=true v= | i1:input trusted=true v=n | i1:keydown=e trusted=true v=n | i1:input trusted=true v=ne | i1:keydown=w trusted=true v=ne | i1:input trusted=true v=new | i1:change trusted=true v=new | i2:focus trusted=true v=orig | i2:mousedown trusted=true v=orig | i2:click trusted=true v=orig | i2:keydown=End trusted=true v=orig | i2:keydown=Shift trusted=true v=orig | i2:keydown=Home trusted=true v=orig | i2:keydown=Delete trusted=true v=orig | i2:input trusted=true v= | i2:keydown=n trusted=true v= | i2:input trusted=true v=n | i2:keydown=e trusted=true v=n | i2:input trusted=true v=ne | i2:keydown=w trusted=true v=ne | i2:input trusted=true v=new | i2:change trusted=true v=new | i3:focus trusted=true v=orig | i3:keydown=n trusted=true v=orig | i3:input trusted=true v=norig | i3:keydown=e trusted=true v=norig | i3:input trusted=true v=neorig | i3:keydown=w trusted=true v=neorig | i3:input trusted=true v=neworig | i3:change trusted=true v=neworig | i4:focus trusted=true v=orig | i4:keydown=End trusted=true v=orig | i4:keydown=Shift trusted=true v=orig | i4:keydown=Home trusted=true v=orig | i4:keydown=Delete trusted=true v=orig | i4:input trusted=true v= | i4:keydown=a trusted=true v= | i4:input trusted=true v=a | i4:keydown=Enter trusted=true v=a | i4:change trusted=true v=a | i4:keydown=b trusted=true v=a | i4:input trusted=true v=ab
+hardware-log|OK
+hardware|OK
+chromium-click|OK
+chromium-type-i1|OK
+chromium-type-i2|OK
+chromium-type-i3|OK
+chromium-type-i4|OK
+LOG chromium box:mousemove trusted=true | box:mousedown:117,67 trusted=true | box:mouseup:117,67 trusted=true | box:click:117,67 trusted=true | i1:focus trusted=true v=orig | i1:keydown=End trusted=true v=orig | i1:keydown=Shift trusted=true v=orig | i1:keydown=Home trusted=true v=orig | i1:keydown=Delete trusted=true v=orig | i1:input trusted=true v= | i1:keydown=n trusted=true v= | i1:input trusted=true v=n | i1:keydown=e trusted=true v=n | i1:input trusted=true v=ne | i1:keydown=w trusted=true v=ne | i1:input trusted=true v=new | i1:change trusted=true v=new | i2:focus trusted=true v=orig | i2:mousedown trusted=true v=orig | i2:click trusted=true v=orig | i2:keydown=End trusted=true v=orig | i2:keydown=Shift trusted=true v=orig | i2:keydown=Home trusted=true v=orig | i2:keydown=Delete trusted=true v=orig | i2:input trusted=true v= | i2:keydown=n trusted=true v= | i2:input trusted=true v=n | i2:keydown=e trusted=true v=n | i2:input trusted=true v=ne | i2:keydown=w trusted=true v=ne | i2:input trusted=true v=new | i2:change trusted=true v=new | i3:focus trusted=true v=orig | i3:keydown=n trusted=true v=orig | i3:input trusted=true v=norig | i3:keydown=e trusted=true v=norig | i3:input trusted=true v=neorig | i3:keydown=w trusted=true v=neorig | i3:input trusted=true v=neworig | i3:change trusted=true v=neworig | i4:focus trusted=true v=orig | i4:keydown=End trusted=true v=orig | i4:keydown=Shift trusted=true v=orig | i4:keydown=Home trusted=true v=orig | i4:keydown=Delete trusted=true v=orig | i4:input trusted=true v= | i4:keydown=a trusted=true v= | i4:input trusted=true v=a | i4:keydown=Enter trusted=true v=a | i4:change trusted=true v=a | i4:keydown=b trusted=true v=a | i4:input trusted=true v=ab
+chromium-log|OK
+chromium|OK
+DONE
+
+## run 12
+m-type-default|OK
+MTEXT g1=[a   b\n   c]
+m-gettext-g1|OK
+MTEXT g5=[shownHIDDENtail]
+m-gettext-g5|OK
+MTEXT g3=[R2aR2deep]
+m-gettext-g3|OK
+MTEXT g2=[line1line2]
+m-gettext-g2|OK
+MTEXT gh=[hiddenself]
+m-gettext-gh|OK
+LOG modern m1:mousedown v=orig | m1:click v=orig | m1:keydown=End v=orig | m1:keydown=Shift v=orig | m1:keydown=Home v=orig | m1:keydown=Delete v=orig | m1:input v= | m1:keydown=n v= | m1:input v=n | m1:keydown=e v=n | m1:input v=ne | m1:keydown=w v=ne | m1:input v=new
+modern-log|OK
+modern|OK
+c-simclick|OK
+SEL placeholder=[<input id="pB" value="B" placeholder="Ask anything">]
+c-placeholder|OK
+SEL isleaf0=[<div class="lf"><span>x</span></div>]
+c-isleaf0|OK
+SEL isleaf1=[<div class="lf">leafdiv</div>]
+c-isleaf1|OK
+LOG classic box:mousemove trusted=false | box:mousedown trusted=false | box:mouseup trusted=false | box:click trusted=false
+c-log|OK
+DONE
+
+## run 13
+default-type-v5|OK
+default-type-v3|OK
+default-type-vn|OK
+default-type-b1|OK
+default-type-b2|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+default-type-b3|OK
+MTEXT default n1=[nb]
+default-gettext-n1|OK
+MTEXT default n2=[lead and trail]
+default-gettext-n2|OK
+LOG default v5:mousedown v=orig | v5:keydown=End v=orig | v5:keydown=Shift v=orig | v5:keydown=Home v=orig | v5:keydown=Delete v=orig | v5:input v= | v5:keydown=n v= | v5:input v=n | v5:keydown=e v=n | v5:input v=ne | v5:keydown=w v=ne | v5:input v=new | v3:mousedown v=orig | v3:keydown=End v=orig | v3:keydown=Shift v=orig | v3:keydown=Home v=orig | v3:keydown=Delete v=orig | v3:input v= | v3:keydown=n v= | v3:input v=n | v3:keydown=e v=n | v3:input v=ne | v3:keydown=w v=ne | v3:input v=new | vn:mousedown v=orig | vn:keydown=End v=orig | vn:keydown=Shift v=orig | vn:keydown=Home v=orig | vn:keydown=Delete v=orig | vn:input v= | vn:keydown=n v= | vn:input v=n | vn:keydown=e v=n | vn:input v=ne | vn:keydown=w v=ne | vn:input v=new | b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=] v=a | b3:input v=a] | b3:keydown=b v=a] | b3:input v=a]b
+default-log|OK
+default|OK
+MTEXT simulate n1=[nb]
+simulate-gettext-n1|OK
+MTEXT simulate n2=[lead and trail]
+simulate-gettext-n2|OK
+LOG simulate 
+simulate-log|OK
+simulate|OK
+MTEXT chromium n1=[nb]
+chromium-gettext-n1|OK
+MTEXT chromium n2=[lead and trail]
+chromium-gettext-n2|OK
+LOG chromium 
+chromium-log|OK
+chromium|OK
+DONE
+free=2248704
+
+## run 15
+default-type-b1|OK
+default-type-b2|OK
+default-type-b3|OK
+default-type-b4|OK
+default-type-b5|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG default b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b2:keydown=a v= | b2:input v=a | b2:keydown=[ v=a | b2:input v=a[ | b2:keydown=b v=a[ | b2:input v=a[b | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=[ v=a | b3:input v=a[ | b3:keydown=[ v=a[ | b3:input v=a[[ | b3:keydown=b v=a[[ | b3:input v=a[[b | b4:mousedown v= | b4:keydown=End v= | b4:keydown=Shift v= | b4:keydown=Home v= | b4:keydown=Delete v= | b4:keydown=x v= | b4:input v=x | b4:keydown=[ v=x | b4:input v=x[ | b4:keydown=1 v=x[ | b4:input v=x[1 | b4:keydown=] v=x[1 | b4:input v=x[1] | b4:keydown=  v=x[1] | b4:input v=x[1]  | b4:keydown=y v=x[1]  | b4:input v=x[1] y | b5:mousedown v= | b5:keydown=End v= | b5:keydown=Shift v= | b5:keydown=Home v= | b5:keydown=Delete v=
+default-log|OK
+default|OK
+hardware-type-b1|OK
+hardware-type-b2|OK
+hardware-type-b3|OK
+hardware-type-b4|OK
+hardware-type-b5|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG hardware b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b2:keydown=a v= | b2:input v=a | b2:keydown=[ v=a | b2:input v=a[ | b2:keydown=b v=a[ | b2:input v=a[b | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=[ v=a | b3:input v=a[ | b3:keydown=[ v=a[ | b3:input v=a[[ | b3:keydown=b v=a[[ | b3:input v=a[[b | b4:mousedown v= | b4:keydown=End v= | b4:keydown=Shift v= | b4:keydown=Home v= | b4:keydown=Delete v= | b4:keydown=x v= | b4:input v=x | b4:keydown=[ v=x | b4:input v=x[ | b4:keydown=1 v=x[ | b4:input v=x[1 | b4:keydown=] v=x[1 | b4:input v=x[1] | b4:keydown=  v=x[1] | b4:input v=x[1]  | b4:keydown=y v=x[1]  | b4:input v=x[1] y | b5:mousedown v= | b5:keydown=End v= | b5:keydown=Shift v= | b5:keydown=Home v= | b5:keydown=Delete v=
+hardware-log|OK
+hardware|OK
+chromium-type-b1|OK
+chromium-type-b2|OK
+chromium-type-b3|OK
+chromium-type-b4|OK
+chromium-type-b5|ERR|UiAutomationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG chromium b1:mousedown v= | b1:keydown=End v= | b1:keydown=Shift v= | b1:keydown=Home v= | b1:keydown=Delete v= | b1:keydown=a v= | b1:input v=a | b1:keydown=[ v=a | b1:input v=a[ | b1:keydown=b v=a[ | b1:input v=a[b | b2:mousedown v= | b2:keydown=End v= | b2:keydown=Shift v= | b2:keydown=Home v= | b2:keydown=Delete v= | b2:keydown=a v= | b2:input v=a | b2:keydown=[ v=a | b2:input v=a[ | b2:keydown=b v=a[ | b2:input v=a[b | b3:mousedown v= | b3:keydown=End v= | b3:keydown=Shift v= | b3:keydown=Home v= | b3:keydown=Delete v= | b3:keydown=a v= | b3:input v=a | b3:keydown=[ v=a | b3:input v=a[ | b3:keydown=[ v=a[ | b3:input v=a[[ | b3:keydown=b v=a[[ | b3:input v=a[[b | b4:mousedown v= | b4:keydown=End v= | b4:keydown=Shift v= | b4:keydown=Home v= | b4:keydown=Delete v= | b4:keydown=x v= | b4:input v=x | b4:keydown=[ v=x | b4:input v=x[ | b4:keydown=1 v=x[ | b4:input v=x[1 | b4:keydown=] v=x[1 | b4:input v=x[1] | b4:keydown=  v=x[1] | b4:input v=x[1]  | b4:keydown=y v=x[1]  | b4:input v=x[1] y | b5:mousedown v= | b5:keydown=End v= | b5:keydown=Shift v= | b5:keydown=Home v= | b5:keydown=Delete v=
+chromium-log|OK
+chromium|OK
+DONE
+
+## run 14
+DT t1 cols=4 rows=4 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1|OK
+DT t1-max2 cols=4 rows=2 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\n]
+t1-max2|OK
+DT t1-max0 cols=4 rows=6 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-max0|OK
+DT t1-noempty cols=4 rows=10 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-noempty|OK
+DT t1-nonames cols=7 rows=14 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\n,,x,,Alice Smith,30,A\r\n,,y,,Bob,,B\r\n,,z,,Carol-span,Carol-span,w\r\n,,,,Dan\nLee,40,\r\n]
+t1-nonames|OK
+DT t2 cols=7 rows=16 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\nAlice Smith,30,x,A,,,\r\nBob,,y,B,,,\r\nCarol-span,Carol-span,z,w,,,\r\nDan\nLee,40,,,,,\r\n,,x,,Alice Smith,30,A\r\n,,y,,Bob,,B\r\n,,z,,Carol-span,Carol-span,w\r\n,,,,Dan\nLee,40,\r\n,,,,h1,h2,\r\n,,,,v1,v2,\r\n]
+t2|OK
+DT t3 cols=10 rows=17 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,\r\n,,y,,Bob,,B,,,\r\n,,z,,Carol-span,Carol-span,w,,,\r\n,,,,Dan\nLee,40,,,,\r\n,,,,h1,h2,,,,\r\n,,,,v1,v2,,,,\r\n,,,,,,,1,2,3\r\n]
+t3|OK
+DT t1-cols cols=10 rows=21 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,\r\n,,y,,Bob,,B,,,\r\n,,z,,Carol-span,Carol-span,w,,,\r\n,,,,Dan\nLee,40,,,,\r\n,,,,h1,h2,,,,\r\n,,,,v1,v2,,,,\r\n,,,,,,,1,2,3\r\nAlice Smith,30,x,A,,,,,,\r\nBob,,y,B,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,\r\nDan\nLee,40,,,,,,,,\r\n]
+t1-cols|OK
+DT list cols=13 rows=25 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other,Title,Url,Price\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,,,,\r\n,,y,,Bob,,B,,,,,,\r\n,,z,,Carol-span,Carol-span,w,,,,,,\r\n,,,,Dan\nLee,40,,,,,,,\r\n,,,,h1,h2,,,,,,,\r\n,,,,v1,v2,,,,,,,\r\n,,,,,,,1,2,3,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,,,,,,,,,One ,http://127.0.0.1:8765/p/1,$1\r\n,,,,,,,,,,Two,http://127.0.0.1:8765/p/2,\r\n,,,,,,,,,,Three\n3b,https://example.com/3,$3\r\n,,,,,,,,,,Four,,$4\r\n]
+list|OK
+DT list-row cols=13 rows=29 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other,Title,Url,Price\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,x,,Alice Smith,30,A,,,,,,\r\n,,y,,Bob,,B,,,,,,\r\n,,z,,Carol-span,Carol-span,w,,,,,,\r\n,,,,Dan\nLee,40,,,,,,,\r\n,,,,h1,h2,,,,,,,\r\n,,,,v1,v2,,,,,,,\r\n,,,,,,,1,2,3,,,\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\nCarol-span,Carol-span,z,w,,,,,,,,,\r\nDan\nLee,40,,,,,,,,,,,\r\n,,,,,,,,,,One ,http://127.0.0.1:8765/p/1,$1\r\n,,,,,,,,,,Two,http://127.0.0.1:8765/p/2,\r\n,,,,,,,,,,Three\n3b,https://example.com/3,$3\r\n,,,,,,,,,,Four,,$4\r\n,,,,,,,,,,One ,http://127.0.0.1:8765/p/1,$1\r\n,,,,,,,,,,Two,http://127.0.0.1:8765/p/2,\r\n,,,,,,,,,,Three\n3b,https://example.com/3,$3\r\n,,,,,,,,,,Four,,$4\r\n]
+list-row|OK
+DT list-max2 cols=13 rows=2 text=[Name,Age,Column-2,Link,Column-0,Column-1,Column-3,Dup,Dup1,Other,Title,Url,Price\r\nAlice Smith,30,x,A,,,,,,,,,\r\nBob,,y,B,,,,,,,,,\r\n]
+list-max2|OK
+list-page|ERR|ElementOperationException: Unexpected HRESULT has been returned from a call to a COM component.
+DONE
+
+## run 16
+DT t1 cols=4 rows=4 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1|OK
+DT t4 cols=4 rows=2 text=[A,Empty,Column-2,B\r\n1,,,2\r\n3,,,4\r\n]
+t4|OK
+DT t5 cols=3 rows=3 text=[K,V,W\r\nk1,v1,w1\r\nk1,v2,w2\r\nk3,v3,w3\r\n]
+t5|OK
+DT t6 cols=2 rows=3 text=[H,X\r\nr1,a\r\nr2,b\r\nF,f\r\n]
+t6|OK
+DT t7 cols=4 rows=2 text=[Out,In,Column-2,Column-3\r\no1,n1\tn2,n1,n2\r\no2,p,,\r\n]
+t7|OK
+DT t8 cols=2 rows=1 text=[P,Q\r\np1,q1\r\n]
+t8|OK
+DT t9 cols=2 rows=2 text=[Column-0,Column-1\r\nh1,h2\r\nv1,v2\r\n]
+t9|OK
+DT t10 cols=2 rows=1 text=[Group G1,Group Long header\r\na,b\r\n]
+t10|OK
+DT t11 cols=1 rows=3 text=[S\r\nshown\r\nhidden\r\ntxt\r\n]
+t11|OK
+DT t3 cols=3 rows=1 text=[Dup,Dup1,Other\r\n1,2,3\r\n]
+t3|OK
+DT t1-max2 cols=4 rows=2 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\n]
+t1-max2|OK
+DT t4-noempty cols=2 rows=2 text=[A,B\r\n1,2\r\n3,4\r\n]
+t4-noempty|OK
+DT t1-nonames cols=4 rows=4 text=[Column-0,Column-1,Column-2,Column-3\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-nonames|OK
+DT t10-nosource cols=2 rows=1 text=[Group G1,Group Long header\r\na,b\r\n]
+t10-nosource|OK
+DT t1-cols cols=4 rows=4 text=[Name,Age,Column-2,Link\r\nAlice Smith,30,x,A\r\nBob,,y,B\r\nCarol-span,Carol-span,z,w\r\nDan\nLee,40,,\r\n]
+t1-cols|OK
+merge-a|OK
+DT merge-b cols=6 rows=3 text=[Column-0,Column-1,Name,Age,Column-2,Link\r\nh1,h2,,,,\r\nv1,v2,,,,\r\n,,Alice Smith,30,x,A\r\n]
+merge-b|OK
+DT list cols=3 rows=5 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\nThree\n3b,https://example.com/3,$3\r\nFour,,$4\r\nHidden,http://127.0.0.1:8765/h,$6\r\n]
+list|OK
+DT list-full cols=3 rows=5 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\nThree\n3b,https://example.com/3,$3\r\nFour,,$4\r\nHidden,http://127.0.0.1:8765/h,$6\r\n]
+list-full|OK
+DT list-row cols=3 rows=6 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\nThree\n3b,https://example.com/3,$3\r\nFour,,$4\r\n,,$5\r\nHidden,http://127.0.0.1:8765/h,$6\r\n]
+list-row|OK
+DT list-max2 cols=3 rows=2 text=[Title,Url,Price\r\nOne ,http://127.0.0.1:8765/p/1,$1\r\nTwo,http://127.0.0.1:8765/p/2,\r\n]
+list-max2|OK
+DT list-price cols=1 rows=5 text=[Price\r\n$1\r\n$3\r\n$4\r\n$5\r\n$6\r\n]
+list-price|OK
+secure-s1|OK
+secure-s2|OK
+LOG s1 v=a | s1 v=a[ | s1 v=a[[ | s1 v=a[[b | s2 v=x | s2 v=x[ | s2 v=x[1 | s2 v=x[1] | s2 v=x[1]  | s2 v=x[1] y
+log|OK
+DONE
+
+## run 17
+DT coe-missing-fresh ms=3983 rows=0 text=[\r\n]
+coe-missing-fresh|OK
+coe-prefill|OK
+DT coe-missing-prefilled ms=3165 rows=2 text=[Name,Val\r\na1,1\r\na2,2\r\n]
+coe-missing-prefilled|OK
+coe-false-missing|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='nope' tag='TABLE' />   The closest matches found are:  [50%] <webctrl id='t' tag='TABLE'/>
+nl-nav|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='next' tag='A' /> 
+LABEL after-nl-nav page-c
+label-after-nl-nav|OK
+nav-p17a.html|OK
+DT nl-nav-max3 ms=3232 rows=3 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\n]
+nl-nav-max3|OK
+LABEL after-nl-nav-max3 page-b
+label-after-nl-nav-max3|OK
+nav-p17j.html|OK
+nl-js|ERR|ActivityTimeoutException: Activity timeout exceeded
+LABEL after-nl-js js-2
+label-after-nl-js|OK
+CLICKS 3
+clicks|OK
+DONE
+
+
+
+## run 18
+DT coe-nav ms=12854 rows=5 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n]
+coe-nav|OK
+MS coe-nav 12920
+LABEL after-coe-nav page-c
+label-after-coe-nav|OK
+nav-p17j.html|OK
+DT js-max4 ms=2975 rows=4 text=[Name,Val\r\nj1,1\r\nj2,2\r\nj3,3\r\nj4,4\r\n]
+js-max4|OK
+MS js-max4 3003
+nav-p17j.html|OK
+DT coe-js ms=8368 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nj3,3\r\nj4,4\r\nj5,5\r\n]
+coe-js|OK
+MS coe-js 8392
+nav-p17j.html|OK
+js-err|ERR|ActivityTimeoutException: Activity timeout exceeded
+MS js-err 8842
+nav-p17j.html|OK
+js-err-t10|ERR|ActivityTimeoutException: Activity timeout exceeded
+MS js-err-t10 16099
+nav-p17a.html|OK
+DT nav-max0 ms=10382 rows=5 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n]
+nav-max0|OK
+MS nav-max0 10416
+DONE
+
+
+
+## run 19
+DT r1-b1 rows=2 text=[B\r\nc2\r\ndirect3\r\n]
+r1-b1|OK
+DT r1-b2 rows=0 text=[\r\n]
+r1-b2|OK
+DT r1-self rows=2 text=[B\r\nc2\r\nnested3direct3\r\n]
+r1-self|OK
+DT r1-anydiv rows=3 text=[B\r\nc2\r\nnested3direct3\r\no4\r\n]
+r1-anydiv|OK
+DT r2-div2-p rows=1 text=[P\r\nb-p1\r\n]
+r2-div2-p|OK
+DT r2-div-p1 rows=3 text=[P\r\na-p1\r\nb-p1\r\nc-p1\r\n]
+r2-div-p1|OK
+DT r2-div-p2 rows=1 text=[P\r\na-p2\r\n]
+r2-div-p2|OK
+DT r3-ul1-li rows=2 text=[S\r\nx1\r\nx2\r\n]
+r3-ul1-li|OK
+DT r3-ul-li1 rows=2 text=[S\r\nx1\r\ny1\r\n]
+r3-ul-li1|OK
+DT r4-tp rows=3 text=[T,U,P\r\nC1,http://127.0.0.1:8765/c1,10\r\nC2,http://127.0.0.1:8765/c2,\r\nC4,http://127.0.0.1:8765/c4,40\r\n]
+r4-tp|OK
+DT r4-pt rows=3 text=[P,T,U\r\n10,C1,http://127.0.0.1:8765/c1\r\n30,,\r\n40,C4,http://127.0.0.1:8765/c4\r\n]
+r4-pt|OK
+DT r4-row rows=4 text=[T,U,P\r\nC1,http://127.0.0.1:8765/c1,10\r\nC2,http://127.0.0.1:8765/c2,\r\n,,30\r\nC4,http://127.0.0.1:8765/c4,40\r\n]
+r4-row|OK
+DT r4-max2 rows=2 text=[T,U,P\r\nC1,http://127.0.0.1:8765/c1,10\r\nC2,http://127.0.0.1:8765/c2,\r\n]
+r4-max2|OK
+DT r4-fulltext rows=3 text=[T\r\nC1\r\nC2\r\nC4\r\n]
+r4-fulltext|OK
+DT r4-href rows=3 text=[U\r\nhttp://127.0.0.1:8765/c1\r\nhttp://127.0.0.1:8765/c2\r\nhttp://127.0.0.1:8765/c4\r\n]
+r4-href|OK
+DONE
+
+
+
+## run 20
+DT class-a rows=1 text=[C\r\na\r\n]
+class-a|OK
+DT class-ab rows=1 text=[C\r\nab\r\n]
+class-ab|OK
+DT class-ab-space rows=1 text=[C\r\nab-space\r\n]
+class-ab-space|OK
+DT class-star rows=0 text=[\r\n]
+class-star|OK
+DT text rows=2 text=[T\r\nlead and trail bold\r\nhidden-row\r\n]
+text|OK
+DT fulltext rows=2 text=[T\r\nlead and trail bold\r\nhidden-row\r\n]
+fulltext|OK
+DT span-text rows=2 text=[T\r\nlead and trail \r\nhidden-row\r\n]
+span-text|OK
+DT span-full rows=2 text=[T\r\nlead and trail \r\nhidden-row\r\n]
+span-full|OK
+DT two-repeats rows=3 text=[S\r\nx1\r\nx2\r\ny1\r\n]
+two-repeats|OK
+DT row-deeper rows=0 text=[\r\n]
+row-deeper|OK
+DT row-mismatch rows=0 text=[\r\n]
+row-mismatch|OK
+list-merge-a|OK
+DT list-merge-b rows=3 text=[Name,Val,Extra\r\na1,1,\r\na2,2,\r\nx1,,x2\r\n]
+list-merge-b|OK
+DT list-nl rows=5 text=[Name,Val\r\na1,1\r\na2,2\r\nb1,3\r\nb2,4\r\nc1,5\r\n]
+list-nl|OK
+DONE
+
+
+
+## run 21
+DT sim-true ms=16042 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n]
+sim-true|OK
+LOG sim-true d:false u:false click:false d:false u:false click:false d:false u:false click:false d:false u:false click:false
+log-sim-true|OK
+nav-p21j.html|OK
+DT sim-false ms=11171 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n]
+sim-false|OK
+LOG sim-false d:true u:true click:true d:true u:true click:true d:true u:true click:true d:true u:true click:true
+log-sim-false|OK
+nav-p21j.html|OK
+DT sim-absent ms=10259 rows=5 text=[Name,Val\r\nj1,1\r\nj2,2\r\nLoading,\r\nLoading,\r\nj5,5\r\n]
+sim-absent|OK
+LOG sim-absent d:false u:false click:false d:false u:false click:false d:false u:false click:false d:false u:false click:false
+log-sim-absent|OK
+nav-p21j.html|OK
+classic-type|ERR|ElementOperationException: Encountered the special key character '[' at position 3 in the typed string. Please transform every instance of the special character '[' into '[[' and retry the operation.
+LOG classic-type e1:mousedown:orig e1:keydown=End:orig e1:keydown=Shift:orig e1:keydown=Home:orig e1:keydown=Delete:orig
+log-classic-type|OK
+DONE
+
+
+
+## run 22
+DT inplace ms=34011 rows=6 text=[Name\r\ni1\r\ni2\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+inplace|OK
+LABEL after-inplace p2
+label-after-inplace|OK
+DT y-idx1 ms=1146 rows=2 text=[P\r\na2\r\nb1\r\n]
+y-idx1|OK
+DT y-idx2 ms=1152 rows=1 text=[P\r\na3\r\n]
+y-idx2|OK
+DT x-idx1 ms=1132 rows=2 text=[P\r\na1\r\nb2\r\n]
+x-idx1|OK
+DT href ms=1155 rows=2 text=[H,T\r\n,nohref\r\nhttp://127.0.0.1:8765/h,withhref\r\n]
+href|OK
+DONE
+
+
+
+
+## run 23
+nav-p23.html?m=imm|OK
+DT imm-3000 ms=13976 rows=6 text=[Name\r\ni1\r\ni2\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+imm-3000|OK
+LOG imm-3000 L 5415 8515 10334
+log-imm-3000|OK
+nav-p23.html?m=imm|OK
+DT imm-10000 ms=17566 rows=6 text=[Name\r\ni1\r\ni2\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+imm-10000|OK
+LOG imm-10000 L 3275 4968 6850
+log-imm-10000|OK
+nav-p23.html?m=st|OK
+DT st-3000 ms=11179 rows=8 text=[Name\r\ni1\r\ni2\r\nLoading\r\nLoading\r\nLoading\r\nLoading\r\ni5\r\ni6\r\n]
+st-3000|OK
+LOG st-3000 L 2276 4052 5746 7486
+log-st-3000|OK
+nav-p23.html?m=st2|OK
+DT st2-3000 ms=14038 rows=10 text=[Name\r\ni1\r\ni2\r\nLoading\r\nLoading\r\nLoading\r\nLoading\r\ni3\r\ni4\r\ni5\r\ni6\r\n]
+st2-3000|OK
+LOG st2-3000 L 1809 3473 5293 8113 9832
+log-st2-3000|OK
+DONE
+
+
+## run 24
+nav-p24.html|OK
+FIND f-now ms=2343
+f-now|OK
+FIND f-hid ms=164
+f-hid|OK
+FIND f-vis ms=131
+f-vis|OK
+FIND f-empty ms=139
+f-empty|OK
+FIND f-off ms=235
+f-off|OK
+f-missing|ERR|ActivityTimeoutException: Activity timeout exceeded
+nav-p24.html|OK
+FIND f-late ms=1698
+f-late|OK
+FIND v-now ms=252
+v-now|OK
+v-hid|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-vis|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-empty|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-off|ERR|ActivityTimeoutException: Activity timeout exceeded
+nav-p24.html|OK
+FIND v-showlater ms=1646
+v-showlater|OK
+FIND a-now ms=179
+a-now|OK
+FIND a-inp ms=161
+a-inp|OK
+FIND a-hid ms=212
+a-hid|OK
+FIND c-missing ms=3082
+c-missing|OK
+DONE
+
+
+## run 25
+nav-p25.html|OK
+v-part|ERR|ActivityTimeoutException: Activity timeout exceeded
+v-below|ERR|ActivityTimeoutException: Activity timeout exceeded
+FIND f-below ms=138
+f-below|OK
+nav-p25.html?m=imm|OK
+T0 imm-None 1797463293267
+t0-imm-None|OK
+DT imm-None ms=9472 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-None|OK
+LOG imm-None L 1797463295003 1797463297234 1797463298963
+log-imm-None|OK
+nav-p25.html?m=imm|OK
+T0 imm-3000 1797463303176
+t0-imm-3000|OK
+DT imm-3000 ms=16787 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-3000|OK
+LOG imm-3000 L 1797463304740 1797463309087 1797463313565
+log-imm-3000|OK
+nav-p25.html?m=attr|OK
+T0 attr-None 1797463320353
+t0-attr-None|OK
+DT attr-None ms=5266 rows=1 text=[Name\r\ni1\r\n]
+attr-None|OK
+LOG attr-None L 1797463321915
+log-attr-None|OK
+nav-p25.html?m=cdata|OK
+T0 cdata-None 1797463326040
+t0-cdata-None|OK
+DT cdata-None ms=8585 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+cdata-None|OK
+LOG cdata-None L 1797463327588 1797463329215 1797463330882
+log-cdata-None|OK
+DONE
+
+
+## run 26
+nav-p24.html|OK
+FIND null-hid ms=942
+null-hid|OK
+FIND absent-hid ms=202
+absent-hid|OK
+FIND null-now ms=145
+null-now|OK
+nav-p25.html?m=imm|OK
+T0 imm-0 1797464882304
+t0-imm-0|OK
+DT imm-0 ms=8061 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-0|OK
+LOG imm-0 L 1797464883896 1797464885249 1797464886766
+log-imm-0|OK
+nav-p25.html?m=imm|OK
+T0 imm-None 1797464890771
+t0-imm-None|OK
+DT imm-None ms=8705 rows=3 text=[Name\r\ni1\r\ni2\r\ni3\r\n]
+imm-None|OK
+LOG imm-None L 1797464892285 1797464893957 1797464895581
+log-imm-None|OK
+DONE
+
+
+## run 27
+EX fmt-pad True
+fmt-pad|OK
+EX fmt-nopad False
+fmt-nopad|OK
+EX fmt-wild True
+fmt-wild|OK
+EX fmt-wild2 True
+fmt-wild2|OK
+EX cat-btn True
+cat-btn|OK
+EX cat-btn-no False
+cat-btn-no|OK
+EX fmt-cell True
+fmt-cell|OK
+EX fmt-cell-row2 False
+fmt-cell-row2|OK
+EX fmt-int True
+fmt-int|OK
+EX fmt-full True
+fmt-full|OK
+EX fmt-apos False
+fmt-apos|OK
+DONE
+
+
+## run 28
+S initial 1920x1040/1920x1040 hidden=false
+read-initial|OK
+restore1|OK
+S after-restore1 841x722/1920x1040 hidden=false
+read-after-restore1|OK
+max1|OK
+S after-max1 1920x1040/1920x1040 hidden=false
+read-after-max1|OK
+restore2|OK
+S after-restore2 841x722/1920x1040 hidden=false
+read-after-restore2|OK
+max2|OK
+S after-max2 1920x1040/1920x1040 hidden=false
+read-after-max2|OK
+min1|OK
+S after-min1 160x28/1920x1040 hidden=true
+read-after-min1|OK
+restore3|OK
+S after-restore3 1920x1040/1920x1040 hidden=false
+read-after-restore3|OK
+max3|OK
+S after-max3 1920x1040/1920x1040 hidden=false
+read-after-max3|OK
+max4-again|OK
+S after-max4 1920x1040/1920x1040 hidden=false
+read-after-max4|OK
+DONE
+
+## run 29
+TX row-int-2 [A2]
+row-int-2|OK
+TX row-int-3 [A3]
+row-int-3|OK
+row-int-0|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='0' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='0' tag='TD' tableCol='1' />    The closest matches found are:  [67%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+row-int--1|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='-1' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='-1' tag='TD' tableCol='1' />    The closest matches found are:  [89%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [56%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+row-int-9|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='9' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='9' tag='TD' tableCol='1' />    The closest matches found are:  [67%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+EX row-int-0-ex False
+row-int-0-ex|OK
+TX row-str-2 [A2]
+row-str-2|OK
+row-str-02|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl id='t' tag='TABLE' /> [2] <webctrl tableRow='02' tag='TD' tableCol='1' />   Search failed at selector tag:  [2] <webctrl tableRow='02' tag='TD' tableCol='1' />    The closest matches found are:  [89%] <webctrl tableCol='1' tableRow='2' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='1' tag='TD'/> [67%] <webctrl tableCol='1' tableRow='3' tag='TD'/> [56%] <webctrl tableCol='2' tableRow='2' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='1' tag='TD'/> [33%] <webctrl tableCol='2' tableRow='3' tag='TD'/>
+TX title-p29 [D1]
+title-p29|OK
+EX title-p29-ex True
+title-p29-ex|OK
+EX title-P29-ex False
+title-P29-ex|OK
+EX title-zz-ex False
+title-zz-ex|OK
+EX title-empty-ex True
+title-empty-ex|OK
+DONE
+
+## run 30
+TX it-mid [Show 10 entries]
+it-mid|OK
+TX it-q [show 20 entries]
+it-q|OK
+EX it-case-ex False
+it-case-ex|OK
+TX it-case [show 20 entries]
+it-case|OK
+TX it-hidden [vishidend]
+it-hidden|OK
+EX it-full-ex False
+it-full-ex|OK
+TX vit-mid [vishidend]
+vit-mid|OK
+EX vit-hidden-ex False
+vit-hidden-ex|OK
+TX it-div-class [Show 10 entriesshow 20 entries]
+it-div-class|OK
+TX pid-star [TQWL1/WL2]
+pid-star|OK
+TX pid-star-any [TQWL1/WL2]
+pid-star-any|OK
+EX pid-q-ex False
+pid-q-ex|OK
+TX pid-q [P7]
+pid-q|OK
+EX pid-case-ex False
+pid-case-ex|OK
+TX pid-case [P9]
+pid-case|OK
+TX re-alt [Round 1]
+re-alt|OK
+re-part|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' innertext='tart' matching:innertext='regex' /> 
+re-case|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='BUTTON' innertext='RESET' matching:innertext='regex' /> 
+TX re-anchor [StartX]
+re-anchor|OK
+TX re-dot [StartX]
+re-dot|OK
+TX re-idx2 [Start]
+re-idx2|OK
+TX re-class [Start]
+re-class|OK
+EX re-none-ex False
+re-none-ex|OK
+re-off|ERR|FindElementException: The value 'exact' for option 'matching:innertext' is invalid.
+DONE
+
+## run 31
+TX re-topalt-idx2 [StartX]
+re-topalt-idx2|OK
+TX re-topalt-idx3 [xStart]
+re-topalt-idx3|OK
+TX re-nl [a
+b]
+re-nl|OK
+TX re-nl2 [a
+b]
+re-nl2|OK
+TX re-sp [  sp  ]
+re-sp|OK
+re-sp-trim|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='P' innertext='sp' matching:innertext='regex' /> 
+TX it-sp-glob [  sp  ]
+it-sp-glob|OK
+EX it-star-only-ex True
+it-star-only-ex|OK
+DONE
+
+## run 32
+TX c-chain [A1]
+c-chain|OK
+TX c-chain2 [A2]
+c-chain2|OK
+TX c-first-filter [P1]
+c-first-filter|OK
+TX c-desc [S1]
+c-desc|OK
+EX c-iframe-ex True
+c-iframe-ex|OK
+EX c-case-ex False
+c-case-ex|OK
+EX c-tagcase-ex True
+c-tagcase-ex|OK
+EX c-and-ex False
+c-and-ex|OK
+TX c-not [A2]
+c-not|OK
+TX c-id [A2]
+c-id|OK
+TX c-child [S1]
+c-child|OK
+TX c-idx2 [S2]
+c-idx2|OK
+TX c-multi [A1]
+c-multi|OK
+TX c-notag [A2]
+c-notag|OK
+TX c-body-space [S2]
+c-body-space|OK
+DONE
+
+## run 33
+TX g-idx1 [A1]
+g-idx1|OK
+g-idx3|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='grp' /> <webctrl tag='SPAN' idx='3' /> 
+g-idx5|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='grp' /> <webctrl tag='SPAN' idx='5' /> 
+g-noidx-b2|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  [1] <webctrl tag='DIV' class='grp' /> [2] <webctrl tag='SPAN' id='b2' />   Search failed at selector tag:  [2] <webctrl tag='SPAN' id='b2' />    The closest matches found are:  [50%] <webctrl id='' tag='SPAN'/> [50%] <webctrl id='' tag='SPAN'/>
+TX g-id-idx2 [B2]
+g-id-idx2|OK
+TX g-pidx2-idx1 [B1]
+g-pidx2-idx1|OK
+TX n-idx2 [X2]
+n-idx2|OK
+TX n-idx4 [X4]
+n-idx4|OK
+n-idx5|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='nest' /> <webctrl tag='SPAN' idx='5' /> 
+z-idx1|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='z' /> <webctrl tag='SPAN' idx='1' /> 
+z-noidx|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl tag='DIV' class='z' /> <webctrl tag='SPAN' /> 
+DONE
+
+## run 34
+T0 1797728825130
+FIND v-w0 ms=1005
+v-w0|OK
+T0 1797728826230
+v-w1|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728829459
+FIND v-w2 ms=128
+v-w2|OK
+T0 1797728829613
+v-w3|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728832795
+v-w4|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728835821
+v-w5|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728839076
+v-w6|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797728842368
+v-w8|ERR|ActivityTimeoutException: Activity timeout exceeded
+SEL oh-o1=[<div id="o1" class="a b" data-q="x&quot;y">A &amp; B&nbsp;C<br>D</div>]
+oh-o1|OK
+SEL oh-o2=[<input id="o2" disabled="" value="v">]
+oh-o2|OK
+SEL oh-o3=[<div id="o3" title="T">up</div>]
+oh-o3|OK
+SEL oh-o4=[<div id="o4" data-set="1" style="color: red;">s</div>]
+oh-o4|OK
+SEL oh-o5=[<p id="o5">a<!-- c -->b</p>]
+oh-o5|OK
+SEL oh-case-o1=[<div id="o1" class="a b" data-q="x&quot;y">A &amp; B&nbsp;C<br>D</div>]
+oh-case-o1|OK
+T0 1797728846018
+COE gettext ms=3169 t=[before]
+coe-gettext|OK
+T0 1797728849238
+COE getattr ms=3206 o=[before]
+coe-getattr|OK
+T0 1797728852464
+COE click ms=3375
+coe-click|OK
+T0 1797728855857
+COE type ms=3342
+coe-type|OK
+T0 1797728859216
+coe-false|ERR|SelectorNotFoundException: Could not find the UI element corresponding to this selector:  <webctrl id='nosuch' />   The closest matches found are:  [25%] <webctrl id='o1'/> [25%] <webctrl id='o2'/> [25%] <webctrl id='o3'/> [25%] <webctrl id='o4'/> [25%] <webctrl id='o5'/> [22%] <webctrl id='log'/> [18%] <webctrl id='cover'/> [ 0%] <webctrl id=''/> [ 0%] <webctrl id=''/> [ 0%] <webctrl id=''/>
+T0 1797728862556
+DMS dms-click ms=2116 end=1797728864673
+dms-click|OK
+T0 1797728864685
+DMS dms-click-base ms=814 end=1797728865499
+dms-click-base|OK
+T0 1797728865515
+DMS dms-simclick ms=1813 end=1797728867329
+dms-simclick|OK
+T0 1797728867342
+DMS dms-simclick-base ms=609 end=1797728867951
+dms-simclick-base|OK
+T0 1797728867964
+DMS dms-type ms=1409 end=1797728869374
+dms-type|OK
+T0 1797728869389
+DMS dms-type-base ms=704 end=1797728870093
+dms-type-base|OK
+T0 1797728870110
+DMS dms-simtype ms=1286 end=1797728871396
+dms-simtype|OK
+T0 1797728871429
+DMS dms-simtype-base ms=617 end=1797728872046
+dms-simtype-base|OK
+LOG d1:click t=1797728863164 trusted=true | d2:click t=1797728865196 trusted=true | d3:click t=1797728865820 trusted=false | d4:click t=1797728867638 trusted=false | k1:input t=1797728868312 v=a | k1:input t=1797728868322 v=ab | k1:input t=1797728868348 v=abc | k2:input t=1797728869719 v=a | k2:input t=1797728869743 v=ab | k2:input t=1797728869768 v=abc | k3:input t=1797728870390 v=a | k3:input t=1797728870391 v=ab | k3:input t=1797728870391 v=abc | k4:input t=1797728871725 v=a | k4:input t=1797728871725 v=ab | k4:input t=1797728871725 v=abc
+log|OK
+AL [x\r\ny\nz\r\np\r\n]
+appendline|OK
+DONE
+
+## run 35
+T0 1797729035709
+FIND v-w9 ms=677
+v-w9|OK
+T0 1797729036523
+v-w12|ERR|ActivityTimeoutException: Activity timeout exceeded
+T0 1797729039744
+FIND v-w13 ms=95
+v-w13|OK
+T0 1797729039851
+FIND v-w10 ms=152
+v-w10|OK
+T0 1797729040026
+FIND v-w11 ms=159
+v-w11|OK
+T0 1797729040207
+FIND v-w14 ms=147
+v-w14|OK
+AL [x\r\np\r\n\r\nq]
+AL0 [r]
+ALK [k\r\nm]
+appendline|OK
+DONE
+## run 39
+# gen39.py -> p39.html (p39b/p39c): UiBrowser 変数を入力に取る Attach Browser・Navigate To・Go Back・Refresh・Close Tab, 2026-12-20
+M open-b A
+open-b|OK
+M attach-b A
+attach-b|OK
+M nav-b B
+nav-b|OK
+M back-b A
+back-b|OK
+M click-b clicked
+click-b|OK
+M refresh-b A
+refresh-b|OK
+M attach-out A
+attach-out|OK
+M nav-b2-via-b B
+nav-b2|OK
+M open-c C
+open-c|OK
+M b-after-c B
+b-after-c|OK
+M c-after-c C
+c-after-c|OK
+M nav-b-with-c-b A
+M nav-b-with-c-c C
+nav-b-with-c|OK
+M back-b-with-c-b B
+M back-b-with-c-c C
+back-b-with-c|OK
+M click-b-with-c clicked
+M refresh-b-with-c-b A
+M refresh-b-with-c-c C
+refresh-b-with-c|OK
+M attach-out-with-c A
+M nav-b3-b B
+M nav-b3-c C
+attach-out-with-c|OK
+M open-d A
+open-d|OK
+close-in-scope|OK
+d-after-close|ERR|BrowserOperationException: Uninitialized UI node.
+M b-after-close-d B
+b-after-close-d|OK
+M c-after-close-d C
+c-after-close-d|OK
+close-b|OK
+M c-after-close C
+c-after-close|OK
+attach-closed|ERR|BrowserOperationException: Uninitialized UI node.
+nav-closed|ERR|BrowserOperationException: Uninitialized UI node.
+refresh-closed|ERR|BrowserOperationException: Uninitialized UI node.
+attach-null|ERR|BrowserOperationException: Uninitialized UI node.
+nav-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+close-closed|ERR|BrowserOperationException: Uninitialized UI node.
+back-closed|ERR|BrowserOperationException: Uninitialized UI node.
+close-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+back-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+refresh-null|ERR|BrowserNotSetException: The browser was not specified for this activity. You should use this activity inside of a Browser scope (Attach Browser or Open Browser activities) or set its Browser property.
+close-c|OK
+DONE

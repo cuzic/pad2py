@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><title>p34</title><style>
+body{margin:0;font:14px sans-serif}
+.b{width:80px;height:20px;background:#cde}
+#w1{position:fixed;left:400px;top:60px}#cover{position:fixed;left:390px;top:50px;width:120px;height:50px;background:#fff;z-index:9}
+#w2{opacity:0}
+#w3{position:fixed;right:-1px;top:120px}
+#w4{position:fixed;bottom:-1px;left:200px}
+.clip{width:50px;height:50px;overflow:hidden;position:relative;background:#eee}
+#w5{position:absolute;top:100px;left:0}
+#w6{position:absolute;top:0;left:-40px}
+#w8{width:1px;height:1px;background:#000}
+</style></head><body>
+<div id="w0" class="b">w0</div>
+<div id="w1" class="b">w1</div><div id="cover"></div>
+<div id="w2" class="b">w2</div>
+<div id="w3" class="b">w3</div>
+<div id="w4" class="b">w4</div>
+<div class="clip"><div id="w5" class="b">w5</div></div>
+<div class="clip"><div id="w6" class="b">w6</div></div>
+<div id="w8"></div>
+<div id=o1 class='a b' data-q='x"y'>A &amp; B&nbsp;C<br>D</div>
+<input id="o2" disabled value=v>
+<DIV ID="o3" Title="T">up</DIV>
+<div id="o4">s</div>
+<p id="o5">a<!-- c -->b</p>
+<button id="d1">d1</button><button id="d2">d2</button><button id="d3">d3</button><button id="d4">d4</button>
+<input id="k1"><input id="k2"><input id="k3"><input id="k4">
+<div id="log"></div>
+<script>
+document.getElementById('o4').setAttribute('data-set', '1'); document.getElementById('o4').style.color = 'red';
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+for (const id of ['d1','d2','d3','d4']) document.getElementById(id).addEventListener('click', e => L(id+':click t='+Date.now()+' trusted='+e.isTrusted));
+for (const id of ['k1','k2','k3','k4']) document.getElementById(id).addEventListener('input', e => L(id+':input t='+Date.now()+' v='+e.target.value));
+</script></body></html>

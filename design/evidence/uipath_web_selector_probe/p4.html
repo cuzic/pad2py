@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><title>p4 probe</title>
+<style>#box{position:absolute;left:300px;top:300px;width:200px;height:100px;border:10px solid #888;padding:7px;margin:0;background:#eef}
+input{display:block;margin:4px}</style></head><body>
+<form id="f1" onsubmit="L('f1:submit');return false"><input id="i1"></form>
+<input id="i2"><input id="i3" value="hello"><input id="i4"><input id="i5">
+<input id="i6" value="sel"><input id="i7"><input id="i8"><input id="i9"><input id="i10" value="orig">
+<input id="i11" value="orig"><input id="i12">
+<div id="box">box</div>
+<div id="log" style="position:absolute;top:500px"></div>
+<script>
+const out=[]; function L(s){out.push(s);document.getElementById('log').textContent=out.join(' | ');}
+for (const el of document.querySelectorAll('input')) {
+  el.addEventListener('keydown', e => L(el.id+':kd:'+e.key+(e.shiftKey?'+S':'')+(e.ctrlKey?'+C':'')+(e.altKey?'+A':'')));
+  el.addEventListener('change', () => L(el.id+':change='+el.value));
+  el.addEventListener('focus', () => L(el.id+':focus'));
+}
+const box=document.getElementById('box');
+for (const t of ['mousedown','click']) box.addEventListener(t, e => { const r=box.getBoundingClientRect(); L('box:'+t+':'+Math.round(e.clientX-r.left)+','+Math.round(e.clientY-r.top)+' btn'+e.button+' trusted='+e.isTrusted); });
+</script></body></html>

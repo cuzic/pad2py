@@ -143,6 +143,11 @@ from dump_daemon.uipath_dsl import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernCheckStateNode,
+    ModernMouseScrollNode,
+    ModernSetTextNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     OpenApplicationNode,
@@ -185,6 +190,7 @@ from dump_daemon.uipath_dsl import (
     SendMailNode,
     SendOutlookMailNode,
     SequenceNode,
+    SequenceXNode,
     SetToClipboardNode,
     SortDataTableNode,
     SwitchNode,
@@ -429,7 +435,7 @@ def test_try_catch(main_wf):
     assert try_catch.variables[0].default == "init"
     assert len(try_catch.catches) == 1
     catch = try_catch.catches[0]
-    assert catch.exception_type == "s:Exception"
+    assert catch.exception_type == "System.Exception"  # 接頭辞 s: を名前空間で解決
     assert catch.var_name == "exception"
     assert catch.body == []
 
@@ -1764,6 +1770,15 @@ def test_delay_properties():
     assert node.display_name == "Wait"
 
 
+def test_system_activities_delay_is_parsed_like_ui_delay():
+    """既定の名前空間の `Delay`(System.Activities.Statements.Delay)も `Duration` が
+    TimeSpan の同じ活動として読む(probe run 28 の `Delay Duration="00:00:01.5"`)。"""
+    xml = f'<Delay {_UI_XMLNS} Duration="00:00:01.5" />'
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, DelayNode)
+    assert node.duration == Literal(value="00:00:01.5")
+
+
 def test_send_hotkey_properties():
     """知見152: `ui:SendHotkey`(GitHub code searchで1936件ヒットする
     `Click`/`TypeInto`と同じ基本UI Automation活動)。`KeyModifiers`は
@@ -1862,6 +1877,17 @@ def test_target_selector_normalizes_x_null_to_none():
     node = parse_activity(etree.fromstring(xml))
     assert isinstance(node, ActivateNode)
     assert node.selector is None
+
+
+@pytest.mark.parametrize("selector, expected", [
+    ("[&quot;&lt;webctrl id='a' title=&quot;&quot;q&quot;&quot; /&gt;&quot;]", "<webctrl id='a' title=\"q\" />"),
+    ("[&quot;&lt;webctrl id='&quot; + v + &quot;' /&gt;&quot;]", "[\"<webctrl id='\" + v + \"' />\"]"),
+])
+def test_constant_vb_string_selector_reads_as_static(selector, expected):
+    """定数の VB 文字列だけを静的セレクタにする(連結などの式はそのまま)。"""
+    xml = (f"<ui:Activate {_UI_XMLNS}><ui:Activate.Target><ui:Target Selector=\"{selector}\" />"
+           "</ui:Activate.Target></ui:Activate>")
+    assert parse_activity(etree.fromstring(xml)).selector == expected
 
 
 def test_set_focus_reuses_activate_node():
@@ -3741,8 +3767,7 @@ def test_log_message_level_as_enum_reference():
     """知見124: `Level`が`[UiPath.Core.Activities.LogLevel.Info]`という
     `[...]`角括弧VB式で列挙の完全修飾名を参照する実例(実機XAMLで発見)。
     確認済みのプレフィックスが前置されている場合のみ末尾のメンバー名
-    (`"Info"`)を取り出し、以降は既存の`"Info"`/`"Error"`の確認済み経路
-    へ流す。"""
+    (`"Info"`)を取り出し、以降は確認済みの Level の経路へ流す。"""
     xml = (
         f"<ui:LogMessage {_UI_XMLNS} "
         'DisplayName="Log Message" '
@@ -3754,11 +3779,9 @@ def test_log_message_level_as_enum_reference():
     assert node.level == "Info"
 
 
-def test_log_message_level_as_unconfirmed_enum_reference_kept_raw():
-    """知見124: `LogLevel.Warn`等、確認済みプレフィックスは一致するが
-    メンバー名自体が未確認(`"Info"`/`"Error"`以外)の場合は、取り出した
-    メンバー名(`"Warn"`)をそのまま`level`に保持する——コード生成側の
-    `# TODO`診断メッセージで`"Warn"`が読める形になる。"""
+def test_log_message_level_as_enum_reference_extracts_any_member():
+    """知見124: 確認済みプレフィックスに続くメンバー名(`"Warn"`)を取り出して`level`に
+    保持する。メンバー名が確認済みかどうかはコード生成側(`_LOG_LEVEL_METHODS`)で判断する。"""
     xml = (
         f"<ui:LogMessage {_UI_XMLNS} "
         'Level="[UiPath.Core.Activities.LogLevel.Warn]" '
@@ -4999,6 +5022,20 @@ def test_browser_scope_reuses_attach_window_node():
     assert node.timeout_ms is None
 
 
+def test_browser_scope_null_selector_with_browser_is_not_a_selector():
+    """実コーパス(PacktPublishing の 5 件)の `Browser="[b]" Selector="{x:Null}"` は Browser だけの指定。"""
+    xml = (
+        f"<ui:BrowserScope {_UI_XMLNS} "
+        'Selector="{x:Null}" Browser="[b]" BrowserType="Chrome" DisplayName="Attach Browser">'
+        "<ui:BrowserScope.Body>"
+        '<ActivityAction x:TypeArguments="x:Object"><Sequence /></ActivityAction>'
+        "</ui:BrowserScope.Body>"
+        "</ui:BrowserScope>"
+    )
+    node = parse_activity(etree.fromstring(xml))
+    assert node.selector is None
+
+
 def test_open_application_unwraps_activity_action_body():
     """知見154: `ui:OpenApplication`。`AttachWindow`(知見153)とは違い
     `ActivityAction`+`DelegateInArgument`のラッパーを持つ(実機
@@ -5531,6 +5568,10 @@ def test_build_data_table_extracts_column_names_from_embedded_schema():
     assert isinstance(node, BuildDataTableNode)
     assert node.data_table == VbExpr(text="checklogTable")
     assert node.columns == ["Column1", "Column2"]
+    assert node.has_rows is False
+    with_rows = table_info.replace("</NewDataSet>", "<TableName><Column1>a</Column1></TableName></NewDataSet>")
+    node = parse_activity(etree.fromstring(xml.replace(html.escape(table_info), html.escape(with_rows))))
+    assert node.columns == ["Column1", "Column2"] and node.has_rows is True
 
 
 def test_build_data_table_with_unparseable_table_info_returns_empty_columns():
@@ -5778,3 +5819,610 @@ def test_download_file_from_url_plain_literal_conflict_resolution():
     assert node.url == Literal(value="https://example.com/report.pdf")
     assert node.file_name == Literal(value="report.pdf")
     assert node.conflict_resolution == Literal(value="Rename")
+
+
+_UIX_XMLNS = (
+    'xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+    'xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" '
+    'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"'
+)
+
+_MODERN_FIXTURE_DIR = Path(__file__).parent / "fixtures"
+
+
+def _modern_nclick_xml(target_inner: str, nclick_attrs: str = "") -> str:
+    """`uix:NClick` 単体の合成 XML。カードの外に置いてもパースできる
+    (design/adr-uipath-modern-ui.md 段階A: パーサーは文脈に依存しない)。"""
+    return (
+        f"<uix:NClick {_UIX_XMLNS} {nclick_attrs}>"
+        "<uix:NClick.Target>"
+        f"{target_inner}"
+        "</uix:NClick.Target>"
+        "</uix:NClick>"
+    )
+
+
+def test_modern_application_card_with_nclick_from_finding39_fixture():
+    """design/adr-uipath-modern-ui.md 段階Aの検証: 知見39から再構成した
+    `tests/fixtures/uix_nclick_notepad.xaml` が `ModernApplicationCardNode`
+    になり、`body` に `ClickNode` を持つこと。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_notepad.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    assert card.display_name == "Use Application: Untitled - Notepad"
+    assert card.attach_mode == "ByInstance"
+    assert len(card.body) == 1
+    assert isinstance(card.body[0], ClickNode)
+    assert card.body[0].display_name == "Click 'editable text'"
+
+
+def test_modern_nclick_selector_concatenation_and_enum_mapping():
+    """`NClick` のセレクタが Scope と Full を連結したものになり、列挙値が
+    Classic の語彙に写ること(知見39、段階A)。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_notepad.xaml")
+    click = wf.root.body[0].body[0]
+    assert isinstance(click, ClickNode)
+    assert click.selector == (
+        "<wnd app='notepad.exe' cls='Notepad' title='Untitled - Notepad' />"
+        "<wnd aaname='Horizontal' cls='Edit' />"
+        "<ctrl name='Text Editor' role='editable text' />"
+    )
+    assert click.click_type == "CLICK_SINGLE"
+    assert click.mouse_button == "BTN_LEFT"
+    assert click.key_modifiers == "None"
+
+
+def test_modern_nclick_modern_target_keeps_fuzzy_without_base64():
+    """`modern_target` に Fuzzy と SearchSteps が入り、Base64 の値は
+    入らないこと(存在のみ記録)。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_notepad.xaml")
+    click = wf.root.body[0].body[0]
+    assert isinstance(click, ClickNode)
+    modern = click.modern_target
+    assert isinstance(modern, ModernTargetInfo)
+    assert modern.fuzzy_selector is not None
+    assert "automationid=''" in modern.fuzzy_selector
+    assert modern.search_steps == "Selector, FuzzySelector, Image"
+    assert modern.element_type == "InputBox"
+    assert modern.friendly_name == "'editable text'"
+    assert "ZHVtbXktaW1hZ2UtZGF0YQ==" not in repr(modern)
+    assert modern.design_time_attributes == [
+        "DesignTimeRectangle",
+        "ImageBase64",
+        "InformativeScreenshot",
+    ]
+    assert modern.unknown_attributes == []
+
+
+def test_modern_nclick_missing_or_nonliteral_selector_parts_give_none():
+    """Scope か Full が欠けている・`{x:Null}`・空・非リテラルの場合、
+    セレクタは `None` になる(既存の「no selector captured」の `# TODO`
+    に倒れる)。`modern_target` 自体は保持される。"""
+    full = "&lt;ctrl name='Text Editor' /&gt;"
+    scope = "&lt;wnd app='notepad.exe' /&gt;"
+    cases = {
+        "missing scope": f"<uix:TargetAnchorable FullSelectorArgument=\"{full}\" />",
+        "missing full": f"<uix:TargetAnchorable ScopeSelectorArgument=\"{scope}\" />",
+        "null full": (
+            f"<uix:TargetAnchorable ScopeSelectorArgument=\"{scope}\" "
+            'FullSelectorArgument="{x:Null}" />'
+        ),
+        "empty scope": (
+            f"<uix:TargetAnchorable ScopeSelectorArgument=\"\" "
+            f"FullSelectorArgument=\"{full}\" />"
+        ),
+        "vb scope": (
+            "<uix:TargetAnchorable ScopeSelectorArgument=\"[winSelector]\" "
+            f"FullSelectorArgument=\"{full}\" />"
+        ),
+    }
+    for desc, target_inner in cases.items():
+        node = parse_activity(
+            etree.fromstring(_modern_nclick_xml(target_inner))
+        )
+        assert isinstance(node, ClickNode), desc
+        assert node.selector is None, desc
+        assert isinstance(node.modern_target, ModernTargetInfo), desc
+
+
+def test_modern_nclick_without_target_has_none_selector():
+    """`Target` 自体が無い `NClick` もセレクタ `None` で正規化される
+    (祖先カードのセレクタで補うことは実機未確認のためしない)。"""
+    xml = f"<uix:NClick {_UIX_XMLNS} ClickType=\"Single\" MouseButton=\"Left\" />"
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, ClickNode)
+    assert node.selector is None
+    assert node.click_type == "CLICK_SINGLE"
+    assert node.mouse_button == "BTN_LEFT"
+    assert isinstance(node.modern_target, ModernTargetInfo)
+
+
+def test_modern_nclick_unmapped_enums_keep_raw_values():
+    """実機未確認の列挙値(`Double`/`Right` 等)は写さず生のまま保持する
+    (既存の `_CLICK_TYPE_KWARGS` 等に無い値として `# TODO` に倒れる)。"""
+    xml = _modern_nclick_xml(
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='Text Editor' /&gt;\" />",
+        nclick_attrs='ClickType="Double" MouseButton="Right" KeyModifiers="Ctrl"',
+    )
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, ClickNode)
+    assert node.click_type == "Double"
+    assert node.mouse_button == "Right"
+    assert node.key_modifiers == "Ctrl"
+    assert node.selector is not None
+
+
+def test_modern_nclick_unknown_attrs_recorded_and_namespaced_ignored():
+    """許可リストに無い属性名は記録され、`sap:` 等の名前空間付き属性は
+    判定の対象外になること。"""
+    xml = (
+        f"<uix:NClick {_UIX_XMLNS} "
+        'xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" '
+        'ClickType="Single" MouseButton="Left" sap:VirtualizedContainerService.HintSize="412,166">'
+        "<uix:NClick.Target>"
+        '<uix:TargetAnchorable BrowserURL="https://example.com/app" '
+        "ScopeSelectorArgument=\"&lt;html title='app' /&gt;\" "
+        "FullSelectorArgument=\"&lt;webctrl tag='SPAN' /&gt;\" />"
+        "</uix:NClick.Target>"
+        "</uix:NClick>"
+    )
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, ClickNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unknown_attributes == ["BrowserURL"]
+
+
+def test_other_uix_activity_stays_unknown():
+    """段階A・Bの対象外の `uix:` 活動は引き続き `UnknownActivityNode` に
+    なること(`NTypeInto`/`NGetText` は段階Bで対応済みのため対象から外す)。"""
+    for tag in ("NFutureActivity",):
+        xml = f"<uix:{tag} {_UIX_XMLNS} DisplayName=\"{tag}\" />"
+        node = parse_activity(etree.fromstring(xml))
+        assert isinstance(node, UnknownActivityNode), tag
+        assert node.tag == f"{{http://schemas.uipath.com/workflow/activities/uix}}{tag}"
+
+
+def test_modern_github_browser_excerpt_card_and_nested_clicks():
+    """GitHub 上の実在 Modern XAML の抜粋フィクスチャ
+    (取得元 https://github.com/atenbensel/AMS-Alert-Reponse/blob/main/Main.xaml、
+    取得日 2026-11-30——`CommentOut` を含まないことを確認済み)。
+    カードの `TargetApp` 子要素からセレクタを捕捉し、入れ子の `NClick` が
+    `ClickNode` に、`NTypeInto` が `UnknownActivityNode` のままになること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    assert card.display_name == "Use Browser Chrome: Care Center AMS"
+    assert card.attach_mode == "ByInstance"
+    assert card.selector == "<html app='chrome.exe' title='Care Center AMS'/>"
+    repeat = card.body[0]
+    assert isinstance(repeat, RepeatNumberOfTimesXNode)
+    kinds = [type(n).__name__ for n in repeat.body]
+    assert kinds.count("ClickNode") == 2
+    # 段階Bで `NTypeInto` に対応したため `TypeIntoNode` になる(段階Aの時点
+    # では `UnknownActivityNode` だった)。
+    ntypeinto = next(
+        n for n in repeat.body if getattr(n, "display_name", "") == "Type Into 'Resolution Comments:'"
+    )
+    assert isinstance(ntypeinto, TypeIntoNode)
+    assert isinstance(ntypeinto.modern_target, ModernTargetInfo)
+    first_click = next(n for n in repeat.body if isinstance(n, ClickNode))
+    assert first_click.modern_target is not None
+    assert first_click.modern_target.search_steps == "FuzzySelector, Image"
+    assert "BrowserURL" in first_click.modern_target.unknown_attributes
+    assert "ImageBase64" in first_click.modern_target.design_time_attributes
+    assert "iVBOR" not in repr(first_click.modern_target)
+
+
+def _modern_type_into_xml(target_inner: str, ntypeinto_attrs: str = "") -> str:
+    """`uix:NTypeInto` 単体の合成 XML(段階B)。"""
+    return (
+        f"<uix:NTypeInto {_UIX_XMLNS} {ntypeinto_attrs}>"
+        "<uix:NTypeInto.Target>"
+        f"{target_inner}"
+        "</uix:NTypeInto.Target>"
+        "</uix:NTypeInto>"
+    )
+
+
+def test_modern_type_into_acme_login_fixture():
+    """GitHub 上の実在 Modern XAML(取得元
+    https://github.com/DiegoReports/project-REF-Uipath/blob/main/ACME/ACME_Login.xaml、
+    取得日 2026-11-30、MIT License Copyright 2019 UiPath、
+    `CommentOut` を含まないことを確認済み)。`NTypeInto` が `TypeIntoNode`
+    になり、`Text`/`SecureText`・`ClickBeforeMode`・`EmptyFieldMode`・
+    `ActivateBefore` が正規化され、`VerifyOptions` が記録されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    # 本体の Sequence が変数を宣言しているので、その Sequence ごと残る(知見354)
+    (body_seq,) = card.body
+    assert isinstance(body_seq, SequenceNode) and body_seq.variables
+    type_intos = [n for n in body_seq.body if isinstance(n, TypeIntoNode)]
+    assert len(type_intos) == 2
+    email, password = type_intos
+    assert email.display_name == "Type Into 'Email'"
+    assert email.text == VbExpr(text="str_Username")
+    assert email.click_before_typing == Literal("True")
+    assert email.empty_field == Literal("SingleLine")
+    assert email.activate_before == Literal("True")
+    assert email.selector is not None
+    assert "<html app='msedge.exe'" in email.selector
+    assert "<webctrl id='email'" in email.selector
+    assert email.modern_target is not None
+    assert email.modern_target.search_steps == "FuzzySelector, CV"
+    assert email.modern_target.has_verify_options is True
+    assert "Guid" in email.modern_target.unknown_attributes
+    assert password.display_name == "Type Into 'Password'"
+    assert password.text == VbExpr(text="strPassword")
+    assert password.modern_target is not None
+    assert password.modern_target.has_verify_options is True
+
+
+def test_modern_type_into_click_before_mode_mapping():
+    """`ClickBeforeMode` は `None`→未設定・`Single`→`"True"` のみ写し、
+    それ以外(`Double` 等)は生のまま保持して既存のガードで `# TODO` に
+    倒れること。VB式も安全側(実コード生成されない側)に倒れること。"""
+    target = (
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+    )
+    node = parse_activity(
+        etree.fromstring(_modern_type_into_xml(target, 'ClickBeforeMode="Single"'))
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.click_before_typing == Literal("True")
+    for raw in ("None", None):
+        attrs = "" if raw is None else f'ClickBeforeMode="{raw}"'
+        node = parse_activity(etree.fromstring(_modern_type_into_xml(target, attrs)))
+        assert isinstance(node, TypeIntoNode)
+        assert node.click_before_typing is None, raw
+    for raw in ("Double", "[clickMode]"):
+        node = parse_activity(
+            etree.fromstring(_modern_type_into_xml(target, f'ClickBeforeMode="{raw}"'))
+        )
+        assert isinstance(node, TypeIntoNode)
+        assert node.click_before_typing == Literal(raw), raw
+
+
+def test_modern_type_into_interaction_and_clipboard_modes():
+    """`InteractionMode` は `"HardwareEvents"`・未設定以外が
+    `unsupported_options` に入り、`ClipboardMode` は `"Never"`・未設定
+    以外が入ること。どちらもコード生成で `# TODO` に倒れる。"""
+    target = (
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+    )
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(target, 'InteractionMode="SameAsCard"')
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == ["InteractionMode='SameAsCard'"]
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(
+                target, 'InteractionMode="Simulate" ClipboardMode="Always"'
+            )
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == [
+        "ClipboardMode='Always'",
+        "InteractionMode='Simulate'",
+    ]
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(
+                target, 'InteractionMode="HardwareEvents" ClipboardMode="Never"'
+            )
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == []
+
+
+def test_modern_type_into_missing_text_and_selector():
+    """`Text`/`SecureText` が無ければ `text` は `None`、Scope か Full が
+    欠ければセレクタは `None`(いずれも既存の `# TODO` に倒れる)。"""
+    target = (
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+    )
+    node = parse_activity(etree.fromstring(_modern_type_into_xml(target)))
+    assert isinstance(node, TypeIntoNode)
+    assert node.text is None
+    assert node.selector is not None
+    node = parse_activity(
+        etree.fromstring(
+            _modern_type_into_xml(
+                "<uix:TargetAnchorable FullSelectorArgument=\"&lt;ctrl /&gt;\" />",
+                ntypeinto_attrs='Text="hi"',
+            )
+        )
+    )
+    assert isinstance(node, TypeIntoNode)
+    assert node.selector is None
+    assert node.text == Literal("hi")
+
+
+def test_modern_get_text_both_output_forms():
+    """再構成フィクスチャ(`TextString` 属性形と `<NGetText.Text>` 子要素形
+    の両方)から `GetTextNode` になり、出力先が捕捉されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ngettext_reconstructed.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    assert len(card.body) == 2
+    by_attr, by_child = card.body
+    assert isinstance(by_attr, GetTextNode)
+    assert by_attr.text == VbExpr(text="statusText")
+    assert by_attr.full_text is False
+    assert by_attr.selector is not None
+    assert "<wnd app='notepad.exe'" in by_attr.selector
+    assert isinstance(by_child, GetTextNode)
+    assert by_child.text == VbExpr(text="windowTitle")
+    assert by_child.full_text is False
+    assert by_child.modern_target is not None
+    assert by_child.modern_target.search_steps == "Selector, FuzzySelector, Image"
+
+
+def test_modern_nclick_verify_options_flag():
+    """段階Bのついでの整合性修正: `VerifyOptions` 子要素を持つ `NClick`
+    (実機2件で確認)で `has_verify_options` が立つこと。既存フィクスチャに
+    `VerifyOptions` は無いため段階Aのテスト結果は変わらない。"""
+    xml = (
+        f"<uix:NClick {_UIX_XMLNS} ClickType=\"Single\" MouseButton=\"Left\">"
+        "<uix:NClick.Target>"
+        "<uix:TargetAnchorable "
+        "ScopeSelectorArgument=\"&lt;wnd app='notepad.exe' /&gt;\" "
+        "FullSelectorArgument=\"&lt;ctrl name='x' /&gt;\" />"
+        "</uix:NClick.Target>"
+        "<uix:NClick.VerifyOptions>"
+        '<uix:VerifyExecutionOptions DisplayName="{x:Null}" Mode="Appears" />'
+        "</uix:NClick.VerifyOptions>"
+        "</uix:NClick>"
+    )
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, ClickNode)
+    assert node.modern_target is not None
+    assert node.modern_target.has_verify_options is True
+
+
+def test_modern_hover_and_keyboard_shortcuts_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    hover, shortcut = card.body
+
+    assert isinstance(hover, HoverNode)
+    assert hover.selector == "<wnd cls='DemoWindow' /><ctrl name='Menu' />"
+    assert hover.hover_time == "3"
+    assert hover.modern_target is not None
+    assert hover.modern_target.fuzzy_selector == "<ctrl name='Men*' />"
+    assert hover.modern_target.search_steps == "Selector, FuzzySelector, Image"
+    assert hover.modern_target.unknown_attributes == ["Guid", "Version"]
+    assert hover.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(hover)
+
+    assert isinstance(shortcut, SendHotkeyNode)
+    assert shortcut.selector == "<wnd cls='DemoWindow' /><ctrl name='Editor' />"
+    assert shortcut.key == Literal("a")
+    assert shortcut.key_modifiers == Literal("Ctrl")
+    assert shortcut.activate == Literal("True")
+    assert shortcut.modern_target is not None
+    assert shortcut.modern_target.has_verify_options
+    assert shortcut.modern_target.unsupported_options == []
+
+
+@pytest.mark.parametrize("tag", ["NHover", "NKeyboardShortcuts"])
+def test_modern_hover_and_shortcuts_require_scope_and_full(tag):
+    node = parse_activity(etree.fromstring(
+        f'<uix:{tag} {_UIX_XMLNS}>'
+        f'<uix:{tag}.Target><uix:TargetAnchorable FullSelectorArgument="&lt;ctrl /&gt;" />'
+        f'</uix:{tag}.Target></uix:{tag}>'
+    ))
+    assert isinstance(node, (HoverNode, SendHotkeyNode))
+    assert node.selector is None
+
+
+def test_modern_hover_excerpt_retains_dynamic_full_selector_template():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
+    hover = wf.root.body[0]
+    assert isinstance(hover, HoverNode)
+    assert hover.hover_time == "2"
+    assert hover.selector is not None and hover.selector.startswith("<html ")
+    assert hover.modern_target is not None
+    assert list(hover.modern_target.web_selector_variables.values()) == ["rowPosition"]
+    assert hover.modern_target.search_steps == "Selector"
+    assert "BrowserURL" in hover.modern_target.unknown_attributes
+
+
+def test_modern_select_and_check_parse_mit_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_form_filling_excerpt.xaml")
+    select, check = wf.root.body
+    assert isinstance(select, SelectItemNode)
+    assert select.item == VbExpr(text='CurrentRow("Loan Term").ToString')
+    assert select.selector is not None and select.selector.startswith("<html ")
+    assert isinstance(check, ModernCheckStateNode)
+    assert not check.wait_for_disappearance
+    assert check.timeout_seconds == 5
+    assert check.modern_target.unsupported_options == []
+    assert isinstance(check.then_body[0], SequenceNode)
+    assert check.then_body[0].display_name == "Target appears"
+    assert isinstance(check.else_body[0], SequenceNode)
+    assert check.else_body[0].display_name == "Target does not appear"
+
+
+def test_modern_select_check_and_shortcut_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml")
+    select, check, shortcut = wf.root.body
+    assert isinstance(select, SelectItemNode)
+    assert select.selector == "<wnd cls='DemoWindow' /><ctrl name='Options' />"
+    assert select.item == Literal("Sample")
+    assert select.modern_target is not None
+    assert select.modern_target.fuzzy_selector == "<ctrl name='Opt*' />"
+    assert select.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(select)
+    assert isinstance(check, ModernCheckStateNode)
+    assert check.wait_for_disappearance
+    assert check.timeout_seconds == 15
+    assert check.then_body[0].display_name == "Target disappears"
+    assert check.else_body[0].display_name == "Target does not disappear"
+    assert isinstance(shortcut, SendHotkeyNode)
+    assert shortcut.key == Literal("s")
+    assert shortcut.key_modifiers == Literal("Ctrl, Shift")
+
+
+@pytest.mark.parametrize(
+    ("body", "key", "modifiers"),
+    [
+        ("[k(TaB)]", "tab", "None"),
+        ("[d(ctrl)][k(End)][u(ctrl)]", "end", "Ctrl"),
+        ("[d(ctrl)][d(shift)]v[u(shift)][u(ctrl)]", "v", "Ctrl, Shift"),
+        ("[d(shift)][k(f3)][u(shift)]", "f3", "Shift"),
+        ("[k(F22)]", None, None),
+        ("[k(unknown)]", None, None),
+        ("[d(ctrl)]a[u(alt)]", None, None),
+        ("[d(ctrl)d(ctrl)]a[u(ctrl)u(ctrl)]", None, None),
+        ("[d(win)]a[u(win)]", None, None),
+        ("[k(tab)]junk", None, None),
+        ("[k(tab)][u(hk)][d(hk)][k(enter)]", None, None),
+    ],
+)
+def test_modern_keyboard_shortcuts_parse_one_balanced_chord(body, key, modifiers):
+    xml = f'<uix:NKeyboardShortcuts {_UIX_XMLNS} Shortcuts="[d(hk)]{body}[u(hk)]" />'
+    node = parse_activity(etree.fromstring(xml))
+    assert isinstance(node, SendHotkeyNode)
+    assert node.key == (Literal(key) if key is not None else None)
+    assert node.key_modifiers == (Literal(modifiers) if modifiers is not None else None)
+    assert node.modern_target is not None
+    assert node.modern_target.unsupported_options == ([] if key is not None else ["Shortcuts format"])
+
+
+def test_modern_check_attribute_and_url_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml")
+    card = wf.root.body[0]
+    assert isinstance(card, ModernApplicationCardNode)
+    url, check, attribute, state = card.body
+    assert isinstance(url, NavigateToNode)
+    assert url.url == Literal("https://example.test/demo")
+    assert url.browser is None and url.modern_target is not None
+    assert isinstance(check, CheckNode)
+    assert check.selector == "<wnd cls='DemoWindow' /><ctrl name='Option' />"
+    assert check.action == "Check"
+    assert check.modern_target is not None
+    assert check.modern_target.fuzzy_selector == "<ctrl name='Opt*' />"
+    assert check.modern_target.unknown_attributes == ["Guid"]
+    assert check.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(check)
+    assert isinstance(attribute, GetAttributeNode)
+    assert attribute.selector == check.selector
+    assert attribute.attribute == "checked"
+    assert attribute.result == VbExpr(text="isChecked")
+    assert isinstance(state, ModernCheckStateNode)
+    assert state.then_body and state.else_body
+
+
+def test_modern_dynamic_url_parses_mit_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_go_to_url_excerpt.xaml")
+    (nav,) = wf.root.body
+    assert isinstance(nav, NavigateToNode)
+    assert nav.url == VbExpr(text="in_strUrl")
+    assert nav.modern_target is not None
+
+
+def test_modern_go_to_url_csharp_and_get_attribute_input_binding_are_explicit():
+    url = parse_activity(etree.fromstring(
+        f'<uix:NGoToUrl {_UIX_XMLNS}><uix:NGoToUrl.Url><InArgument>'
+        '<CSharpValue>Homepage2</CSharpValue></InArgument></uix:NGoToUrl.Url></uix:NGoToUrl>'
+    ))
+    attribute = parse_activity(etree.fromstring(
+        f'<uix:NGetAttribute {_UIX_XMLNS} Attribute="href" InUiElement="[item]">'
+        '<uix:NGetAttribute.Result><OutArgument>[result]</OutArgument>'
+        '</uix:NGetAttribute.Result></uix:NGetAttribute>'
+    ))
+    assert isinstance(url, NavigateToNode) and url.modern_target is not None
+    assert url.url is None and url.modern_target.unsupported_options == ["Url property element"]
+    assert isinstance(attribute, GetAttributeNode) and attribute.modern_target is not None
+    assert attribute.result == VbExpr(text="result")
+    assert attribute.modern_target.unsupported_options == ["InUiElement"]
+
+
+def test_modern_scroll_set_text_and_wait_parse_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml")
+    scroll, set_text, wait = wf.root.body
+    assert isinstance(scroll, ModernMouseScrollNode)
+    assert scroll.selector == "<wnd cls='DemoWindow' /><ctrl name='List' />"
+    assert scroll.direction == "Down"
+    assert scroll.movement_units == Literal("5")
+    assert scroll.modern_target.fuzzy_selector == "<ctrl name='Lis*' />"
+    assert scroll.modern_target.unknown_attributes == ["Guid"]
+    assert scroll.modern_target.design_time_attributes == ["ImageBase64"]
+    assert "TEST_ONLY_BASE64" not in repr(scroll)
+    assert isinstance(set_text, ModernSetTextNode)
+    assert set_text.text == VbExpr(text="replacement")
+    assert set_text.selector == "<wnd cls='DemoWindow' /><wnd cls='Edit' />"
+    assert isinstance(wait, ModernCheckStateNode)
+    assert wait.modern_target.unsupported_options == ["OutUiElement"]
+    assert wait.then_body and wait.else_body
+
+
+def test_modern_wait_and_scroll_preserve_unsupported_options_from_mit_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_wait_scroll_excerpt.xaml")
+    wait, scroll = wf.root.body
+    assert isinstance(wait, ModernCheckStateNode)
+    assert "OutUiElement" in wait.modern_target.unsupported_options
+    assert isinstance(scroll, ModernMouseScrollNode)
+    assert "SearchedElement" in scroll.modern_target.unsupported_options
+    assert scroll.movement_units == Literal("10")
+
+
+def test_modern_launch_reads_target_app_and_empty_inargument():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_reconstructed.xaml")
+    desktop, browser = wf.root.body
+    assert isinstance(desktop, ModernApplicationCardNode)
+    assert desktop.file_path == Literal(r"C:\Apps\Demo.exe")
+    assert desktop.selector == "<wnd app='demo.exe' cls='DemoWindow' title='Demo' />"
+    assert desktop.working_directory is None
+    assert desktop.close_mode == "Never"
+    assert isinstance(browser, ModernApplicationCardNode)
+    assert browser.url == Literal("https://example.test/start")
+    assert browser.browser_type == "Chrome"
+    assert browser.file_path is None
+
+
+def test_modern_launch_reads_mit_target_app_excerpt():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
+    desktop, browser = wf.root.body
+    assert isinstance(desktop, ModernApplicationCardNode)
+    assert isinstance(desktop.file_path, Literal)
+    assert isinstance(desktop.arguments, Literal)
+    assert desktop.open_mode.endswith("NAppOpenMode.Always]")
+    assert desktop.working_directory is None
+    assert "iVBOR" not in repr(desktop)
+    assert isinstance(browser, ModernApplicationCardNode)
+    assert browser.close_mode == "IfOpenedByAppBrowser"
+    assert browser.open_mode == "IfNotOpen"
+    assert browser.browser_type == "Chrome"
+
+
+def test_studiox_sequence_x_preserves_root_and_nested_variables():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml")
+    assert isinstance(wf.root, SequenceXNode)
+    assert wf.root.display_name == "Single Excel Process Scope"
+    assert [(var.name, var.default) for var in wf.root.variables] == [("outerMessage", "outer value")]
+    assert isinstance(wf.root.body[1], SequenceNode)
+    inner = wf.root.body[1].body[0]
+    assert isinstance(inner, SequenceXNode)
+    assert [(var.name, var.default) for var in inner.variables] == [("innerMessage", "inner value")]
+    excel = inner.body[1]
+    assert isinstance(excel, UnknownActivityNode)
+    assert excel.tag.endswith("}ExcelApplicationCard")

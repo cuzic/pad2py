@@ -12,8 +12,13 @@
 from __future__ import annotations
 
 import ast
+import builtins
 import contextlib
+import dataclasses
+import keyword
+import re
 from contextvars import ContextVar
+from .runtime_source import runtime_block
 from dataclasses import dataclass, field
 
 from dump_daemon.uipath_expr import (
@@ -25,6 +30,8 @@ from dump_daemon.uipath_expr import (
     FuncCall,
     Ident,
     InterpolatedString,
+    Invoke,
+    Lambda,
     NewObject,
     NothingLiteral,
     NumberLiteral,
@@ -76,6 +83,9 @@ class ScopeInfo:
     意味論に違いが無いため同じ集合を共有してよい。"""
 
     canonical_names: dict[str, str] = field(default_factory=dict)
+    argument_names: frozenset[str] = frozenset()  # ワークフロー引数の小文字名(どのスコープからも見える)
+    variable_names: frozenset[str] = frozenset()  # ワークフローのどこかの `<Variable>` の小文字名
+    other_declared_names: frozenset[str] = frozenset()  # ForEach の項目・Catch の変数など(見えるかを追わない)
     data_row_vars: frozenset[str] = frozenset()
     data_table_columns: dict[str, list[str] | None] = field(default_factory=dict)
     has_log_fields: bool = False
@@ -84,6 +94,21 @@ class ScopeInfo:
     indexable_vars: frozenset[str] = frozenset()
     # 例外型と分かっている変数(Catch の例外変数・Exception 型の引数/変数、小文字)。
     exception_vars: frozenset[str] = frozenset()
+    # Extract Structured Data の出力先(既定値 New DataTable を空の辞書行リストにしてよい変数)。
+    extract_data_tables: frozenset[str] = frozenset()
+    # 宣言型が DataTable の変数・引数(小文字)。確かめた変換の無いメンバーを TODO にする。
+    data_table_vars: frozenset[str] = frozenset()
+    # 宣言型が DateTime の変数・引数(小文字)。`x.ToString("yyyy/MM/dd")` などを日付の書式として描く(知見355)。
+    datetime_vars: frozenset[str] = frozenset()
+    # 宣言型が配列・List(Of T) の変数・引数(小文字)。LINQ の Select などの元にしてよい(Dictionary は除く)。
+    sequence_vars: frozenset[str] = frozenset()
+    # sequence_vars のうち要素が DataRow のもの(DataRow[]・List(Of DataRow))。LINQ のラムダの引数を行として読む。
+    data_row_sequence_vars: frozenset[str] = frozenset()
+    # 宣言型が FileInfo の変数・引数(小文字)。FileInfo は FullName の文字列で持つ(知見368)。
+    file_info_vars: frozenset[str] = frozenset()
+    # 宣言型が String だけの変数・引数(小文字。ほかの型でも宣言された名前は除く)。`s(i)` を Chars として読む。
+    string_vars: frozenset[str] = frozenset()
+    web_workflow_functions: frozenset[str] | None = None
 
 
 _ACTIVE_SCOPE: ContextVar[ScopeInfo | None] = ContextVar("uipath_codegen_scope", default=None)
@@ -99,12 +124,73 @@ def use_scope(scope: ScopeInfo | None):
         _ACTIVE_SCOPE.reset(token)
 
 
+# 生成中の位置から見える `<Variable>` の小文字名(Sequence・TryCatch・Flowchart が積む)。
+_VARS_IN_SCOPE: ContextVar[frozenset[str]] = ContextVar("uipath_codegen_vars_in_scope", default=frozenset())
+# 代入先を描いている間だけ真。FileInfo の変数をそのまま(メンバー無しで)描いてよいのはここだけ(知見368 のレビュー)
+FILE_INFO_TARGET: ContextVar[bool] = ContextVar("uipath_codegen_file_info_target", default=False)
+# `--layout package` の型の注釈: 変数の小文字の名前 → 型(ワークフローで宣言の型が 1 つに決まるもの)。注釈しないときは None
+_var_annotations: ContextVar[dict[str, str] | None] = ContextVar("_var_annotations", default=None)
+
+
+@contextlib.contextmanager
+def vars_in_scope(variables):
+    token = _VARS_IN_SCOPE.set(_VARS_IN_SCOPE.get() | {v.name.lower() for v in variables})
+    try:
+        yield
+    finally:
+        _VARS_IN_SCOPE.reset(token)
+
+
 def get_active_scope() -> ScopeInfo | None:
     """`uipath_codegen/__init__.py`側のノード別生成関数が、式単体の
     変換(`render_expr`)を介さずに直接`ScopeInfo`を読みたい場合
     (`AddDataRow`の`data_table_columns`参照、知見205)向けの公開
     アクセサ。"""
     return _ACTIVE_SCOPE.get()
+
+
+# Microsoft.VisualBasic.Constants の文書の値(vbCr = Chr(13)、vbLf = Chr(10)、vbCrLf = Chr(13) & Chr(10)、vbTab = Chr(9))。
+# Microsoft.VisualBasic.Constants の文書の値(vbNewLine は vbCrLf と同じ、vbNullString は Nothing の String)。
+_VB_CHAR_CONSTANTS = {"vbcr": repr("\r"), "vblf": repr("\n"), "vbcrlf": repr("\r\n"), "vbtab": repr("\t"),
+                      "vbnewline": repr("\r\n"), "vbnullchar": repr("\0"), "vbback": repr("\b"),
+                      "vbformfeed": repr("\f"), "vbverticaltab": repr("\v"), "vbnullstring": "None"}
+# 括弧なしで書ける Microsoft.VisualBasic の関数・プロパティで、変換の無いもの(素通しすると NameError)。
+# 配列・List にもあるが、文字列の変換(`.find`・文字列化・==)では意味が違うメソッド(知見356 のレビュー)。
+_STRING_ONLY_ON_SEQUENCES = frozenset({"indexof", "lastindexof", "tostring", "equals", "substring", "insert", "remove"})
+_DATETIME_PARTS = {"year": "year", "month": "month", "day": "day", "hour": "hour", "minute": "minute",
+                   "second": "second", "millisecond": "microsecond // 1000", "dayofyear": "timetuple().tm_yday"}
+_VB_UNTRANSLATED_BUILTINS = frozenset({"timer", "timeofday", "timestring", "datestring", "err", "erl", "command",
+                                       "curdir", "dir", "rnd", "freefile"}) | frozenset(
+    # Microsoft.VisualBasic.Constants のうち変換の無いもの(列挙の値。素通しすると NameError、レビュー fd3c481)
+    "vb" + n for n in (
+        "objecterror true false usedefault binarycompare textcompare generaldate longdate shortdate longtime "
+        "shorttime sunday monday tuesday wednesday thursday friday saturday usesystem usesystemdayofweek "
+        "firstjan1 firstfourdays firstfullweek upppercase uppercase lowercase propercase wide narrow katakana "
+        "hiragana simplifiedchinese traditionalchinese linguisticcasing ok cancel abort retry ignore yes no "
+        "okonly okcancel abortretryignore yesnocancel yesno retrycancel critical question exclamation "
+        "information defaultbutton1 defaultbutton2 defaultbutton3 applicationmodal systemmodal msgboxhelp "
+        "msgboxright msgboxrtlreading msgboxsetforeground empty null integer long single double currency date "
+        "string object error boolean variant dataobject decimal byte char userdefinedtype array normal readonly "
+        "hidden system volume directory archive normalfocus hide minimizedfocus maximizedfocus normalnofocus "
+        "minimizednofocus method get let set").split())
+# 先頭がこれで、同名の変数・引数が無い点付きの名前は .NET の型の静的メンバー。
+# now・today・date・integer・string は VB の予約語なので変数名と重ならない。
+_DOTNET_STATIC_TYPES = frozenset({
+    "string", "environment", "datetime", "datetimeoffset", "dateandtime", "timespan", "path", "file",
+    "directory", "math", "convert", "int32", "int64", "double", "decimal", "char", "guid", "system",
+    "now", "today", "date", "integer", "microsoft", "controlchars", "constants", "encoding",
+    "stringcomparison", "stringsplitoptions", "erroraction",
+})
+
+
+def _is_declared(name: str) -> bool:
+    scope = _ACTIVE_SCOPE.get()
+    return scope is not None and name.lower() in scope.canonical_names
+
+
+def _is_argument(name: str) -> bool:
+    scope = _ACTIVE_SCOPE.get()
+    return scope is not None and name.lower() in scope.argument_names
 
 
 def _canonical_name(name: str) -> str:
@@ -152,54 +238,14 @@ def _canonical_name(name: str) -> str:
 # それ以外の文字(`&B`の2進等)が続く場合は`FormatException`になる(2進
 # リテラル文字列は今回も対象外のまま、実例が無いため)。
 VB_CDBL_HELPER_NAME = "_vb_cdbl"
-VB_CDBL_HELPER_SOURCE = """\
-def _vb_cdbl(x):
-    if x is None:
-        return 0.0
-    if isinstance(x, bool):
-        return -1.0 if x else 0.0
-    if isinstance(x, str):
-        s = x.strip()
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(x.strip().replace(",", ""))
-    return float(x)
-"""
+VB_CDBL_HELPER_SOURCE = runtime_block("vb", "_vb_cdbl")
 
 # `Convert.ToInt32` / `Convert.ToBoolean`。CInt / CBool とは規則が違う
 # (文字列は Int32.Parse / Boolean.Parse で、小数文字列や "1" は例外。True は 1)。
 NET_TO_INT32_HELPER_NAME = "_net_to_int32"
-NET_TO_INT32_HELPER_SOURCE = """\
-def _net_to_int32(x):
-    if x is None:
-        return 0
-    if isinstance(x, bool):
-        return int(x)
-    if isinstance(x, float):
-        x = round(x)
-    elif isinstance(x, str):
-        # Int32.Parse は ASCII 数字だけ(全角数字・`_` は FormatException)。
-        if not re.fullmatch(r"\\s*[+-]?[0-9]+\\s*", x):
-            raise ValueError(f"Input string was not in a correct format: {x!r}")
-        x = int(x)
-    else:
-        x = int(x)
-    if not -2**31 <= x < 2**31:
-        raise OverflowError("Value was either too large or too small for an Int32.")
-    return x
-"""
+NET_TO_INT32_HELPER_SOURCE = runtime_block("vb", "_net_to_int32")
 NET_TO_BOOLEAN_HELPER_NAME = "_net_to_boolean"
-NET_TO_BOOLEAN_HELPER_SOURCE = """\
-def _net_to_boolean(x):
-    if x is None:
-        return False
-    if isinstance(x, str):
-        s = x.strip().lower()
-        if s in ("true", "false"):
-            return s == "true"
-        raise ValueError(f"String was not recognized as a valid Boolean: {x!r}")
-    return bool(x)
-"""
+NET_TO_BOOLEAN_HELPER_SOURCE = runtime_block("vb", "_net_to_boolean")
 
 # `CStr(Double)`はVBの既定フォーマット("G"、丸め桁数15——mscorlib/Legacy
 # ターゲット、知見30-6参照)に従い、整数値になる場合は小数点を省略する
@@ -227,20 +273,24 @@ def _net_to_boolean(x):
 # 空文字列へ丸める近似を採用した(単独の`CStr(Nothing)`がダイアログ等
 # 文字列以外の文脈でどう扱われるかまでは追跡しない、既知の限界)。
 VB_CSTR_HELPER_NAME = "_vb_cstr"
-VB_CSTR_HELPER_SOURCE = """\
-def _vb_cstr(x):
-    if x is None:
-        return ""
-    if isinstance(x, float):
-        if x != x:
-            return "NaN"
-        if x == float("inf"):
-            return "Infinity"
-        if x == float("-inf"):
-            return "-Infinity"
-        return "%.15g" % x
-    return str(x)
-"""
+VB_CSTR_HELPER_SOURCE = runtime_block("vb", "_vb_cstr_date", "_vb_cstr_timespan", "_vb_cstr_double", "_vb_cstr")
+
+# DataTable の `.Rows.Count`・`.Columns.Count`(.NET の DataTable の行数・列数、Microsoft Learn の
+# DataRowCollection.Count・DataColumnCollection.Count)。数え方が分かるのは辞書行のリスト(Extract
+# Structured Data などの表現)だけ。行の無い表の列数はこの表現から分からない(実機でも未測定)ので例外。
+VB_DT_COUNT_HELPER_NAME = "_vb_dt_count"
+VB_DT_COUNT_HELPER_SOURCE = runtime_block("vb", "_vb_dt_count")
+
+# TimeSpan の `.TotalMilliseconds` など(Microsoft Learn「TimeSpan.TotalMilliseconds」: 小数部を含む Double)。
+# `DateTime - DateTime` は TimeSpan(DateTime.Subtraction 演算子)で、生成コードでは timedelta になる。
+VB_TIMESPAN_TOTAL_HELPER_NAME = "_vb_timespan_total"
+VB_TIMESPAN_TOTAL_HELPER_SOURCE = runtime_block("vb", "_vb_timespan_total")
+
+# Output Data Table(知見 332): 実機は見出し行と各行を `,` でつなぎ、行末を CRLF にした。LF を含むセルも
+# 引用符で囲まなかった。カンマ・引用符・CR を含むセル、文字列でない値、行の無い表(列が分からない)は測って
+# いないので例外。
+VB_OUTPUT_DATA_TABLE_HELPER_NAME = "_vb_output_data_table"
+VB_OUTPUT_DATA_TABLE_HELPER_SOURCE = runtime_block("vb", "_vb_output_data_table")
 
 # `=`/`<>`/`</`<=`/`>`/`>=`(比較演算子)がOption Strict Off下でObject型
 # オペランドに適用する型変換規則(Microsoft Learn「Comparison Operators」
@@ -276,32 +326,7 @@ def _vb_cstr(x):
 # 依存しない自己完結設計を選んだ理由と同じ)ため、各ヘルパー内に同じ
 # ロジックを複製する。
 VB_CMP_HELPER_NAME = "_vb_cmp"
-VB_CMP_HELPER_SOURCE = """\
-def _vb_cmp(a, b):
-    def _vb_is_num(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool)
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    if a is None and _vb_is_num(b):
-        a = 0
-    elif b is None and _vb_is_num(a):
-        b = 0
-    elif a is None and isinstance(b, str):
-        a = ""
-    elif b is None and isinstance(a, str):
-        b = ""
-    if _vb_is_num(a) and isinstance(b, str):
-        b = _s2f(b)
-    elif isinstance(a, str) and _vb_is_num(b):
-        a = _s2f(a)
-    return (a, b)
-"""
+VB_CMP_HELPER_SOURCE = runtime_block("vb", "_vb_cmp_nothing", "_vb_cmp_s2d", "_vb_cmp_dates", "_vb_cmp")
 
 # `+`演算子の型混在ディスパッチ規則(Microsoft Learn「+ Operator」の
 # Remarks節、VM不使用・公式ドキュメントで確定、知見48参照)。VBの`+`は
@@ -321,30 +346,7 @@ def _vb_cmp(a, b):
 # 整数`0`になる例外ケースだった(でっち上げではなく実機のランタイム
 # ソースで確定済み)。
 VB_ADD_HELPER_NAME = "_vb_add"
-VB_ADD_HELPER_SOURCE = """\
-def _vb_add(a, b):
-    def _vb_is_num(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool)
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    if a is None and b is None:
-        return 0
-    if a is None:
-        a = 0 if _vb_is_num(b) else ""
-    elif b is None:
-        b = 0 if _vb_is_num(a) else ""
-    if _vb_is_num(a) and isinstance(b, str):
-        b = _s2f(b)
-    elif isinstance(a, str) and _vb_is_num(b):
-        a = _s2f(a)
-    return a + b
-"""
+VB_ADD_HELPER_SOURCE = runtime_block("vb", "_vb_add")
 
 # `-`/`*`/`/`は`+`と違って文字列同士の特別な意味(連結)を持たない
 # 純粋な数値演算子(Microsoft Learn「- Operator」「* Operator」「/
@@ -356,18 +358,7 @@ def _vb_add(a, b):
 # `-`/`*`/`/`は文字列や`None`を渡すと`TypeError`で即座にクラッシュする
 # (知見48の`+`と同じ問題がこちらにも存在した)。
 VB_NUM_HELPER_NAME = "_vb_num"
-VB_NUM_HELPER_SOURCE = """\
-def _vb_num(x):
-    if isinstance(x, bool):
-        return -1 if x else 0
-    if x is None:
-        return 0
-    if isinstance(x, str):
-        if len(x) >= 3 and x[0] == "&" and x[1].lower() in "ho":
-            return float(int(x[2:], 16 if x[1].lower() == "h" else 8))
-        return float(x)
-    return x
-"""
+VB_NUM_HELPER_SOURCE = runtime_block("vb", "_vb_num")
 
 # `/`(浮動小数点除算)はMicrosoft Learn「/ Operator」自身が「除算の前に
 # 整数オペランドは全てDoubleへ拡張される」と明記しており、`/`の結果は
@@ -384,30 +375,7 @@ def _vb_num(x):
 # 単純な仕組みのため、`_vb_div`が内部で`_vb_num`を呼ぶ構造だと`_vb_num`の
 # 注入漏れが起きる)。
 VB_DIV_HELPER_NAME = "_vb_div"
-VB_DIV_HELPER_SOURCE = """\
-def _vb_div(a, b):
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    elif a is None:
-        a = 0
-    elif isinstance(a, str):
-        a = _s2f(a)
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    elif b is None:
-        b = 0
-    elif isinstance(b, str):
-        b = _s2f(b)
-    if b == 0:
-        if a == 0:
-            return float("nan")
-        return float("inf") if a > 0 else float("-inf")
-    return a / b
-"""
+VB_DIV_HELPER_SOURCE = runtime_block("vb", "_vb_timespan_div", "_vb_div")
 
 # `Mod`のゼロ除算は.NETランタイム本体のソース(`Operators.vb`の
 # `ModObject`、知見52・53と同じ探索手法、知見54参照)で型依存と確定した。
@@ -422,30 +390,7 @@ def _vb_div(a, b):
 # 判定する——この代理方式自体、VBランタイムの`TypeCode`分岐と同じ発想
 # (型で挙動を変える)であり、知見45の`Not`以来一貫して使ってきた設計。
 VB_MOD_HELPER_NAME = "_vb_mod"
-VB_MOD_HELPER_SOURCE = """\
-def _vb_mod(a, b):
-    def _s2f(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
-        return float(s)
-    if isinstance(a, bool):
-        a = -1 if a else 0
-    elif a is None:
-        a = 0
-    elif isinstance(a, str):
-        a = _s2f(a)
-    if isinstance(b, bool):
-        b = -1 if b else 0
-    elif b is None:
-        b = 0
-    elif isinstance(b, str):
-        b = _s2f(b)
-    if b == 0:
-        if isinstance(a, float) or isinstance(b, float):
-            return float("nan")
-        raise ZeroDivisionError("Mod by zero (VB would raise DivideByZeroException)")
-    return a - (b * int(a / b))
-"""
+VB_MOD_HELPER_SOURCE = runtime_block("vb", "_vb_mod")
 
 # `And`/`Or`/`Xor`の`Nothing`オペランド処理(知見58の「でっち上げず
 # 未対応のまま残す」としていた残課題を、`Operators.vb`の`AndObject`/
@@ -473,62 +418,11 @@ def _vb_mod(a, b):
 # 文字通り現れるヘルパー名だけを検知する仕組み上、他のヘルパーを直接
 # 呼ぶ構造にはできないため(知見50の`_vb_div`と同じ制約)。
 VB_AND_HELPER_NAME = "_vb_and"
-VB_AND_HELPER_SOURCE = """\
-def _vb_and(a, b):
-    def _s2i(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return int(s[2:], 16 if s[1].lower() == "h" else 8)
-        return round(float(s))
-    if a is None and b is None:
-        return 0
-    if a is None:
-        return False if isinstance(b, bool) else 0
-    if b is None:
-        return False if isinstance(a, bool) else 0
-    if isinstance(a, str):
-        a = _s2i(a)
-    if isinstance(b, str):
-        b = _s2i(b)
-    return a & b
-"""
+VB_AND_HELPER_SOURCE = runtime_block("vb", "_vb_and")
 VB_OR_HELPER_NAME = "_vb_or"
-VB_OR_HELPER_SOURCE = """\
-def _vb_or(a, b):
-    def _s2i(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return int(s[2:], 16 if s[1].lower() == "h" else 8)
-        return round(float(s))
-    if a is None and b is None:
-        return 0
-    if a is None:
-        return b
-    if b is None:
-        return a
-    if isinstance(a, str):
-        a = _s2i(a)
-    if isinstance(b, str):
-        b = _s2i(b)
-    return a | b
-"""
+VB_OR_HELPER_SOURCE = runtime_block("vb", "_vb_or")
 VB_XOR_HELPER_NAME = "_vb_xor"
-VB_XOR_HELPER_SOURCE = """\
-def _vb_xor(a, b):
-    def _s2i(s):
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return int(s[2:], 16 if s[1].lower() == "h" else 8)
-        return round(float(s))
-    if a is None and b is None:
-        return 0
-    if a is None:
-        return b
-    if b is None:
-        return a
-    if isinstance(a, str):
-        a = _s2i(a)
-    if isinstance(b, str):
-        b = _s2i(b)
-    return a ^ b
-"""
+VB_XOR_HELPER_SOURCE = runtime_block("vb", "_vb_xor")
 
 # `AndAlso`/`OrElse`はVBの公式ドキュメント(Microsoft Learn「AndAlso
 # Operator」)が「Visual Basic converts each operand as necessary to
@@ -547,24 +441,7 @@ def _vb_xor(a, b):
 # `and`/`or`で結ぶため、右辺の評価自体はPythonの通常の短絡評価規則で
 # 正しくスキップされる——副作用のある式の二重評価/過剰評価は発生しない)。
 VB_BOOL_HELPER_NAME = "_vb_bool"
-VB_BOOL_HELPER_SOURCE = """\
-def _vb_bool(x):
-    if isinstance(x, bool):
-        return x
-    if x is None:
-        return False
-    if isinstance(x, str):
-        normalized = x.strip().lower()
-        if normalized == "true":
-            return True
-        if normalized == "false":
-            return False
-        s = x.strip()
-        if len(s) >= 3 and s[0] == "&" and s[1].lower() in "ho":
-            return int(s[2:], 16 if s[1].lower() == "h" else 8) != 0
-        return float(normalized.replace(",", "")) != 0
-    return x != 0
-"""
+VB_BOOL_HELPER_SOURCE = runtime_block("vb", "_vb_bool")
 
 # design/uipath_vb_expression_mapping.md「確認済み演算子の変換上の注意点」
 # (2026-11-05確定分): And/Or/Xorは両オペランドが実際に値を持つ場合は
@@ -583,7 +460,37 @@ _COMPARISON_OPS = {
 }
 
 
+_RENDER_CACHE: ContextVar[dict | None] = ContextVar("uipath_render_cache", default=None)
+
+
 def _render_node(node: ExprNode) -> str:
+    """部分式の描画を 1 回の render_expr の中で覚える(知見355 の先読みで同じ部分式を何度も描くため。レビュー)。"""
+    cache = _RENDER_CACHE.get()
+    if cache is None:
+        return _render_node_uncached(node)
+    scope, visible = _ACTIVE_SCOPE.get(), _VARS_IN_SCOPE.get()
+    key = (id(node), id(scope), id(visible))
+    if key not in cache:
+        try:
+            result = (True, _render_node_uncached(node))
+        except NotImplementedError as error:
+            result = (False, error)
+        cache[key] = (*result, node, scope, visible)  # 持っておき、同じ id が別の物に使われないように
+    ok, value = cache[key][:2]
+    if not ok:
+        raise value
+    return value
+
+
+def _render_node_uncached(node: ExprNode) -> str:
+    if isinstance(node, (FuncCall, ChainedAccess, Invoke, Ident)):
+        special = _render_net_special(node)
+        if special is not None:
+            return special
+    if isinstance(node, Invoke):
+        raise NotImplementedError("unsupported call of a call result: (...)(...)")
+    if isinstance(node, Lambda):
+        raise NotImplementedError("lambda (Function ...) outside a confirmed LINQ call")
     if isinstance(node, Ident):
         # 知見119: `IDENT`トークンの正規表現(ドット区切りを1トークンとして
         # 貪欲マッチ)の都合上、関数呼び出しを介さない素の変数へのメンバ
@@ -595,8 +502,12 @@ def _render_node(node: ExprNode) -> str:
         # メンバ名(`_CHAINED_PROPERTY_TRANSLATIONS`+`ToString`)の場合
         # のみ、ドットで分割して同じ変換を適用する——それ以外(`DateTime.
         # Now`等の静的クラス参照を含む)は末尾が対象メンバ名に一致しない
-        # ため従来通り(無変換でそのまま)の挙動を変えない、安全な追加。
+        # ため従来通り(無変換でそのまま)の挙動を変えない、安全な追加
+        # (ただし先頭が .NET の型名の静的メンバーは、下の _DOTNET_STATIC_TYPES で TODO にする)。
         if "." in node.name:
+            exc_type = _render_exception_type_name(node.name)
+            if exc_type is not None:
+                return exc_type
             # 知見140: `Environment.CurrentDirectory`(`E5Prasanth/Acme`
             # の実機XAMLで発見)のような、呼び出しを伴わない**静的クラス
             # プロパティ**の全体一致は、末尾セグメントだけを見る下記の
@@ -608,6 +519,18 @@ def _render_node(node: ExprNode) -> str:
             static_prop = _STATIC_PROPERTY_TRANSLATIONS.get(node.name.lower())
             if static_prop is not None:
                 return static_prop
+            parts = node.name.split(".")
+            scope = _ACTIVE_SCOPE.get()
+            # 列数を確かめたのは Extract Structured Data の出力(辞書のキーが列)だけ(知見 332)。
+            if (
+                scope is not None
+                and parts[0].lower() in scope.data_table_vars
+                and len(parts) == 3
+                and parts[2].lower() == "count"
+                and (parts[1].lower() == "rows"
+                     or (parts[1].lower() == "columns" and parts[0].lower() in scope.extract_data_tables))
+            ):
+                return f"{VB_DT_COUNT_HELPER_NAME}({_canonical_name(parts[0])}, {parts[1].capitalize()!r})"
             prefix, _, last = node.name.rpartition(".")
             # 知見130: `Copy`(`DataTable.Copy`、括弧省略形)、知見133:
             # `Length`(配列/文字列、括弧省略形)も同じ安全なメンバ名の
@@ -618,10 +541,18 @@ def _render_node(node: ExprNode) -> str:
             is_exception_message = (
                 last_lower == "message" and scope is not None and prefix.lower() in scope.exception_vars
             )
+            if scope is not None and prefix.lower() in scope.sequence_vars and last_lower in _STRING_ONLY_ON_SEQUENCES:
+                # 配列・List の ToString は型の名前(`System.String[]`)で、Python の文字列化とは違う(レビュー fd3c481)
+                raise NotImplementedError(f"unsupported member of an array or List: .{last}")
+            if last_lower in _TIMESPAN_TOTALS and "." in prefix:
+                # `sw.Elapsed.TotalSeconds` の `sw.Elapsed` は変換できず、素通しすると実行時の AttributeError になる。
+                raise NotImplementedError(f"unsupported chained member access: .{last}")
             if (
                 last_lower in _SAFE_BARE_MEMBERS
                 or last_lower in _CHAINED_PROPERTY_TRANSLATIONS
+                or last_lower in ("trim", "trimend", "trimstart")
                 or is_exception_message
+                or last_lower in _TIMESPAN_TOTALS
             ):
                 # 知見244: `prefix`を`_canonical_name()`(大文字小文字正規化
                 # のみ)でそのまま使うと、`prefix`自身がさらに翻訳が必要な
@@ -637,9 +568,8 @@ def _render_node(node: ExprNode) -> str:
                 # 無くなった時点の既存の`_canonical_name()`分岐)。
                 return _apply_chained_property(_render_node(Ident(name=prefix)), last)
         else:
-            # 知見273: VB組み込みの裸の識別子`Today`/`Now`——いずれも
-            # VB.NET予約語のため実際の変数名と衝突する可能性が無い
-            # (`_canonical_name`より先に判定して安全)。`ui:ModifyDate`
+            # 知見273: VB組み込みの裸の識別子`Today`/`Now`(予約語ではないので、
+            # 宣言された変数を先に見る)。`ui:ModifyDate`
             # の実機確認済み`SourceDate="[Today]"`を正しく解決するために
             # 追加した一般修正——`ModifyDate`専用ではなく、他の任意の式で
             # これらを使っていた既存の(未発見の)バグも同時に解消する
@@ -647,15 +577,50 @@ def _render_node(node: ExprNode) -> str:
             # `Today`/`Now`という裸の名前への参照になり`NameError`に
             # なっていた)。
             name_lower = node.name.lower()
-            if name_lower == "today":
+            # `Now`・`Today` は予約語ではないので、同じ名前の変数が宣言されていれば変数(知見349 のレビュー)。
+            # 実機 run 45: 引数と見える変数は `Now`・`Today` より優先、ほかのスコープの変数は見えない(組み込み)。
+            # ForEach の項目・Catch の変数など Variable 以外の宣言は、見えるかを追わないので TODO。
+            scope_info = _ACTIVE_SCOPE.get()
+            other = scope_info is not None and name_lower in scope_info.other_declared_names
+            variable = _is_argument(node.name) or name_lower in _VARS_IN_SCOPE.get()
+            if name_lower in ("now", "today") and not variable and (
+                    other or (_is_declared(node.name) and name_lower not in scope_info.variable_names)):
+                raise NotImplementedError(f"{node.name} is also declared in this workflow (not as a variable or "
+                                          "argument); whether it is in scope is not tracked")
+            builtin = not variable and (not _is_declared(node.name) or name_lower in scope_info.variable_names)
+            if name_lower == "today" and builtin:
                 return "datetime.date.today()"
-            if name_lower == "now":
+            if name_lower == "now" and builtin:
                 return "datetime.datetime.now()"
+            vb_constant = _VB_CHAR_CONSTANTS.get(name_lower)
+            if vb_constant is not None and not _is_declared(node.name):
+                return vb_constant
+            if name_lower in _VB_UNTRANSLATED_BUILTINS and not _is_declared(node.name) and not _is_argument(node.name):
+                raise NotImplementedError(f"unsupported Visual Basic built-in: {node.name}")
+            if scope_info is not None and name_lower in scope_info.file_info_vars and not FILE_INFO_TARGET.get():
+                # 文字列にすると .NET は元のパス(ToString、run 57)だが、生成コードは FullName を持つ
+                raise NotImplementedError(f"FileInfo {node.name} used as a value (only its members are converted)")
             return _canonical_name(node.name)
-        return node.name
+        head = node.name.partition(".")[0]
+        if head.lower() in _DOTNET_STATIC_TYPES and not _is_declared(head):
+            # 変換の無い .NET の型の静的メンバー(`DateTime.UtcNow`・`System.String.Empty` など)は、
+            # 素通しすると NameError になる(実機 probe の run 25・26)。
+            raise NotImplementedError(f"unsupported static member: {node.name}")
+        scope = _ACTIVE_SCOPE.get()
+        if scope is not None and head.lower() in scope.data_table_vars:
+            # DataTable の表現は活動ごとに揃っていない(辞書行のリストなど)ので、`.Rows`・`.Columns` などを
+            # 素通しすると実行時に AttributeError になる(実機 probe の run 19)。
+            # 呼び出しを伴う `dt.Rows(0)` などと同じ TODO の種類にまとめる(D の道具で数えるため)。
+            raise NotImplementedError(f"unsupported chained member access: .{node.name.split('.')[1]}")
+        # 確かめた変換の無いメンバー(`ex.Source`・`d.Year` など)は、素通しすると実行時に AttributeError になり、
+        # TODO の印も付かない(知見356)。
+        raise NotImplementedError(f"unsupported member access: .{node.name.rpartition('.')[2]}")
     if isinstance(node, StringLiteral):
         return repr(node.value)
     if isinstance(node, NumberLiteral):
+        if node.type_char in ("D", "F", "UL"):  # UL: 単項マイナスで Decimal になる(レビュー 4949746)
+            # 生成コードは Decimal・Single を float で持つので、桁(1.50D の "1.50")や Single の丸めを再現できない(知見366)。
+            raise NotImplementedError(f"Decimal/Single/ULong literal: {node.value}{node.type_char}")
         return repr(node.value)
     if isinstance(node, BoolLiteral):
         return "True" if node.value else "False"
@@ -728,6 +693,25 @@ def _render_node(node: ExprNode) -> str:
     raise NotImplementedError(f"unsupported expression node: {node!r}")
 
 
+def _render_network_credential_password(node: ChainedAccess) -> str | None:
+    """知見338: 利用者名が空の `New NetworkCredential(空, x).Password`・`.SecurePassword` は x の文字列。
+    生成コードは SecureString を str で持つので、どちらも `_vb_cstr(x)`(null は空文字列)。"""
+    target = node.target
+    if not (
+        isinstance(target, NewObject)
+        and target.class_name.lower() in ("networkcredential", "system.net.networkcredential")
+        and not target.type_args
+        and len(target.args) == 2
+        and node.args is None
+        and len(node.members) == 1
+        and node.members[0].lower() in ("password", "securepassword")
+    ):
+        return None
+    if _render_node(target.args[0]) != "''":
+        return None
+    return f"{VB_CSTR_HELPER_NAME}({_render_node(target.args[1])})"
+
+
 # 知見118: `ChainedAccess`(関数呼び出し結果へのメンバ/メソッドアクセスの
 # 連鎖、例: `in_Config("x").ToString.ToLower.Equals("yes")`)。確認済みの
 # 安全な.NETメンバのみ対応し、未知のメンバは`# TODO`(呼び出し側の
@@ -764,13 +748,16 @@ _CHAINED_PROPERTY_TRANSLATIONS = {
     "toupperinvariant": "upper",
     "tolower": "lower",
     "tolowerinvariant": "lower",
-    "trim": "strip",
     # 知見255: `System.Diagnostics.Process.ProcessName`(`GetProcesses`の
     # `psutil.Process`出力への実機確認済みドット記法アクセス)→
     # `psutil.Process.name()`(`dump_daemon/uia_capture.py`で既に同じ
     # APIを使用済み、1:1対応)。
     "processname": "name",
 }
+
+# TimeSpan の Total*(知見 333)。小文字 → `_vb_timespan_total` の単位。
+_TIMESPAN_TOTALS = {"totalmilliseconds": "Milliseconds", "totalseconds": "Seconds", "totalminutes": "Minutes",
+                    "totalhours": "Hours", "totaldays": "Days"}
 
 # 知見119/130/133/146/190: 括弧省略形の素の変数へのメンバアクセス連鎖
 # (`_render_node`のIdent分岐)で、`_apply_chained_property`へそのまま
@@ -790,6 +777,8 @@ _SAFE_BARE_MEMBERS = ("tostring", "copy", "length", "fullname", "name", "count")
 # 持ち、任意の変数の同名メンバだと誤認するリスクがあるため。
 _STATIC_PROPERTY_TRANSLATIONS = {
     "environment.currentdirectory": "os.getcwd()",
+    # 知見339: .NET の文書で Unix 以外は "\r\n"・Unix は "\n"。Python の os.linesep も文書で同じ定義。
+    "environment.newline": "os.linesep",
     # 知見273: `DateAndTime.Now`/`DateTime.Now`(同じ.NET挙動を指す
     # 2つの修飾名——`Microsoft.VisualBasic.DateAndTime`モジュールと
     # `System.DateTime`構造体の静的プロパティ、両方実機で確認済みの
@@ -799,6 +788,11 @@ _STATIC_PROPERTY_TRANSLATIONS = {
     "dateandtime.today": "datetime.date.today()",
     "datetime.now": "datetime.datetime.now()",
     "datetime.today": "datetime.date.today()",
+    # .NET の文書(String.Empty Field)で値は空文字列 ""。probe の run 15 の b2・b5、run 21 の classic-type で確認(知見 336)。
+    "string.empty": "''",
+    # .NET の文書(DateTimeOffset.ToUnixTimeMilliseconds)で 1970-01-01T00:00:00Z からのミリ秒の Int64。
+    # 括弧を省いた呼び出しの形だけ。probe の run 25・26 の T0 の行と同じ桁の値(知見 337)。
+    "datetimeoffset.utcnow.tounixtimemilliseconds": "(time.time_ns() // 1000000)",
 }
 
 
@@ -835,6 +829,13 @@ def _render_chained_access(node: ChainedAccess) -> str:
             "result has a statically-unknown runtime type (JSON container "
             "vs. scalar) — refusing to guess between json.dumps() and str()"
         )
+    if isinstance(node.target, FuncCall) and not node.target.args and node.args is None and len(node.members) == 1:
+        exc_type = _render_exception_type_name(f"{node.target.name}().{node.members[0]}")
+        if exc_type is not None:
+            return exc_type
+    credential = _render_network_credential_password(node)
+    if credential is not None:
+        return credential
     base = _render_node(node.target)
     members = list(node.members)
     if node.args is None:
@@ -853,6 +854,21 @@ def _render_chained_access(node: ChainedAccess) -> str:
     return _apply_chained_call(base, last, args)
 
 
+# D・d(+2 桁まで)、0 だけのカスタム書式、桁を書いた N0〜N2。桁の無い N は ja-JP が 3 桁・Invariant が 2 桁(run 54)
+_NUM_FORMAT = re.compile(r"[Dd]\d{0,2}|0+|[Nn][0-2]")
+
+
+def _str_literal_value(rendered: str) -> str | None:
+    try:
+        value = ast.literal_eval(rendered)
+    except (ValueError, SyntaxError):
+        return None
+    return value if isinstance(value, str) else None
+
+
+_STR_SEARCH_METHODS = {"indexof": "IndexOf", "lastindexof": "LastIndexOf", "startswith": "StartsWith", "endswith": "EndsWith"}
+
+
 def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     """`.{last}({args})`形の、引数付き確認済みメンバメソッド呼び出し。
     `_render_chained_access`(関数呼び出し結果への連鎖、知見118)と
@@ -864,7 +880,11 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     """
     last_lower = last.lower()
     if last_lower == "equals" and len(args) == 1:
-        return f"({base}) == ({args[0]})"
+        if base.startswith("_vb_str_chars("):
+            # Char.Equals(String) は Equals(Object) が選ばれて常に偽。生成コードは Char を 1 文字の str で持つので区別できない(レビュー b2cdacc)
+            raise NotImplementedError("Char.Equals")
+        # Today は date(.NET では 0 時の DateTime)。datetime と date の == は常に False なので揃える(レビュー fd3c481)
+        return f"_vb_equals({base}, {args[0]})"
     if last_lower == "contains" and len(args) == 1:
         # 知見133: `String.Contains(value)`(`sarvesh0718/
         # RCM-Bot-using-uipath-studio`・`harsranjan/RPA`の実機XAMLで発見、
@@ -872,41 +892,25 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         # 連鎖で使われていた)はPythonの`in`演算子と同じ意味論
         # (部分文字列の包含判定、順序が逆になる点に注意)。
         return f"({args[0]}) in ({base})"
-    if last_lower == "lastindexof" and len(args) == 1:
-        # 知見144: `String.LastIndexOf(value)`(`IS300-G6/PwC-Onboarding`
-        # の実機XAML`excelFilePath.LastIndexOf(".")`で発見、拡張子の
-        # 位置を調べる定石パターン)はPythonの`str.rfind(value)`と同じ
-        # 意味論——いずれも最後に出現した位置を返し、見つからない場合は
-        # `-1`を返す(.NET公式ドキュメント/Python公式ドキュメント確認済み)。
-        return f"({base}).rfind({args[0]})"
-    if last_lower == "substring" and len(args) == 1:
-        # 知見144: `String.Substring(startIndex)`はPythonの`s[startIndex:]`
-        # と同じ意味論(.NET公式ドキュメント確認済み、末尾まで切り出す)。
-        return f"({base})[{args[0]}:]"
-    if last_lower == "substring" and len(args) == 2:
-        # 知見144: `String.Substring(startIndex, length)`
-        # (`IS300-G6/PwC-Onboarding`の実機XAML`excelFilePath.
-        # Substring(0, excelFilePath.LastIndexOf("."))`で発見、拡張子
-        # 除去の定石パターン)はPythonの`s[startIndex:startIndex+length]`
-        # と同じ意味論——第2引数が「開始位置からの文字数」である点に注意
-        # (終了位置そのものではない、.NET公式ドキュメント確認済み)。
-        return f"({base})[({args[0]}):({args[0]})+({args[1]})]"
-    if last_lower == "startswith" and len(args) == 1:
-        # 知見146: `String.StartsWith(value)`(`johnowino/
-        # String-Manipulation-in-UIPath`の実機XAML`strInput.ToUpper.
-        # StartsWith("HELLO")`で発見)はPythonの`str.startswith(value)`
-        # と直接対応する(.NET公式ドキュメント確認済み、既定の序数比較)。
-        return f"({base}).startswith({args[0]})"
-    if last_lower == "endswith" and len(args) == 1:
-        # 知見146: 同上の`.EndsWith(value)`はPythonの`str.endswith(value)`
-        # と直接対応する。
-        return f"({base}).endswith({args[0]})"
-    if last_lower == "indexof" and len(args) == 1:
-        # 知見146: `String.IndexOf(value)`(同上の実機XAML`StrInput2.
-        # IndexOf("2")`で発見)はPythonの`str.find(value)`と同じ意味論
-        # ——いずれも最初に出現した位置を返し、見つからない場合は`-1`を
-        # 返す(知見144の`.LastIndexOf`→`rfind`と対になる)。
-        return f"({base}).find({args[0]})"
+    if last_lower == "chars" and len(args) == 1:
+        # String.Chars(i)(実機 run 56: 範囲の外は IndexOutOfRangeException、Nothing は NullReferenceException)
+        return f"_vb_str_chars({base}, {args[0]})"
+    if last_lower == "substring" and len(args) in (1, 2):
+        # 知見144・359: String.Substring(startIndex[, length])。範囲の外は .NET が ArgumentOutOfRangeException
+        # (Python のスライスは黙って切り詰め、負の位置は後ろから数えるので使わない)
+        return f"_vb_substring({base}, {', '.join(args)})"
+    if last_lower in ("remove", "insert"):
+        scope = _ACTIVE_SCOPE.get() or ScopeInfo()
+        if base.lower() in scope.indexable_vars | scope.json_object_vars | scope.data_table_vars:
+            raise NotImplementedError(f"unsupported method of a Dictionary, List, array, JSON or DataTable: .{last}")
+    if last_lower == "remove" and len(args) in (1, 2):
+        return f"_vb_str_remove({base}, {', '.join(args)})"
+    if last_lower == "insert" and len(args) == 2:
+        return f"_vb_str_insert({base}, {args[0]}, {args[1]})"
+    if last_lower in _STR_SEARCH_METHODS and len(args) == 1:
+        # 知見144・146・361: String の IndexOf・LastIndexOf・StartsWith・EndsWith(String) はカルチャの規則の比較
+        # (Python の find などは文字コードの比較)。違いが出ないと実機で確かめた文字の場合だけ、ヘルパーが Python の結果を返す
+        return f"_vb_str_search({_STR_SEARCH_METHODS[last_lower]!r}, {base}, {args[0]})"
     if last_lower == "replace" and len(args) == 2:
         # 知見146: `String.Replace(oldValue, newValue)`(同上の実機XAML
         # `StrInput4.Replace("BluePrism","UIPath")`で発見)はPythonの
@@ -917,11 +921,29 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
     if last_lower == "containskey" and len(args) == 1:
         # `Dictionary.ContainsKey(key)` はキーの有無だけを返す。Python の `in` と同じ。
         return f"({args[0]}) in ({base})"
+    if last_lower in ("trimend", "trimstart", "trim") and args and all(map(_is_single_char_literal, args)):
+        # TrimEnd("/"c) は末尾のその文字をすべて消す(実機 run 47 の te1)。
+        chars = "".join(ast.literal_eval(a) for a in args)
+        method = {"trim": "strip", "trimend": "rstrip", "trimstart": "lstrip"}[last_lower]
+        return f"({base}).{method}({chars!r})"
+    if last_lower == "adddays" and len(args) == 1:
+        return f"_vb_add_days({base}, {args[0]})"
+    if last_lower == "tostring" and len(args) == 1 and _NUM_FORMAT.fullmatch(_str_literal_value(args[0]) or ""):
+        if base.lower() in (_ACTIVE_SCOPE.get() or ScopeInfo()).datetime_vars:  # "D"・"d" は日付の標準の書式
+            raise NotImplementedError("DateTime.ToString with a standard date format")
+        # 数値の ToString(書式)(実機 run 54、ja-JP と Invariant で同じ書式だけ)。値の型はヘルパーが実行時に調べる
+        return f"_vb_num_format({base}, {args[0]})"
     if last_lower == "split" and len(args) == 1 and _is_single_char_literal(args[0]):
         # `String.Split(c)` は空要素も残す。`str.split(c)` と同じ。複数文字の文字列を
         # 渡すと VB は先頭1文字に暗黙変換するなど意味が変わるため、1文字リテラルだけ対応する。
         return f"({base}).split({args[0]})"
     raise NotImplementedError(f"unsupported chained method call: .{last}(...)")
+
+
+# Char.IsWhiteSpace(Microsoft Learn): SpaceSeparator・LineSeparator・ParagraphSeparator と U+0009〜U+000D・U+0085。
+# 実機 run 47: U+001C・U+001F・U+180E は消えず、U+000B〜U+000D・U+2008 は消える。
+_NET_WHITESPACE = ("\t\n\x0b\x0c\r \x85\xa0\u1680" + "".join(chr(c) for c in range(0x2000, 0x200B))
+                   + "\u2028\u2029\u202f\u205f\u3000")
 
 
 def _is_single_char_literal(rendered: str) -> bool:
@@ -939,7 +961,7 @@ def _apply_chained_property(base: str, member: str) -> str:
     length]`という小文字表記で発見)。"""
     member_lower = member.lower()
     if member_lower == "tostring":
-        return f"{VB_CSTR_HELPER_NAME}({base})"
+        return f"{VB_CSTR_HELPER_NAME}({base}, g=True)"  # DateTime.ToString() は 0 時でも時刻を付ける("G")
     if member_lower == "fullname":
         # 知見190: `ForEachFileX`/`ForEachFolderX`の`CurrentFile`/
         # `CurrentFolder`(実機`marcelocruzrpa/uipath-ai-skills`の
@@ -995,6 +1017,11 @@ def _apply_chained_property(base: str, member: str) -> str:
         # shortcut: 呼び出し結果への連鎖(`x.Split(...).Last`)だけで使う。Dictionary へ
         # 適用すると KeyValuePair でなく KeyError になるため、裸の変数には広げない。
         return f"({base})[{0 if member_lower == 'first' else -1}]"
+    if member_lower in ("trim", "trimend", "trimstart"):
+        # String.Trim() は Char.IsWhiteSpace の文字を消す(Python の strip() は \x1c〜\x1f も消す。実機 run 47)。
+        return f"_vb_{member_lower[:4]}{'_' + member_lower[4:] if member_lower[4:] else ''}({base})"
+    if member_lower in _TIMESPAN_TOTALS:
+        return f"{VB_TIMESPAN_TOTAL_HELPER_NAME}({base}, {_TIMESPAN_TOTALS[member_lower]!r})"
     if member_lower in _CHAINED_PROPERTY_TRANSLATIONS:
         return f"{base}.{_CHAINED_PROPERTY_TRANSLATIONS[member_lower]}()"
     raise NotImplementedError(f"unsupported chained member access: .{member}")
@@ -1117,7 +1144,7 @@ def _render_interpolated_string(raw: str) -> str:
                 f"could not parse interpolated expression {value!r} in: {raw!r}"
             )
         rendered = _render_node(inner_node)
-        parts.append(f"{VB_CSTR_HELPER_NAME}({rendered})")
+        parts.append(f"{VB_CSTR_HELPER_NAME}({rendered}, g=True)")  # 補間は ToString と同じ("G")
     if not parts:
         return repr("")
     return " + ".join(parts)
@@ -1181,9 +1208,30 @@ def _vb_cbool_of_string_literal(text: str) -> bool:
 _NEW_OBJECT_CLASSES = {
     "exception",
     "system.exception",
-    "applicationexception",
-    "system.applicationexception",
 }
+
+# 知見358: 1 引数(メッセージ)のコンストラクタで作る .NET の例外。Message はその文字列(Microsoft Learn の各クラスの
+# コンストラクタ。ArgumentException は ParamName が Nothing なら Message に足さない)。型の名前(GetType.Name)を
+# 保つため Exception に潰さず同じ名前のクラスにする。継承は .NET と同じ。
+_NET_EXCEPTION_CLASSES = {
+    "applicationexception": "ApplicationException",
+    "systemexception": "SystemException",
+    "argumentexception": "ArgumentException",
+}
+NET_EXCEPTION_CLASSES_SOURCE = runtime_block("vb", "_VbUnconverted", "_VbException", "ApplicationException", "SystemException", "ArgumentException")
+
+# 型の名前を返してよい例外: 上のクラスと BusinessRuleException。Python の組み込みの例外は、生成コードの活動
+# (Verify Expression など)や変換したヘルパーが投げたもので、.NET の型と対応しない。
+VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE = runtime_block("vb", "_vb_exception_type_name")
+
+
+def _render_exception_type_name(name: str) -> str | None:
+    """例外の変数の `ex.GetType.Name`・`ex.GetType().Name`(知見358)。"""
+    head, _, rest = name.partition(".")
+    scope = _ACTIVE_SCOPE.get()
+    if scope is None or head.lower() not in scope.exception_vars or rest.lower() not in ("gettype.name", "gettype().name"):
+        return None
+    return f"_vb_exception_type_name({_canonical_name(head)})"
 
 
 # 引数無しの総称コレクション構築。空の dict / list と同じ意味。
@@ -1198,22 +1246,76 @@ _NEW_EMPTY_COLLECTIONS = {
 # UiPath の BusinessRuleException(業務例外)。REFramework は Catch でこれと
 # System.Exception を分けて扱うため、Exception に潰さず専用クラスとして生成する。
 BUSINESS_RULE_EXCEPTION_NAME = "BusinessRuleException"
-BUSINESS_RULE_EXCEPTION_SOURCE = """\
-class BusinessRuleException(Exception):
-    pass
-"""
+BUSINESS_RULE_EXCEPTION_SOURCE = runtime_block("vb", "BusinessRuleException")
+
+
+_INT_RANGES = {"byte": (0, 255), "short": (-2**15, 2**15 - 1), "int16": (-2**15, 2**15 - 1),
+               "integer": (-2**31, 2**31 - 1), "int32": (-2**31, 2**31 - 1),
+               "long": (-2**63, 2**63 - 1), "int64": (-2**63, 2**63 - 1)}
+
+
+def _initializer_item_fits(item: ExprNode, type_name: str) -> bool:
+    """項目が要素の型のまま入る(変換が要らない)と字面から分かるか(知見371)。分からない項目は変換しない。"""
+    t = type_name.lower().removeprefix("system.")
+    if t == "object":
+        return True
+    if t == "string":
+        scope = get_active_scope()
+        return isinstance(item, (StringLiteral, NothingLiteral)) or (
+            isinstance(item, Ident) and scope is not None and item.name.lower() in scope.string_vars)
+    if t == "boolean":
+        return isinstance(item, BoolLiteral)
+    if t in _INT_RANGES:
+        lo, hi = _INT_RANGES[t]
+        if isinstance(item, UnaryOp) and item.op == "-" and isinstance(item.operand, NumberLiteral):
+            item = NumberLiteral(-item.operand.value, item.operand.type_char)
+        return (isinstance(item, NumberLiteral) and not item.type_char and isinstance(item.value, int)
+                and lo <= item.value <= hi)
+    return False
+
+
+def _render_collection_initializer(node: NewObject, key: str) -> str:
+    """`New List(Of T) From {a, b}` → `[a, b]`、`New Dictionary(Of K, V) From {{k, v}}` → `{k: v}`(知見371)。
+    初期化子は項目ごとに Add を呼ぶ。Dictionary.Add は同じキーで例外なので、キーは重ならないリテラルだけにする。"""
+    items = node.from_items
+    if key in ("list", "system.collections.generic.list") and len(node.type_args) == 1:
+        # `{x}` の項目は Add の引数の並び(配列ではない。レビュー: List(Of Object) From {{1}} は [1])
+        if any(isinstance(i, ArrayLiteral) for i in items) or not all(_initializer_item_fits(i, node.type_args[0]) for i in items):
+            raise NotImplementedError(f"New List(Of {node.type_args[0]}) From {{...}} with an item whose type is not known")
+        return "[" + ", ".join(_render_node(i) for i in items) + "]"
+    if key in ("dictionary", "system.collections.generic.dictionary") and len(node.type_args) == 2:
+        k_type, v_type = node.type_args
+        pairs, seen = [], set()
+        for i in items:
+            if not (isinstance(i, ArrayLiteral) and len(i.items) == 2):
+                raise NotImplementedError("New Dictionary(...) From {...} with an item that is not {key, value}")
+            k, v = i.items
+            if isinstance(k, NothingLiteral) or not isinstance(k, (StringLiteral, NumberLiteral)) or k.value in seen \
+                    or not _initializer_item_fits(k, k_type) or not _initializer_item_fits(v, v_type):
+                raise NotImplementedError("New Dictionary(...) From {...} with a key that is not a distinct literal, "
+                                          "or a value whose type is not known")
+            seen.add(k.value)
+            pairs.append(f"{_render_node(k)}: {_render_node(v)}")
+        return "{" + ", ".join(pairs) + "}"
+    raise NotImplementedError(f"New {node.class_name}(Of ...) From {{...}} is not a confirmed collection type")
 
 
 def _render_new_object(node: NewObject) -> str:
     key = node.class_name.lower()
     if key in ("businessruleexception", "uipath.core.activities.businessruleexception") and len(node.args) == 1:
         return f"{BUSINESS_RULE_EXCEPTION_NAME}({_render_node(node.args[0])})"
+    if node.from_items is not None:
+        return _render_collection_initializer(node, key)
     if node.type_args:
         if key in _NEW_EMPTY_COLLECTIONS:
             return _NEW_EMPTY_COLLECTIONS[key]
         raise NotImplementedError(f"New {node.class_name}(Of ...) is not a confirmed collection type")
+    if key.removeprefix("system.") in _NET_EXCEPTION_CLASSES and len(node.args) == 1:
+        return f"{_NET_EXCEPTION_CLASSES[key.removeprefix('system.')]}({_render_node(node.args[0])})"
+    if key in ("fileinfo", "system.io.fileinfo") and len(node.args) == 1:
+        return f"_net_file_info({_render_node(node.args[0])})"  # FullName の文字列(知見368)
     if key in _NEW_OBJECT_CLASSES and len(node.args) == 1:
-        # Pythonの組込み`Exception`も.NETの`Exception`/`ApplicationException`
+        # Pythonの組込み`Exception`も.NETの`Exception`
         # と同じ「1引数=メッセージ文字列」のコンストラクタ形を持つため、
         # 直接対応する。
         return f"Exception({_render_node(node.args[0])})"
@@ -1223,23 +1325,71 @@ def _render_new_object(node: NewObject) -> str:
     )
 
 
+VB_FLOOR_HELPER_NAME = "_vb_math_floor"
+VB_FLOOR_HELPER_SOURCE = runtime_block("vb", "_vb_math_floor")
+
+
+# Char.IsX(c) の Unicode の分類(Microsoft Learn、実機 run 56 で BMP の全文字を .NET 10 と比べた)。IsWhiteSpace は下の制御文字も
+_CHAR_IS = frozenset({"char.isupper", "char.islower", "char.isdigit", "char.isletter", "char.isletterordigit", "char.isnumber",
+                      "char.ispunctuation", "char.iswhitespace"})
+
+
+# TimeSpan.FromX(Double) の 1 単位の tick(100 ns)の数(実機 run 55)
+_TIMESPAN_TICKS = {"timespan.fromdays": 864_000_000_000, "timespan.fromhours": 36_000_000_000,
+                   "timespan.fromminutes": 600_000_000, "timespan.fromseconds": 10_000_000, "timespan.frommilliseconds": 10_000}
+
+
+def _renders_as_chars(node: ExprNode) -> bool:
+    """String.Chars(`s.Chars(i)`・String の変数の `s(i)`)の Char か。"""
+    if not isinstance(node, (FuncCall, ChainedAccess)):
+        return False
+    try:
+        return _render_node(node).startswith("_vb_str_chars(")
+    except NotImplementedError:
+        return False
+
+
 def _render_func_call(node: FuncCall) -> str:
     key = node.name.lower()
     # `System.IO.File.Exists` / `System.Convert.ToInt32` を短縮形と同じ表で引く。
     for qualifier in ("system.io.", "system."):
         if key.startswith(qualifier) and key[len(qualifier):].split(".")[0] in (
-            "file", "directory", "path", "convert"
+            "file", "directory", "path", "convert", "timespan", "char"
         ):
             key = key[len(qualifier):]
             break
-    args = [_render_node(a) for a in node.args]
+    if (key.startswith("convert.") or key in ("cint", "clng", "cshort", "cbyte", "cdbl", "csng", "cdec", "cbool", "cdate", "len")) \
+            and any((isinstance(a, StringLiteral) and a.char)
+                    or (isinstance(a, FuncCall) and a.name.lower() in ("chrw", "chr", "convert.tochar"))
+                    or _renders_as_chars(a)
+                    for a in node.args):
+        # Char は文字コードとして変わる(Convert.ToInt32("5"c) は 53)。1 文字の文字列としては描かない(レビュー)
+        # Len(Char) は 2(Char の大きさ)。s(i)・s.Chars(i) の Char も同じ(知見369 のレビュー)
+        raise NotImplementedError(f"{node.name} of a Char")
+    # CType の第 2 引数は型名で、値としては描かない(知見255、下の ctype の分岐で捨てる)。
+    args = ["" if key == "ctype" and index == 1 else _render_node(a) for index, a in enumerate(node.args)]
+    if key == "chrw" and len(node.args) == 1 and isinstance(node.args[0], NumberLiteral):
+        # Microsoft Learn「Strings.ChrW」: 文字コード(0〜65535)の文字。負の値・式の引数は変換しない。
+        code = node.args[0].value
+        if isinstance(code, int) and 0 <= code <= 0xFFFF:
+            return repr(chr(code))
     if key == "convert.toint32" and len(args) == 1:
         return f"{NET_TO_INT32_HELPER_NAME}({args[0]})"
     if key == "convert.toboolean" and len(args) == 1:
         return f"{NET_TO_BOOLEAN_HELPER_NAME}({args[0]})"
+    if key == "convert.todouble" and len(args) == 1:
+        return f"_net_to_double({args[0]})"
+    if key in _CHAR_IS and len(args) == 1:
+        return f"_net_char_is({node.name.rpartition('.')[2]!r}, {args[0]})"
+    if key in _TIMESPAN_TICKS and len(args) == 1:
+        return f"_vb_timespan_from({args[0]}, {_TIMESPAN_TICKS[key]})"
     if key == "file.exists" and len(args) == 1:
         # .NET は null / 空文字 / ディレクトリで False。`or ""` で None を TypeError にしない。
         return f'os.path.isfile({args[0]} or "")'
+    if key in ("math.floor", "system.math.floor"):
+        if len(args) != 1:
+            raise NotImplementedError("Math.Floor expects exactly 1 argument")
+        return f"{VB_FLOOR_HELPER_NAME}({args[0]})"
     if key == "cstr":
         if len(args) != 1:
             raise NotImplementedError("CStr expects exactly 1 argument")
@@ -1296,7 +1446,7 @@ def _render_func_call(node: FuncCall) -> str:
     if key == "isnothing":
         if len(args) != 1:
             raise NotImplementedError("IsNothing expects exactly 1 argument")
-        return f"({args[0]} is None)"
+        return _is_nothing(args[0])
     if key == "string.isnullorempty":
         if len(args) != 1:
             raise NotImplementedError("String.IsNullOrEmpty expects exactly 1 argument")
@@ -1309,7 +1459,8 @@ def _render_func_call(node: FuncCall) -> str:
         # ため、同じヘルパーで各引数を文字列化してから`+`で連結する。
         if len(args) < 1:
             raise NotImplementedError("String.Concat expects at least 1 argument")
-        joined = " + ".join(f"{VB_CSTR_HELPER_NAME}({a})" for a in args)
+        # 引数は Object として渡り ToString() されるので、日時は 0 時でも "G"(知見349 のレビュー)。
+        joined = " + ".join(f"{VB_CSTR_HELPER_NAME}({a}, g=True)" for a in args)
         return joined
     if key == "string.isnullorwhitespace":
         # 知見134: `String.IsNullOrWhiteSpace(value)`(`Ray-Tel/CICDtest`
@@ -1394,7 +1545,7 @@ def _render_func_call(node: FuncCall) -> str:
             raise NotImplementedError(
                 "Path.GetFileNameWithoutExtension expects exactly 1 argument"
             )
-        return f"os.path.splitext(os.path.basename({args[0]}))[0]"
+        return f"_vb_path_stem({args[0]})"  # 実機 run 57 で .NET と同じ(知見368)。splitext は .bashrc・... で違う
     if key == "path.combine":
         # 知見134: `System.IO.Path.Combine(path1, path2, ...)`
         # (`Ray-Tel/CICDtest`の実機XAML`Path.Combine("Tests\Cache\",
@@ -1501,7 +1652,22 @@ def _render_func_call(node: FuncCall) -> str:
             or node.name.lower() in scope.indexable_vars
         )
     ):
+        if node.name.lower() in scope.data_row_vars:
+            return f"_vb_dt_cell({_canonical_name(node.name)}, {args[0]})"
         return f"{_canonical_name(node.name)}[{args[0]}]"
+    if scope is not None and len(args) == 1 and node.name.lower() in scope.string_vars:
+        # String の既定のプロパティ Chars(VB の言語仕様)。実機 run 56 の Chars と同じ
+        return f"_vb_str_chars({_canonical_name(node.name)}, {args[0]})"
+    if (
+        "." in node.name
+        and node.name.rsplit(".", 1)[1].lower() == "tostring"
+        and len(node.args) == 1
+        and isinstance(node.args[0], StringLiteral)
+    ):
+        # 知見345: `Now.ToString("yyyyMMdd")` など、受け手が現在の日時と式から分かるときだけ。
+        base = _render_node(Ident(name=node.name.rsplit(".", 1)[0]))
+        if base in ("datetime.datetime.now()", "datetime.date.today()"):
+            return _render_datetime_format(base, node.args[0].value)
     if "." in node.name:
         # 知見127: `mail_Category.Equals("x")`のような、関数呼び出しを
         # 介さない素の変数へのメンバ**メソッド**呼び出し連鎖
@@ -1519,7 +1685,12 @@ def _render_func_call(node: FuncCall) -> str:
         # /`Equals`)に一致する場合のみ`_render_chained_access`と同じ
         # ロジックを適用し、それ以外は従来通り`# TODO`へ倒す。
         segments = node.name.split(".")
-        base = segments[0]
+        scope = _ACTIVE_SCOPE.get()
+        if (scope is not None and len(segments) == 2 and segments[0].lower() in scope.sequence_vars
+                and segments[1].lower() in _STRING_ONLY_ON_SEQUENCES):
+            # 配列・List の IndexOf などを文字列の変換(`.find`)にしない(知見356)。
+            raise NotImplementedError(f"unsupported method of an array or List: .{segments[1]}(...)")
+        base = _render_node(Ident(name=segments[0]))  # `Now.ToString()` の `Now` なども変換する
         for member in segments[1:-1]:
             base = _apply_chained_property(base, member)
         last = segments[-1]
@@ -1529,6 +1700,92 @@ def _render_func_call(node: FuncCall) -> str:
     raise NotImplementedError(
         f"unsupported function call (not in the confirmed Tier1 set): {node.name}(...)"
     )
+
+
+# 知見345: .NET の日付と時刻の書式(Microsoft Learn「Custom date and time format strings」・「Standard date and
+# time format strings」)のうち、カルチャで変わらない指定子と、ja-JP で測った `/`・`:`・`t`・`tt`(知見349)。
+# `MMM`・`ddd` などの名前・`z`/`K`・`g`・`F` は測っていない、またはタイムゾーンで変わるので変換しない。
+# ja-JP の区切り記号 `/`・`:` はその文字なので、下の literal() で 1 文字ずつ書く。
+_DATETIME_FIELDS: dict[str, dict[int, str]] = {
+    "y": {1: "{_d.year % 100}", 2: "{_d.year % 100:02d}", 3: "{_d.year:03d}", 4: "{_d.year:04d}", 5: "{_d.year:05d}"},
+    "M": {1: "{_d.month}", 2: "{_d.month:02d}"},
+    "d": {1: "{_d.day}", 2: "{_d.day:02d}"},
+    "H": {1: "{_d.hour}", 2: "{_d.hour:02d}"},
+    "h": {1: "{(_d.hour % 12 or 12)}", 2: "{(_d.hour % 12 or 12):02d}"},
+    "m": {1: "{_d.minute}", 2: "{_d.minute:02d}"},
+    "s": {1: "{_d.second}", 2: "{_d.second:02d}"},
+    **{"f": {n: f"{{_d.microsecond // {10 ** (6 - n)}:0{n}d}}" for n in range(1, 7)}},
+    # 知見349: ロボットのカルチャは ja-JP(ユーザーの決定)。午前/午後・区切り記号は VM の .NET で測った値。
+    "t": {1: "午", 2: "{'午前' if _d.hour < 12 else '午後'}"},
+}
+_DATETIME_CULTURE_SPECIFIERS = set("zKgF")
+# 標準の書式のうち、カルチャに依らないと文書にあるもの("s": 並べ替え可能な日時)と、ja-JP で測ったもの(知見349)。
+_DATETIME_STANDARD_FORMATS = {
+    "s": "yyyy'-'MM'-'dd'T'HH':'mm':'ss",
+    "d": "yyyy/MM/dd",
+    "T": "H:mm:ss",
+    "G": "yyyy/MM/dd H:mm:ss",
+}
+
+
+def _render_datetime_format(base: str, fmt: str) -> str:
+    """`DateTime.ToString(fmt)` を f-string にする。確かめていない指定子は NotImplementedError。"""
+    if base == "datetime.date.today()":  # VB の Today は 0 時の DateTime
+        base = "datetime.datetime.combine(datetime.date.today(), datetime.time())"
+    return f"({_datetime_format_lambda(fmt)})({base})"
+
+
+def _datetime_format_lambda(fmt: str) -> str:
+    """`lambda _d: f"..."`(_d は datetime.datetime)。"""
+    if fmt.startswith("%") and len(fmt) == 2:
+        fmt = fmt[1]  # `%d` は `d` を(標準の書式ではなく)1 文字の指定子として読む印
+    elif not fmt:  # 空の書式は "G"
+        fmt = _DATETIME_STANDARD_FORMATS["G"]
+    elif "%" in fmt:  # ほかの位置の `%` は確かめていない
+        raise NotImplementedError(f"DateTime.ToString format {fmt!r} is unconfirmed")
+    elif len(fmt) == 1:
+        if fmt not in _DATETIME_STANDARD_FORMATS:
+            raise NotImplementedError(f"DateTime.ToString standard format {fmt!r} depends on the culture or is unconfirmed")
+        fmt = _DATETIME_STANDARD_FORMATS[fmt]
+    parts: list[str] = []
+
+    def literal(c: str) -> None:
+        parts.append({"{": "{{", "}": "}}", '"': '\\"'}.get(c, repr(c)[1:-1] if c != "'" else c))
+
+    i = 0
+    while i < len(fmt):
+        c = fmt[i]
+        if c in "\"'":
+            end = fmt.find(c, i + 1)
+            if end < 0 or "\\" in fmt[i + 1:end]:  # 引用の中の `\` の扱いは確かめていない
+                raise NotImplementedError(f"DateTime.ToString format {fmt!r} has an unconfirmed quoted literal")
+            for q in fmt[i + 1:end]:
+                literal(q)
+            i = end + 1
+        elif c == "\\":
+            if i + 1 >= len(fmt):
+                raise NotImplementedError(f"DateTime.ToString format {fmt!r} ends with an escape")
+            literal(fmt[i + 1])
+            i += 2
+        elif c in _DATETIME_FIELDS:
+            n = len(fmt[i:]) - len(fmt[i:].lstrip(c))
+            field = _DATETIME_FIELDS[c].get(n)
+            if field is None:
+                raise NotImplementedError(f"DateTime.ToString specifier {c * n!r} depends on the culture or is unconfirmed")
+            parts.append(field)
+            i += n
+        elif c in _DATETIME_CULTURE_SPECIFIERS:
+            raise NotImplementedError(f"DateTime.ToString specifier {c!r} depends on the culture or is unconfirmed")
+        else:
+            literal(c)
+            i += 1
+    return f'lambda _d: f"{"".join(parts)}"'
+
+
+def _is_nothing(value: str) -> str:
+    """`x Is Nothing`。`--layout package` では型の注釈が Nothing を含まない(`x: str = vb.nothing(str)`)ので、
+    `x is None` は型の点検で常に偽と読まれる。部品の関数で比べる。"""
+    return f"_vb_is_nothing({value})" if _var_annotations.get() is not None else f"({value} is None)"
 
 
 def _render_bin_op(node: BinOp) -> str:
@@ -1541,6 +1798,8 @@ def _render_bin_op(node: BinOp) -> str:
             f"(lambda _t: _t[0] {python_op} _t[1])"
             f"({VB_CMP_HELPER_NAME}({left}, {right}))"
         )
+    if op in ("is", "isnot") and right == "None" and _var_annotations.get() is not None:
+        return f"{'not ' if op == 'isnot' else ''}{_is_nothing(left)}"
     if op == "is":
         return f"({left}) is ({right})"
     if op == "isnot":
@@ -1588,7 +1847,7 @@ def _render_bin_op(node: BinOp) -> str:
         # 送出するため、この点は無変換のままで既に一致している。
         a = f"round({VB_NUM_HELPER_NAME}({left}))"
         b = f"round({VB_NUM_HELPER_NAME}({right}))"
-        return f"int(({a}) / ({b}))"
+        return f"_vb_intdiv({a}, {b})"
     if op == "*":
         return f"{VB_NUM_HELPER_NAME}({left}) * {VB_NUM_HELPER_NAME}({right})"
     if op == "/":
@@ -1623,6 +1882,428 @@ def _render_bin_op(node: BinOp) -> str:
     raise NotImplementedError(f"unsupported binary operator: {node.op!r}")
 
 
+# ---- 知見355: 研修のサンプル(受注取込)で使う .NET の式。実機 run 47(~/tmp/r47/out47.txt)と文書で確かめた形だけ ----
+
+VB_NET_HELPERS: dict[str, str] = {
+    # 演算子の部品(_vb_cmp・_vb_add・_vb_div・_vb_mod)が共に使う
+    **{name: runtime_block("vb", name) for name in ("_vb_s2f", "_vb_from_bool", "_vb_arith_operand")},
+    "_vb_equals": runtime_block("vb", "_vb_equals"),
+    **{name: runtime_block("vb", name) for name in ("_vb_trim", "_vb_trim_end", "_vb_trim_start")},
+    "_vb_to_datetime": runtime_block("vb", "_vb_to_datetime"),
+    "_vb_add_days": runtime_block("vb", "_vb_add_days"),
+    "_vb_dt_row": runtime_block("vb", "_vb_dt_row"),
+    "_vb_dt_rows": runtime_block("vb", "_vb_dt_rows"),
+    "_vb_split": runtime_block("vb", "_vb_split"),
+    "_vb_scalar": runtime_block("vb", "_vb_scalar"),
+    "_vb_distinct": runtime_block("vb", "_vb_distinct"),
+    "_vb_first": runtime_block("vb", "_vb_first"),
+    "_vb_last": runtime_block("vb", "_vb_last"),
+    # 知見360: String の位置を使うメソッド(Microsoft Learn の String.Substring・Remove・Insert)。
+    "_vb_substring": runtime_block("vb", "_vb_substring"),
+    "_vb_str_remove": runtime_block("vb", "_vb_str_remove"),
+    "_vb_str_insert": runtime_block("vb", "_vb_str_insert"),
+    "_vb_str_range": runtime_block("vb", "_vb_str_range"),
+    # 知見361: カルチャの規則の比較(.NET 10・ICU、Invariant と ja-JP を実機で測った)が文字コードの比較と同じになる場合だけ変換する。
+    # 違いが出たのは: ja-JP の全角と半角(Ａ と A)、無視される文字(U+00AD・制御文字・U+200B など)、結合文字、
+    # Kelvin 記号(U+212A)のように正準分解で ASCII になる文字。BMP の外の文字は .NET の位置(UTF-16)がずれる
+    # 実機 run 55(Convert.ToDouble(String) は NumberStyles.Float と桁区切り。ja-JP と Invariant で同じ書き方だけ)
+    "_vb_str_chars": runtime_block("vb", "_vb_str_chars"),
+    # 実機 run 56: .NET 10(Unicode 16)の Char.IsX は UnicodeCategory どおり。Python の unicodedata と違うのは、片方で
+    # 未割り当ての文字(Python 3.13 は Unicode 15.1)と Unicode 17 で変わった文字(下の集合)だけだった
+    "_net_char_is": runtime_block("vb", "_net_char_is"),
+    # `\` の 0 の方向への切り捨てを整数で(float の割り算は大きい Long でずれる、レビュー 4949746)
+    "_vb_intdiv": runtime_block("vb", "_vb_intdiv"),
+    "_net_to_double": runtime_block("vb", "_net_to_double"),
+    "_vb_timespan_from": runtime_block("vb", "_vb_timespan_from"),
+    # 実機 run 54(ToString(書式) と ToString(書式, ja-JP) が同じ結果の書式だけ。tests の test_vb_num_format に結果を写した)
+    "_vb_num_format": runtime_block("vb", "_vb_num_format"),
+    "_vb_str_search": runtime_block("vb", "_vb_str_search"),
+    "_vb_str_search_char_safe": runtime_block("vb", "_vb_str_search_char_safe"),
+    "_vb_dt_cell": runtime_block("vb", "_vb_dt_cell"),
+    "_vb_dt_column": runtime_block("vb", "_vb_dt_column"),
+    "_vb_fmt_item": runtime_block("vb", "_vb_fmt_item"),
+    "_vb_parse_exact": runtime_block("vb", "_vb_parse_exact"),
+    # 実機 run 57(知見368)で .NET 10 の Path.GetFileName などと 40 のパスを比べて同じだったもの。
+    # 依存するヘルパー(_vb_full_path など)は後ろに置く(後ろのものだけ足される)。
+    "_net_fi": runtime_block("vb", "_net_fi"),
+    "_net_file_length": runtime_block("vb", "_net_file_length"),
+    "_net_file_info": runtime_block("vb", "_net_file_info"),
+    "_vb_path_stem": runtime_block("vb", "_vb_path_stem"),
+    "_vb_path_filename": runtime_block("vb", "_vb_path_filename"),
+    "_vb_path_ext": runtime_block("vb", "_vb_path_ext"),
+    "_vb_path_dirname": runtime_block("vb", "_vb_path_dirname"),
+    "_vb_full_path": runtime_block("vb", "_vb_full_path"),
+}
+
+_SPLIT_OPTIONS = {"stringsplitoptions.none": False, "stringsplitoptions.removeemptyentries": True,
+                  "system.stringsplitoptions.none": False, "system.stringsplitoptions.removeemptyentries": True}
+# 空でない区切りと分かっている定数(Microsoft.VisualBasic.Constants)。Environment.NewLine は os.linesep。
+_NONEMPTY_STRING_CONSTANTS = {"vbcrlf": "'\\r\\n'", "vblf": "'\\n'", "vbcr": "'\\r'", "vbtab": "'\\t'",
+                              "vbnewline": "'\\r\\n'", "environment.newline": "os.linesep"}
+_DATETIME_STATICS = {"datetime.today", "datetime.now", "dateandtime.today", "dateandtime.now", "today", "now"}
+_INVARIANT_CULTURE = {"cultureinfo.invariantculture", "system.globalization.cultureinfo.invariantculture"}
+
+
+def _chain_of(node: ExprNode) -> tuple[ExprNode, list[tuple[str, tuple[ExprNode, ...] | None]]]:
+    """`a.b(x).c` を (先頭, [(メンバー, 引数), ...]) に分ける。`()` の呼び出し(Invoke)はメンバー名 ""。"""
+    if isinstance(node, ChainedAccess):
+        head, steps = _chain_of(node.target)
+        steps += [(m, None) for m in node.members[:-1]] + [(node.members[-1], node.args)]
+        return head, steps
+    if isinstance(node, Invoke):
+        head, steps = _chain_of(node.target)
+        return head, steps + [("", node.args)]
+    if isinstance(node, FuncCall) and "." in node.name:
+        first, *rest = node.name.split(".")
+        return Ident(name=first), [(m, None) for m in rest[:-1]] + [(rest[-1], node.args)]
+    if isinstance(node, Ident) and "." in node.name:
+        first, *rest = node.name.split(".")
+        return Ident(name=first), [(m, None) for m in rest]
+    return node, []
+
+
+def _render_net_special(node: ExprNode) -> str | None:
+    """知見355 の形なら Python の式、そうでなければ None(今までの描き方に任せる)。"""
+    if isinstance(node, FuncCall):
+        static = _render_net_static_call(node)
+        if static is not None:
+            return static
+    if not isinstance(node, (FuncCall, ChainedAccess, Invoke, Ident)):
+        return None
+    result = _eval_chain(node)
+    if result is None:
+        return None
+    kind, code, lazy = result
+    if lazy:
+        raise NotImplementedError("LINQ result used without ToList/ToArray/String.Join (deferred execution)")
+    return code
+
+
+def _eval_chain(node: ExprNode) -> tuple[str, str, bool] | None:
+    """(種類, コード, 遅延か)。種類は table・row・seq・rowseq・datetime・other。特別な形が無ければ None。"""
+    head, steps = _chain_of(node)
+    if not steps:
+        return None
+    try:
+        return _eval_chain_steps(head, steps)
+    except NotImplementedError as error:
+        if getattr(error, "net_special", False):
+            raise
+        return None
+
+
+class _SpecialFormError(NotImplementedError):
+    net_special = True
+
+
+def _eval_chain_steps(head: ExprNode, steps: list) -> tuple[str, str, bool] | None:
+    scope = _ACTIVE_SCOPE.get()
+    names = [head.name] + [m for m, _ in steps] if isinstance(head, Ident) else []
+    special = False
+    kind, code, lazy = "other", None, False
+    # fresh: code が新しいリスト(Select・Distinct の結果)。eager: 遅延でなく先に全部を評価した
+    # (Select・Distinct)ので、途中で止まる First・Any などを .NET と同じ回数の評価にできない
+    fresh = eager = filtered = False
+    i = 0
+    if isinstance(head, Ident):
+        lower = head.name.lower()
+        # 先頭が静的なプロパティ(DateTime.Today など)
+        for k in range(len(steps), 0, -1):
+            if any(a is not None for _, a in steps[:k - 1]) or (steps[k - 1][1] is not None):
+                continue
+            dotted = ".".join(names[:k + 1]).lower()
+            if dotted in _STATIC_PROPERTY_TRANSLATIONS:
+                code = _STATIC_PROPERTY_TRANSLATIONS[dotted]
+                kind = "datetime" if dotted in _DATETIME_STATICS else "other"
+                i = k
+                break
+        if code is None:
+            if lower in ("today", "now") and _render_node(head) in ("datetime.date.today()", "datetime.datetime.now()"):
+                kind = "datetime"
+            elif scope is not None and lower in scope.data_table_vars:
+                kind = "table"
+            elif scope is not None and lower in scope.datetime_vars:
+                kind = "datetime"
+            elif scope is not None and lower in scope.sequence_vars:
+                kind = "rowseq" if lower in scope.data_row_sequence_vars else "seq"
+            elif scope is not None and lower in scope.data_row_vars:  # ほかの種類と重なる名前は前の扱い(レビュー)
+                kind = "row"
+            elif scope is not None and lower in scope.file_info_vars:
+                kind = "fileinfo"
+            code = f"_net_fi({_canonical_name(head.name)})" if kind == "fileinfo" else _render_node(head)
+    elif isinstance(head, FuncCall) and head.name.lower() in ("datetime.parseexact", "system.datetime.parseexact"):
+        code = _render_node(head)
+        kind = "datetime"
+    elif isinstance(head, NewObject) and head.class_name.lower() in ("fileinfo", "system.io.fileinfo"):
+        code = _render_node(head)
+        kind = "fileinfo_new"
+    else:
+        code = _render_node(head)
+        if isinstance(head, ArrayLiteral):
+            kind = "seq"
+    try:
+        for member, args in steps[i:]:
+            m = member.lower()
+            if kind in ("fileinfo", "fileinfo_new"):
+                code, kind, special = _file_info_member(code, member, args, kind == "fileinfo_new"), "other", True
+            elif kind == "table" and m == "rows" and args is not None and len(args) == 1:
+                kind, code, special = "row", f"_vb_dt_row({code}, {_render_node(args[0])})", True
+            elif kind == "table" and m == "asenumerable" and not args:
+                kind, code, lazy, special = "rowseq", f"_vb_dt_rows({code})", True, True
+            elif kind == "row" and m in ("", "item") and args is not None and len(args) == 1:
+                kind, code, special = "other", f"_vb_dt_cell({code}, {_render_node(args[0])})", True
+            elif kind in ("seq", "rowseq") and m == "select" and args is not None and len(args) == 1 \
+                    and isinstance(args[0], Lambda):
+                param = args[0].param
+                body = _render_lambda_body(args[0], row=kind == "rowseq")
+                kind, code, lazy, special = "seq", f"[{body} for {param} in {code}]", True, True
+                fresh = eager = True
+            elif kind in ("seq", "rowseq") and m == "distinct" and not args:
+                # Enumerable.Distinct は最初に出た順(実機 run 47 の di1・di2、大文字小文字は区別する)
+                code, lazy, special = f"_vb_distinct({code})", True, True
+                fresh, eager = kind == "seq", True
+            elif kind in ("seq", "rowseq") and m == "where" and args is not None and len(args) == 1 \
+                    and isinstance(args[0], Lambda) and not eager:  # Select の後は .NET が要素ごとに交互に評価する
+                # Enumerable.Where は遅延で、使う側が取り出した要素の分だけ条件を評価する(ジェネレーター)
+                param = args[0].param
+                body = _render_lambda_body(args[0], row=kind == "rowseq")
+                code = f"({param} for {param} in {code} if {VB_BOOL_HELPER_NAME}({body}))"
+                lazy, special, fresh, filtered = True, True, False, True
+            elif kind in ("seq", "rowseq") and m in _LINQ_CONSUMERS and not eager and (m != "count" or lazy or args) \
+                    and not (m == "last" and filtered) \
+                    and (not args or (len(args) == 1 and isinstance(args[0], Lambda) and m != "last")):
+                if args:
+                    param = args[0].param
+                    body = _render_lambda_body(args[0], row=kind == "rowseq")
+                    items = f"({VB_BOOL_HELPER_NAME}({body}) for {param} in {code})" if m in ("any", "all") \
+                        else f"({param} for {param} in {code} if {VB_BOOL_HELPER_NAME}({body}))"
+                else:
+                    items = "(True for _ in " + code + ")" if m == "any" else code
+                code = _LINQ_CONSUMERS[m].format(items)
+                if m == "first" and args:
+                    code = code[:-1] + f", {_LINQ_NO_MATCH})"
+                kind = "row" if kind == "rowseq" and m in ("first", "last") else "other"
+                lazy, special = False, True
+            elif kind in ("seq", "rowseq") and m in ("tolist", "toarray") and not args:
+                code = code if fresh else f"list({code})"  # AsEnumerable().ToList は新しいリスト
+                kind, lazy, special, fresh, eager = "seq", False, True, False, False
+            elif kind == "datetime" and m == "tostring" and args is not None and len(args) == 1 \
+                    and isinstance(args[0], StringLiteral) and not args[0].char:
+                fmt_base = code if code in ("datetime.date.today()", "datetime.datetime.now()") \
+                    else f"_vb_to_datetime({code})"
+                kind, code, special = "other", _render_datetime_format(fmt_base, args[0].value), True
+            elif kind == "datetime" and not args and m in _DATETIME_PARTS:
+                # DateTime の Year などは文書(DateTime Struct のプロパティ)で日付・時刻の各部分の Int32(知見356)。
+                kind, code, special = "other", f"(_vb_to_datetime({code}).{_DATETIME_PARTS[m]})", True
+            elif kind == "datetime" and not args and m == "date":
+                # DateTime.Date は同じ日付の 0 時(文書)。
+                code, special = f"_vb_to_datetime({code}).replace(hour=0, minute=0, second=0, microsecond=0)", True
+            elif m == "adddays" and args is not None and len(args) == 1 and kind in ("datetime", "other"):
+                special = special or kind == "datetime"
+                kind, code = "datetime", f"_vb_add_days({code}, {_render_node(args[0])})"
+            elif m == "split" and args is not None and len(args) == 2 and kind == "other":
+                options = args[1].name.lower() if isinstance(args[1], Ident) else None
+                seps = _split_separators(args[0])
+                if options not in _SPLIT_OPTIONS or seps is None:
+                    raise NotImplementedError("String.Split with these separators or options is unconfirmed")
+                kind, code, special = "seq", f"_vb_split({code}, {seps}, {_SPLIT_OPTIONS[options]})", True
+            elif m == "split" and args is not None and len(args) == 1 and kind == "other" \
+                    and isinstance(args[0], StringLiteral) and args[0].char:
+                kind, code, special = "seq", f"({code}).split({args[0].value!r})", True
+            elif kind == "seq" and m in _STRING_ONLY_ON_SEQUENCES:
+                raise NotImplementedError(f"unsupported method of an array or List: .{member}")
+            elif kind in ("other", "datetime", "seq") and not lazy and m:
+                if args is not None and any(isinstance(a, Lambda) for a in args):
+                    raise NotImplementedError(f"unsupported LINQ call: .{member}(Function ...)")
+                rendered = None if args is None else [_render_node(a) for a in args]
+                code = _apply_chained_property(code, member) if not rendered else \
+                    _apply_chained_call(code, member, rendered)
+                kind = "other"
+            else:
+                raise NotImplementedError(f"unsupported member .{member or '(...)'} here")
+    except NotImplementedError as error:
+        if special and not isinstance(error, _SpecialFormError):
+            raise _SpecialFormError(str(error)) from error
+        raise
+    return (kind, code, lazy) if special else None
+
+
+def _file_info_member(code: str, member: str, args, new: bool) -> str:
+    """FileInfo(FullName の文字列)のメンバー。実機 run 57 で .NET 10 と同じと確かめたものだけ(知見368)。"""
+    m = member.lower()
+    if args:
+        raise _SpecialFormError(f"unsupported method of FileInfo: .{member}(...)")
+    if m == "fullname":
+        return code
+    if m == "name":
+        return f"_vb_path_filename({code})"
+    if m == "directoryname":
+        return f"_vb_path_dirname({code})"
+    if m == "extension":
+        return f"_vb_path_ext({code}, info=True)"
+    if m == "length" and new:
+        return f"_net_file_length({code})"
+    if m == "length":
+        # .NET は最初に読んだときの大きさを Refresh まで持ち続ける。変数を何度も読む形は測っていない
+        raise _SpecialFormError("FileInfo.Length of a variable (.NET caches it from the first access)")
+    # ToString は元のパス(run 57)で、FullName の文字列からは戻せない
+    raise _SpecialFormError(f"unsupported member of FileInfo: .{member}")
+
+
+# 遅延の列を使い切る(または最初の要素で止める)LINQ。First・Last は空なら InvalidOperationException(文書)。
+# Last(条件)・Where(…).Last は .NET の版によって IList を後ろから調べる(条件の評価の順が違う)ので変換しない。
+_LINQ_CONSUMERS = {"any": "any({})", "all": "all({})", "count": "sum(1 for _ in {})",
+                   "first": "_vb_first({})", "last": "_vb_last({})"}
+_LINQ_NO_MATCH = "'Sequence contains no matching element'"  # 条件つきの First が見つけられないときの .NET の文
+
+
+def _split_separators(node: ExprNode) -> str | None:
+    """`{vbCrLf, vbLf}`・`{","c, ";"c}` の区切りを Python のリストに。空でないと分かるものだけ。"""
+    if not isinstance(node, ArrayLiteral) or not node.items:
+        return None
+    items = []
+    for item in node.items:
+        if isinstance(item, StringLiteral):
+            items.append(repr(item.value))
+        elif isinstance(item, Ident) and item.name.lower() in _NONEMPTY_STRING_CONSTANTS:
+            items.append(_NONEMPTY_STRING_CONSTANTS[item.name.lower()])
+        else:
+            return None
+    if all(item in ("''", '""') for item in items):  # 空の区切りだけのときは割らない(実機 run 47 の sp7)。測った形でない
+        return None
+    return "[" + ", ".join(items) + "]"
+
+
+# 生成コードが import して使う名前。ラムダの引数がこれらを隠すと本体の os.path などが壊れる(知見359 のレビュー)
+_GENERATED_MODULE_NAMES = frozenset("""
+    base64 calendar csv datetime decimal docx email getpass glob imaplib io json logging math nt ntpath openpyxl os platform poplib pptx psutil pymupdf pypdf pyperclip pytesseract pywinauto pywintypes re requests shutil smtplib sqlite3 subprocess time win32cred winsound zipfile
+""".split())
+
+
+def _render_lambda_body(lam: Lambda, row: bool) -> str:
+    if keyword.iskeyword(lam.param) or lam.param in dir(builtins) or lam.param.startswith("_") \
+            or lam.param in _GENERATED_MODULE_NAMES:
+        raise NotImplementedError(f"lambda parameter {lam.param} clashes with a Python name")
+    scope = _ACTIVE_SCOPE.get() or ScopeInfo()
+    lower = lam.param.lower()
+    inner = dataclasses.replace(
+        scope,
+        data_row_vars=scope.data_row_vars | {lower} if row else scope.data_row_vars - {lower},
+        datetime_vars=scope.datetime_vars - {lower}, data_table_vars=scope.data_table_vars - {lower},
+        sequence_vars=scope.sequence_vars - {lower}, indexable_vars=scope.indexable_vars - {lower},
+        file_info_vars=scope.file_info_vars - {lower}, string_vars=scope.string_vars - {lower},
+        canonical_names={**scope.canonical_names, lower: lam.param},  # 本体の r も R も引数の名前で書く
+    )
+    with use_scope(inner):
+        return _render_node(lam.body)
+
+
+def _render_net_static_call(node: FuncCall) -> str | None:
+    key = node.name.lower()
+    for qualifier in ("system.io.", "system.globalization.", "system."):
+        if key.startswith(qualifier):
+            key = key[len(qualifier):]
+            break
+    args = node.args
+    if key == "string.format" and args and isinstance(args[0], StringLiteral) and not args[0].char:
+        return _render_string_format(args[0].value, args[1:])
+    if key == "string.join" and len(args) == 2:
+        scope = _ACTIVE_SCOPE.get() or ScopeInfo()
+        if isinstance(args[1], ArrayLiteral) or (isinstance(args[1], Ident) and args[1].name.lower() in scope.sequence_vars):
+            seq = ("seq", _render_node(args[1]), False)  # 配列・List(Of T) の変数(レビュー: 前は TODO)
+        else:
+            seq = _eval_chain(args[1])
+        if seq is None or seq[0] not in ("seq", "rowseq"):
+            return None
+        separator = _render_node(args[0])
+        items = f"{VB_CSTR_HELPER_NAME}(_vb_scalar(_x), g=True) for _x in "
+        if isinstance(args[0], StringLiteral) or separator == "os.linesep":  # Nothing にならない区切り
+            return f"{separator}.join({items}{seq[1]})"
+        return f"(lambda _s, _xs: ('' if _s is None else _s).join({items}_xs))({separator}, {seq[1]})"
+    if key == "datetime.parseexact" and len(args) == 3 and isinstance(args[1], StringLiteral) \
+            and isinstance(args[2], Ident) and args[2].name.lower() in _INVARIANT_CULTURE:
+        return f"_vb_parse_exact({_render_node(args[0])}, {_parse_exact_pattern(args[1].value)!r})"
+    if key == "path.getfilename" and len(args) == 1:
+        return f"_vb_path_filename({_render_node(args[0])})"
+    if key == "path.getextension" and len(args) == 1:
+        return f"_vb_path_ext({_render_node(args[0])})"
+    if key == "path.getdirectoryname" and len(args) == 1:
+        return f"_vb_path_dirname({_render_node(args[0])})"
+    if key == "path.getfullpath" and len(args) == 1:
+        return f"_vb_full_path({_render_node(args[0])})"
+    return None
+
+
+def _parse_exact_pattern(fmt: str) -> str:
+    """ParseExact の書式(InvariantCulture)を正規表現に。実機 run 47 で確かめた yyyy・MM・dd(ASCII の数字で
+    ちょうどその桁数、前後の空白は不可)と区切り / - . だけ。"""
+    out, seen, i = [], set(), 0
+    while i < len(fmt):
+        token = next((t for t in ("yyyy", "MM", "dd") if fmt.startswith(t, i)), None)
+        if token is not None:
+            if token[0] in seen or fmt[i + len(token):i + len(token) + 1] == token[0]:
+                raise NotImplementedError(f"DateTime.ParseExact format {fmt!r} is unconfirmed")
+            seen.add(token[0])
+            out.append(f"(?P<{token[0] if token[0] != 'y' else 'y'}>[0-9]{{{len(token)}}})")
+            i += len(token)
+        elif fmt[i] in "/-.":
+            out.append(re.escape(fmt[i]))
+            i += 1
+        else:
+            raise NotImplementedError(f"DateTime.ParseExact format {fmt!r} is unconfirmed")
+    if seen != {"y", "M", "d"}:
+        raise NotImplementedError(f"DateTime.ParseExact format {fmt!r} is unconfirmed")
+    return "".join(out)
+
+
+def _render_string_format(fmt: str, args: tuple[ExprNode, ...]) -> str:
+    """String.Format の書式を読み、各項目を ToString する(実機 run 47 の fm1〜fm13)。"""
+    if not args:
+        raise NotImplementedError("String.Format without arguments")
+    single_seq = len(args) == 1 and isinstance(args[0], (FuncCall, ChainedAccess, Invoke, Ident)) and (
+        (_eval_chain(args[0]) or ("other",))[0] in ("seq", "rowseq"))
+    if single_seq or len(args) == 1 and (isinstance(args[0], (NothingLiteral, ArrayLiteral)) or (
+            isinstance(args[0], Ident) and (_ACTIVE_SCOPE.get() or ScopeInfo()).sequence_vars & {args[0].name.lower()})):
+        # 1 つの Nothing・配列は ParamArray そのものとして渡る(実機 run 47 の fm4 は ArgumentNullException)
+        raise NotImplementedError("String.Format with a single Nothing or array argument")
+    parts: list[str] = []
+    literal: list[str] = []
+    i = 0
+    while i < len(fmt):
+        c = fmt[i]
+        if c in "{}" and fmt[i + 1:i + 2] == c:
+            literal.append(c)
+            i += 2
+            continue
+        if c == "}":
+            raise NotImplementedError(f"String.Format {fmt!r} has a lone '}}' (FormatException in .NET)")
+        if c != "{":
+            literal.append(c)
+            i += 1
+            continue
+        end = fmt.find("}", i)
+        m = re.fullmatch(r"([0-9]+) *(?::([^{}]*))?", fmt[i + 1:end]) if end > 0 else None
+        if m is None or int(m.group(1)) >= len(args):
+            raise NotImplementedError(f"String.Format item in {fmt!r} is unconfirmed")
+        if literal:
+            parts.append(repr("".join(literal)))
+            literal = []
+        arg = f"_a{int(m.group(1))}"
+        if m.group(2) is None:
+            parts.append(f"{VB_CSTR_HELPER_NAME}(_vb_scalar({arg}), g=True)")
+        else:
+            parts.append(f"_vb_fmt_item({arg}, {_datetime_format_lambda(m.group(2))})")
+        i = end + 1
+    if literal:
+        parts.append(repr("".join(literal)))
+    params = ", ".join(f"_a{n}" for n in range(len(args)))
+    body = " + ".join(parts) or "''"
+    return f"(lambda {params}: {body})({', '.join(_render_node(a) for a in args)})"
+
+
+VB_SOURCE_MARK = "— in VB: "
+
+
 def render_expr(expr: Expr) -> str:
     """`Expr`(`VbExpr`/`Literal`/`None`)をPython式のソース文字列に変換する。
 
@@ -1645,5 +2326,11 @@ def render_expr(expr: Expr) -> str:
         tree, _ = parse_vb_expr(expr.text)
         if tree is None:
             raise NotImplementedError(f"VB expression failed to parse: {expr.text}")
-        return _render_node(tree)
+        token = _RENDER_CACHE.set({})
+        try:
+            return _render_node(tree)
+        except NotImplementedError as e:  # 部分式だけの理由では、どの式か人に分からない
+            raise NotImplementedError(f"{e} {VB_SOURCE_MARK}{expr.text}") from None
+        finally:
+            _RENDER_CACHE.reset(token)
     raise TypeError(f"Unsupported Expr type: {type(expr)!r}")

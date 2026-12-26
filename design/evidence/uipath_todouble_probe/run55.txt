@@ -1,0 +1,115 @@
+cs0_ja=U+0031-002C-0032-0033-0034-002E-0035 -> 1234.5
+cs0_cur=U+0031-002C-0032-0033-0034-002E-0035 -> 1234.5
+cs1_ja=U+0020-0031-0032-0020 -> 12
+cs1_cur=U+0020-0031-0032-0020 -> 12
+cs2_ja=U+0031-0065-0033 -> 1000
+cs2_cur=U+0031-0065-0033 -> 1000
+cs3_ja=U+0031-0045-002B-0033 -> 1000
+cs3_cur=U+0031-0045-002B-0033 -> 1000
+cs4_ja=U+002D-0031-002E-0035 -> -1.5
+cs4_cur=U+002D-0031-002E-0035 -> -1.5
+cs5_ja ERR FormatException
+cs5_cur ERR FormatException
+cs6_ja ERR FormatException
+cs6_cur ERR FormatException
+cs7_ja ERR FormatException
+cs7_cur ERR FormatException
+cs8_ja ERR FormatException
+cs8_cur ERR FormatException
+cs9_ja=U+004E-0061-004E -> NaN
+cs9_cur=U+004E-0061-004E -> NaN
+cs10_ja ERR FormatException
+cs10_cur=U+0049-006E-0066-0069-006E-0069-0074-0079 -> Infinity
+cs11_ja ERR FormatException
+cs11_cur=U+002D-0049-006E-0066-0069-006E-0069-0074-0079 -> -Infinity
+cs12_ja=U+221E -> Infinity
+cs12_cur ERR InvalidCastException
+cs13_ja ERR FormatException
+cs13_cur ERR FormatException
+cs14_ja ERR FormatException
+cs14_cur ERR InvalidCastException
+cs15_ja ERR FormatException
+cs15_cur ERR FormatException
+cs16_ja=U+0031-002E -> 1
+cs16_cur=U+0031-002E -> 1
+cs17_ja=U+002E-0035 -> 0.5
+cs17_cur=U+002E-0035 -> 0.5
+cs18_ja=U+0031-002C-0032-002C-0033 -> 123
+cs18_cur=U+0031-002C-0032-002C-0033 -> 123
+cs19_ja ERR FormatException
+cs19_cur ERR FormatException
+cs20_ja ERR FormatException
+cs20_cur ERR FormatException
+cs21_ja=U+002B-0035 -> 5
+cs21_cur=U+002B-0035 -> 5
+cs22_ja ERR FormatException
+cs22_cur ERR FormatException
+cs23_ja ERR FormatException
+cs23_cur ERR FormatException
+cs24_ja ERR FormatException
+cs24_cur ERR FormatException
+cs25_ja ERR FormatException
+cs25_cur ERR FormatException
+cs26_ja ERR FormatException
+cs26_cur ERR FormatException
+cs27_ja ERR FormatException
+cs27_cur ERR FormatException
+cs28_ja=U+0031-0065-0034-0030-0030 -> Infinity
+cs28_cur=U+0031-0065-0034-0030-0030 -> Infinity
+cs29_ja=U+0031-0065-002D-0034-0030-0030 -> 0
+cs29_cur=U+0031-0065-002D-0034-0030-0030 -> 0
+cs30_ja=U+0030-002E-0031 -> 0.1
+cs30_cur=U+0030-002E-0031 -> 0.1
+cs31_ja=U+0031-0032-0033-0034-0035-0036-0037-0038-0039-0030-0031-0032-0033-0034-0035-0036-0037-0038-0039-0030-0031-0032-0033-0034-0035-0036-0037-0038-0039-0030 -> 1.2345678901234568E+29
+cs31_cur=U+0031-0032-0033-0034-0035-0036-0037-0038-0039-0030-0031-0032-0033-0034-0035-0036-0037-0038-0039-0030-0031-0032-0033-0034-0035-0036-0037-0038-0039-0030 -> 1.2345678901234568E+29
+cs32_ja=U+0009-0033-000A -> 3
+cs32_cur=U+0009-0033-000A -> 3
+cs33_ja ERR FormatException
+cs33_cur ERR FormatException
+cs34_ja=U+002D-0030 -> -0
+cs34_cur=U+002D-0030 -> -0
+cs35_ja=U+006E-0061-006E -> NaN
+cs35_cur=U+006E-0061-006E -> NaN
+cs36_ja ERR FormatException
+cs36_cur=U+0069-006E-0066-0069-006E-0069-0074-0079 -> Infinity
+cs37_ja=U+0031-002C-002C-0032 -> 12
+cs37_cur=U+0031-002C-002C-0032 -> 12
+cs38_ja ERR FormatException
+cs38_cur ERR FormatException
+cs39_ja ERR FormatException
+cs39_cur ERR FormatException
+cs40_ja ERR FormatException
+cs40_cur ERR FormatException
+cs41_ja ERR FormatException
+cs41_cur ERR InvalidCastException
+co_nothing=0
+co_nothingstr=0
+co_true=1
+co_false=0
+co_int=3
+co_dec=2.5
+co_long=1.2345678901234568E+17
+co_dt ERR InvalidCastException
+co_char ERR InvalidCastException
+co_objstr=15
+ts_s15=15000000 00:00:01.5000000
+ts_s10=100000000 00:00:10
+ts_ms05=5000 00:00:00.0005000
+ts_ms1234=12345 00:00:00.0012345
+ts_ms00001=0 00:00:00
+ts_msneg=-15000 -00:00:00.0015000
+ts_m01=60000000 00:00:06
+ts_h=36000000036 01:00:00.0000036
+ts_d=864000000000 1.00:00:00
+ts_s1e=1 00:00:00.0000001
+ts_s5e8=0 00:00:00
+ts_s15e8=1 00:00:00.0000001
+ts_s25e8=2 00:00:00.0000002
+ts_ms_int=15000000 00:00:01.5000000
+ts_s_dec=15000000 00:00:01.5000000
+ts_s_big ERR OverflowException
+ts_s_nan ERR ArgumentException
+ts_s_str=20000000 00:00:02
+ts_s_neg=0 00:00:00
+ts_s_m3=3000000 00:00:00.3000000
+DONE

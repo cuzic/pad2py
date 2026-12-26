@@ -1,0 +1,674 @@
+i5_D3_ja=005
+i5_D3_cur=005
+i5_D_ja=5
+i5_D_cur=5
+i5_d3_ja=005
+i5_d3_cur=005
+i5_D0_ja=5
+i5_D0_cur=5
+i5_D9_ja=000000005
+i5_D9_cur=000000005
+i5_000_ja=005
+i5_000_cur=005
+i5_0000000000_ja=0000000005
+i5_0000000000_cur=0000000005
+i5_N0_ja=5
+i5_N0_cur=5
+i5_N2_ja=5.00
+i5_N2_cur=5.00
+i5_N_ja=5.000
+i5_N_cur=5.00
+i5_n0_ja=5
+i5_n0_cur=5
+i5_N1_ja=5.0
+i5_N1_cur=5.0
+im5_D3_ja=-005
+im5_D3_cur=-005
+im5_D_ja=-5
+im5_D_cur=-5
+im5_d3_ja=-005
+im5_d3_cur=-005
+im5_D0_ja=-5
+im5_D0_cur=-5
+im5_D9_ja=-000000005
+im5_D9_cur=-000000005
+im5_000_ja=-005
+im5_000_cur=-005
+im5_0000000000_ja=-0000000005
+im5_0000000000_cur=-0000000005
+im5_N0_ja=-5
+im5_N0_cur=-5
+im5_N2_ja=-5.00
+im5_N2_cur=-5.00
+im5_N_ja=-5.000
+im5_N_cur=-5.00
+im5_n0_ja=-5
+im5_n0_cur=-5
+im5_N1_ja=-5.0
+im5_N1_cur=-5.0
+i0_D3_ja=000
+i0_D3_cur=000
+i0_D_ja=0
+i0_D_cur=0
+i0_d3_ja=000
+i0_d3_cur=000
+i0_D0_ja=0
+i0_D0_cur=0
+i0_D9_ja=000000000
+i0_D9_cur=000000000
+i0_000_ja=000
+i0_000_cur=000
+i0_0000000000_ja=0000000000
+i0_0000000000_cur=0000000000
+i0_N0_ja=0
+i0_N0_cur=0
+i0_N2_ja=0.00
+i0_N2_cur=0.00
+i0_N_ja=0.000
+i0_N_cur=0.00
+i0_n0_ja=0
+i0_n0_cur=0
+i0_N1_ja=0.0
+i0_N1_cur=0.0
+ibig_D3_ja=1234567
+ibig_D3_cur=1234567
+ibig_D_ja=1234567
+ibig_D_cur=1234567
+ibig_d3_ja=1234567
+ibig_d3_cur=1234567
+ibig_D0_ja=1234567
+ibig_D0_cur=1234567
+ibig_D9_ja=001234567
+ibig_D9_cur=001234567
+ibig_000_ja=1234567
+ibig_000_cur=1234567
+ibig_0000000000_ja=0001234567
+ibig_0000000000_cur=0001234567
+ibig_N0_ja=1,234,567
+ibig_N0_cur=1,234,567
+ibig_N2_ja=1,234,567.00
+ibig_N2_cur=1,234,567.00
+ibig_N_ja=1,234,567.000
+ibig_N_cur=1,234,567.00
+ibig_n0_ja=1,234,567
+ibig_n0_cur=1,234,567
+ibig_N1_ja=1,234,567.0
+ibig_N1_cur=1,234,567.0
+imin_D3_ja=-2147483648
+imin_D3_cur=-2147483648
+imin_D_ja=-2147483648
+imin_D_cur=-2147483648
+imin_d3_ja=-2147483648
+imin_d3_cur=-2147483648
+imin_D0_ja=-2147483648
+imin_D0_cur=-2147483648
+imin_D9_ja=-2147483648
+imin_D9_cur=-2147483648
+imin_000_ja=-2147483648
+imin_000_cur=-2147483648
+imin_0000000000_ja=-2147483648
+imin_0000000000_cur=-2147483648
+imin_N0_ja=-2,147,483,648
+imin_N0_cur=-2,147,483,648
+imin_N2_ja=-2,147,483,648.00
+imin_N2_cur=-2,147,483,648.00
+imin_N_ja=-2,147,483,648.000
+imin_N_cur=-2,147,483,648.00
+imin_n0_ja=-2,147,483,648
+imin_n0_cur=-2,147,483,648
+imin_N1_ja=-2,147,483,648.0
+imin_N1_cur=-2,147,483,648.0
+l5_D3_ja=005
+l5_D3_cur=005
+l5_D_ja=5
+l5_D_cur=5
+l5_d3_ja=005
+l5_d3_cur=005
+l5_D0_ja=5
+l5_D0_cur=5
+l5_D9_ja=000000005
+l5_D9_cur=000000005
+l5_000_ja=005
+l5_000_cur=005
+l5_0000000000_ja=0000000005
+l5_0000000000_cur=0000000005
+l5_N0_ja=5
+l5_N0_cur=5
+l5_N2_ja=5.00
+l5_N2_cur=5.00
+l5_N_ja=5.000
+l5_N_cur=5.00
+l5_n0_ja=5
+l5_n0_cur=5
+l5_N1_ja=5.0
+l5_N1_cur=5.0
+lbig_D3_ja=123456789012
+lbig_D3_cur=123456789012
+lbig_D_ja=123456789012
+lbig_D_cur=123456789012
+lbig_d3_ja=123456789012
+lbig_d3_cur=123456789012
+lbig_D0_ja=123456789012
+lbig_D0_cur=123456789012
+lbig_D9_ja=123456789012
+lbig_D9_cur=123456789012
+lbig_000_ja=123456789012
+lbig_000_cur=123456789012
+lbig_0000000000_ja=123456789012
+lbig_0000000000_cur=123456789012
+lbig_N0_ja=123,456,789,012
+lbig_N0_cur=123,456,789,012
+lbig_N2_ja=123,456,789,012.00
+lbig_N2_cur=123,456,789,012.00
+lbig_N_ja=123,456,789,012.000
+lbig_N_cur=123,456,789,012.00
+lbig_n0_ja=123,456,789,012
+lbig_n0_cur=123,456,789,012
+lbig_N1_ja=123,456,789,012.0
+lbig_N1_cur=123,456,789,012.0
+d25_D3_ja ERR FormatException
+d25_D3_cur ERR FormatException
+d25_D_ja ERR FormatException
+d25_D_cur ERR FormatException
+d25_d3_ja ERR FormatException
+d25_d3_cur ERR FormatException
+d25_D0_ja ERR FormatException
+d25_D0_cur ERR FormatException
+d25_D9_ja ERR FormatException
+d25_D9_cur ERR FormatException
+d25_000_ja=003
+d25_000_cur=003
+d25_0000000000_ja=0000000003
+d25_0000000000_cur=0000000003
+d25_N0_ja=2
+d25_N0_cur=2
+d25_N2_ja=2.50
+d25_N2_cur=2.50
+d25_N_ja=2.500
+d25_N_cur=2.50
+d25_n0_ja=2
+d25_n0_cur=2
+d25_N1_ja=2.5
+d25_N1_cur=2.5
+d35_D3_ja ERR FormatException
+d35_D3_cur ERR FormatException
+d35_D_ja ERR FormatException
+d35_D_cur ERR FormatException
+d35_d3_ja ERR FormatException
+d35_d3_cur ERR FormatException
+d35_D0_ja ERR FormatException
+d35_D0_cur ERR FormatException
+d35_D9_ja ERR FormatException
+d35_D9_cur ERR FormatException
+d35_000_ja=004
+d35_000_cur=004
+d35_0000000000_ja=0000000004
+d35_0000000000_cur=0000000004
+d35_N0_ja=4
+d35_N0_cur=4
+d35_N2_ja=3.50
+d35_N2_cur=3.50
+d35_N_ja=3.500
+d35_N_cur=3.50
+d35_n0_ja=4
+d35_n0_cur=4
+d35_N1_ja=3.5
+d35_N1_cur=3.5
+dm25_D3_ja ERR FormatException
+dm25_D3_cur ERR FormatException
+dm25_D_ja ERR FormatException
+dm25_D_cur ERR FormatException
+dm25_d3_ja ERR FormatException
+dm25_d3_cur ERR FormatException
+dm25_D0_ja ERR FormatException
+dm25_D0_cur ERR FormatException
+dm25_D9_ja ERR FormatException
+dm25_D9_cur ERR FormatException
+dm25_000_ja=-003
+dm25_000_cur=-003
+dm25_0000000000_ja=-0000000003
+dm25_0000000000_cur=-0000000003
+dm25_N0_ja=-2
+dm25_N0_cur=-2
+dm25_N2_ja=-2.50
+dm25_N2_cur=-2.50
+dm25_N_ja=-2.500
+dm25_N_cur=-2.50
+dm25_n0_ja=-2
+dm25_n0_cur=-2
+dm25_N1_ja=-2.5
+dm25_N1_cur=-2.5
+dm04_D3_ja ERR FormatException
+dm04_D3_cur ERR FormatException
+dm04_D_ja ERR FormatException
+dm04_D_cur ERR FormatException
+dm04_d3_ja ERR FormatException
+dm04_d3_cur ERR FormatException
+dm04_D0_ja ERR FormatException
+dm04_D0_cur ERR FormatException
+dm04_D9_ja ERR FormatException
+dm04_D9_cur ERR FormatException
+dm04_000_ja=-000
+dm04_000_cur=-000
+dm04_0000000000_ja=-0000000000
+dm04_0000000000_cur=-0000000000
+dm04_N0_ja=-0
+dm04_N0_cur=-0
+dm04_N2_ja=-0.40
+dm04_N2_cur=-0.40
+dm04_N_ja=-0.400
+dm04_N_cur=-0.40
+dm04_n0_ja=-0
+dm04_n0_cur=-0
+dm04_N1_ja=-0.4
+dm04_N1_cur=-0.4
+d05_D3_ja ERR FormatException
+d05_D3_cur ERR FormatException
+d05_D_ja ERR FormatException
+d05_D_cur ERR FormatException
+d05_d3_ja ERR FormatException
+d05_d3_cur ERR FormatException
+d05_D0_ja ERR FormatException
+d05_D0_cur ERR FormatException
+d05_D9_ja ERR FormatException
+d05_D9_cur ERR FormatException
+d05_000_ja=001
+d05_000_cur=001
+d05_0000000000_ja=0000000001
+d05_0000000000_cur=0000000001
+d05_N0_ja=0
+d05_N0_cur=0
+d05_N2_ja=0.50
+d05_N2_cur=0.50
+d05_N_ja=0.500
+d05_N_cur=0.50
+d05_n0_ja=0
+d05_n0_cur=0
+d05_N1_ja=0.5
+d05_N1_cur=0.5
+dbig_D3_ja ERR FormatException
+dbig_D3_cur ERR FormatException
+dbig_D_ja ERR FormatException
+dbig_D_cur ERR FormatException
+dbig_d3_ja ERR FormatException
+dbig_d3_cur ERR FormatException
+dbig_D0_ja ERR FormatException
+dbig_D0_cur ERR FormatException
+dbig_D9_ja ERR FormatException
+dbig_D9_cur ERR FormatException
+dbig_000_ja=1234568
+dbig_000_cur=1234568
+dbig_0000000000_ja=0001234568
+dbig_0000000000_cur=0001234568
+dbig_N0_ja=1,234,568
+dbig_N0_cur=1,234,568
+dbig_N2_ja=1,234,567.50
+dbig_N2_cur=1,234,567.50
+dbig_N_ja=1,234,567.500
+dbig_N_cur=1,234,567.50
+dbig_n0_ja=1,234,568
+dbig_n0_cur=1,234,568
+dbig_N1_ja=1,234,567.5
+dbig_N1_cur=1,234,567.5
+d1005_D3_ja ERR FormatException
+d1005_D3_cur ERR FormatException
+d1005_D_ja ERR FormatException
+d1005_D_cur ERR FormatException
+d1005_d3_ja ERR FormatException
+d1005_d3_cur ERR FormatException
+d1005_D0_ja ERR FormatException
+d1005_D0_cur ERR FormatException
+d1005_D9_ja ERR FormatException
+d1005_D9_cur ERR FormatException
+d1005_000_ja=001
+d1005_000_cur=001
+d1005_0000000000_ja=0000000001
+d1005_0000000000_cur=0000000001
+d1005_N0_ja=1
+d1005_N0_cur=1
+d1005_N2_ja=1.00
+d1005_N2_cur=1.00
+d1005_N_ja=1.005
+d1005_N_cur=1.00
+d1005_n0_ja=1
+d1005_n0_cur=1
+d1005_N1_ja=1.0
+d1005_N1_cur=1.0
+d2675_D3_ja ERR FormatException
+d2675_D3_cur ERR FormatException
+d2675_D_ja ERR FormatException
+d2675_D_cur ERR FormatException
+d2675_d3_ja ERR FormatException
+d2675_d3_cur ERR FormatException
+d2675_D0_ja ERR FormatException
+d2675_D0_cur ERR FormatException
+d2675_D9_ja ERR FormatException
+d2675_D9_cur ERR FormatException
+d2675_000_ja=003
+d2675_000_cur=003
+d2675_0000000000_ja=0000000003
+d2675_0000000000_cur=0000000003
+d2675_N0_ja=3
+d2675_N0_cur=3
+d2675_N2_ja=2.67
+d2675_N2_cur=2.67
+d2675_N_ja=2.675
+d2675_N_cur=2.67
+d2675_n0_ja=3
+d2675_n0_cur=3
+d2675_N1_ja=2.7
+d2675_N1_cur=2.7
+d0125_D3_ja ERR FormatException
+d0125_D3_cur ERR FormatException
+d0125_D_ja ERR FormatException
+d0125_D_cur ERR FormatException
+d0125_d3_ja ERR FormatException
+d0125_d3_cur ERR FormatException
+d0125_D0_ja ERR FormatException
+d0125_D0_cur ERR FormatException
+d0125_D9_ja ERR FormatException
+d0125_D9_cur ERR FormatException
+d0125_000_ja=000
+d0125_000_cur=000
+d0125_0000000000_ja=0000000000
+d0125_0000000000_cur=0000000000
+d0125_N0_ja=0
+d0125_N0_cur=0
+d0125_N2_ja=0.12
+d0125_N2_cur=0.12
+d0125_N_ja=0.125
+d0125_N_cur=0.12
+d0125_n0_ja=0
+d0125_n0_cur=0
+d0125_N1_ja=0.1
+d0125_N1_cur=0.1
+d1e16_D3_ja ERR FormatException
+d1e16_D3_cur ERR FormatException
+d1e16_D_ja ERR FormatException
+d1e16_D_cur ERR FormatException
+d1e16_d3_ja ERR FormatException
+d1e16_d3_cur ERR FormatException
+d1e16_D0_ja ERR FormatException
+d1e16_D0_cur ERR FormatException
+d1e16_D9_ja ERR FormatException
+d1e16_D9_cur ERR FormatException
+d1e16_000_ja=10000000000000000
+d1e16_000_cur=10000000000000000
+d1e16_0000000000_ja=10000000000000000
+d1e16_0000000000_cur=10000000000000000
+d1e16_N0_ja=10,000,000,000,000,000
+d1e16_N0_cur=10,000,000,000,000,000
+d1e16_N2_ja=10,000,000,000,000,000.00
+d1e16_N2_cur=10,000,000,000,000,000.00
+d1e16_N_ja=10,000,000,000,000,000.000
+d1e16_N_cur=10,000,000,000,000,000.00
+d1e16_n0_ja=10,000,000,000,000,000
+d1e16_n0_cur=10,000,000,000,000,000
+d1e16_N1_ja=10,000,000,000,000,000.0
+d1e16_N1_cur=10,000,000,000,000,000.0
+d1e20_D3_ja ERR FormatException
+d1e20_D3_cur ERR FormatException
+d1e20_D_ja ERR FormatException
+d1e20_D_cur ERR FormatException
+d1e20_d3_ja ERR FormatException
+d1e20_d3_cur ERR FormatException
+d1e20_D0_ja ERR FormatException
+d1e20_D0_cur ERR FormatException
+d1e20_D9_ja ERR FormatException
+d1e20_D9_cur ERR FormatException
+d1e20_000_ja=123456789012346000000
+d1e20_000_cur=123456789012346000000
+d1e20_0000000000_ja=123456789012346000000
+d1e20_0000000000_cur=123456789012346000000
+d1e20_N0_ja=123,456,789,012,345,683,968
+d1e20_N0_cur=123,456,789,012,345,683,968
+d1e20_N2_ja=123,456,789,012,345,683,968.00
+d1e20_N2_cur=123,456,789,012,345,683,968.00
+d1e20_N_ja=123,456,789,012,345,683,968.000
+d1e20_N_cur=123,456,789,012,345,683,968.00
+d1e20_n0_ja=123,456,789,012,345,683,968
+d1e20_n0_cur=123,456,789,012,345,683,968
+d1e20_N1_ja=123,456,789,012,345,683,968.0
+d1e20_N1_cur=123,456,789,012,345,683,968.0
+dnan_D3_ja=NaN
+dnan_D3_cur=NaN
+dnan_D_ja=NaN
+dnan_D_cur=NaN
+dnan_d3_ja=NaN
+dnan_d3_cur=NaN
+dnan_D0_ja=NaN
+dnan_D0_cur=NaN
+dnan_D9_ja=NaN
+dnan_D9_cur=NaN
+dnan_000_ja=NaN
+dnan_000_cur=NaN
+dnan_0000000000_ja=NaN
+dnan_0000000000_cur=NaN
+dnan_N0_ja=NaN
+dnan_N0_cur=NaN
+dnan_N2_ja=NaN
+dnan_N2_cur=NaN
+dnan_N_ja=NaN
+dnan_N_cur=NaN
+dnan_n0_ja=NaN
+dnan_n0_cur=NaN
+dnan_N1_ja=NaN
+dnan_N1_cur=NaN
+dinf_D3_ja=8
+dinf_D3_cur=Infinity
+dinf_D_ja=8
+dinf_D_cur=Infinity
+dinf_d3_ja=8
+dinf_d3_cur=Infinity
+dinf_D0_ja=8
+dinf_D0_cur=Infinity
+dinf_D9_ja=8
+dinf_D9_cur=Infinity
+dinf_000_ja=8
+dinf_000_cur=Infinity
+dinf_0000000000_ja=8
+dinf_0000000000_cur=Infinity
+dinf_N0_ja=8
+dinf_N0_cur=Infinity
+dinf_N2_ja=8
+dinf_N2_cur=Infinity
+dinf_N_ja=8
+dinf_N_cur=Infinity
+dinf_n0_ja=8
+dinf_n0_cur=Infinity
+dinf_N1_ja=8
+dinf_N1_cur=Infinity
+dninf_D3_ja=-8
+dninf_D3_cur=-Infinity
+dninf_D_ja=-8
+dninf_D_cur=-Infinity
+dninf_d3_ja=-8
+dninf_d3_cur=-Infinity
+dninf_D0_ja=-8
+dninf_D0_cur=-Infinity
+dninf_D9_ja=-8
+dninf_D9_cur=-Infinity
+dninf_000_ja=-8
+dninf_000_cur=-Infinity
+dninf_0000000000_ja=-8
+dninf_0000000000_cur=-Infinity
+dninf_N0_ja=-8
+dninf_N0_cur=-Infinity
+dninf_N2_ja=-8
+dninf_N2_cur=-Infinity
+dninf_N_ja=-8
+dninf_N_cur=-Infinity
+dninf_n0_ja=-8
+dninf_n0_cur=-Infinity
+dninf_N1_ja=-8
+dninf_N1_cur=-Infinity
+dec25_D3_ja ERR FormatException
+dec25_D3_cur ERR FormatException
+dec25_D_ja ERR FormatException
+dec25_D_cur ERR FormatException
+dec25_d3_ja ERR FormatException
+dec25_d3_cur ERR FormatException
+dec25_D0_ja ERR FormatException
+dec25_D0_cur ERR FormatException
+dec25_D9_ja ERR FormatException
+dec25_D9_cur ERR FormatException
+dec25_000_ja=003
+dec25_000_cur=003
+dec25_0000000000_ja=0000000003
+dec25_0000000000_cur=0000000003
+dec25_N0_ja=3
+dec25_N0_cur=3
+dec25_N2_ja=2.50
+dec25_N2_cur=2.50
+dec25_N_ja=2.500
+dec25_N_cur=2.50
+dec25_n0_ja=3
+dec25_n0_cur=3
+dec25_N1_ja=2.5
+dec25_N1_cur=2.5
+decm25_D3_ja ERR FormatException
+decm25_D3_cur ERR FormatException
+decm25_D_ja ERR FormatException
+decm25_D_cur ERR FormatException
+decm25_d3_ja ERR FormatException
+decm25_d3_cur ERR FormatException
+decm25_D0_ja ERR FormatException
+decm25_D0_cur ERR FormatException
+decm25_D9_ja ERR FormatException
+decm25_D9_cur ERR FormatException
+decm25_000_ja=-003
+decm25_000_cur=-003
+decm25_0000000000_ja=-0000000003
+decm25_0000000000_cur=-0000000003
+decm25_N0_ja=-3
+decm25_N0_cur=-3
+decm25_N2_ja=-2.50
+decm25_N2_cur=-2.50
+decm25_N_ja=-2.500
+decm25_N_cur=-2.50
+decm25_n0_ja=-3
+decm25_n0_cur=-3
+decm25_N1_ja=-2.5
+decm25_N1_cur=-2.5
+dec1005_D3_ja ERR FormatException
+dec1005_D3_cur ERR FormatException
+dec1005_D_ja ERR FormatException
+dec1005_D_cur ERR FormatException
+dec1005_d3_ja ERR FormatException
+dec1005_d3_cur ERR FormatException
+dec1005_D0_ja ERR FormatException
+dec1005_D0_cur ERR FormatException
+dec1005_D9_ja ERR FormatException
+dec1005_D9_cur ERR FormatException
+dec1005_000_ja=001
+dec1005_000_cur=001
+dec1005_0000000000_ja=0000000001
+dec1005_0000000000_cur=0000000001
+dec1005_N0_ja=1
+dec1005_N0_cur=1
+dec1005_N2_ja=1.01
+dec1005_N2_cur=1.01
+dec1005_N_ja=1.005
+dec1005_N_cur=1.01
+dec1005_n0_ja=1
+dec1005_n0_cur=1
+dec1005_N1_ja=1.0
+dec1005_N1_cur=1.0
+s5_D3_ja ERR FormatException
+s5_D3_cur ERR FormatException
+s5_D_ja ERR FormatException
+s5_D_cur ERR FormatException
+s5_d3_ja ERR FormatException
+s5_d3_cur ERR FormatException
+s5_D0_ja ERR FormatException
+s5_D0_cur ERR FormatException
+s5_D9_ja ERR FormatException
+s5_D9_cur ERR FormatException
+s5_000_ja=003
+s5_000_cur=003
+s5_0000000000_ja=0000000003
+s5_0000000000_cur=0000000003
+s5_N0_ja=2
+s5_N0_cur=2
+s5_N2_ja=2.50
+s5_N2_cur=2.50
+s5_N_ja=2.500
+s5_N_cur=2.50
+s5_n0_ja=2
+s5_n0_cur=2
+s5_N1_ja=2.5
+s5_N1_cur=2.5
+dneg0_D3_ja ERR FormatException
+dneg0_D3_cur ERR FormatException
+dneg0_D_ja ERR FormatException
+dneg0_D_cur ERR FormatException
+dneg0_d3_ja ERR FormatException
+dneg0_d3_cur ERR FormatException
+dneg0_D0_ja ERR FormatException
+dneg0_D0_cur ERR FormatException
+dneg0_D9_ja ERR FormatException
+dneg0_D9_cur ERR FormatException
+dneg0_000_ja=-000
+dneg0_000_cur=-000
+dneg0_0000000000_ja=-0000000000
+dneg0_0000000000_cur=-0000000000
+dneg0_N0_ja=-0
+dneg0_N0_cur=-0
+dneg0_N2_ja=-0.00
+dneg0_N2_cur=-0.00
+dneg0_N_ja=-0.000
+dneg0_N_cur=-0.00
+dneg0_n0_ja=-0
+dneg0_n0_cur=-0
+dneg0_N1_ja=-0.0
+dneg0_N1_cur=-0.0
+b5_D3_ja=005
+b5_D3_cur=005
+b5_D_ja=5
+b5_D_cur=5
+b5_d3_ja=005
+b5_d3_cur=005
+b5_D0_ja=5
+b5_D0_cur=5
+b5_D9_ja=000000005
+b5_D9_cur=000000005
+b5_000_ja=005
+b5_000_cur=005
+b5_0000000000_ja=0000000005
+b5_0000000000_cur=0000000005
+b5_N0_ja=5
+b5_N0_cur=5
+b5_N2_ja=5.00
+b5_N2_cur=5.00
+b5_N_ja=5.000
+b5_N_cur=5.00
+b5_n0_ja=5
+b5_n0_cur=5
+b5_N1_ja=5.0
+b5_N1_cur=5.0
+dint_D3_ja ERR FormatException
+dint_D3_cur ERR FormatException
+dint_D_ja ERR FormatException
+dint_D_cur ERR FormatException
+dint_d3_ja ERR FormatException
+dint_d3_cur ERR FormatException
+dint_D0_ja ERR FormatException
+dint_D0_cur ERR FormatException
+dint_D9_ja ERR FormatException
+dint_D9_cur ERR FormatException
+dint_000_ja=005
+dint_000_cur=005
+dint_0000000000_ja=0000000005
+dint_0000000000_cur=0000000005
+dint_N0_ja=5
+dint_N0_cur=5
+dint_N2_ja=5.00
+dint_N2_cur=5.00
+dint_N_ja=5.000
+dint_N_cur=5.00
+dint_n0_ja=5
+dint_n0_cur=5
+dint_N1_ja=5.0
+dint_N1_cur=5.0
+ja_info=,|.|3|1|3|-|NaN|8|-8
+DONE

@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><title>p17j</title></head><body><div id="label">js-0</div><table id="t"><thead><tr><th>Name</th><th>Val</th></tr></thead><tbody id="tb"></tbody></table>
+<a id="jsnext" href="#" class="next">Next</a><div id="clicks">0</div>
+<script>
+const pages=[[["j1","1"],["j2","2"]],[["j3","3"],["j4","4"]],[["j5","5"]]]; let cur=0, clicks=0;
+function render(){ document.getElementById('tb').innerHTML = pages[cur].map(r => '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join(''); document.getElementById('label').textContent='js-'+cur; }
+document.getElementById('jsnext').addEventListener('click', e => { e.preventDefault(); clicks++; document.getElementById('clicks').textContent=clicks; if (cur < pages.length-1) { cur++; render(); } else { document.getElementById('jsnext').className='next disabled'; } });
+render();
+</script></body></html>

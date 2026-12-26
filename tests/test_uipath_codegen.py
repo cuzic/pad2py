@@ -46,6 +46,7 @@ from dump_daemon.uipath_dsl import (
     AttachWindowNode,
     BreakNode,
     ContinueNode,
+    ExtractDataNode,
     ReturnNode,
     StartTimerNode,
     StopTimerNode,
@@ -171,6 +172,8 @@ from dump_daemon.uipath_dsl import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     OpenApplicationNode,
@@ -229,6 +232,7 @@ from dump_daemon.uipath_dsl import (
     VariableDecl,
     VbExpr,
     WhileNode,
+    DoWhileNode,
     WindowStateNode,
     WordApplicationScopeNode,
     PowerPointApplicationScopeNode,
@@ -268,6 +272,17 @@ def _wrap_flowchart(start, variables=None) -> WorkflowFile:
 
 def _compiles(code: str) -> None:
     compile(code, "<generated>", "exec")
+
+
+def _assert_unresolved_control(code: str) -> None:
+    """知見344: 変換できない条件・反復対象は `# TODO` を残し、実行するとその場で止まる。"""
+    assert "# TODO: unresolved VB expression:" in code
+    _compiles(code)
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    with pytest.raises(BaseException, match="unresolved VB expression") as raised:
+        namespace["Test"]()
+    assert not isinstance(raised.value, Exception)  # 生成した TryCatch の except Exception に捕まらない
 
 
 def test_empty_class_name_falls_back_to_workflow_function_name():
@@ -408,36 +423,65 @@ def test_assign_with_multiline_unparseable_value_is_single_line_todo():
     _compiles(code)
 
 
-@pytest.mark.parametrize("type_str", ["OutArgument(x:String)", "InOutArgument(x:String)"])
-def test_workflow_out_or_inout_argument_warns_about_unsupported_byref_writeback(
-    type_str: str,
-) -> None:
-    """知見78: `OutArgument`/`InOutArgument`はVBのByRef渡し(呼び出し元の
-    変数へ結果を書き戻す)に相当するが、Pythonの関数パラメータは常に
-    値渡しのため、この書き戻しは実現できない——架空の`return`/呼び出し側
-    変換をでっち上げる代わりに`# TODO`で明示する(関数自体の生成は続ける、
-    `In`方向の引数は正しく機能するため)。"""
+def test_workflow_out_argument_starts_from_type_default_and_is_returned() -> None:
+    """知見342: Out は呼ぶ側の値を受け取らず型の既定値から始まる(仮引数にしない)。
+    知見341: 正常に終わったら Out・InOut の値を返す(呼ぶ側が書き戻す)。"""
     wf = WorkflowFile(
         class_name="Test",
         root=SequenceNode(
-            body=[AssignNode(target=VbExpr(text="out_result"), value=Literal(value="x"))]
+            body=[AssignNode(target=VbExpr(text="io"), value=VbExpr(text='io & "+changed"'))]
         ),
-        arguments={"out_result": type_str},
+        arguments={"o": "OutArgument(x:String)", "n": "OutArgument(x:Int32)", "io": "InOutArgument(x:String)"},
     )
     code = generate_python(wf)
-    assert "# TODO: argument(s) out_result are Out/InOutArgument" in code
-    assert "def Test(out_result):" in code
+    assert "def Test(io=None):" in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert namespace["Test"](io="before") == {"io": "before+changed", "n": 0, "o": None}
+
+
+def test_workflow_return_activity_returns_out_arguments() -> None:
+    """`Return` で終わっても正常な終了なので、Out・InOut の値を返す。"""
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[
+            AssignNode(target=VbExpr(text="o"), value=Literal(value="early")),
+            ReturnNode(),
+            AssignNode(target=VbExpr(text="o"), value=Literal(value="late")),
+        ]),
+        arguments={"o": "OutArgument(x:String)"},
+    )
+    namespace: dict[str, object] = {}
+    exec(generate_python(wf), namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert namespace["Test"]() == {"o": "early"}
+
+
+@pytest.mark.parametrize("in_finally", [False, True])
+def test_workflow_return_around_finally_with_out_arguments_is_todo(in_finally: bool) -> None:
+    """Python は return の値を作ってから finally を走らせる(Finally での Out への代入が戻らない)。
+    finally の中の return は例外を握りつぶす。実機で測っていないので TODO にする(レビューの指摘)。"""
+    ret = [ReturnNode()]
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[TryCatchNode(
+            try_body=[] if in_finally else ret,
+            finally_body=ret if in_finally else [AssignNode(target=VbExpr(text="o"), value=Literal(value="f"))],
+        )]),
+        arguments={"o": "OutArgument(x:String)"},
+    )
+    code = generate_python(wf)
+    assert "# TODO: Return inside TryCatch with Finally" in code
     _compiles(code)
 
 
-def test_workflow_in_argument_only_has_no_byref_warning():
+def test_workflow_in_argument_only_returns_nothing():
     wf = WorkflowFile(
         class_name="Test",
         root=SequenceNode(body=[]),
         arguments={"in_text": "InArgument(x:String)"},
     )
     code = generate_python(wf)
-    assert "# TODO" not in code
+    assert "# TODO" not in code and "return {" not in code
     _compiles(code)
     _compiles(code)
 
@@ -497,9 +541,9 @@ def test_convert_tobase64string_renders_as_base64_b64encode():
     _compiles(code)
 
 
-def test_path_getfilenamewithoutextension_renders_as_os_path_splitext():
+def test_path_getfilenamewithoutextension_renders_as_vb_path_stem():
     """知見130: `Path.GetFileNameWithoutExtension(path)`(同上の実機XAML
-    `path.GetFileNameWithoutExtension(...)`で発見)。"""
+    `path.GetFileNameWithoutExtension(...)`で発見)。知見368: splitext は .bashrc・... で .NET と違うのでヘルパーに。"""
     wf = _wrap(
         [
             AssignNode(
@@ -508,8 +552,8 @@ def test_path_getfilenamewithoutextension_renders_as_os_path_splitext():
         ]
     )
     code = generate_python(wf)
-    assert "x = os.path.splitext(os.path.basename(y))[0]" in code
-    assert "import os" in code
+    assert "x = _vb_path_stem(y)" in code
+    assert "def _vb_path_filename(" in code  # 使うヘルパーも足す
     assert "# TODO" not in code
     _compiles(code)
 
@@ -567,7 +611,7 @@ def test_bare_variable_lastindexof_renders_as_rfind():
     なければ`-1`)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.LastIndexOf(".")'))])
     code = generate_python(wf)
-    assert "x = (y).rfind('.')" in code
+    assert "x = _vb_str_search('LastIndexOf', y, '.')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -578,7 +622,7 @@ def test_bare_variable_startswith_renders():
     StartsWith("HELLO")`で発見)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.StartsWith("a")'))])
     code = generate_python(wf)
-    assert "x = (y).startswith('a')" in code
+    assert "x = _vb_str_search('StartsWith', y, 'a')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -586,7 +630,7 @@ def test_bare_variable_startswith_renders():
 def test_bare_variable_endswith_renders():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.EndsWith("a")'))])
     code = generate_python(wf)
-    assert "x = (y).endswith('a')" in code
+    assert "x = _vb_str_search('EndsWith', y, 'a')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -597,7 +641,7 @@ def test_bare_variable_indexof_renders():
     発見)。知見144の`.LastIndexOf`→`rfind`と対になる。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.IndexOf("a")'))])
     code = generate_python(wf)
-    assert "x = (y).find('a')" in code
+    assert "x = _vb_str_search('IndexOf', y, 'a')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -622,7 +666,7 @@ def test_string_concat_renders():
         [AssignNode(target=VbExpr(text="x"), value=VbExpr(text='String.Concat("1","B","3")'))]
     )
     code = generate_python(wf)
-    assert "x = _vb_cstr('1') + _vb_cstr('B') + _vb_cstr('3')" in code
+    assert "x = _vb_cstr('1', g=True) + _vb_cstr('B', g=True) + _vb_cstr('3', g=True)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -648,28 +692,32 @@ def test_regex_replace_renders_as_re_sub():
     _compiles(code)
 
 
-def test_bare_variable_substring_one_arg_renders_as_slice():
-    """知見144: `String.Substring(startIndex)`はPythonの`s[startIndex:]`
-    と同じ意味論。"""
+def test_bare_variable_substring_one_arg_checks_the_range():
+    """知見144: `String.Substring(startIndex)`は末尾まで切り出す。範囲の外は例外(知見360)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="y.Substring(2)"))])
     code = generate_python(wf)
-    assert "x = (y)[2:]" in code
+    assert "x = _vb_substring(y, 2)" in code
     assert "# TODO" not in code
     _compiles(code)
 
 
-def test_bare_variable_substring_two_args_renders_as_slice():
+def test_bare_variable_substring_two_args_checks_the_range():
     """知見144: `String.Substring(startIndex, length)`
     (`IS300-G6/PwC-Onboarding`の実機XAML`excelFilePath.Substring(0,
     excelFilePath.LastIndexOf("."))`で発見、拡張子除去の定石パターン)
-    はPythonの`s[startIndex:startIndex+length]`と同じ意味論。"""
-    wf = _wrap(
-        [AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Substring(0, y.LastIndexOf("."))'))]
-    )
+    は開始位置からの文字数で切り出す。'.' が無いと長さ -1 で .NET は例外(前の
+    スライスは黙って最後の 1 文字を落としていた、知見360)。"""
+    wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
+        AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Substring(0, y.LastIndexOf("."))'))]),
+        arguments={"y": "InArgument(x:String)", "x": "OutArgument(x:String)"})
     code = generate_python(wf)
-    assert "x = (y)[(0):(0)+((y).rfind('.'))]" in code
+    assert "x = _vb_substring(y, 0, _vb_str_search('LastIndexOf', y, '.'))" in code
     assert "# TODO" not in code
-    _compiles(code)
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    assert ns["Test"]("a.b.xlsx") == {"x": "a.b"}
+    with pytest.raises(IndexError, match="ArgumentOutOfRangeException"):
+        ns["Test"]("noext")
 
 
 def test_directory_exists_renders_as_os_path_isdir():
@@ -784,7 +832,7 @@ def test_outargument_reference_with_different_casing_is_normalized():
         ),
     )
     code = generate_python(wf)
-    assert "def Test(out_RequirementLanCur):" in code
+    assert "def Test():" in code  # 知見342: Out は仮引数にしない
     assert "out_RequirementLanCur = 'hello'" in code
     assert "Out_RequirementLanCur" not in code
     _compiles(code)
@@ -860,7 +908,7 @@ def test_for_each_row_subscript_disambiguates_as_column_access():
         ]
     )
     code = generate_python(wf)
-    assert "row['E-Mail']" in code
+    assert "_vb_dt_cell(row, 'E-Mail')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -880,9 +928,36 @@ def test_for_each_row_subscript_disambiguation_is_case_insensitive():
         ]
     )
     code = generate_python(wf)
-    assert "keyRow['Status']" in code
+    assert "_vb_dt_cell(keyRow, 'Status')" in code
     assert "# TODO" not in code
     _compiles(code)
+
+
+def test_for_each_row_assigns_a_column_only_when_the_row_has_it():
+    """知見357(レビュー): Assign の左辺の row("列") は列を確かめてから書く。無い列は止める
+    (.NET は ArgumentException。前は辞書にキーを足していた)。"""
+    wf = _wrap(
+        [
+            ForEachNode(
+                item_var="row",
+                values=VbExpr(text="dt"),
+                type_arguments="sd:DataRow",
+                body=[AssignNode(target=VbExpr(text='row("Status")'), value=VbExpr(text='row("A").ToString + "!"'))],
+            )
+        ]
+    )
+    code = generate_python(wf)
+    assert "_vb_dt_column(row, 'Status').value = " in code
+    assert "# TODO" not in code
+    ns: dict[str, object] = {}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    dt = [{"A": "x", "Status": ""}, {"A": 1, "Status": None}]
+    ns["dt"] = dt
+    ns["Test"]()
+    assert dt == [{"A": "x", "Status": "x!"}, {"A": 1, "Status": "1!"}]
+    ns["dt"] = [{"A": "x"}]
+    with pytest.raises(BaseException, match="not a column name"):
+        ns["Test"]()
 
 
 def test_bare_subscript_without_data_row_scope_still_declines():
@@ -925,7 +1000,7 @@ def test_bare_variable_dotted_equals_call_renders_as_equality():
         [AssignNode(target=VbExpr(text="x"), value=VbExpr(text='mail_Category.Equals("Order")'))]
     )
     code = generate_python(wf)
-    assert "x = (mail_Category) == ('Order')" in code
+    assert "x = _vb_equals(mail_Category, 'Order')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -955,7 +1030,7 @@ def test_bare_variable_dotted_property_then_call_chain_renders():
     の混在連鎖(合成例、同じフォールバック経路の一般性を確認)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="a.Trim.ToUpper()"))])
     code = generate_python(wf)
-    assert "x = a.strip().upper()" in code
+    assert "x = _vb_trim(a).upper()" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -980,7 +1055,9 @@ def test_unrelated_variable_currentdirectory_member_is_left_unchanged():
         [AssignNode(target=VbExpr(text="x"), value=VbExpr(text="someFileInfo.CurrentDirectory"))]
     )
     code = generate_python(wf)
-    assert "x = someFileInfo.CurrentDirectory" in code
+    assert "os.getcwd()" not in code
+    # 知見356: 確かめた変換の無いメンバーは素通しせず TODO にする。
+    assert "unsupported member access: .CurrentDirectory" in code
     _compiles(code)
 
 
@@ -1017,7 +1094,7 @@ def test_bare_variable_dotted_tolower_contains_chain_renders_as_in_operator():
         ]
     )
     code = generate_python(wf)
-    assert "x = ('done') in (_vb_cstr(strStatus).lower())" in code
+    assert "x = ('done') in (_vb_cstr(strStatus, g=True).lower())" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -1106,7 +1183,7 @@ def test_assign_chained_property_access_without_trailing_call_renders():
 def test_assign_chained_to_string_then_trim_renders():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="CStr(y).ToString.Trim()"))])
     code = generate_python(wf)
-    assert "x = _vb_cstr(_vb_cstr(y)).strip()" in code
+    assert "x = _vb_trim(_vb_cstr(_vb_cstr(y), g=True))" in code
     _compiles(code)
 
 
@@ -1121,7 +1198,7 @@ def test_assign_bare_variable_dot_tostring_renders_correctly():
     Pythonの`int`に`.ToString`属性は存在せず実行時に`AttributeError`)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="intCounter.ToString"))])
     code = generate_python(wf)
-    assert "x = _vb_cstr(intCounter)" in code
+    assert "x = _vb_cstr(intCounter, g=True)" in code
     _compiles(code)
 
 
@@ -1132,19 +1209,160 @@ def test_assign_bare_variable_dot_toupper_renders_correctly():
     _compiles(code)
 
 
-def test_assign_bare_dotted_ident_without_known_suffix_is_unchanged():
-    """安全性の確認: 末尾が確認済みの安全なメンバ名(`ToString`/
-    `ToUpper`/`ToLower`/`Trim`)以外、かつ`_STATIC_PROPERTY_
-    TRANSLATIONS`にも無い場合は、既存の(無変換の)挙動を変えない——
-    任意の未確認静的クラス参照を誤って変換しない。`DateTime.Now`
-    自体は知見273で`_STATIC_PROPERTY_TRANSLATIONS`へ追加したため、
-    もはやこのテストの「無変換」の例としては使えない(別のテスト
-    `test_assign_date_static_property_translations_are_converted`で
-    別途確認する)——ここでは未確認のまま残る`DateTime.UtcNow`を例に
-    差し替えた。"""
+def test_assign_unconfirmed_static_member_is_todo():
+    """末尾が確認済みの安全なメンバ名でも `_STATIC_PROPERTY_TRANSLATIONS` でもない .NET の型の
+    静的メンバー(ここでは `DateTime.UtcNow`)は、推測で変換せず、素通しもしない(NameError になるため)。"""
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTime.UtcNow"))])
     code = generate_python(wf)
-    assert "x = DateTime.UtcNow" in code
+    # 変換の無い .NET の型の静的メンバーは、素通しすると NameError になるので TODO にする。
+    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: DateTime.UtcNow — in VB: DateTime.UtcNow" for line in code.splitlines())
+    assert not any(line.strip().startswith("x = DateTime") for line in code.splitlines())
+
+
+def test_string_empty_is_empty_string():
+    wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="\"a\" + string.Empty"))])
+    code = generate_python(wf)
+    assert any(line.strip() == "x = _vb_add('a', '')" for line in code.splitlines())
+    _compiles(code)
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="String.Empty.Length"))]))
+    assert any(line.strip() == "x = len('')" for line in code.splitlines())
+    # 確かめていない表記は変換しない。
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="System.String.Empty"))]))
+    assert any(line.strip() == "# TODO: unresolved VB expression: unsupported static member: System.String.Empty — in VB: System.String.Empty" for line in code.splitlines())
+
+
+def test_environment_newline_is_os_linesep():
+    wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="\"a\" + Environment.Newline"))])
+    code = generate_python(wf)
+    lines = [line.strip() for line in code.splitlines()]
+    assert "x = _vb_add('a', os.linesep)" in lines
+    assert "import os" in lines
+    _compiles(code)
+
+
+def test_network_credential_password_is_the_password_string():
+    def assigned(expr):
+        code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text=expr))]))
+        return [line.strip() for line in code.splitlines() if line.strip().startswith(("x =", "# TODO"))], code
+
+    lines, code = assigned("new System.Net.NetworkCredential(String.Empty, s).Password")
+    assert lines == ["x = _vb_cstr(s)"]
+    assert "def _vb_cstr(" in code
+    _compiles(code)
+    assert assigned('New NetworkCredential("", "a[[b").SecurePassword')[0] == ["x = _vb_cstr('a[[b')"]
+    # 利用者名が空でない・別のメンバー・ドメイン付きは確かめていないので変換しない。
+    for expr in ('New NetworkCredential("u", s).Password', 'New NetworkCredential("", s).UserName',
+                 'New NetworkCredential("", s, "d").Password'):
+        lines, _ = assigned(expr)
+        assert lines[0].startswith("# TODO") and not any("_vb_cstr" in line for line in lines), expr
+
+
+def test_unix_time_milliseconds_is_epoch_ms():
+    wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds.ToString"))])
+    code = generate_python(wf)
+    assert any(line.strip() == "x = _vb_cstr((time.time_ns() // 1000000), g=True)" for line in code.splitlines())
+    assert any(line.strip() == "import time" for line in code.splitlines())
+    _compiles(code)
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="DateTimeOffset.UtcNow.ToUnixTimeMilliseconds"))]))
+    assert any(line.strip() == "x = (time.time_ns() // 1000000)" for line in code.splitlines())
+    # 確かめていない表記は変換しない。
+    for text in ("DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()", "System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds"):
+        code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text=text))]))
+        assert "time_ns" not in code and not any(line.strip() == "import time" for line in code.splitlines()), text
+
+
+def test_data_table_member_without_confirmed_translation_is_todo():
+    """宣言型が DataTable の変数・引数の `.Rows`・`.Columns` は、表現が活動ごとに違うので素通しせず TODO にする
+    (素通しすると AttributeError)。`.Rows.Count`・`.Columns.Count` だけは辞書行のリストを数える実行時ヘルパーに
+    する(知見 332)。System.Data の接頭辞は sd とは限らない。`.Copy` は既存の変換のまま。"""
+    def gen(value, type_arguments="sd:DataTable"):
+        return generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+            variables=[VariableDecl(name="dtData", type_arguments=type_arguments)],
+            body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text=value))],
+        ))).splitlines()
+    for value, member in [("dtData.Rows", "Rows"), ("dtData.Columns", "Columns"), ("dtData.Rows.Item", "Rows")]:
+        lines = [line.strip() for line in gen(value)]
+        assert f"# TODO: unresolved VB expression: unsupported chained member access: .{member} — in VB: {value}" in lines, value
+        assert not any(line.startswith("x =") and "dtdata" in line.lower() for line in lines), value
+    assert "x = _vb_dt_count(dtData, 'Rows')" in [line.strip() for line in gen("DTDATA.Rows.Count", "sd1:DataTable")]
+    # 列数は Extract Structured Data の出力だけ(ほかの活動の辞書行はキーが列と一致するか確かめていない)。
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .Columns — in VB: dtData.Columns.Count" in [
+        line.strip() for line in gen("dtData.Columns.Count")]
+    extracted = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+        variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
+        body=[ExtractDataNode(data_table=VbExpr(text="dtData")),
+              AssignNode(target=VbExpr(text="x"), value=VbExpr(text="dtData.Columns.Count.ToString"))],
+    )))
+    assert "x = _vb_cstr(_vb_dt_count(dtData, 'Columns'), g=True)" in [line.strip() for line in extracted.splitlines()]
+    assert any(line.strip().startswith("x = ") and "dtData" in line for line in gen("dtData.Copy"))
+    with_argument = generate_python(WorkflowFile(
+        class_name="Test", arguments={"in_dt": "InArgument(sd:DataTable)"},
+        root=SequenceNode(body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="in_dt.Rows"))]),
+    ))
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .Rows — in VB: in_dt.Rows" in [
+        line.strip() for line in with_argument.splitlines()]
+    # 知見355: `Rows(i)` は辞書行のリストの i 番目(実行時に表現と範囲を確かめる)。
+    assert "if _vb_bool((_vb_dt_row(dtData, 0)) is (None)):" in [
+        line.strip() for line in generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+            variables=[VariableDecl(name="dtData", type_arguments="sd:DataTable")],
+            body=[IfNode(condition=VbExpr(text="dtData.Rows(0) Is Nothing"), then_body=[])],
+        ))).splitlines()]
+    namespace: dict = {}
+    exec("\n".join(gen("dtData.Rows.Count")), namespace)
+    count = namespace["_vb_dt_count"]
+    assert count([{"a": "1", "b": "2"}] * 3, "Rows") == 3 and count([{"a": "1", "b": "2"}], "Columns") == 2
+    assert count([], "Rows") == 0
+    for table, member in [([], "Columns"), ([["1"]], "Rows"), (None, "Rows")]:
+        with pytest.raises(NotImplementedError):
+            count(table, member)
+
+
+def test_timespan_totals_read_a_timedelta():
+    """Microsoft Learn: DateTime - DateTime は TimeSpan、TotalMilliseconds などは小数部を含む Double。
+    生成コードでは日時の差が timedelta になるので、timedelta のときだけ値を返す。"""
+    code = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+        variables=[VariableDecl(name="st", type_arguments="s:DateTime")],
+        body=[AssignNode(target=VbExpr(text="ms"), value=VbExpr(text="CInt((DateTime.Now - st).TotalMilliseconds)")),
+              AssignNode(target=VbExpr(text="s"), value=VbExpr(text="(DateTime.Now - st).totalseconds.ToString")),
+              AssignNode(target=VbExpr(text="x"), value=VbExpr(text="sw.Elapsed.TotalSeconds"))],
+    )))
+    lines = [line.strip() for line in code.splitlines()]
+    assert "ms = round(_vb_cdbl(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Milliseconds')))" in lines
+    assert "s = _vb_cstr(_vb_timespan_total((_vb_num(datetime.datetime.now()) - _vb_num(st)), 'Seconds'), g=True)" in lines
+    # sw.Elapsed は変換できないので、素通しせず TODO(点付きの前置きの Total* は TODO)。
+    assert "# TODO: unresolved VB expression: unsupported chained member access: .TotalSeconds — in VB: sw.Elapsed.TotalSeconds" in lines
+    assert [line for line in lines if line.startswith("x =")] == ["x = None"]
+    import datetime
+    namespace: dict = {}
+    exec(code.split("def Test")[0], namespace)
+    total = namespace["_vb_timespan_total"]
+    span = datetime.timedelta(seconds=90, microseconds=1500)
+    assert total(span, "Milliseconds") == 90001.5 and total(span, "Minutes") == 1.500025
+    for value in (None, 5, datetime.datetime(2026, 1, 1)):
+        with pytest.raises(NotImplementedError):
+            total(value, "Seconds")
+
+
+def test_chrw_of_an_integer_literal_is_the_character():
+    """Microsoft Learn「Strings.ChrW」: 文字コードの文字。負の値・範囲外・式の引数は変換しない。"""
+    def assign(value):
+        return [line.strip() for line in generate_python(_wrap([AssignNode(
+            target=VbExpr(text="x"), value=VbExpr(text=value))])).splitlines()]
+    assert "x = '\\xa0'" in assign("ChrW(160)") and "x = 'A'" in assign("ChrW(65)")
+    for value in ("ChrW(-1)", "ChrW(n)", "ChrW(65536)"):
+        assert any(line.startswith("# TODO: unresolved VB expression") for line in assign(value)), value
+
+
+def test_vb_char_constants_are_converted_unless_shadowed():
+    """Microsoft.VisualBasic.Constants の vbCr・vbLf・vbCrLf・vbTab は文字に。同名の変数があれば変数のまま。"""
+    code = generate_python(_wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text="vbCr & vbLF & VbCrLf & vbTab"))]))
+    [line] = [line.strip() for line in code.splitlines() if line.strip().startswith("x =")]
+    assert eval(line[len("x = "):], {"_vb_cstr": str}) == "\r\n\r\n\t"
+    shadowed = generate_python(WorkflowFile(class_name="Test", root=SequenceNode(
+        variables=[VariableDecl(name="vbTab", type_arguments="x:String")],
+        body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="vbTab"))],
+    )))
+    assert any(line.strip() == "x = vbTab" for line in shadowed.splitlines())
 
 
 def test_assign_date_static_property_translations_are_converted():
@@ -1186,7 +1404,7 @@ def test_assign_bare_today_and_now_builtins_are_converted():
 def test_assign_chained_equals_call_renders_as_comparison():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='CStr(y).Equals("yes")'))])
     code = generate_python(wf)
-    assert "x = (_vb_cstr(y)) == ('yes')" in code
+    assert "x = _vb_equals(_vb_cstr(y), 'yes')" in code
     _compiles(code)
 
 
@@ -1218,7 +1436,7 @@ def test_if_condition_with_chained_member_access_on_known_function_works():
         ]
     )
     code = generate_python(wf)
-    assert "(_vb_cstr(y)) == ('yes')" in code
+    assert "_vb_equals(_vb_cstr(y), 'yes')" in code
     _compiles(code)
 
 
@@ -1229,7 +1447,7 @@ def test_assign_interpolated_string_renders_to_vb_cstr_concatenation():
     wf = _wrap([AssignNode(target=VbExpr(text="x"), value=VbExpr(text='$"v={x}"'))])
     code = generate_python(wf)
     assert "# TODO" not in code
-    assert "x = 'v=' + _vb_cstr(x)" in code
+    assert "x = 'v=' + _vb_cstr(x, g=True)" in code
     _compiles(code)
 
 
@@ -1348,7 +1566,7 @@ def test_interpolated_string_nested_inside_another_interpolated_string_renders_c
 def test_message_box_maps_to_print():
     wf = _wrap([MessageBoxNode(text=Literal(value="hi"))])
     code = generate_python(wf)
-    assert "print('hi')" in code
+    assert "print(_vb_cstr('hi', g=True))" in code
     _compiles(code)
 
 
@@ -1470,12 +1688,10 @@ def test_if_then_else():
     _compiles(code)
 
 
-def test_if_with_unparseable_condition_raises():
-    """条件式は値より厳格——でっち上げた真偽値で分岐全体を誤らせるより
-    コード生成自体を失敗させる(`pad_codegen`のIfActionRecordと同じ方針)。"""
+def test_if_with_unparseable_condition_is_todo_and_stops_at_run():
+    """条件式は値より厳格——真偽値をでっち上げず、`# TODO` を残して実行時にその場で止める(知見344)。"""
     wf = _wrap([IfNode(condition=VbExpr(text='$"broken'), then_body=[])])
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
 def test_if_else_if_v2_then_elif_else_exec():
@@ -1546,23 +1762,18 @@ def test_if_else_if_v2_empty_else_ifs_behaves_like_plain_if_else():
     assert stdout.getvalue().strip() == "else"
 
 
-def test_if_else_if_v2_with_unparseable_condition_raises():
-    """知見239: `IfElseIfV2.Condition`も`If.Condition`(知見61・155)と
-    同じ厳格な失敗モード——誤った真偽値で分岐全体を誤らせるよりコード
-    生成自体を失敗させる。"""
+def test_if_else_if_v2_with_unparseable_condition_is_todo_and_stops_at_run():
+    """知見239・344: `IfElseIfV2.Condition`も`If.Condition`と同じく、`# TODO` を残して実行時に止める。"""
     wf = _wrap([IfElseIfV2Node(condition=VbExpr(text='$"broken'), then_body=[])])
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
-def test_if_else_if_v2_else_if_block_with_unparseable_condition_raises():
-    """知見239: `.ElseIfs`配下の各`ui:IfElseIfBlock.Condition`も同じ
-    厳格な失敗モードを適用する——トップレベル`Condition`だけ厳格で
-    `ElseIfs`側だけ緩いと、特定の分岐でだけ黒箱化してしまうため。"""
+def test_if_else_if_v2_else_if_block_with_unparseable_condition_is_todo_and_stops_at_run():
+    """知見239・344: `.ElseIfs`配下の各`ui:IfElseIfBlock.Condition`も同じ扱い。"""
     wf = _wrap(
         [
             IfElseIfV2Node(
-                condition=VbExpr(text="x=1"),
+                condition=VbExpr(text="False"),
                 then_body=[],
                 else_ifs=[
                     IfElseIfBlockNode(condition=VbExpr(text='$"broken'), then_body=[])
@@ -1570,8 +1781,28 @@ def test_if_else_if_v2_else_if_block_with_unparseable_condition_raises():
             )
         ]
     )
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
+
+
+@pytest.mark.parametrize("make", [
+    lambda bad: _wrap([WhileNode(condition=bad, body=[])]),
+    lambda bad: _wrap([DoWhileNode(condition=bad, body=[])]),
+    lambda bad: _wrap([SwitchNode(expression=bad, type_arguments="x:String", arms=[SwitchArm(key="a", body=[])])]),
+    lambda bad: _wrap_flowchart(start=FlowDecisionNode(condition=bad, true_branch=None, false_branch=None)),
+    lambda bad: _wrap_flowchart(start=FlowSwitchNode(
+        expression=bad, type_arguments="x:String", arms=[FlowSwitchArm(key="a", node=None)])),
+    lambda bad: _wrap([SwitchNode(expression=bad, type_arguments="x:String", arms=[SwitchArm(key=None, body=[])])]),
+    lambda bad: _wrap_flowchart(start=FlowSwitchNode(
+        expression=bad, type_arguments="x:String", arms=[FlowSwitchArm(key=None, node=None)])),
+    lambda bad: _wrap([ForEachFileNode(folder=bad, body=[])]),
+    lambda bad: _wrap([ForEachFolderNode(folder=bad, body=[])]),
+    # TryCatch(System.Exception)の中でも捕まらずに止まる。
+    lambda bad: _wrap([TryCatchNode(try_body=[IfNode(condition=bad, then_body=[])],
+                                    catches=[CatchArm(exception_type="s:Exception", body=[])])]),
+])
+def test_other_control_expressions_unparseable_are_todo_and_stop_at_run(make):
+    """知見344: While・DoWhile・Switch・FlowDecision・FlowSwitch の式も If と同じ扱い。"""
+    _assert_unresolved_control(generate_python(make(VbExpr(text='$"broken'))))
 
 
 def test_for_each_over_array_literal():
@@ -1589,12 +1820,9 @@ def test_for_each_over_array_literal():
     _compiles(code)
 
 
-def test_for_each_with_unparseable_values_raises():
-    """知見155: `ForEach.Values`は`If.Condition`/`While.Condition`/
-    `Switch.Expression`と同じ厳格な失敗モード(モジュールdocstring
-    参照)——反復対象を誤って推測すると全ての反復が間違ったデータに対し
-    て実行されてしまうため、でっち上げた反復対象で分岐全体を誤らせる
-    よりコード生成自体を失敗させる。`plaah/web-application-with-
+def test_for_each_with_unparseable_values_is_todo_and_stops_at_run():
+    """知見155・344: `ForEach.Values`は`If.Condition`と同じく、反復対象をでっち上げず
+    `# TODO` を残して実行時に止める。`plaah/web-application-with-
     rpa-dhl`の実機XAMLで未確認の関数呼び出し(`config(...)`)が
     `Values`に使われている実例を確認し、その経路を再現する。"""
     wf = _wrap(
@@ -1606,8 +1834,7 @@ def test_for_each_with_unparseable_values_raises():
             )
         ]
     )
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
 def test_for_each_row_parses_and_iterates_list_of_dict_data_table():
@@ -1953,9 +2180,70 @@ def test_try_catch_with_colliding_exception_types_is_todo_not_silently_shadowed(
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: TryCatch with ambiguous/colliding exception type mapping" in code
+    # 変換しない型(FileNotFoundException)と System.Exception が並ぶと、落とせば System.Exception のハンドラに入る。
+    assert "# TODO: TryCatch mixes a catch of System.Exception with a .NET exception" in code
     assert "try:" not in code
     _compiles(code)
+
+
+def test_try_catch_of_unmapped_exception_type_is_not_caught_by_except_exception():
+    """System.Exception・BusinessRuleException 以外の型の Catch を `except Exception` にすると、
+    UiPath では通り抜ける例外や Python だけで起きた失敗まで捕まえて先へ進む。Catch は TODO にして捕まえない。"""
+    def wf(*catches, finally_body=None):
+        return _wrap([TryCatchNode(
+            try_body=[AssignNode(target=VbExpr(text="x"), value=Literal(value="a"))],
+            catches=[CatchArm(exception_type=t, var_name="ex",
+                              body=[AssignNode(target=VbExpr(text="y"), value=Literal(value=t))]) for t in catches],
+            finally_body=finally_body or [],
+        )])
+    code = generate_python(wf("ui:SelectorNotFoundException"))
+    assert "# TODO: Catch of ui:SelectorNotFoundException not converted" in code
+    # 外側の except Exception にも渡さないよう、Try の中の例外は止める(再レビュー)
+    assert "except Exception:\n        _unresolved_vb_expr('Catch not converted: ui:SelectorNotFoundException')" in code
+    _compiles(code)
+    failing = generate_python(_wrap([TryCatchNode(
+        try_body=[AssignNode(target=VbExpr(text="x"), value=VbExpr(text="CInt(\"a\")"))],
+        catches=[CatchArm(exception_type="ui:SelectorNotFoundException", var_name="ex", body=[])])]))
+    namespace: dict = {}
+    exec(failing, namespace)  # noqa: S102
+    with pytest.raises(namespace["UnresolvedVbExpression"]):
+        try:
+            namespace["Test"]()
+        except Exception:  # 外側の Catch(System.Exception)に当たる
+            pytest.fail("caught by an outer except Exception")
+    # .NET は順序でなく一番狭い型の Catch に入るので、System.Exception が先でも FormatException は自分の Catch に入る。
+    code = generate_python(wf("System.Exception", "System.FormatException"))
+    assert "# TODO: TryCatch mixes a catch of System.Exception" in code and "except " not in code
+    assert "_unresolved_vb_expr('TryCatch not converted: System.Exception, System.FormatException')" in code
+    _compiles(code)
+    # BusinessRuleException は Exception より狭いので、XAML で後ろに書かれていても先に出す。
+    code = generate_python(wf("System.Exception", "ui:BusinessRuleException"))
+    assert code.index("except BusinessRuleException") < code.index("except Exception")
+    _compiles(code)
+    code = generate_python(wf("System.FormatException", finally_body=[
+        AssignNode(target=VbExpr(text="z"), value=Literal(value="f"))]))
+    assert "except Exception:" in code and "finally:" in code
+    _compiles(code)
+
+
+def test_catch_type_prefix_is_resolved_through_xml_namespaces(tmp_path):
+    """Catch の型の接頭辞は任意(`s1:Exception`・別の接頭辞の BusinessRuleException)。名前空間で判定する。"""
+    path = tmp_path / "T.xaml"
+    path.write_text(
+        '<Activity x:Class="T" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s1="clr-namespace:System;assembly=mscorlib" '
+        'xmlns:u="http://schemas.uipath.com/workflow/activities"><Sequence><TryCatch><TryCatch.Try><Sequence />'
+        '</TryCatch.Try><TryCatch.Catches>'
+        '<Catch x:TypeArguments="u:BusinessRuleException"><ActivityAction x:TypeArguments="u:BusinessRuleException">'
+        '<ActivityAction.Argument><DelegateInArgument x:TypeArguments="u:BusinessRuleException" Name="b" />'
+        '</ActivityAction.Argument><Sequence /></ActivityAction></Catch>'
+        '<Catch x:TypeArguments="s1:Exception"><ActivityAction x:TypeArguments="s1:Exception">'
+        '<ActivityAction.Argument><DelegateInArgument x:TypeArguments="s1:Exception" Name="e" />'
+        '</ActivityAction.Argument><Sequence /></ActivityAction></Catch>'
+        '</TryCatch.Catches></TryCatch></Sequence></Activity>', encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert "except BusinessRuleException as b:" in code and "except Exception as e:" in code
+    assert "# TODO" not in code
 
 
 def test_switch_with_int_typed_keys():
@@ -2307,6 +2595,23 @@ def test_click_with_delay_ms_is_todo_not_guessed():
     assert "# TODO: Click with DelayMS set" in code
     assert ".click_input(" not in code
     _compiles(code)
+
+
+def test_web_click_and_type_into_delay_ms_wait_after_the_action():
+    """知見340(run 34): Web の Click・Type Into の DelayMS は操作の後に待つ時間。デスクトップ(上)は TODO のまま。"""
+    sel = "<webctrl id='b' />"
+    for node, action in [(ClickNode(selector=sel, delay_ms=Literal(value="1500")), "_web_click("),
+                         (TypeIntoNode(selector=sel, text=Literal(value="ab"), delay_ms=Literal(value="1500")), "_web_type_into(")]:
+        wf = _wrap([OpenBrowserNode(url=Literal(value="https://example.com"), browser_type="Chrome", body=[node])])
+        lines = [line.strip() for line in generate_python(wf).splitlines()]
+        assert not any("TODO" in line for line in lines), lines
+        start = lines.index("def Test():")
+        acted = next(i for i, line in enumerate(lines) if i > start and line.startswith(action))
+        assert lines[acted + 1] == "time.sleep(_vb_num('1500') / 1000.0)"
+    # DelayAfter と両方あるものは測っていない。
+    both = ClickNode(selector=sel, delay_ms=Literal(value="1"), delay_after=Literal(value="2"))
+    code = generate_python(_wrap([OpenBrowserNode(url=Literal(value="https://example.com"), browser_type="Chrome", body=[both])]))
+    assert "# TODO: Click with DelayMS set" in code
 
 
 _HOVER_SELECTOR = "<wnd cls='Notepad' /><ctrl name='x' />"
@@ -2988,7 +3293,7 @@ def test_generate_data_table_csv_parsing_false_uses_plain_split():
     )
     code = generate_python(wf)
     assert "_l.split(';') for _l in Out_Text.splitlines()" in code
-    assert "Out_DT = [dict(zip(_gdt_header, _row)) for _row in _gdt_rows]" in code
+    assert "Out_DT = [dict(zip(_gdt_header, _row, strict=True)) for _row in _gdt_rows]" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -3313,9 +3618,8 @@ def test_add_credential_then_get_secure_credential_round_trip_exec():
     assert "import pywintypes" in code_get
     _compiles(code_get)
     ns_get: dict[str, object] = {}
-    exec(code_get + "\n    return found, u, p", ns_get)  # noqa: S102 - 信頼できる自作コード
-    result = ns_get["Test"](found=None, u=None, p=None)
-    assert result == (True, "bob", "s3cr3t")
+    exec(code_get, ns_get)  # noqa: S102 - 信頼できる自作コード
+    assert ns_get["Test"]() == {"found": True, "u": "bob", "p": "s3cr3t"}
 
 
 def test_get_secure_credential_not_found_sets_result_false_exec():
@@ -3346,9 +3650,8 @@ def test_get_secure_credential_not_found_sets_result_false_exec():
     )
     code = generate_python(wf)
     ns: dict[str, object] = {}
-    exec(code + "\n    return found, u, p", ns)  # noqa: S102 - テスト対象は信頼できる自作コード
-    result = ns["Test"](found=None, u=None, p=None)
-    assert result == (False, None, None)
+    exec(code, ns)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert ns["Test"]() == {"found": False, "u": None, "p": None}
 
 
 def test_get_secure_credential_with_unconfirmed_credential_type_is_todo():
@@ -4192,7 +4495,7 @@ def test_add_data_row_uses_dict_row_when_build_data_table_columns_are_known():
         ]
     )
     code = generate_python(wf)
-    assert "dt.append(dict(zip(['Name', 'Age'], ['Alice', 30])))" in code
+    assert "dt.append(dict(zip(['Name', 'Age'], ['Alice', 30], strict=True)))" in code
     assert "# TODO" not in code
     _compiles(code)
     namespace: dict[str, object] = {}
@@ -5229,39 +5532,24 @@ def test_clear_data_table_with_no_data_table_is_todo():
     _compiles(code)
 
 
-def test_output_data_table_generates_csv_via_isinstance_dispatch():
-    """知見184: `ui:OutputDataTable`(GitHub code searchで894件ヒット)。
-    `GetRowItem`(知見183)と同じ`isinstance(row, dict)`の実行時分岐で
-    `DataTable`の両表現(dict行/list行)に対応するCSVを生成する。"""
-    wf = _wrap(
-        [OutputDataTableNode(data_table=VbExpr(text="dt"), text=VbExpr(text="s"))]
-    )
-    code = generate_python(wf)
-    assert "import csv" in code
-    assert "import io" in code
-    assert "isinstance(dt[0], dict)" in code
-    assert "s = _buf.getvalue()" in code
-    assert "WARNING" in code
-    assert "# TODO" not in code
+def test_output_data_table_writes_the_measured_csv_form():
+    """知見 332: 実機は見出し行と各行を `,` でつなぎ、行末を CRLF にし、LF を含むセルも引用符で囲まなかった。
+    辞書行が 1 行以上あり、セルがカンマ・引用符・CR を含まない文字列のときだけ書き、ほかは実行時の例外。"""
+    code = generate_python(_wrap(
+        [OutputDataTableNode(data_table=VbExpr(text="dt"), text=VbExpr(text="s"), display_name="Output Data Table")]
+    ))
+    lines = [line.strip() for line in code.splitlines()]
+    assert "# Output Data Table" in lines and "s = _vb_output_data_table(dt)" in lines
+    assert "# TODO" not in code and "import csv" not in code
     _compiles(code)
     namespace: dict = {}
     exec(code, namespace)
-
-
-def test_output_data_table_display_name_becomes_a_comment():
-    wf = _wrap(
-        [
-            OutputDataTableNode(
-                data_table=VbExpr(text="dt"),
-                text=VbExpr(text="s"),
-                display_name="Output Data Table",
-            )
-        ]
-    )
-    code = generate_python(wf)
-    assert "# Output Data Table" in code
-    assert "csv.writer(" in code
-    _compiles(code)
+    output = namespace["_vb_output_data_table"]
+    assert output([{"T": "One ", "U": "Dan\nLee"}, {"T": "", "U": "x"}]) == "T,U\r\nOne ,Dan\nLee\r\n,x\r\n"
+    for table in ([], [["a"]], [{"T": "a,b"}], [{"T": '"'}], [{"T": "a\rb"}], [{"T": 1}], [{"T": "a"}, {"U": "b"}],
+                  [{"T,U": "a"}]):
+        with pytest.raises(NotImplementedError):
+            output(table)
 
 
 def test_output_data_table_with_no_data_table_is_todo():
@@ -7271,7 +7559,7 @@ def test_for_each_file_current_file_full_name_returns_path_itself():
         ]
     )
     code = generate_python(wf)
-    assert "logging.info(_vb_cstr(CurrentFile))" in code
+    assert "logging.info(_vb_cstr(CurrentFile, g=True))" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -7563,24 +7851,22 @@ def test_create_file_with_continue_on_error_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_close_tab_sends_ctrl_w_via_global_send_keys():
-    """知見170: `ui:CloseTab`(GitHub code searchで782件ヒット)。
-    主要ブラウザ共通の標準キーボードショートカット`Ctrl+W`を
-    pywinautoの`keyboard.send_keys()`(対象を指定しないグローバルな
-    キー送信)で実現する。"""
+def test_close_tab_closes_current_page():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([CloseTabNode()])
     code = generate_python(wf)
-    assert "send_keys('^w')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_close_tab()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_close_tab_display_name_becomes_a_comment():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([CloseTabNode(display_name="Close Tab")])
     code = generate_python(wf)
     assert "# Close Tab" in code
-    assert "send_keys('^w')" in code
+    assert "_web_close_tab()" in code
     _compiles(code)
 
 
@@ -7590,28 +7876,28 @@ def test_close_tab_with_browser_variable_reference_is_todo_not_guessed():
     未モデル化のためでっち上げず`# TODO`へ倒す。"""
     wf = _wrap([CloseTabNode(browser=VbExpr(text="firefox"))])
     code = generate_python(wf)
-    assert "# TODO: CloseTab with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_close_page(_web_browser_page(firefox))" in code
     assert "send_keys" not in code
     _compiles(code)
 
 
-def test_refresh_browser_sends_f5_via_global_send_keys():
-    """知見175: `ui:RefreshBrowser`(GitHub code searchで59件ヒット)。
-    `CloseTab`(知見170)の`send_keys('^w')`と同じ経路で、主要ブラウザ
-    共通の標準キーボードショートカット`F5`を送る。"""
+def test_refresh_browser_reloads_current_page():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([RefreshBrowserNode()])
     code = generate_python(wf)
-    assert "send_keys('{F5}')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_current().reload()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_refresh_browser_display_name_becomes_a_comment():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([RefreshBrowserNode(display_name="Refresh Browser")])
     code = generate_python(wf)
     assert "# Refresh Browser" in code
-    assert "send_keys('{F5}')" in code
+    assert "_web_current().reload()" in code
     _compiles(code)
 
 
@@ -7621,19 +7907,18 @@ def test_refresh_browser_with_browser_variable_reference_is_todo_not_guessed():
     が未モデル化のためでっち上げず`# TODO`へ倒す。"""
     wf = _wrap([RefreshBrowserNode(browser=VbExpr(text="browser"))])
     code = generate_python(wf)
-    assert "# TODO: RefreshBrowser with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_browser_page(browser).reload()" in code
     assert "send_keys" not in code
     _compiles(code)
 
 
-def test_go_back_sends_alt_left_via_global_send_keys():
-    """知見242: `ui:GoBack`(タグ名限定GitHub検索で88件ヒット)。
-    `RefreshBrowser`(知見175)と同じ経路で、主要ブラウザ共通の標準
-    キーボードショートカット`Alt+Left`(履歴を1つ戻る)を送る。"""
+def test_go_back_uses_current_page_history():
+    """知見298: 前面へのキー送信をページに対する操作へ置き換える。"""
     wf = _wrap([GoBackNode()])
     code = generate_python(wf)
-    assert "send_keys('%{LEFT}')" in code
-    assert "from pywinauto.keyboard import send_keys" in code
+    assert "_web_current().go_back()" in code
+    assert "from pywinauto.keyboard import send_keys" not in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -7644,38 +7929,18 @@ def test_go_back_with_browser_variable_reference_is_todo_not_guessed():
     `RefreshBrowser`と同じ理由で`# TODO`へ倒す。"""
     wf = _wrap([GoBackNode(browser=VbExpr(text="browser"))])
     code = generate_python(wf)
-    assert "# TODO: GoBack with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_browser_page(browser).go_back()" in code
     assert "send_keys" not in code
     _compiles(code)
 
 
-def test_navigate_to_with_literal_url_exec():
-    """知見242: `ui:NavigateTo`(タグ名限定GitHub検索で423件ヒット)。
-    `Ctrl+L`でアドレスバーへフォーカスし、`TypeInto`(知見110)と同じ
-    `_pywinauto_type_keys_escape()`でエスケープした`Url`を入力して
-    `Enter`で確定する。`pywinauto`自体はこのサンドボックス(Linux、
-    X11無し)では`import`すら失敗するため(既存の`CloseTab`/
-    `RefreshBrowser`のテストも同じ理由で`exec()`せず文字列検証のみに
-    留めている)、エスケープ処理自体は生成コードを介さず
-    `_pywinauto_type_keys_escape`ヘルパーを直接呼んで検証する——
-    クエリ文字列に含まれる`+`がpywinautoの特殊キー構文と衝突しない
-    よう`{+}`へエスケープされることを確認する。"""
-    wf = _wrap([NavigateToNode(url=Literal(value="https://example.com/?a=1+2"))])
-    code = generate_python(wf)
-    assert "send_keys('^l')" in code
-    assert (
-        "send_keys(_pywinauto_type_keys_escape(_vb_cstr("
-        "'https://example.com/?a=1+2')) + '{ENTER}')"
-    ) in code
-    assert "# TODO" not in code
+def test_navigate_to_with_literal_url():
+    """知見297: Ctrl+L のキー送信から、現在ページを使う goto に更新した。"""
+    code = generate_python(_wrap([NavigateToNode(url=Literal("https://example.com/?a=1+2"))]))
+    assert "_web_current().goto(_vb_cstr('https://example.com/?a=1+2'))" in code
+    assert "send_keys(" not in code
     _compiles(code)
-    from dump_daemon.uipath_codegen import _TYPE_KEYS_ESCAPE_HELPER_SOURCE
-
-    helper_ns: dict[str, object] = {}
-    exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, helper_ns)  # noqa: S102 - 信頼できる自作コード
-    assert helper_ns["_pywinauto_type_keys_escape"]("https://example.com/?a=1+2") == (
-        "https://example.com/?a=1{+}2"
-    )
 
 
 def test_navigate_to_with_browser_variable_reference_is_todo_not_guessed():
@@ -7685,7 +7950,8 @@ def test_navigate_to_with_browser_variable_reference_is_todo_not_guessed():
         [NavigateToNode(browser=VbExpr(text="browser"), url=Literal(value="x"))]
     )
     code = generate_python(wf)
-    assert "# TODO: NavigateTo with Browser set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "_web_browser_page(browser).goto(_vb_cstr('x'))" in code
     assert "send_keys" not in code
     _compiles(code)
 
@@ -7988,7 +8254,17 @@ def test_type_into_escapes_pywinauto_special_characters_in_literal_text():
     namespace: dict[str, object] = {}
     exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, namespace)  # noqa: S102
     escape = namespace["_pywinauto_type_keys_escape"]
-    assert escape("100% {a+b}") == "100{%} {{}a{+}b{}}"
+    assert escape("100% {a+b}") == "100{%}{SPACE}{{}a{+}b{}}"
+
+
+def test_type_into_escape_sends_whitespace_as_uipath_keys():
+    """知見343(run 38): `type_keys()` は既定で空白・タブ・`\\n` を捨てる。UiPath の Type Into は
+    空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter を送る(vbCrLf は Enter・Ctrl+Enter)。"""
+    namespace: dict[str, object] = {}
+    exec(_TYPE_KEYS_ESCAPE_HELPER_SOURCE, namespace)  # noqa: S102
+    escape = namespace["_pywinauto_type_keys_escape"]
+    assert escape("a b\tc\nd\re\r\nf") == "a{SPACE}b{TAB}c^{ENTER}d{ENTER}e{ENTER}^{ENTER}f"
+    assert escape("+\n~") == "{+}^{ENTER}{~}"  # 特殊文字と隣り合っても崩れない
 
 
 _SEND_HOTKEY_SELECTOR = "<wnd cls='Notepad' /><ctrl name='x' />"
@@ -10365,11 +10641,8 @@ def test_window_scope_with_timeout_ms_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_browser_scope_recurses_into_body_with_selector_comment():
-    """知見161: `ui:BrowserScope`(「Attach Browser」、GitHub code
-    searchで3388件ヒット)。`BrowserType`は単純な注釈情報のため
-    decline判定の対象にせず、`AttachWindow`/`WindowScope`と同じ透過的
-    ラッパーとして子を再帰生成する。"""
+def test_browser_scope_selects_page_and_recurses_into_body():
+    """知見297: BrowserScope はページを選んで本体を束縛する。"""
     wf = _wrap(
         [
             AttachWindowNode(
@@ -10380,7 +10653,7 @@ def test_browser_scope_recurses_into_body_with_selector_comment():
         ]
     )
     code = generate_python(wf)
-    assert "# Attach window: <html app='chrome.exe' />" in code
+    assert "with _web_scope(_web_select(None, None, 'Chrome')):" in code
     assert "print(_vb_cstr('hi'))" in code
     assert "# TODO" not in code
     _compiles(code)
@@ -10397,7 +10670,8 @@ def test_browser_scope_with_browser_is_todo_not_guessed():
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: BrowserScope with Browser set" in code
+    # Browser と Selector の両方がある場合の優先順位は未確認なので TODO のまま。
+    assert "# TODO: BrowserScope with both Browser and Selector set" in code
     assert "# Attach window:" not in code
     _compiles(code)
 
@@ -10413,7 +10687,10 @@ def test_browser_scope_with_ui_browser_is_todo_not_guessed():
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: BrowserScope with UiBrowser output binding set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "    win = _web_select(" in code
+    assert "with _web_scope(win):" in code
+    assert "# TODO" not in code
     _compiles(code)
 
 
@@ -10678,12 +10955,8 @@ def test_start_process_with_synchronous_execution_type_is_todo_not_guessed():
     _compiles(code)
 
 
-def test_open_browser_launches_via_webbrowser_module_and_recurses_into_body():
-    """知見168: `ui:OpenBrowser`(GitHub code searchで2648件ヒット)。
-    `BrowserType`別の実行ファイルパスがXAMLに明示されないため、
-    `OpenApplication`の`subprocess.Popen([file_name])`のような経路は
-    使えず、Python標準ライブラリの`webbrowser.open(url)`(特定のブラウザ
-    実行ファイルパスを一切推測しない確認済みの標準API)を使う。"""
+def test_open_browser_launches_playwright_and_recurses_into_body():
+    """知見297: OS の既定ブラウザー起動から Playwright のページ生成に更新した。"""
     wf = _wrap(
         [
             OpenBrowserNode(
@@ -10694,21 +10967,21 @@ def test_open_browser_launches_via_webbrowser_module_and_recurses_into_body():
         ]
     )
     code = generate_python(wf)
-    assert "webbrowser.open(_vb_cstr('https://example.com'))" in code
-    assert "import webbrowser" in code
-    assert "BrowserType='Chrome'" in code
+    assert "with _web_scope(_web_open(_vb_cstr('https://example.com'), 'Chrome')):" in code
+    assert "launch_persistent_context(" in code
     assert "print(_vb_cstr('hi'))" in code
     assert "# TODO" not in code
     _compiles(code)
 
 
 def test_open_browser_display_name_becomes_a_comment():
+    """知見297: ページを開く Playwright スコープに更新した。"""
     wf = _wrap(
         [OpenBrowserNode(url=Literal(value="https://example.com"), display_name="Open Browser")]
     )
     code = generate_python(wf)
     assert "# Open Browser" in code
-    assert "webbrowser.open(" in code
+    assert "with _web_scope(_web_open(" in code
     _compiles(code)
 
 
@@ -10767,7 +11040,8 @@ def test_open_browser_with_ui_browser_output_binding_is_todo_not_guessed():
         ]
     )
     code = generate_python(wf)
-    assert "# TODO: OpenBrowser with UiBrowser output binding set" in code
+    # UiBrowser 変数は Page として扱う(ブラウザー変数の対応)。
+    assert "firefox = _web_open(_vb_cstr('https://example.com'), None)" in code
     _compiles(code)
 
 
@@ -10786,8 +11060,7 @@ def test_open_browser_with_communication_method_is_todo_not_guessed():
 
 
 def test_open_browser_child_todo_still_surfaces():
-    """知見168: スコープ自体は`# TODO`にならないが、未対応な子の
-    `# TODO`は引き続き正しく出る(知見84・154と同じ教訓)。"""
+    """知見297: ページを開く Playwright スコープに更新した。"""
     wf = _wrap(
         [
             OpenBrowserNode(
@@ -10797,7 +11070,7 @@ def test_open_browser_child_todo_still_surfaces():
         ]
     )
     code = generate_python(wf)
-    assert "webbrowser.open(" in code
+    assert "with _web_scope(_web_open(" in code
     assert "# TODO: unsupported in v1 codegen: InvokeCodeNode" in code
     _compiles(code)
 
@@ -11467,7 +11740,7 @@ def test_move_mail_x_finds_folder_and_moves():
         "_vb_cstr('UiPath Test'))" in code
     )
     assert "CurrentMail.Move(_folder)" in code
-    assert "def _outlook_find_folder(root, name):" in code
+    assert "def _outlook_find_folder(root: Any, name: Any):" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -11487,10 +11760,10 @@ def test_outlook_find_folder_helper_recurses_and_returns_none_when_missing():
         ]
     )
     code = generate_python(wf)
-    start = code.index("def _outlook_find_folder(root, name):")
+    start = code.index("def _outlook_find_folder(root: Any, name: Any):")
     end = code.index("\n\n", start)
     helper_source = code[start:end]
-    namespace: dict[str, object] = {}
+    namespace: dict[str, object] = {"Any": object}
     exec(helper_source, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     find_folder = namespace["_outlook_find_folder"]
 
@@ -11751,6 +12024,13 @@ def test_build_data_table_display_name_becomes_a_comment_even_when_falling_back_
     _compiles(code)
 
 
+def test_build_data_table_with_rows_in_table_info_is_todo():
+    """TableInfo にデータ行がある表を空のリストにすると、行数などが黙って違う。行は作らないので TODO。"""
+    code = generate_python(_wrap([BuildDataTableNode(data_table=VbExpr(text="dt"), columns=["A"], has_rows=True)]))
+    assert "# TODO: Build Data Table with data rows in TableInfo (rows are not generated)" in code
+    assert "dt = []" not in code
+
+
 def test_build_data_table_with_no_output_is_todo():
     wf = _wrap([BuildDataTableNode(data_table=None)])
     code = generate_python(wf)
@@ -11767,13 +12047,21 @@ def test_unknown_activity_todo_includes_captured_attrs():
     node = UnknownActivityNode(
         tag="{http://schemas.lib}NewActivity",
         display_name="New Activity",
-        attrs={"DisplayName": "New Activity", "in_greeting": "hellofromlib"},
+        attrs={
+            "DisplayName": "New Activity", "in_greeting": "hellofromlib",
+            # デザイナーの配置は実行に関係しないので出さない。
+            "{http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation}VirtualizedContainerService.HintSize": "1,2",
+            "{http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation}WorkflowViewState.IdRef": "X_1",
+            # 人が書いた注記は残す。
+            "{http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation}Annotation.AnnotationText": "n",
+        },
     )
     wf = _wrap([node])
     code = generate_python(wf)
     assert (
         "# TODO: unknown activity (New Activity): {http://schemas.lib}NewActivity "
-        "attrs={'in_greeting': 'hellofromlib'}"
+        "attrs={'in_greeting': 'hellofromlib', '{http://schemas.microsoft.com/netfx/2010/xaml/activities/"
+        "presentation}Annotation.AnnotationText': 'n'}"
     ) in code
     _compiles(code)
 
@@ -11830,7 +12118,7 @@ def test_excel_application_scope_still_generates_its_child_activities():
     )
     code = generate_python(wf)
     assert "openpyxl.load_workbook('wb.xlsx')" in code
-    assert "print('status')" in code
+    assert "print(_vb_cstr('status', g=True))" in code
     assert ".save('wb.xlsx')" in code
     _compiles(code)
 
@@ -11958,7 +12246,7 @@ def test_power_point_application_scope_full_round_trip_exec(tmp_path):
     import datetime
 
     assert prs_out.slides[0].shapes.title.text == (
-        f"Hello {datetime.date.today().isoformat()} world"
+        f"Hello {datetime.date.today():%Y/%m/%d} world"  # CStr(Today) は ja-JP の短い日付(知見349)
     )
     assert prs_out.slides[2].shapes.title.text == "New Title Three"
 
@@ -12908,8 +13196,7 @@ def test_excel_write_range_with_default_starting_cell_generates_real_code():
     )
     code = generate_python(wf)
     assert "_ws = ExcelWorkbookScope['Sheet2']" in code
-    assert "_ws.cell(row=1, column=1 + _j, value=_h)" in code
-    assert "_ws.cell(row=_row0 + _i, column=1 + _j, value=_v)" in code
+    assert "_write_rows(_ws, dt, 1, 1, True)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -12931,9 +13218,7 @@ def test_excel_write_range_without_headers_skips_header_row():
         ]
     )
     code = generate_python(wf)
-    assert "_row0 = 1" in code
-    assert "value=_h)" not in code
-    assert "_ws.cell(row=_row0 + _i, column=1 + _j, value=_v)" in code
+    assert "_write_rows(_ws, dt, 1, 1, False)" in code
     _compiles(code)
 
 
@@ -12972,8 +13257,7 @@ def test_excel_write_range_with_non_default_starting_cell_generates_direct_cell_
         ]
     )
     code = generate_python(wf)
-    assert "_row0 = 5" in code
-    assert "column=2 + _j" in code
+    assert "_write_rows(_ws, dt, 5, 2, False)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -13002,9 +13286,28 @@ def test_excel_write_range_overwrites_in_place_rather_than_appending_to_sheet_en
     )
     code = generate_python(wf)
     assert ".append(" not in code
-    assert "_ws.cell(row=1, column=1 + _j, value=_h)" in code
-    assert "_row0 = 2" in code
+    assert "_write_rows(_ws, dt, 1, 1, True)" in code
     _compiles(code)
+
+
+def test_write_rows_writes_from_the_starting_cell_over_what_is_there():
+    """Write Range の部品: 開始のセルから(見出しの行を付けて)上書きし、シートの末尾に足さない。"""
+    import runpy
+
+    import openpyxl
+
+    from dump_daemon.uipath_codegen.runtime_source import RUNTIME_DIR
+
+    write_rows = runpy.run_path(str(RUNTIME_DIR / "excel.py"))["write_rows"]
+    ws = openpyxl.Workbook().active
+    for r in range(1, 9):
+        ws.cell(row=r, column=1, value="old")
+    write_rows(ws, [{"a": 1, "b": "x"}, {"a": 2, "b": "y"}], 5, 2, True)
+    write_rows(ws, [], 1, 1, True)  # 空の表は何も書かない
+    assert [[c.value for c in row] for row in ws.iter_rows(min_row=4, max_row=8)] == [
+        ["old", None, None], ["old", "a", "b"], ["old", 1, "x"], ["old", 2, "y"], ["old", None, None]
+    ]
+    assert ws.cell(row=1, column=1).value == "old"
 
 
 def test_excel_write_range_with_unparseable_starting_cell_is_todo_not_guessed():
@@ -13496,6 +13799,67 @@ def test_write_cell_with_dynamic_cell_expression_resolves_via_openpyxl_exec(tmp_
     assert wb2.active["D5"].value == "Alice"
 
 
+def test_workbook_write_range_and_write_cell_create_missing_workbook_and_sheet_exec(tmp_path):
+    """知見362(実機 run 50): 無いブックは指定のシートだけで作り(無いフォルダも作る)、
+    有るブックの無いシートは末尾に足し、既存のセルは消さずに上書きする。"""
+    import openpyxl
+
+    def run(node, *args):
+        code = generate_python(_wrap([node]))
+        assert "# TODO" not in code
+        _compiles(code)
+        ns: dict[str, object] = {}
+        exec(code.replace("def Test():", "def Test(dt):"), ns)  # noqa: S102 - 自作コード
+        ns["Test"](*args)
+
+    dt = [{"名前": "x", "数": "1"}, {"名前": "y", "数": "2"}]
+    book = str(tmp_path / "sub" / "new1.xlsx")
+    run(WriteRangeNode(workbook_path=Literal(value=book), sheet_name=Literal(value="結果"),
+                       add_headers="True", data_table=VbExpr(text="dt")), dt)
+    run(WriteRangeNode(workbook_path=Literal(value=book), sheet_name=Literal(value="追加"),
+                       starting_cell=Literal(value="C3"), add_headers="True", data_table=VbExpr(text="dt")), dt)
+    run(WriteRangeNode(workbook_path=Literal(value=book), sheet_name=Literal(value="結果"),
+                       add_headers="False", data_table=VbExpr(text="dt")), dt)
+    run(WriteCellNode(workbook_path=Literal(value=book), sheet_name=Literal(value="セル"),
+                      cell=Literal(value="A1"), text=Literal(value="v")), None)
+    run(WriteCellNode(workbook_path=Literal(value=str(tmp_path / "new3.xlsx")), sheet_name=Literal(value="S"),
+                      cell=Literal(value="B2"), text=Literal(value="v")), None)
+    wb = openpyxl.load_workbook(book)
+    assert wb.sheetnames == ["結果", "追加", "セル"]
+    assert [[c.value for c in r] for r in wb["結果"].iter_rows()] == [["x", "1"], ["y", "2"], ["y", "2"]]
+    assert [c.value for c in wb["追加"]["C3:D5"][0]] == ["名前", "数"]
+    assert wb["セル"]["A1"].value == "v"
+    wb3 = openpyxl.load_workbook(tmp_path / "new3.xlsx")
+    assert wb3.sheetnames == ["S"] and wb3["S"]["B2"].value == "v"
+    with pytest.raises(ValueError, match="not supported"):  # UiPath は ArgumentException(TryCatch で捕まる)
+        run(WriteRangeNode(workbook_path=Literal(value=str(tmp_path / "new5.csv")), sheet_name=Literal(value="結果"),
+                           add_headers="True", data_table=VbExpr(text="dt")), dt)
+    # 変換しないもの(新しい .xlsm、大文字小文字だけ違うシート名、Windows 以外での \\ のパス)は TryCatch に捕まらずに止める
+    new3 = str(tmp_path / "new3.xlsx")
+    stops = [
+        WriteRangeNode(workbook_path=Literal(value=str(tmp_path / "new6.xlsm")), sheet_name=Literal(value="結果"),
+                       add_headers="True", data_table=VbExpr(text="dt")),
+        WriteRangeNode(workbook_path=Literal(value=new3), sheet_name=Literal(value="s"),
+                       add_headers="True", data_table=VbExpr(text="dt")),
+        WriteCellNode(workbook_path=Literal(value=new3), sheet_name=Literal(value="s"),
+                      cell=Literal(value="A1"), text=Literal(value="v")),
+    ]
+    if os.sep != "\\":
+        stops.append(WriteCellNode(workbook_path=Literal(value="sub\\new7.xlsx"), sheet_name=Literal(value="S"),
+                                   cell=Literal(value="A1"), text=Literal(value="v")))
+    for node in stops:
+        catch = CatchArm(exception_type="s:Exception", var_name="ex", body=[])
+        code = generate_python(_wrap([TryCatchNode(try_body=[node], catches=[catch])]))
+        ns: dict[str, object] = {}
+        exec(code.replace("def Test():", "def Test(dt):"), ns)  # noqa: S102 - 自作コード
+        with pytest.raises(BaseException, match="Write Range/Write Cell") as caught:
+            ns["Test"](dt)
+        assert not isinstance(caught.value, Exception)
+    assert not (tmp_path / "new6.xlsm").exists()
+    if os.sep != "\\":  # Windows 以外で \\ を名前に含むファイルを作っていない
+        assert not list(tmp_path.glob("*\\*"))
+
+
 def test_write_cell_with_no_workbook_path_is_todo():
     wf = _wrap([WriteCellNode(workbook_path=None)])
     code = generate_python(wf)
@@ -13710,7 +14074,7 @@ def test_excel_write_cell_with_dynamic_cell_expression_generates_real_code():
         ]
     )
     code = generate_python(wf)
-    assert "ExcelWorkbookScope['Sheet1'][_vb_add('B', _vb_cstr(intCounter))] = _vb_cstr('hi')" in code
+    assert "ExcelWorkbookScope['Sheet1'][_vb_add('B', _vb_cstr(intCounter, g=True))] = _vb_cstr('hi')" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -13773,7 +14137,7 @@ def test_excel_read_cell_with_dynamic_cell_expression_generates_real_code():
     )
     code = generate_python(wf)
     assert "# Read Cell" in code
-    assert "strVal = ExcelWorkbookScope['Sheet1'][_vb_add('A', _vb_cstr(intCounter))].value" in code
+    assert "strVal = ExcelWorkbookScope['Sheet1'][_vb_add('A', _vb_cstr(intCounter, g=True))].value" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14031,6 +14395,57 @@ def test_throw_new_exception_renders_as_raise():
     _compiles(code)
 
 
+@pytest.mark.parametrize(("new", "expected"), [
+    ('New ArgumentException("bad")', "ArgumentException:bad"),
+    ('New System.SystemException("bad")', "SystemException:bad"),
+    ('New ApplicationException("bad")', "ApplicationException:bad"),
+    ('New BusinessRuleException("bad")', "BusinessRuleException:bad"),
+])
+def test_throw_net_exception_keeps_its_type_name_and_message(new, expected):
+    """知見358: 1 引数の New ArgumentException など。Catch の ex.GetType.Name・ex.Message が .NET と同じ。"""
+    wf = _wrap([TryCatchNode(
+        try_body=[ThrowNode(exception=VbExpr(text=new))],
+        catches=[CatchArm(exception_type="s:Exception", var_name="ex",
+                          body=[MessageBoxNode(text=VbExpr(text='ex.GetType().Name + ":" + ex.Message'))])],
+    )])
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        ns["Test"]()
+    assert out.getvalue() == expected + "\n"
+
+
+def test_exception_type_name_stops_for_python_exceptions():
+    """組み込みの Exception(Verify Expression などが投げる)・Python の例外は .NET の型の名前が分からない。"""
+    wf = _wrap([TryCatchNode(
+        try_body=[ThrowNode(exception=VbExpr(text='New Exception("bad")'))],
+        catches=[CatchArm(exception_type="s:Exception", var_name="ex",
+                          body=[MessageBoxNode(text=VbExpr(text="ex.GetType.Name"))])],
+    )])
+    # 外側の TryCatch(System.Exception)に捕まって別の Catch に進まず止まる(レビュー)
+    outer = _wrap([TryCatchNode(try_body=wf.root.body, catches=[
+        CatchArm(exception_type="s:Exception", var_name="e2", body=[MessageBoxNode(text=VbExpr(text="e2.Message"))])])])
+    for workflow in (wf, outer):
+        ns: dict[str, object] = {"__name__": "generated"}
+        exec(generate_python(workflow), ns)  # noqa: S102 - テスト対象は自作のコード
+        with pytest.raises(BaseException) as info:
+            ns["Test"]()
+        assert not isinstance(info.value, Exception)
+    assert "# TODO" in generate_python(_wrap([ThrowNode(exception=VbExpr(text='New ArgumentException("x", "p")'))]))
+    # メッセージが Nothing(実行時に分かる)も外側の Catch に入らずに止まる
+    code = generate_python(_wrap([TryCatchNode(
+        try_body=[ThrowNode(exception=VbExpr(text="New ArgumentException(Nothing)"))],
+        catches=[CatchArm(exception_type="s:Exception", var_name="e2", body=[MessageBoxNode(text=VbExpr(text="e2.Message"))])])]))
+    ns = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102
+    with pytest.raises(BaseException) as info:
+        ns["Test"]()
+    assert not isinstance(info.value, Exception)
+
+
 def test_throw_display_name_becomes_a_comment():
     wf = _wrap(
         [ThrowNode(exception=VbExpr(text='New Exception("boom")'), display_name="Boom")]
@@ -14191,13 +14606,16 @@ def test_delay_with_unconfirmed_timespan_format_is_todo_not_guessed():
     assert "# TODO: Delay Duration" in code
     assert "time.sleep" not in code
     _compiles(code)
+    # .NET の TimeSpan.Parse が例外にするか日数として読む値も変換しない。
+    for value in ("00:00:75", "00:60:00", "24:00:00", "00:00:01.12345678"):
+        assert "time.sleep" not in generate_python(_wrap([DelayNode(duration=Literal(value=value))])), value
 
 
 def test_log_message_with_info_level_generates_logging_info_call():
     wf = _wrap([LogMessageNode(message=Literal(value="done"), level="Info")])
     code = generate_python(wf)
     assert "import logging" in code
-    assert "logging.info(_vb_cstr('done'))" in code
+    assert "logging.info(_vb_cstr('done', g=True))" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14205,7 +14623,7 @@ def test_log_message_with_info_level_generates_logging_info_call():
 def test_log_message_with_error_level_generates_logging_error_call():
     wf = _wrap([LogMessageNode(message=Literal(value="failed"), level="Error")])
     code = generate_python(wf)
-    assert "logging.error(_vb_cstr('failed'))" in code
+    assert "logging.error(_vb_cstr('failed', g=True))" in code
     _compiles(code)
 
 
@@ -14217,8 +14635,17 @@ def test_log_message_display_name_becomes_a_comment_even_when_falling_back_to_to
     _compiles(code)
 
 
+def test_log_message_levels_measured_in_finding_341_map_to_logging():
+    """知見341: Warn→warning、Fatal→critical(最も重い)、Trace→debug(既定では記録されない)。"""
+    for level, method in (("Trace", "debug"), ("Warn", "warning"), ("Fatal", "critical")):
+        code = generate_python(_wrap([LogMessageNode(message=Literal(value="x"), level=level)]))
+        assert f"logging.{method}(_vb_cstr('x', g=True))" in code and "# TODO" not in code
+        assert "import logging" in code
+        _compiles(code)
+
+
 def test_log_message_with_unconfirmed_level_is_todo_not_guessed():
-    wf = _wrap([LogMessageNode(message=Literal(value="x"), level="Warn")])
+    wf = _wrap([LogMessageNode(message=Literal(value="x"), level="[lvl]")])
     code = generate_python(wf)
     assert "# TODO: Log Message with unconfirmed Level" in code
     _compiles(code)
@@ -14232,7 +14659,7 @@ def test_log_message_unaffected_when_add_log_fields_not_used():
     wf = _wrap([LogMessageNode(message=Literal(value="hello"), level="Info")])
     code = generate_python(wf)
     assert "_log_fields" not in code
-    assert "logging.info(_vb_cstr('hello'))" in code
+    assert "logging.info(_vb_cstr('hello', g=True))" in code
     _compiles(code)
 
 
@@ -14324,7 +14751,7 @@ def test_deserialize_json_jobject_exec():
     code = generate_python(wf)
     assert "import json" in code
     assert "formattedJson = json.loads(base64aiResponse)" in code
-    assert "result = _vb_cstr(len(formattedJson['matches']))" in code
+    assert "result = _vb_cstr(len(formattedJson['matches']), g=True)" in code
     assert "# TODO" not in code
     _compiles(code)
     import json as _json
@@ -14486,7 +14913,7 @@ def test_json_object_vars_count_chain_on_bare_identifier():
         ]
     )
     code = generate_python(wf)
-    assert "result = _vb_cstr(len(formattedJson))" in code
+    assert "result = _vb_cstr(len(formattedJson), g=True)" in code
     assert "# TODO" not in code
     _compiles(code)
 
@@ -14496,7 +14923,7 @@ def test_invoke_workflow_file_nested_in_excel_scope_is_still_discovered(tmp_path
     `# TODO`に潰されていたため、子の中の`Invoke Workflow File`参照先が
     `_discover_workflow_files`(複数ファイルのBFS発見)に見つけてもらえ
     なくても無害だった。知見84で子アクティビティが実際に生成される
-    ようになった結果、`_child_node_lists`に`ExcelApplicationScopeNode`の
+    ようになった結果、(当時の)`_child_node_lists`に`ExcelApplicationScopeNode`の
     分岐が無いことが初めて意味を持つ退行になった——実在するファイルでも
     常に`# TODO: unresolved Invoke Workflow File`に倒れてしまっていた
     バグを、実際に`generate_project_python()`を実行して再現した上で
@@ -14526,6 +14953,7 @@ def test_invoke_workflow_file_nested_in_excel_scope_is_still_discovered(tmp_path
         "</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
     assert "# TODO: unresolved Invoke Workflow File" not in code
@@ -14545,6 +14973,18 @@ def test_parallel_runs_sequentially_with_note():
     assert "x = 'branch1'" in code
     _compiles(code)
 
+
+
+def test_parallel_with_delay_in_a_branch_is_todo():
+    """知見335: Delay で止まった枝の間に他の枝が進むので、順に実行すると出力の順序が変わる。"""
+    delayed = SequenceNode(body=[DelayNode(duration=Literal(value="00:00:02")), WriteLineNode(text=Literal(value="A"))])
+    code = generate_python(_wrap([ParallelNode(branches=[delayed, WriteLineNode(text=Literal(value="B"))])]))
+    assert "# TODO: Parallel with a Delay in a branch" in code
+    assert "time.sleep" not in code
+    code = generate_python(_wrap([ParallelForEachNode(item_var="i", values=VbExpr(text="{1,2}"), body=[delayed])]))
+    assert "# TODO: ParallelForEach with a Delay in the body" in code
+    assert "time.sleep" not in code
+    _compiles(code)
 
 def test_parallel_for_each_runs_sequentially_with_note_exec():
     """知見270: `ParallelForEach`——`ParallelNode`と同じ誠実な簡略化
@@ -14568,10 +15008,8 @@ def test_parallel_for_each_runs_sequentially_with_note_exec():
     exec(code, namespace)  # noqa: S102 - 信頼できる自作コード
 
 
-def test_parallel_for_each_with_unparseable_values_raises():
-    """知見270: `ParallelForEach.Values`も`ForEach.Values`と同じ厳格な
-    失敗モード——反復対象を誤って推測すると全ての反復が間違ったデータに
-    対して実行されてしまうため、コード生成自体を失敗させる。"""
+def test_parallel_for_each_with_unparseable_values_is_todo_and_stops_at_run():
+    """知見270・344: `ParallelForEach.Values`も`ForEach.Values`と同じ扱い。"""
     wf = _wrap(
         [
             ParallelForEachNode(
@@ -14581,14 +15019,13 @@ def test_parallel_for_each_with_unparseable_values_raises():
             )
         ]
     )
-    with pytest.raises(NotImplementedError):
-        generate_python(wf)
+    _assert_unresolved_control(generate_python(wf))
 
 
 def test_workflow_arguments_become_function_params():
     wf = parse_workflow_file(FIXTURE_DIR / "Sub1.xaml")
     code = generate_python(wf)
-    assert code.startswith("def Sub1(in_text):") or "def Sub1(in_text):" in code
+    assert code.startswith("def Sub1(in_text=None):") or "def Sub1(in_text=None):" in code
     _compiles(code)
 
 
@@ -15059,7 +15496,7 @@ def test_append_line_text_uses_vb_cstr_not_python_str(tmp_path) -> None:
     namespace: dict[str, object] = {}
     exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     namespace["Test"]()
-    assert out_file.read_text(encoding="utf-8") == "4\n"
+    assert out_file.read_text(encoding="utf-8") == "4"  # 知見340: 新しいファイルの最初の行に改行は付かない
 
 
 @pytest.mark.parametrize(
@@ -15071,7 +15508,7 @@ def test_append_line_text_uses_vb_cstr_not_python_str(tmp_path) -> None:
         ({"use_default_encoding": "False"}, ', encoding=\'utf-8\''),
         # `Encoding="UTF-8"`明示も同じ。
         ({"encoding": "UTF-8"}, ', encoding=\'utf-8\''),
-        # `UseDefaultEncoding=True`(または未設定)はOSの既定——`encoding=`
+        # `UseDefaultEncoding=True`はOSの既定——`encoding=`
         # kwarg自体を付けない(Pythonの`open()`も省略時はロケール既定)。
         ({"use_default_encoding": "True"}, ""),
         ({}, ""),
@@ -15084,7 +15521,7 @@ def test_append_line_encoding_resolution(kwargs, expected_kwarg):
     wf = _wrap([AppendLineNode(file_name=Literal(value="out.txt"), text=Literal(value="x"), **kwargs)])
     code = generate_python(wf)
     assert "# TODO" not in code
-    assert f'with open(\'out.txt\', "a"{expected_kwarg}) as _f:' in code
+    assert f'with open(\'out.txt\', "a"{expected_kwarg}, newline="") as _f:' in code
     _compiles(code)
 
 
@@ -15151,13 +15588,59 @@ def test_write_text_file_writes_utf8_text_to_the_given_path():
         ]
     )
     code = generate_python(wf)
-    assert f'open({out_path!r}, "w", encoding="utf-8").write(' in code
+    assert f'open({out_path!r}, "w", encoding="utf-8", newline="").write(' in code
     assert "# TODO" not in code
     _compiles(code)
     namespace: dict[str, object] = {}
     exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     namespace["Test"]()
     assert open(out_path, encoding="utf-8").read() == "hello world こんにちは"
+
+
+def test_text_file_activities_do_not_translate_newlines(tmp_path):
+    """.NET は文字列の改行を変えずに書き読みする。"""
+    out_path, copy_path = str(tmp_path / "out.txt"), str(tmp_path / "copy.txt")
+    wf = _wrap([
+        WriteTextFileNode(file_name=Literal(value=out_path), text=VbExpr(text='"a" & vbCrLf & "b"')),
+        AppendLineNode(file_name=Literal(value=out_path), text=VbExpr(text='"c" & vbLf')),
+        ReadTextFileNode(file_name=Literal(value=out_path), content=VbExpr(text="content")),
+        WriteTextFileNode(file_name=Literal(value=copy_path), text=VbExpr(text="content")),
+    ])
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    namespace["Test"]()
+    # 知見340: Append Line は空でないファイルには本文の前に "\r\n" を書き、末尾には書かない。
+    assert open(out_path, "rb").read() == b"a\r\nb\r\nc\n"
+    # 読んだ値も "\r\n" を保つ(テキストモードの読み込みなら Linux でも "\n" になる)。
+    assert open(copy_path, "rb").read() == open(out_path, "rb").read()
+
+
+def test_append_line_starts_a_new_file_without_a_newline(tmp_path):
+    """知見340(run 35): 空のファイル・無いファイルには改行を書かず、空でなければ本文の前に書く。"""
+    out_path = str(tmp_path / "out.txt")
+    wf = _wrap([AppendLineNode(file_name=Literal(value=out_path), text=Literal(value="x")),
+                AppendLineNode(file_name=Literal(value=out_path), text=Literal(value="y"))])
+    namespace: dict[str, object] = {}
+    exec(generate_python(wf), namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    namespace["Test"]()
+    assert open(out_path, "rb").read().removeprefix(b"\xef\xbb\xbf") == b"x\r\ny"
+    # 0 バイトのファイル・既存のファイル(run 35 の al0.txt・alk.txt。BOM は知見340 のとおり変換していない)。
+    for before, after in [(b"", b"r"), (b"k", b"k\r\nm")]:
+        open(out_path, "wb").write(before)
+        wf = _wrap([AppendLineNode(file_name=Literal(value=out_path), text=Literal(value=after[-1:].decode()))])
+        namespace = {}
+        exec(generate_python(wf), namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+        namespace["Test"]()
+        assert open(out_path, "rb").read() == after
+
+
+def test_append_line_with_unresolved_text_writes_nothing():
+    wf = _wrap([AppendLineNode(file_name=Literal(value="out.txt"), text=VbExpr(text="CurrentRow(0)"))])
+    lines = [line.strip() for line in generate_python(wf).splitlines()]
+    assert any(line.startswith("# TODO: unresolved VB expression") for line in lines)
+    assert not any("_f.write(" in line for line in lines)
 
 
 def test_write_text_file_declines_file_and_output_object_references():
@@ -15880,6 +16363,7 @@ def test_modify_date_source_date_today_builtin_exec():
     exec(code + "\n    return lastday", namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
     import datetime
 
+    import datetime
     today = datetime.date.today()
     expected_day = __import__("calendar").monthrange(today.year, today.month)[1]
     assert namespace["Test"]() == today.replace(day=expected_day)
@@ -16654,7 +17138,10 @@ def test_invoke_workflow_file_without_resolver_falls_back_to_todo():
     呼び出し先の存在を仮定した架空のコードをでっち上げず`# TODO`に倒す。"""
     wf = _wrap([InvokeWorkflowFileNode(workflow_file="Sub1.xaml", arguments={})])
     code = generate_python(wf)
-    assert "# TODO: unresolved Invoke Workflow File: Sub1.xaml" in code
+    assert "# TODO: unresolved Invoke Workflow File: Sub1.xaml — generated as a single file" in code
+    # 呼び出し先が実行時の式なら、そう書く。
+    code = generate_python(_wrap([InvokeWorkflowFileNode(workflow_file='[row("F").ToString]', arguments={})]))
+    assert "— the file name is a VB expression computed at run time" in code
     _compiles(code)
 
 
@@ -16722,7 +17209,7 @@ def test_generate_project_python_links_main_and_sub1():
     """
     code = generate_project_python(FIXTURE_DIR / "Main.xaml")
     assert "def Main():" in code
-    assert "def Sub1(in_text):" in code
+    assert "def Sub1(in_text=None):" in code
     assert "Sub1(in_text='hello')" in code
     assert "# TODO: unresolved Invoke Workflow File" not in code
 
@@ -16763,6 +17250,7 @@ def test_generate_project_python_actually_calls_sub_workflow(tmp_path):
         "</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Entry.xaml")
     _compiles(code)
     namespace: dict[str, object] = {}
@@ -16773,45 +17261,154 @@ def test_generate_project_python_actually_calls_sub_workflow(tmp_path):
     assert stdout.getvalue().strip() == "world!"
 
 
-def test_generate_project_python_warns_caller_about_out_argument_binding(tmp_path):
-    """知見86: 知見78の`# TODO`は呼び出し先(`Sub1`)の関数定義側にのみ
-    出現し、呼び出し元(`Main`)の呼び出し文には何の警告も出なかった——
-    `generate_project_python()`経由で`out_arg_resolver`を構築し、呼び出し
-    元の呼び出し文自体にも`# WARNING`を追記するようにした(呼び出し自体は
-    通常通り生成する)。"""
-    (tmp_path / "Sub1.xaml").write_text(
-        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
-        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Sub1">'
-        '<x:Members><x:Property Name="out_result" Type="OutArgument(x:String)" /></x:Members>'
-        "<Sequence>"
-        "<Assign>"
-        '<Assign.To><OutArgument x:TypeArguments="x:String">[out_result]</OutArgument></Assign.To>'
-        '<Assign.Value><InArgument x:TypeArguments="x:String">hi</InArgument></Assign.Value>'
-        "</Assign>"
-        "</Sequence></Activity>",
+def test_generate_project_python_uses_argument_defaults_like_uipath(tmp_path):
+    """知見350(実機 run 41・42): 渡さない・空で束ねる・Nothing を渡す In 引数は XAML の既定値、
+    既定値の無い引数は型の既定値(String は Nothing、Int32 は 0)。属性形・要素形・式の既定値。"""
+    ns = _OUT_PROBE_NS + ' xmlns:this="clr-namespace:"'
+    members = "".join(
+        f'<x:Property Name="{n}" Type="{k}Argument({t})" />'
+        for n, k, t in [("s", "In", "x:String"), ("n", "In", "x:Int32"), ("e", "In", "x:String"),
+                        ("el", "In", "x:String"), ("z", "In", "x:String"), ("zi", "In", "x:Int32"),
+                        ("io", "InOut", "x:Int32")]
+    )
+    shown = " & \" \" & ".join(f'If({v} Is Nothing, "-", {v}.ToString)' for v in ["z", "s", "n", "e", "el", "zi", "io"])
+    (tmp_path / "Sub.xaml").write_text(
+        f'<Activity {ns} x:Class="Sub" this:Sub.s="dflt" this:Sub.n="5" '
+        'this:Sub.e="[&quot;x&quot; &amp; &quot;y&quot;]">'
+        f"<x:Members>{members}</x:Members>"
+        '<this:Sub.el><InArgument x:TypeArguments="x:String">["elem"]</InArgument></this:Sub.el>'
+        '<this:Sub.z><InArgument x:TypeArguments="x:String" /></this:Sub.z>'
+        f'<Sequence><ui:MessageBox Text="[{shown.replace("&", "&amp;").replace(chr(34), "&quot;")}]" /></Sequence></Activity>',
         encoding="utf-8",
+    )
+
+    def call(args: str) -> str:
+        return (f'<ui:InvokeWorkflowFile WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>{args}'
+                "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>")
+
+    def arg(key: str, value: str | None = None, type_: str = "x:String") -> str:
+        if value is None:
+            return f'<InArgument x:TypeArguments="{type_}" x:Key="{key}" />'
+        return f'<InArgument x:TypeArguments="{type_}" x:Key="{key}">[{value}]</InArgument>'
+
+    body = (call(arg("z", "&quot;none&quot;"))
+            + call(arg("z", "&quot;empty&quot;") + arg("s") + arg("n", None, "x:Int32") + arg("e") + arg("el"))
+            + call(arg("z", "&quot;nothing&quot;") + arg("s", "Nothing") + arg("n", "Nothing", "x:Int32"))
+            + call(arg("z", "&quot;given&quot;") + arg("s", "&quot;S&quot;") + arg("n", "7", "x:Int32"))
+            + call(""))
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {ns} x:Class="Main"><Sequence>{body}</Sequence></Activity>', encoding="utf-8"
+    )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["Main"]()
+    assert stdout.getvalue().splitlines() == [
+        "none dflt 5 xy elem 0 0",
+        "empty dflt 0 xy elem 0 0",
+        "nothing dflt 0 xy elem 0 0",
+        "given S 7 xy elem 0 0",
+        "- dflt 5 xy elem 0 0",
+    ]
+
+
+def test_argument_default_in_csharp_is_todo_and_variable_default_expression_is_converted():
+    """知見350: 読めない(C# の)既定値は TODO。変数の既定値の `[式]` は式として変換する(前は `[1+2]` のリスト)。"""
+    wf = WorkflowFile(
+        class_name="T",
+        root=SequenceNode(variables=[
+            VariableDecl(name="k", type_arguments="x:Int32", default="[1+2]"),
+            VariableDecl(name="p", type_arguments="x:String", default="%[abc]"),
+            VariableDecl(name="q", type_arguments="x:String", default="{x:Null}"),
+            VariableDecl(name="f", type_arguments="x:String", default="[later & \"x\"]"),
+            VariableDecl(name="later", type_arguments="x:String", default="a"),
+        ], body=[]),
+        arguments={"a": "InArgument(x:String)", "cfg": "InArgument(scg:Dictionary(x:String, x:Object))",
+                   "v": "InArgument(x:String)"},
+        argument_defaults={"a": None, "v": VbExpr(text='cfg("k").ToString')},
+    )
+    code = generate_python(wf)
+    # 実機 run 43: 後ろの変数を参照する既定値は、その変数を型の既定値として評価する(先に全部を型の既定値にする)
+    assert code.index("    later = None") < code.index("    f = _vb_cstr(later) + _vb_cstr('x')") < code.index("    later = 'a'")
+    # 引数の既定値もスコープの中で変換する(Dictionary の引数の索引)
+    assert "v = _vb_cstr(cfg['k'], g=True)" in code
+    assert "# TODO: default value of argument a" in code
+    _compiles(code)
+    assert "k = _vb_add(1, 2)" in code and "p = '[abc]'" in code and "q = None" in code
+
+
+_OUT_PROBE_NS = (
+    'xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+    'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+    'xmlns:s="clr-namespace:System;assembly=mscorlib" '
+    'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"'
+)
+
+
+def _assign_xaml(target: str, value: str) -> str:
+    return (
+        f'<Assign><Assign.To><OutArgument x:TypeArguments="x:String">[{target}]</OutArgument></Assign.To>'
+        f'<Assign.Value><InArgument x:TypeArguments="x:String">[{value}]</InArgument></Assign.Value></Assign>'
+    )
+
+
+@pytest.mark.parametrize(("throw", "expected"), [
+    (False, {"rv": "set", "rw": "before+changed", "rx": None}),
+    (True, {"rv": "before", "rw": "before", "rx": "before"}),
+])
+def test_generate_project_python_writes_back_out_arguments_only_on_normal_end(tmp_path, throw, expected):
+    """知見341(run 36 の o1・o2)・知見342(run 37): 正常に終わると Out・InOut を書き戻し、
+    代入しなかった Out は既定値(Nothing)で書き戻す。例外で終わると何も書き戻さない。"""
+    (tmp_path / "Sub").mkdir()
+    (tmp_path / "Sub" / "Callee.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Callee">'
+        '<x:Members><x:Property Name="o" Type="OutArgument(x:String)" />'
+        '<x:Property Name="io" Type="InOutArgument(x:String)" />'
+        '<x:Property Name="unset" Type="OutArgument(x:String)" />'
+        '<x:Property Name="blank" Type="OutArgument(x:String)" /></x:Members>'
+        "<Sequence>" + _assign_xaml("o", '"set"') + _assign_xaml("io", 'io + "+changed"')
+        + ('<Throw Exception="[New Exception(&quot;boom&quot;)]" />' if throw else "")
+        + "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    invoke = (
+        '<ui:InvokeWorkflowFile WorkflowFileName="Sub\\Callee.xaml"><ui:InvokeWorkflowFile.Arguments>'
+        '<OutArgument x:TypeArguments="x:String" x:Key="o">[v]</OutArgument>'
+        '<InOutArgument x:TypeArguments="x:String" x:Key="io">[w]</InOutArgument>'
+        '<OutArgument x:TypeArguments="x:String" x:Key="unset">[x]</OutArgument>'
+        '<OutArgument x:TypeArguments="x:String" x:Key="blank">\n   </OutArgument>'  # 束ねていない
+        "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>"
     )
     (tmp_path / "Main.xaml").write_text(
-        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
-        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
-        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Main">'
-        "<Sequence>"
-        '<ui:InvokeWorkflowFile WorkflowFileName="Sub1.xaml">'
-        "<ui:InvokeWorkflowFile.Arguments>"
-        '<OutArgument x:Key="out_result" x:TypeArguments="x:String">[myVar]</OutArgument>'
-        "</ui:InvokeWorkflowFile.Arguments>"
-        "</ui:InvokeWorkflowFile>"
-        "</Sequence></Activity>",
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main">'
+        '<x:Members><x:Property Name="rv" Type="OutArgument(x:String)" />'
+        '<x:Property Name="rw" Type="OutArgument(x:String)" />'
+        '<x:Property Name="rx" Type="OutArgument(x:String)" /></x:Members>'
+        "<Sequence><Sequence.Variables>"
+        '<Variable x:TypeArguments="x:String" Name="v" /><Variable x:TypeArguments="x:String" Name="w" />'
+        '<Variable x:TypeArguments="x:String" Name="x" /></Sequence.Variables>'
+        + "".join(_assign_xaml(n, '"before"') for n in ("v", "w", "x"))
+        + "<TryCatch><TryCatch.Try>" + invoke + "</TryCatch.Try><TryCatch.Catches>"
+        '<Catch x:TypeArguments="s:Exception"><ActivityAction x:TypeArguments="s:Exception">'
+        "<ActivityAction.Argument>"
+        '<DelegateInArgument x:TypeArguments="s:Exception" Name="ex" /></ActivityAction.Argument>'
+        "<Sequence /></ActivityAction></Catch></TryCatch.Catches></TryCatch>"
+        + _assign_xaml("rv", "v") + _assign_xaml("rw", "w") + _assign_xaml("rx", "x")
+        + "</Sequence></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
-    assert (
-        "# WARNING: out_result are Out/InOutArgument on Sub1() — the bound variable "
-        "here will NOT be updated after this call" in code
-    )
-    assert "Sub1(out_result=myVar)" in code
-    assert "# TODO: argument(s) out_result are Out/InOutArgument" in code
+    assert "# TODO" not in code and "# WARNING" not in code
+    assert "Callee(io=w)" in code  # Out は渡さない
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    assert namespace["Main"]() == expected
 
 
 def test_sequence_variable_with_default_is_initialized():
@@ -16827,7 +17424,7 @@ def test_sequence_variable_with_default_is_initialized():
     )
     code = generate_python(wf)
     assert "myVar = 'init'" in code
-    assert code.index("myVar = 'init'") < code.index("print(myVar)")
+    assert code.index("myVar = 'init'") < code.index("print(_vb_cstr(myVar, g=True))")
     _compiles(code)
 
 
@@ -16876,6 +17473,27 @@ def test_try_catch_variables_initialized_before_try_block():
     _compiles(code)
 
 
+def test_csharp_workflow_says_why_values_are_missing(tmp_path):
+    """知見129・346: C# 式のワークフローでは、値が「無い」と出る TODO の理由(C# は読まない)を先頭に書く。"""
+    xaml = (
+        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Cs">'
+        '<Sequence><ui:LogMessage><ui:LogMessage.Message><InArgument x:TypeArguments="x:Object">'
+        '<CSharpValue x:TypeArguments="x:Object">"hi"</CSharpValue></InArgument></ui:LogMessage.Message>'
+        "</ui:LogMessage></Sequence></Activity>"
+    )
+    (tmp_path / "Cs.xaml").write_text(xaml, encoding="utf-8")
+    code = generate_project_python(tmp_path / "Cs.xaml")
+    assert "# TODO: this workflow writes expressions in C#" in code
+    # 条件が読めない If は黙って偽にせず、実行時に止める。
+    code = generate_python(_wrap([IfNode(condition=None, then_body=[])]))
+    assert "if _vb_bool(_unresolved_vb_expr('expression not captured" in code
+    _compiles(code)
+    (tmp_path / "Vb.xaml").write_text(xaml.replace("CSharpValue", "VisualBasicValue"), encoding="utf-8")
+    assert "C#" not in generate_project_python(tmp_path / "Vb.xaml")
+
+
 def test_generate_project_python_missing_reference_falls_back_to_todo(tmp_path):
     """参照先ファイルが存在しない場合、`generate_project_python()`は
     でっち上げた解決済み関数呼び出しを生成せず`# TODO`に倒す(探索自体は
@@ -16892,7 +17510,7 @@ def test_generate_project_python_missing_reference_falls_back_to_todo(tmp_path):
     )
     code = generate_project_python(entry)
     assert "def Entry():" in code
-    assert "# TODO: unresolved Invoke Workflow File: DoesNotExist.xaml" in code
+    assert "# TODO: unresolved Invoke Workflow File: DoesNotExist.xaml — not found from the project root" in code
     _compiles(code)
 
 
@@ -16902,8 +17520,34 @@ def test_generate_project_from_json_reads_main_entry_point():
     同じ結果(Main.xaml→Sub1.xamlの複数ファイル結線込み)を生成する。"""
     code = generate_project_from_json(FIXTURE_DIR)
     assert "def Main():" in code
-    assert "def Sub1(in_text):" in code
+    assert "def Sub1(in_text=None):" in code
     assert "Sub1(in_text='hello')" in code
+
+
+def test_generate_project_python_ends_with_entry_point_that_logs_info(tmp_path):
+    """研修サンプルの不具合 2: 生成したファイルを実行すると project.json の main を呼び、
+    Log Message は Info 以上を出す(Trace はロボットの既定で記録されない、知見341)。"""
+    import subprocess
+    import sys
+
+    (tmp_path / "Start.xaml").write_text(
+        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Start">'
+        '<Sequence><ui:LogMessage Level="Trace" Message="[&quot;hidden&quot;]" />'
+        '<ui:LogMessage Level="Info" Message="[&quot;shown&quot;]" /></Sequence></Activity>',
+        encoding="utf-8",
+    )
+    (tmp_path / "project.json").write_text('{"main": "Start.xaml"}', encoding="utf-8")
+    code = generate_project_from_json(tmp_path)
+    assert code.rstrip().endswith("    Start()")
+    path = tmp_path / "start.py"
+    path.write_text(code, encoding="utf-8")
+    result = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert " INFO shown" in result.stderr and "hidden" not in result.stderr
+    ns: dict[str, object] = {"__name__": "imported"}
+    exec(code, ns)  # noqa: S102 - 読み込むだけなら入口は動かない
 
 
 def test_generate_project_from_json_rejects_non_process_output_type(tmp_path):
@@ -17131,7 +17775,7 @@ def test_parse_workflow_file_accepts_real_shaped_flowchart_xaml_with_loop(tmp_pa
 def test_generate_project_python_discovers_invoke_workflow_file_nested_in_flowchart(tmp_path):
     """知見100: 複数ファイルのBFS発見(`_discover_workflow_files`、知見88と
     同種の懸念)が、Flowchartルート配下にネストした`Invoke Workflow File`
-    も正しく発見できることを確認する——`_iter_invoke_nodes_for_root`が
+    も正しく発見できることを確認する——(当時の)`_iter_invoke_nodes_for_root`が
     `SequenceNode`/`FlowchartNode`どちらのルートでも機能することの回帰
     テスト。"""
     (tmp_path / "Sub1.xaml").write_text(
@@ -17153,7 +17797,1369 @@ def test_generate_project_python_discovers_invoke_workflow_file_nested_in_flowch
         "</Flowchart></Activity>",
         encoding="utf-8",
     )
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")  # 知見341: 呼び出し先はプロジェクトの直下から
     code = generate_project_python(tmp_path / "Main.xaml")
     _compiles(code)
     assert "# TODO: unresolved Invoke Workflow File" not in code
     assert "Sub1()" in code
+
+
+_MODERN_FIXTURE_DIR = Path(__file__).parent / "fixtures"
+
+
+def test_modern_nclick_finding39_generates_pywinauto_chain():
+    """design/adr-uipath-modern-ui.md 段階Aの検証: 知見39の例から Classic
+    と同じ pywinauto の呼び出し連鎖が生成され、`app`/`aaname`/`role`
+    について既存の WARNING が出ること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_notepad.xaml")
+    code = generate_python(wf)
+    assert (
+        'Desktop(backend="uia")'
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='Edit')"
+        ".child_window(title='Text Editor')"
+        ".click_input()" in code
+    )
+    assert "# WARNING:" in code
+    assert "app='notepad.exe'" in code
+    assert "aaname='Horizontal'" in code
+    assert "role='editable text'" in code
+    _compiles(code)
+
+
+def test_modern_nclick_emits_note_fuzzy_and_warning_comments():
+    """`modern_target` があるときは NOTE(Fuzzy/Image フォールバック非再現)、
+    Fuzzy セレクタのコメント、未知属性名の WARNING が付くこと。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        display_name="Click 'editable text'",
+        click_type="CLICK_SINGLE",
+        mouse_button="BTN_LEFT",
+        modern_target=ModernTargetInfo(
+            fuzzy_selector="<wnd cls='Notepad' automationid='' />",
+            search_steps="Selector, FuzzySelector, Image",
+            unknown_attributes=["BrowserURL", "TextSelector"],
+        ),
+    )
+    code = generate_python(_wrap([node]))
+    assert (
+        "# NOTE: Modern target — FuzzySelector/Image fallback "
+        "(SearchSteps=Selector, FuzzySelector, Image) not reproduced; "
+        "strict selector only" in code
+    )
+    assert (
+        "# Fuzzy selector (not used): <wnd cls='Notepad' automationid='' />"
+        in code
+    )
+    assert (
+        "# WARNING: unconfirmed Modern target attributes ignored: "
+        "BrowserURL, TextSelector" in code
+    )
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_nclick_with_no_selector_is_todo_with_note():
+    """セレクタ欠落の Modern クリックは既存の「no selector captured」の
+    `# TODO` に倒れ、NOTE も付くこと。"""
+    node = ClickNode(
+        selector=None,
+        display_name="Click 'x'",
+        modern_target=ModernTargetInfo(search_steps="FuzzySelector, Image"),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Click with no selector captured" in code
+    assert "# NOTE: Modern target" in code
+    assert "(SearchSteps=FuzzySelector, Image)" in code
+    _compiles(code)
+
+
+def test_modern_nclick_double_right_is_todo():
+    """実機未確認の列挙値(`Double`/`Right`)は生のまま `# TODO` に倒れること。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        click_type="Double",
+        mouse_button="Right",
+        modern_target=ModernTargetInfo(),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Click with non-default ClickType/MouseButton/KeyModifiers" in code
+    assert "ClickType='Double'" in code
+    assert "MouseButton='Right'" in code
+    _compiles(code)
+
+
+def test_modern_application_card_is_transparent_wrapper():
+    """`NApplicationCard` は `AttachWindow` と同様の透過ラッパーとして生成
+    されること。起動指定なしのカードは従来どおり起動済み前提だが、
+    段階Bで明示的な起動に対応したため NOTE から起動未実装の記述を除いた。"""
+    card = ModernApplicationCardNode(
+        display_name="Use Application: Untitled - Notepad",
+        attach_mode="ByInstance",
+        body=[
+            ClickNode(
+                selector="<wnd cls='Notepad' />",
+                display_name="Click 'x'",
+                modern_target=ModernTargetInfo(search_steps="Selector"),
+            )
+        ],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# Use Application: Untitled - Notepad" in code
+    assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
+    assert "# NOTE: target application must already be running" in code
+    assert ".click_input()" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_application_card_always_launches_and_continues_children():
+    """段階Bは、段階Aで TODO だった Always とリテラルの絶対パスで
+    Popen を生成する。ウィンドウ待機は TODO のまま、子も出力する。"""
+    card = ModernApplicationCardNode(
+        display_name="Use Application: app",
+        open_mode="Always",
+        file_path=Literal(value="C:\\app\\app.exe"),
+        selector="<wnd app='app.exe' />",
+        body=[ClickNode(selector="<wnd cls='App' />")],
+    )
+    code = generate_python(_wrap([card]))
+    assert "subprocess.Popen(" in code
+    assert "# TODO: Modern ApplicationCard does not wait" in code
+    assert "OpenMode='Always'" in code
+    assert "# Attach window: <wnd app='app.exe' />" in code
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_github_browser_excerpt_requires_card_input_mode_for_click():
+    """知見301: カードと子活動の両方が入力方式を省略した実例。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_nclick_github_ams.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    assert "BrowserURL" in code
+    # 知見311: 入力方式の無い Use Browser は HardwareEvents と同じ入力として変換する。
+    assert "Click uses the Use Browser default input" in code
+    assert "_web_click(lambda _deadline: " in code
+    assert "with _web_scope(_web_select('Care Center AMS', None, 'Chrome', open_url=lambda:" in code
+    assert "# Modern ApplicationCard (AttachMode='ByInstance')" in code
+    _compiles(code)
+
+
+def test_modern_type_into_desktop_generates_click_clear_type():
+    """段階B: `EmptyFieldMode="SingleLine"` は公式ドキュメント確認済みの
+    `[End, Shift+Home, Del]` 連打で再現され、クリック→消去→入力の順に
+    生成されること。"""
+    wf = parse_workflow_file(
+        _MODERN_FIXTURE_DIR / "uix_ntypeinto_desktop_reconstructed.xaml"
+    )
+    code = generate_python(wf)
+    chain = (
+        'Desktop(backend="uia")'
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='Edit')"
+        ".child_window(title='Text Editor')"
+    )
+    assert f"{chain}.click_input()" in code
+    assert f'{chain}.type_keys("{{END}}+{{HOME}}{{DELETE}}")' in code
+    assert ".type_keys(_pywinauto_type_keys_escape(_vb_cstr('hello')))" in code
+    assert "# NOTE: Modern target" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_type_into_unsupported_options_is_todo():
+    """再現できない Modern 固有オプションは `# TODO` に倒れること。"""
+    node = TypeIntoNode(
+        selector="<wnd cls='Notepad' />",
+        text=Literal("hi"),
+        modern_target=ModernTargetInfo(
+            search_steps="Selector",
+            unsupported_options=[
+                "ClipboardMode='Always'",
+                "InteractionMode='SameAsCard'",
+            ],
+        ),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Type Into with unsupported Modern options" in code
+    assert "InteractionMode='SameAsCard'" in code
+    assert "ClipboardMode='Always'" in code
+    _compiles(code)
+
+
+def test_modern_type_into_unconfirmed_empty_field_is_todo():
+    """`EmptyFieldMode` の未確認値(`"MultiLine"` は語彙のみ確認・実例なし、
+    `"None"` は未確認)は既存のガードで `# TODO` に倒れること。"""
+    for raw in ("MultiLine", "None"):
+        node = TypeIntoNode(
+            selector="<wnd cls='Notepad' />",
+            text=Literal("hi"),
+            empty_field=Literal(raw),
+            modern_target=ModernTargetInfo(),
+        )
+        code = generate_python(_wrap([node]))
+        assert "# TODO: Type Into with EmptyField set" in code, raw
+        assert f"Literal(value='{raw}')" in code, raw
+        _compiles(code)
+
+
+def test_modern_type_into_no_text_is_todo_with_note():
+    """`Text` の無い Modern 入力は既存の `# TODO` に倒れ、NOTE も付くこと。"""
+    node = TypeIntoNode(
+        selector="<wnd cls='Notepad' />",
+        display_name="Type Into 'x'",
+        modern_target=ModernTargetInfo(search_steps="FuzzySelector, Image"),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Type Into with no Text captured" in code
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_get_text_reconstructed_generates_window_text():
+    """段階B: 再構成フィクスチャの2件(`TextString` 属性形と子要素形)から
+    `window_text()` の代入が生成されること。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ngettext_reconstructed.xaml")
+    code = generate_python(wf)
+    assert (
+        "statusText = Desktop(backend=\"uia\")"
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(class_name='msctls_statusbar32')"
+        ".child_window(title='Ready').window_text()" in code
+    )
+    assert (
+        "windowTitle = Desktop(backend=\"uia\")"
+        ".window(class_name='Notepad', title='Untitled - Notepad')"
+        ".child_window(title='Untitled - Notepad').window_text()" in code
+    )
+    assert "# NOTE: Modern target" in code
+    assert "# Fuzzy selector (not used):" in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+def test_modern_get_text_no_output_is_todo_with_note():
+    """出力先の無い Modern 取得は既存の `# TODO` に倒れ、NOTE も付くこと。"""
+    node = GetTextNode(
+        selector="<wnd cls='Notepad' />",
+        modern_target=ModernTargetInfo(),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# TODO: Get Text with no output Text captured" in code
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_acme_login_fixture_can_attach_with_unresolved_open_url():
+    """知見297: 既存ページに接続できる。起動用 URL の `in_Config("ACME_URL")` は、
+    `in_Config` が Dictionary 型と宣言されているので添字として解決され、実行時に評価する。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_ntypeinto_acme_login.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    assert "BrowserURL" in code
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert ".press_sequentially(" in code
+    assert (
+        "with _web_scope(_web_select('ACME System 1 - Log In', None, 'Edge', "
+        "open_url=lambda: _vb_cstr(_vb_cstr(in_Config['ACME_URL'], g=True)))):"
+    ) in code
+    assert "open_url_unresolved=True" not in code
+    assert "with _web_scope(None):" not in code
+    assert "if False:" not in code
+    assert "OpenMode='IfNotOpen'" in code
+    _compiles(code)
+
+
+def test_modern_nclick_verify_options_warns():
+    """段階Bのついでの整合性修正: `VerifyOptions` 付き `NClick` で警告が
+    出ること(検証の再現はしないが `# TODO` にはしない)。"""
+    node = ClickNode(
+        selector="<wnd cls='Notepad' />",
+        modern_target=ModernTargetInfo(has_verify_options=True),
+    )
+    code = generate_python(_wrap([node]))
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert ".click_input()" in code
+    _compiles(code)
+
+
+def test_modern_hover_and_keyboard_shortcuts_generate_from_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".window(class_name='DemoWindow').child_window(title='Menu').click_input(button='move')" in code
+    assert ".window(class_name='DemoWindow').child_window(title='Editor').type_keys('^a')" in code
+    assert "# NOTE: Modern target" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Men*' />" in code
+    assert "# WARNING: unconfirmed Modern target attributes ignored: Guid, Version" in code
+    assert "# WARNING: Modern Hover dwell time (HoverTime='3') is not reproduced" in code
+    assert "# WARNING: VerifyOptions (execution verification) is not reproduced" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "activity", "reason", "call"),
+    [
+        ("HoverTime=\"3\"", 'InteractionMode="Simulate"', "Hover", "InteractionMode", ".click_input("),
+        ('ActivateBefore="True"', 'ActivateBefore="False"', "Keyboard Shortcuts", "ActivateBefore", ".type_keys("),
+        ('ClickBeforeMode="None"', 'ClickBeforeMode="Single"', "Keyboard Shortcuts", "ClickBeforeMode", ".type_keys("),
+        ('ClickBeforeMode="None"', 'DelayBetweenShortcuts="1"', "Keyboard Shortcuts", "DelayBetweenShortcuts", ".type_keys("),
+        ("[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]", "[shortcut]", "Keyboard Shortcuts", "Shortcuts format", ".type_keys("),
+        ("[d(hk)][d(ctrl)]a[u(ctrl)][u(hk)]", "[d(hk)][k(tab)][u(hk)][d(hk)][k(tab)][u(hk)]",
+         "Keyboard Shortcuts", "Shortcuts format", ".type_keys("),
+    ],
+)
+def test_modern_hover_and_shortcuts_unsupported_options_are_todos(
+    tmp_path, before, after, activity, reason, call
+):
+    fixture = _MODERN_FIXTURE_DIR / "uix_hover_shortcuts_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace(before, after), encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert f"# TODO: {activity} with unsupported Modern options ({reason}" in code
+    assert call not in code
+    _compiles(code)
+
+
+def test_modern_hover_excerpt_with_dynamic_selector_generates_todo():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_hover_sandata_excerpt.xaml")
+    code = generate_python(wf)
+    # 知見324 で動的な tableRow は変換するようになり、残るのは IE の htmlwindowname。
+    assert "# TODO: Hover Web selector: htmlwindowname is an Internet Explorer selector attribute" in code
+    assert "_web_action(lambda" not in code
+    assert ".click_input(" not in code
+    _compiles(code)
+
+
+def test_modern_select_check_and_shortcut_generate_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".child_window(title='Options').select(_vb_cstr('Sample'))" in code
+    assert ".child_window(title='Progress').wait_not('exists', timeout=15.0)" in code
+    assert "import pywinauto.timings" in code
+    assert "except pywinauto.timings.TimeoutError:" in code
+    failure, success = code.split("except pywinauto.timings.TimeoutError:", 1)[1].split("else:", 1)
+    assert "Wait timed out" in failure
+    assert "Wait succeeded" in success
+    assert ".child_window(title='Editor').type_keys('^+s')" in code
+    assert "# Fuzzy selector (not used):" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "# TODO:" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("replacement", "present", "absent"),
+    [
+        ('Exists="{x:Null}"', ".wait('exists', timeout=5.0)", ".wait_not("),
+        (
+            'Mode="WaitDisappear" EnableIfNotExists="False"',
+            ".wait_not('exists', timeout=5.0)",
+            "Wait timed out",
+        ),
+        ('Mode="WaitWindowInactive"', "unsupported Modern options (Mode)", ".wait("),
+        ('Timeout="[seconds]"', "unsupported Modern options (Timeout)", ".wait("),
+        ('Exists="[state]"', "unsupported Modern options (Exists)", ".wait("),
+    ],
+)
+def test_modern_check_state_modes_flags_and_unsupported_options(tmp_path, replacement, present, absent):
+    fixture = _MODERN_FIXTURE_DIR / "uix_select_check_shortcut_reconstructed.xaml"
+    xml = fixture.read_text(encoding="utf-8").replace(
+        'Exists="{x:Null}" Mode="WaitDisappear" Timeout="15"', replacement
+    )
+    path = tmp_path / "Main.xaml"
+    path.write_text(xml, encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert present in code
+    assert absent not in code
+    _compiles(code)
+
+
+def test_modern_select_check_mit_excerpt_compiles():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_select_check_form_filling_excerpt.xaml")
+    code = generate_python(wf)
+    assert "# NOTE: Modern target" in code
+    _compiles(code)
+
+
+def test_modern_check_state_todo_keeps_both_branch_bodies():
+    """条件を変換できない Check App State でも分岐本体を捨てず、
+    どちらも実行されない `if False:` の下に残す。"""
+    from dump_daemon.uipath_dsl import MessageBoxNode, ModernCheckStateNode, ModernTargetInfo
+    from dump_daemon.uipath_dsl.types import Literal
+
+    node = ModernCheckStateNode(
+        selector=None,
+        modern_target=ModernTargetInfo(),
+        then_body=[MessageBoxNode(text=Literal("found"))],
+        else_body=[MessageBoxNode(text=Literal("missing"))],
+    )
+    from dump_daemon.uipath_codegen import _generate_modern_check_state
+
+    code = "\n".join(_generate_modern_check_state(node, 0))
+    assert "# TODO: Check App State with no selector captured" in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "found" in code and "missing" in code
+    compile(code, "<generated>", "exec")
+
+
+def test_modern_check_attribute_and_url_generation_preserves_todo_children():
+    """知見297: Go to URL はスコープまたは現在ページに対する goto を生成する。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml")
+    code = generate_python(wf)
+    assert "# TODO: Modern ApplicationCard requests application launch" in code
+    assert "_web_current().goto(" in code
+    assert "send_keys(" not in code
+    assert ".child_window(title='Option'), True)" in code
+    assert "# TODO: GetAttribute (Attribute='checked')" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Opt*' />" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "success stays" in code and "failure stays" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ("Uncheck", ".child_window(title='Option'), False)"),
+        ("Toggle", ".child_window(title='Option').wrapper_object().toggle()"),
+        ("Unknown", "unsupported Modern options (Action='Unknown')"),
+    ],
+)
+def test_modern_check_action_mapping(tmp_path, action, expected):
+    fixture = _MODERN_FIXTURE_DIR / "uix_check_attribute_url_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace('Action="Check"', f'Action="{action}"'),
+                    encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert expected in code
+    if action == "Unknown":
+        assert "_pywinauto_set_toggle_state(" not in code and ".toggle()" not in code
+    _compiles(code)
+
+
+def test_modern_go_to_url_mit_excerpt_compiles():
+    """知見297: Go to URL はスコープまたは現在ページに対する goto を生成する。"""
+    code = generate_python(parse_workflow_file(
+        _MODERN_FIXTURE_DIR / "uix_go_to_url_excerpt.xaml"
+    ))
+    assert "_web_current().goto(" in code
+    assert "send_keys(" not in code
+    _compiles(code)
+
+
+def test_modern_scroll_set_text_and_wait_generate_reconstructed_xaml():
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml")
+    code = generate_python(wf)
+    assert ".child_window(title='List').wheel_mouse_input(wheel_dist=-5)" in code
+    assert ".child_window(class_name='Edit').set_edit_text(_vb_cstr(replacement))" in code
+    assert "# Fuzzy selector (not used): <ctrl name='Lis*' />" in code
+    assert "TEST_ONLY_BASE64" not in code
+    assert "cannot bind the located UiElement" in code
+    assert ".wait(" not in code
+    assert "if False:  # TODO: Check App State branch: check succeeded" in code
+    assert "if False:  # TODO: Check App State branch: check failed" in code
+    assert "success stays" in code and "timeout stays" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected", "absent"),
+    [
+        ('Direction="Down"', 'Direction="Up"', "wheel_mouse_input(wheel_dist=5)", "wheel_dist=-5"),
+        ('Direction="Down"', 'Direction="Left"', "unsupported Direction ('Left')", ".wheel_mouse_input("),
+        ('MovementUnits="5"', 'MovementUnits="[count]"', "requires positive literal MovementUnits", ".wheel_mouse_input("),
+        ('InteractionMode="HardwareEvents"', 'InteractionMode="SameAsCard"', "requires HardwareEvents", ".wheel_mouse_input("),
+        ("&lt;wnd cls='Edit' /&gt;", "&lt;webctrl name='Edit' /&gt;", "requires a native UIA edit target", ".set_edit_text("),
+        ('Text="[replacement]"', 'Text=""', "set_edit_text(_vb_cstr(''))", "no Text captured"),
+        (
+            '<uix:NSetText Text="[replacement]">',
+            '<uix:NSetText><uix:NSetText.Text><InArgument>[replacement]</InArgument></uix:NSetText.Text>',
+            "Text property element", ".set_edit_text(",
+        ),
+        (
+            '<uix:NSetText Text="[replacement]">',
+            '<uix:NSetText><uix:NSetText.Text><InArgument><CSharpValue>value</CSharpValue>'
+            '</InArgument></uix:NSetText.Text>',
+            "Text property element", ".set_edit_text(",
+        ),
+    ],
+)
+def test_modern_scroll_and_set_text_options(tmp_path, before, after, expected, absent):
+    fixture = _MODERN_FIXTURE_DIR / "uix_scroll_set_text_reconstructed.xaml"
+    path = tmp_path / "Main.xaml"
+    path.write_text(fixture.read_text(encoding="utf-8").replace(before, after), encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert expected in code
+    assert absent not in code
+    _compiles(code)
+
+
+def test_modern_wait_scroll_mit_excerpt_generates_todos():
+    code = generate_python(parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_wait_scroll_excerpt.xaml"))
+    assert "cannot bind the located UiElement" in code
+    assert "unsupported Modern options (SearchedElement)" in code
+    assert ".wheel_mouse_input(" not in code
+    _compiles(code)
+
+
+def test_modern_card_launches_desktop_conditionally_and_binds_web_page():
+    """知見297: Web 起動と遷移を Playwright へ移し、デスクトップ起動は従来どおり。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_reconstructed.xaml")
+    code = generate_python(wf)
+    assert 'Desktop(backend="uia").windows(process=proc.info["pid"], class_name=' in code
+    assert "psutil.process_iter(" in code
+    assert "ntpath.normcase(" in code
+    assert "subprocess.Popen(" in code
+    assert "_web_open(_vb_cstr('https://example.test/start'), 'Chrome')" in code
+    assert "does not wait for the launched window" in code
+    assert "desktop child" in code and "browser child" in code
+    assert "_web_current().goto(_vb_cstr('https://example.test/next'))" in code
+    assert "send_keys(" not in code
+    _compiles(code)
+
+
+def test_modern_card_mit_excerpt_tracks_open_and_keeps_unsupported_desktop_launch():
+    """知見297: 空の UiBank 本体でもページの選択または起動を生成する。"""
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "uix_application_card_launch_excerpt.xaml")
+    code = generate_python(wf)
+    assert "unsupported options (Arguments)" in code
+    assert (
+        "with _web_scope(_web_select('UiBank', None, 'Chrome', "
+        "open_url=lambda: _vb_cstr(strUiBankUrl), track_open=True), close_if_opened=True):\n        pass"
+    ) in code
+    assert "CloseMode closes only the bound tab after successful completion" in code
+    assert "subprocess.Popen(" not in code and "webbrowser.open(" not in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize("mode", ["Never", "[UiPath.UIAutomationNext.Enums.NAppOpenMode.Never]"])
+def test_modern_card_never_does_not_launch_even_with_filename(mode):
+    card = ModernApplicationCardNode(
+        open_mode=mode, close_mode="Never", file_path=Literal(r"C:\Apps\Demo.exe"),
+        body=[MessageBoxNode(text=Literal("kept child"))],
+    )
+    code = generate_python(_wrap([card]))
+    assert "# NOTE: target application must already be running" in code
+    assert "# TODO:" not in code
+    assert "subprocess.Popen(" not in code
+    assert "kept child" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize("selector", [None, "<wnd cls='Demo*' title='Demo' />", "<wnd title='Demo' />"])
+def test_modern_card_desktop_if_not_open_requires_exact_selector(selector):
+    card = ModernApplicationCardNode(
+        open_mode="IfNotOpen", selector=selector, file_path=Literal(r"C:\Apps\Demo.exe"),
+        body=[MessageBoxNode(text=Literal("kept child"))],
+    )
+    code = generate_python(_wrap([card]))
+    assert "desktop IfNotOpen requires an exact top-level window Selector" in code
+    assert "subprocess.Popen(" not in code
+    assert "kept child" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(("matching_pid", "expected_launches"), [(7, 0), (8, 1)])
+def test_modern_card_if_not_open_checks_executable_and_keeps_children(
+    matching_pid, expected_launches, capsys
+):
+    import ntpath
+    from types import SimpleNamespace
+
+    from dump_daemon.uipath_codegen import _generate_modern_application_card_body
+
+    path = r"C:\Apps\Demo.exe"
+    card = ModernApplicationCardNode(
+        open_mode="IfNotOpen", file_path=Literal(path),
+        selector="<wnd app='demo.exe' cls='DemoWindow' title='Demo' />",
+        body=[WriteLineNode(text=Literal("child"))],
+    )
+    processes = [
+        SimpleNamespace(info={"pid": 7, "exe": r"c:\apps\DEMO.exe"}),
+        SimpleNamespace(info={"pid": 8, "exe": r"c:\other\demo.exe"}),
+    ]
+    launched = []
+
+    def windows(*, process, class_name, title, visible_only):
+        assert (class_name, title, visible_only) == ("DemoWindow", "Demo", False)
+        return [object()] if process == matching_pid else []
+
+    exec("\n".join(_generate_modern_application_card_body(card, 0)), {
+        "Desktop": lambda **kwargs: SimpleNamespace(windows=windows),
+        "psutil": SimpleNamespace(process_iter=lambda fields: processes),
+        "ntpath": ntpath,
+        "subprocess": SimpleNamespace(Popen=launched.append),
+        "_vb_cstr": str,
+    })
+    assert launched == [[path]] * expected_launches
+    assert capsys.readouterr().out.strip() == "child"
+
+
+def test_vb_math_floor_generated_if(capsys):
+    fixture = _MODERN_FIXTURE_DIR / "vb_math_floor_reconstructed.xaml"
+    generated = generate_python(parse_workflow_file(fixture))
+    namespace = {}
+    exec(compile(generated, "<generated>", "exec"), namespace)
+    namespace["FloorExample"](-2.0)
+    namespace["FloorExample"](-1.25)
+    assert capsys.readouterr().out.splitlines() == ["integral", "fractional"]
+
+
+def test_vb_math_floor_helper_preserves_overload_type_and_special_values():
+    from decimal import Decimal, localcontext
+    from math import copysign, isnan
+
+    from dump_daemon.uipath_codegen.render import VB_FLOOR_HELPER_SOURCE, render_expr
+
+    assert render_expr(VbExpr("SYSTEM.Math.FLOOR(value)")) == "_vb_math_floor(value)"
+    with pytest.raises(NotImplementedError, match="exactly 1 argument"):
+        render_expr(VbExpr("Math.Floor(1.1, 2.2)"))
+    namespace = {}
+    exec(VB_FLOOR_HELPER_SOURCE, namespace)
+    floor = namespace["_vb_math_floor"]
+    assert type(floor(-1.25)) is float and floor(-1.25) == -2.0
+    assert floor(1.25) == 1.0
+    assert copysign(1.0, floor(-0.0)) == -1.0
+    assert isnan(floor(float("nan")))
+    assert floor(float("inf")) == float("inf")
+    assert floor(float("-inf")) == float("-inf")
+    with localcontext() as context:
+        context.prec = 3
+        value = floor(Decimal("-123456789.01"))
+    assert type(value) is Decimal and value == Decimal("-123456790")
+    # VB は Integer を Decimal の版で解決する(コードレビューの指摘、2026-12-01)。
+    assert type(floor(5)) is Decimal and floor(5) == Decimal(5)
+    assert floor(-3) == Decimal(-3)
+    with pytest.raises(TypeError, match="Double, Decimal or integer"):
+        floor("1.25")
+    with pytest.raises(TypeError, match="Double, Decimal or integer"):
+        floor(True)
+
+
+def test_modern_object_repository_resolves_only_in_project_conversion():
+    root = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    entry = root / "Workflows" / "Main.xaml"
+    project = generate_project_from_json(root)
+    assert project == generate_project_python(entry)
+    assert "Object Repository target resolved locally: 'LocalLibraryId/AddressFieldId'" in project
+    assert ".child_window(title='Address').click_input()" in project
+    assert "# Fuzzy selector (not used): <ctrl name='Addr*' />" in project
+    assert "Object Repository target 'LocalLibraryId/MissingElementId': local descriptor unavailable" in project
+    assert "using inline selector for Object Repository target" in project
+    assert ".child_window(title='Inline').click_input()" in project
+    assert "TEST_ONLY_BASE64" not in project
+    assert "following child retained" in project
+    _compiles(project)
+
+    standalone = generate_python(parse_workflow_file(entry))
+    assert "Object Repository target 'LocalLibraryId/AddressFieldId': local descriptor unavailable" in standalone
+    assert ".child_window(title='Address').click_input()" not in standalone
+    assert ".child_window(title='Inline').click_input()" in standalone
+    _compiles(standalone)
+
+
+def test_modern_object_repository_legacy_descriptor_validates_identity(tmp_path):
+    import shutil
+
+    fixture = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    root = tmp_path / "repo"
+    shutil.copytree(fixture, root)
+    element = root / ".objects" / "aaaa" / "bbbb" / "cccc" / "dddd" / ".data"
+    (element / "ObjectRepositoryTargetData" / ".content").unlink()
+    legacy = element / "TargetAnchorable"
+    legacy.mkdir()
+    xml = (
+        '<?xml version="1.0" encoding="utf-16"?>'
+        '<TargetAnchorable xmlns="http://schemas.uipath.com/workflow/activities/uix" '
+        'Reference="LocalLibraryId/AddressFieldId" ScopeSelectorArgument="&lt;wnd cls=\'ExampleWindow\' /&gt;" '
+        'FullSelectorArgument="&lt;ctrl name=\'Legacy\' /&gt;"/>'
+    )
+    content = legacy / ".content"
+    content.write_text(xml, encoding="utf-16")
+    code = generate_project_from_json(root)
+    assert ".child_window(title='Legacy').click_input()" in code
+    _compiles(code)
+    content.write_text(xml.replace("LocalLibraryId", "ExternalLibraryId"), encoding="utf-16")
+    code = generate_project_from_json(root)
+    assert ".child_window(title='Legacy').click_input()" not in code
+    assert "local descriptor unavailable" in code
+    _compiles(code)
+
+
+@pytest.mark.parametrize(
+    ("change", "diagnostic"),
+    [
+        ("fuzzy-only", "descriptor has no complete strict selector"),
+        ("conflict", "inline selector disagrees with descriptor"),
+        ("foreign", "local descriptor unavailable"),
+    ],
+)
+def test_modern_object_repository_rejects_unsafe_fallback(tmp_path, change, diagnostic):
+    import shutil
+
+    source = _MODERN_FIXTURE_DIR / "uix_object_repository_reconstructed"
+    root = tmp_path / "repo"
+    shutil.copytree(source, root)
+    entry = root / "Workflows" / "Main.xaml"
+    if change == "fuzzy-only":
+        content = next((root / ".objects").rglob(".content"))
+        xml = content.read_text(encoding="utf-8")
+        content.write_text(
+            xml.replace('FullSelectorArgument="&lt;ctrl name=\'Address\' /&gt;"', ""),
+            encoding="utf-8",
+        )
+    else:
+        xml = entry.read_text(encoding="utf-8")
+        if change == "conflict":
+            xml = xml.replace("cls='ExampleWindow'", "cls='AnotherApp'", 1)
+        else:
+            xml = xml.replace("LocalLibraryId/AddressFieldId", "ForeignLibraryId/AddressFieldId", 1)
+        entry.write_text(xml, encoding="utf-8")
+    code = generate_project_from_json(root)
+    assert diagnostic in code
+    assert ".child_window(title='Address').click_input()" not in code
+    assert ".child_window(title='Inline').click_input()" in code
+    assert "following child retained" in code
+    _compiles(code)
+
+
+def test_studiox_sequence_x_todo_preserves_variables_and_children_without_running(capsys):
+    wf = parse_workflow_file(_MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml")
+    code = generate_python(wf)
+    assert code.count("# TODO: SequenceX Single Excel Process Scope is not implemented") == 2
+    assert code.count("if False:  # Excel scope required") == 2
+    assert "outerMessage = 'outer value'" in code
+    assert "innerMessage = 'inner value'" in code
+    assert "ExcelApplicationCard" in code
+    assert "last child" in code
+    namespace = {}
+    exec(compile(code, "<generated>", "exec"), namespace)
+    namespace["SequenceXExample"]()
+    assert capsys.readouterr().out == ""
+
+
+def test_sequence_x_without_excel_activities_runs_as_plain_sequence(tmp_path, capsys):
+    """知見296: SequenceX のスコープが効くのは中の Modern Excel 活動だけなので、
+    子孫にそれが無ければ普通の Sequence と同じく実行されるコードを出す。"""
+    fixture = _MODERN_FIXTURE_DIR / "ueab_sequence_x_reconstructed.xaml"
+    xml = fixture.read_text(encoding="utf-8").replace(
+        '<ueab:ExcelApplicationCard DisplayName="Use Excel File" />', ""
+    )
+    assert "ExcelApplicationCard" not in xml
+    path = tmp_path / "Main.xaml"
+    path.write_text(xml, encoding="utf-8")
+    code = generate_python(parse_workflow_file(path))
+    assert "contains no Modern Excel activities" in code
+    assert "if False:  # Excel scope required" not in code
+    assert "TODO: SequenceX" not in code
+    namespace = {}
+    exec(compile(code, "<generated>", "exec"), namespace)
+    namespace["SequenceXExample"]()
+    assert capsys.readouterr().out == "outer value\ninner value\nlast child\n"
+
+
+def test_ship_review_fixes_modern_web_delay_seconds_become_todo():
+    """Modern の DelayBefore/DelayAfter は秒単位で、Classic のミリ秒へ渡すと
+    待機が約 1000 分の 1 になる。値があれば TODO にする（コードレビュー、2026-12-01）。"""
+    from lxml import etree
+
+    from dump_daemon.uipath_dsl import ModernTargetInfo
+    from dump_daemon.uipath_dsl.xaml_tree import _modern_web_timings
+
+    elem = etree.fromstring('<NClick DelayAfter="2" TimeoutMS="5000"/>')
+    modern = ModernTargetInfo(unknown_attributes=["DelayAfter", "TimeoutMS"])
+    fields = _modern_web_timings(elem, "<html title='T'/><webctrl id='b'/>", modern)
+    assert "delay_after" not in fields and "delay_before" not in fields
+    assert fields["timeout_ms"] is not None
+    assert modern.unsupported_options == ["DelayAfter"]
+    assert modern.unknown_attributes == []
+
+
+def test_ship_review_fixes_existence_check_does_not_ignore_attributes():
+    """存在確認は strict mode の歯止めが無いので、属性を無視して一致を広げない。"""
+    from dump_daemon.uipath_selector import selector_text_to_playwright
+
+    selector = "<html title='T'/><webctrl tag='SPAN' autocapitalize='off'/>"
+    assert selector_text_to_playwright(selector, probe=True).expr == ""
+    assert selector_text_to_playwright(selector).expr  # 操作では WARNING のまま
+
+
+def test_ship_review_fixes_url_wildcard_pattern_is_normalized_like_page_url():
+    from dump_daemon.uipath_selector import _normalize_url_pattern
+
+    assert _normalize_url_pattern("https://Example.com/*") == "https://example.com/*"
+    assert _normalize_url_pattern("https://example.com?x=1") == "https://example.com/?x=1"
+    assert _normalize_url_pattern("https://ex*.com/a") == "https://ex*.com/a"
+
+
+def test_ship_review_fixes_sequence_x_detects_excel_inside_any_container():
+    from dump_daemon.uipath_codegen import _contains_modern_excel_activity
+    from dump_daemon.uipath_dsl import RetryScopeNode, UnknownActivityNode
+
+    excel = UnknownActivityNode(
+        tag="{clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities}WriteCellX"
+    )
+    assert _contains_modern_excel_activity([RetryScopeNode(body=[excel])])
+    assert not _contains_modern_excel_activity([RetryScopeNode(body=[])])
+
+
+def test_ship_review_fixes_html_window_scope_keeps_window_guard():
+    from dump_daemon.uipath_codegen import _generate_attach_window
+    from dump_daemon.uipath_dsl import AttachWindowNode
+
+    node = AttachWindowNode(selector="<html title='X'/>", window=VbExpr(text="w"))
+    code = "\n".join(_generate_attach_window(node, 0))
+    assert "# TODO: BrowserScope with Window set" in code
+
+
+def _invoke_xaml(cls: str, *files: str, wrap=lambda body: body) -> str:
+    calls = "".join(f'<ui:InvokeWorkflowFile WorkflowFileName="{f}" />' for f in files)
+    return (
+        '<Activity xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+        'xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+        f'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="{cls}">'
+        f"<Sequence>{wrap(calls)}</Sequence></Activity>"
+    )
+
+
+def test_invoke_workflow_file_resolves_from_project_root_with_exact_case(tmp_path):
+    """知見341(実機 run 36): 呼び出し先は呼ぶ側のフォルダではなくプロジェクトの直下から探す。
+    `\\` と `/` は同じ。大文字小文字の違い・`.\\`・`..`・絶対パス・呼ぶ側の隣にしか無いファイルは
+    実行時か発行で見つからないので解決しない。"""
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "Sub").mkdir()
+    (tmp_path / "T.xaml").write_text(_invoke_xaml("RootT"), encoding="utf-8")
+    (tmp_path / "Sub" / "T.xaml").write_text(_invoke_xaml("SubT"), encoding="utf-8")
+    (tmp_path / "Sub" / "OnlySub.xaml").write_text(_invoke_xaml("OnlySub"), encoding="utf-8")
+    (tmp_path / "Sub" / "U.xaml").write_text(_invoke_xaml("SubU"), encoding="utf-8")
+    bad = ["sub\\t.xaml", ".\\T.xaml", "..\\T.xaml", f"{tmp_path}\\T.xaml", "C:\\x\\T.xaml",
+           "OnlySub.xaml", "Sub\\\\T.xaml"]
+    (tmp_path / "Sub" / "Caller.xaml").write_text(
+        _invoke_xaml("Caller", "T.xaml", "Sub/T.xaml", "Sub\\U.xaml", *bad), encoding="utf-8"
+    )
+    code = generate_project_python(tmp_path / "Sub" / "Caller.xaml")
+    _compiles(code)
+    assert "def RootT(" in code and "def SubT(" in code and "def OnlySub(" not in code
+    assert "    RootT()" in code and "    SubT()" in code and "    SubU()" in code
+    for f in bad:
+        assert f"# TODO: unresolved Invoke Workflow File: {f}" in code
+
+
+def test_invoke_workflow_file_without_project_json_is_not_resolved(tmp_path):
+    """知見341: 基準はプロジェクトの直下。`project.json` が無いと直下が分からないので解決しない。"""
+    (tmp_path / "T.xaml").write_text(_invoke_xaml("T"), encoding="utf-8")
+    (tmp_path / "Main.xaml").write_text(_invoke_xaml("Main", "T.xaml"), encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    assert "# TODO: unresolved Invoke Workflow File: T.xaml" in code and "def T(" not in code
+
+
+def test_invoke_workflow_file_inside_for_each_file_is_discovered(tmp_path):
+    """呼び出しを探す走査は入れ物の種類を並べない(以前は ForEachFileX の中を見落としていた)。"""
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "T.xaml").write_text(_invoke_xaml("T"), encoding="utf-8")
+    wrap = lambda body: (  # noqa: E731
+        '<ui:ForEachFileX Folder="C:\\in"><ui:ForEachFileX.Body>'
+        '<ActivityAction x:TypeArguments="x:Object"><ActivityAction.Argument>'
+        '<DelegateInArgument x:TypeArguments="x:Object" Name="CurrentFile" /></ActivityAction.Argument>'
+        f"<Sequence>{body}</Sequence></ActivityAction></ui:ForEachFileX.Body></ui:ForEachFileX>"
+    )
+    (tmp_path / "Main.xaml").write_text(_invoke_xaml("Main", "T.xaml", wrap=wrap), encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    _compiles(code)
+    assert "def T(" in code and "unresolved Invoke Workflow File" not in code
+
+
+def test_invoke_workflow_file_inside_comment_out_is_not_discovered(tmp_path):
+    """CommentOut の中の呼び出しは実行されないので、呼び出し先を取り込まない(取り込むと、
+    呼び出し先が拒否されたときにプロジェクト全体が拒否される)。"""
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "Dead.xaml").write_text(_invoke_xaml("Dead"), encoding="utf-8")
+    wrap = lambda body: f"<ui:CommentOut><ui:CommentOut.Body><Sequence>{body}</Sequence></ui:CommentOut.Body></ui:CommentOut>"  # noqa: E731
+    (tmp_path / "Main.xaml").write_text(_invoke_xaml("Main", "Dead.xaml", wrap=wrap), encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    _compiles(code)
+    assert "def Dead(" not in code
+
+
+def test_now_and_today_to_string_with_culture_invariant_format():
+    """知見345: `Now`・`Today` の `.ToString(書式)` は、カルチャで変わらない指定子だけ変換する。
+    期待値は Microsoft Learn の例(2008-08-29 19:27:15.018 など)。"""
+    import datetime
+
+    def run(text: str, when: datetime.datetime) -> str:
+        rendered = render_expr(VbExpr(text=text))
+        rendered = rendered.replace("datetime.datetime.now()", "_when").replace(
+            "datetime.datetime.combine(datetime.date.today(), datetime.time())", "_today")
+        today = datetime.datetime.combine(when.date(), datetime.time())
+        return eval(rendered, {"_when": when, "_today": today, "datetime": datetime})  # noqa: S307
+
+    t = datetime.datetime(2008, 8, 29, 19, 27, 15, 18000)
+    assert run('Now.ToString("yyyyMMdd_HHmmss")', t) == "20080829_192715"
+    assert run('Now.ToString("h hh H HH m s fff f ff M d y yy yyy")', t) == "7 07 19 19 27 15 018 0 01 8 29 8 08 2008"
+    assert run('DateTime.Now.ToString("s")', t) == "2008-08-29T19:27:15"
+    assert run("Now.ToString(\"'T'yyyy\\xd\")", t) == "T2008x29"
+    assert run('Today.ToString("yyyy-MM-dd HHmm")', t) == "2008-08-29 0000"
+    assert run('Now.ToString("y")'.replace('"y"', '"%y"'), datetime.datetime(1900, 1, 1)) == "0"
+    assert run('Now.ToString("yy{}")', datetime.datetime(9, 1, 1)) == "09{}"
+    assert run('Now.ToString("%d")', t) == "29"
+    # 知見349: ja-JP(VM の .NET で測った区切り記号・午前/午後・標準の書式 d・T・G)
+    assert run('Now.ToString("dd/MM/yyyy HH:mm")', t) == "29/08/2008 19:27"
+    assert run('Now.ToString("hh tt t")', t) == "07 午後 午"
+    assert run('Now.ToString("tt")', t.replace(hour=11)) == "午前"
+    assert run('Now.ToString("d")', t) == "2008/08/29"
+    assert run('Now.ToString("T")', t.replace(hour=7)) == "7:27:15"
+    assert run('Now.ToString("G")', t) == run('Now.ToString("")', t) == "2008/08/29 19:27:15"
+    assert run('Now.ToString("yyyy//MM::dd")', t) == "2008//08::29"  # 区切り記号は 1 文字ずつ
+    assert run('Now.ToString("tt")', t.replace(hour=0)) == "午前"
+    for fmt in ["MMM", "dddd", "zz", "fffffff", "yyyy'x", "%yy", "yyyy%", "g", "ttt",
+                "%%y", "'a\\b'yyyy"]:
+        with pytest.raises(NotImplementedError):
+            render_expr(VbExpr(text=f'Now.ToString("{fmt}")'))
+    with pytest.raises(NotImplementedError):  # 受け手が日時か分からない
+        render_expr(VbExpr(text='x.ToString("yyyy")'))
+
+
+def test_now_to_string_with_parentheses_renders_receiver():
+    """`Now.ToString()`(括弧付き)の受け手 `Now` を変換する(以前は `_vb_cstr(Now)` になり実行時 NameError)。"""
+    for text in ["Now.ToString()", "Today.ToString()"]:
+        rendered = render_expr(VbExpr(text=text))
+        assert rendered == render_expr(VbExpr(text=text[:-2])), text
+
+
+def test_vb_cstr_of_datetime_follows_ja_jp_and_vb_conversion_rules():
+    """知見349: VB の CStr・`&`・引数の暗黙の変換は、0 時なら短い日付だけ、0001/01/01 なら長い時刻だけ。
+    `.ToString`・補間(g=True)はいつも "G"。期待値は VM の実機 run 40(ja-JP のパターンを当てはめたもの)。"""
+    import datetime
+
+    from dump_daemon.uipath_codegen.render import VB_CSTR_HELPER_SOURCE
+
+    ns: dict = {}
+    exec(VB_CSTR_HELPER_SOURCE, ns)  # noqa: S102
+    f = ns["_vb_cstr"]
+    d = datetime.datetime(2026, 12, 20, 7, 8, 9, 123000)
+    m = datetime.datetime(2026, 12, 20)
+    y1 = datetime.datetime(1, 1, 1, 7, 8, 9)
+    assert (f(d), f(d, g=True)) == ("2026/12/20 7:08:09", "2026/12/20 7:08:09")
+    assert f(d.replace(hour=19)) == "2026/12/20 19:08:09"
+    assert (f(m), f(m, g=True)) == ("2026/12/20", "2026/12/20 0:00:00")
+    assert (f(datetime.date(2026, 12, 20)), f(datetime.date(2026, 12, 20), g=True)) == ("2026/12/20", "2026/12/20 0:00:00")
+    assert (f(y1), f(y1, g=True)) == ("7:08:09", "0001/01/01 7:08:09")
+    assert f(m.replace(microsecond=1)) == "2026/12/20 0:00:00"  # 0 時ちょうどでなければ日付と時刻
+    assert (f(datetime.datetime(1899, 12, 30, 7, 8, 9)), f(datetime.datetime(1899, 12, 30))) == ("7:08:09", "0:00:00")
+    assert render_expr(VbExpr(text='String.Concat("r_", Today)')) == (
+        "_vb_cstr('r_', g=True) + _vb_cstr(datetime.date.today(), g=True)")
+    assert render_expr(VbExpr(text='"a" & Now')) == "_vb_cstr('a') + _vb_cstr(datetime.datetime.now())"
+    assert render_expr(VbExpr(text="Now.ToString")) == "_vb_cstr(datetime.datetime.now(), g=True)"
+
+
+def test_declared_variable_named_now_is_not_the_builtin():
+    """`Now`・`Today` は予約語ではない(Microsoft Learn「Keywords (Visual Basic)」)。宣言された変数ならその変数。"""
+    from dump_daemon.uipath_codegen.render import ScopeInfo, use_scope
+
+    with use_scope(ScopeInfo(canonical_names={"now": "now"}, argument_names=frozenset({"now"}))):
+        assert render_expr(VbExpr(text="now.ToString()")) == "_vb_cstr(now, g=True)"
+        assert render_expr(VbExpr(text="now")) == "now"
+    # Variable 以外の宣言(ForEach の項目など)は見えるかを追わないので TODO
+    with use_scope(ScopeInfo(canonical_names={"today": "today"})), pytest.raises(NotImplementedError, match="in scope"):
+        render_expr(VbExpr(text="Today"))
+    assert render_expr(VbExpr(text="Now")) == "datetime.datetime.now()"
+
+
+def test_variable_defaults_and_log_message_like_run43(tmp_path, caplog):
+    """実機 run 43: 既定値の式から見た後ろの変数は型の既定値(va="x"、vc=1)、前の変数は既定値(vf="Ef")。
+    Log Message は 0 時の日時も時刻付き("G")で出す。DateTime の既定値は 0001/01/01(.NET の default)。"""
+    vars_ = (
+        '<Variable x:TypeArguments="x:String" Name="va" Default="[vb &amp; &quot;x&quot;]" />'
+        '<Variable x:TypeArguments="x:String" Name="vb" Default="B" />'
+        '<Variable x:TypeArguments="x:Int32" Name="vc" Default="[vd + 1]" />'
+        '<Variable x:TypeArguments="x:Int32" Name="vd" Default="5" />'
+        '<Variable x:TypeArguments="x:String" Name="ve" Default="E" />'
+        '<Variable x:TypeArguments="x:String" Name="vf" Default="[ve &amp; &quot;f&quot;]" />'
+        '<Variable x:TypeArguments="s:DateTime" Name="d0" Default="[Today]" />'
+        '<Variable x:TypeArguments="s:DateTime" Name="dz" />'
+    )
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main"><Sequence><Sequence.Variables>{vars_}</Sequence.Variables>'
+        '<ui:MessageBox Text="[va &amp; &quot; &quot; &amp; vc.ToString &amp; &quot; &quot; &amp; vf]" />'
+        '<ui:LogMessage Level="Info" Message="[d0]" />'
+        '<ui:LogMessage Level="Info" Message="[&quot;z=&quot; &amp; dz]" />'
+        '<If Condition="[dz = Nothing]"><If.Then><ui:MessageBox Text="dz is Nothing" /></If.Then></If>'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout), caplog.at_level(logging.INFO):
+        namespace["Main"]()
+    assert stdout.getvalue().splitlines() == ["x 1 Ef", "dz is Nothing"]
+    import datetime
+    today = datetime.date.today()
+    assert [r.getMessage() for r in caplog.records] == [f"{today:%Y/%m/%d} 0:00:00", "z=0:00:00"]
+
+
+def test_invoke_argument_not_declared_by_callee_is_todo(tmp_path):
+    """実機 run 44: 呼ばれる側に無い名前(大文字小文字だけの違いも)を渡す Invoke は、UiPath が発行を拒む。"""
+    (tmp_path / "Sub.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Sub"><x:Members><x:Property Name="inName" Type="InArgument(x:String)" />'
+        "</x:Members><Sequence /></Activity>", encoding="utf-8")
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main"><Sequence><ui:InvokeWorkflowFile WorkflowFileName="Sub.xaml">'
+        '<ui:InvokeWorkflowFile.Arguments><InArgument x:TypeArguments="x:String" x:Key="INNAME">["a"]</InArgument>'
+        "</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile></Sequence></Activity>", encoding="utf-8")
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    code = generate_project_python(tmp_path / "Main.xaml")
+    assert "# TODO: Invoke Workflow File passes argument 'INNAME', which Sub does not declare" in code
+    assert "_unresolved_vb_expr('Invoke of Sub with undeclared argument INNAME')" in code and "    Sub(" not in code
+
+
+def test_literal_defaults_follow_the_type_and_csharp_variable_default_is_todo():
+    wf = WorkflowFile(
+        class_name="T",
+        root=SequenceNode(variables=[
+            VariableDecl(name="d", type_arguments="x:Double", default="1"),
+            VariableDecl(name="ts", type_arguments="s:TimeSpan", default="21:00:00"),
+            VariableDecl(name="tz", type_arguments="x:TimeSpan"),
+            VariableDecl(name="dt", type_arguments="s:DateTime", default="2026-12-20"),
+            VariableDecl(name="c", type_arguments="x:String", default="null", default_unreadable=True),
+        ], body=[]),
+    )
+    code = generate_python(wf)
+    assert "    d = 1.0" in code
+    assert "    ts = datetime.timedelta(seconds=75600.0)" in code and "    tz = datetime.timedelta(0)" in code
+    assert "import datetime" in code
+    # DateTime の文字列は XAML の型変換器のカルチャ次第なので変換しない
+    assert "# TODO: literal default '2026-12-20' of type s:DateTime not converted (dt)" in code
+    assert "# TODO: default value of variable c not read" in code and "    c = None" in code
+
+
+def test_send_hotkey_space_is_sent_as_space_key():
+    from dump_daemon.uipath_codegen import _send_hotkey_key_token
+    assert _send_hotkey_key_token(" ") == "{SPACE}"
+
+
+def test_variable_default_reference_check_ignores_strings_and_members(tmp_path):
+    """再レビュー: `in_Config("Status").ToString` を変数 Status に入れる形・`New List(Of String)` を変数 list に
+    入れる形は、後ろの変数の参照ではない(先に型の既定値で初期化する行を足さない)。"""
+    wf = WorkflowFile(class_name="T", arguments={"in_Config": "InArgument(scg:Dictionary(x:String, x:Object))"},
+                      root=SequenceNode(variables=[
+                          VariableDecl(name="Status", type_arguments="x:String", default='[in_Config("Status").ToString]'),
+                          VariableDecl(name="x", type_arguments="x:String", default='[in_Config("k").x]'),
+                      ], body=[]))
+    code = generate_python(wf)
+    assert code.count("Status = ") == 1 and code.count("    x = ") == 1
+    (tmp_path / "V.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="V"><Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="x:String" Name="s"><Variable.Default><Literal x:TypeArguments="x:String" Value="[abc]" />'
+        '</Variable.Default></Variable><Variable x:TypeArguments="x:String" Name="w"><Variable.Default>'
+        '<Literal x:TypeArguments="x:String" Value=" [abc] " /></Variable.Default></Variable>'
+        "</Sequence.Variables></Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "V.xaml"))
+    assert "    s = '[abc]'" in code and "    w = ' [abc] '" in code
+
+
+def test_do_while_without_condition_stops():
+    code = generate_python(_wrap([DoWhileNode(condition=None, body=[])]))
+    assert "_unresolved_vb_expr('Do While with no Condition')" in code
+    _compiles(code)
+
+
+def test_timespan_and_today_follow_dotnet_in_cstr_and_compare():
+    """レビュー: TimeSpan.ToString() は "c" 形式、TimeSpan と Nothing は Zero と比べる、Today は 0 時の DateTime。"""
+    import datetime
+    namespace: dict = {}
+    from dump_daemon.uipath_codegen import _collect_imports
+    exec("\n\n".join(_collect_imports(["_vb_cstr(x)", f"{VB_CMP_HELPER_NAME}(x)"])), namespace)  # noqa: S102
+    cstr, cmp = namespace["_vb_cstr"], namespace[VB_CMP_HELPER_NAME]
+    td = datetime.timedelta
+    with pytest.raises(TypeError):  # & と CStr は InvalidCastException(TimeSpan は IConvertible でない)
+        cstr(td(0))
+    assert [cstr(v, g=True) for v in (td(0), td(minutes=5), td(days=1, hours=2, seconds=3, microseconds=500), -td(seconds=1))] == [
+        "00:00:00", "00:05:00", "1.02:00:03.0005000", "-00:00:01"]
+    assert cmp(td(0), None) == (td(0), td(0))
+    a, b = cmp(datetime.datetime(1, 1, 1), datetime.date(2026, 12, 20))
+    assert a < b and b == datetime.datetime(2026, 12, 20)
+
+
+def test_variable_default_reference_inside_interpolation_and_infinite_double():
+    wf = WorkflowFile(class_name="T", root=SequenceNode(variables=[
+        VariableDecl(name="va", type_arguments="x:String", default='[$"{vb}x"]'),
+        VariableDecl(name="vb", type_arguments="x:String", default="B"),
+        VariableDecl(name="d", type_arguments="x:Double", default="1e400"),
+        VariableDecl(name="d2", type_arguments="x:Double", default="1" + "0" * 400),
+        VariableDecl(name="f", type_arguments="x:Single", default="1e39"),
+        VariableDecl(name="vc", type_arguments="x:String", default='[$"{a}" & vb2 & "x"]'),
+        VariableDecl(name="vb2", type_arguments="x:String", default="C"),
+        VariableDecl(name="a", type_arguments="x:String", default="A"),
+    ], body=[]))
+    code = generate_python(wf)
+    assert code.index("    vb = None") < code.index("    va = _vb_cstr(vb") < code.index("    vb = 'B'")
+    assert "inf" not in code.split("def T")[1] and "# TODO: literal default '1e400'" in code
+    assert "    d2 = 0.0" in code and "    f = 0.0" in code  # 範囲外は TODO(巨大な int や Single の範囲外にしない)
+    # 補間文字列の後ろの変数も参照として見る(レビュー)
+    assert code.index("    vb2 = None") < code.index("    vc = _vb") < code.index("    vb2 = 'C'")
+
+
+def test_now_today_follow_variable_scope_like_run45(tmp_path):
+    """実機 run 45: 同じ Sequence の変数 today はその中で変数、隣の Sequence では見えず組み込みの Today。
+    引数 now は組み込みの Now より優先。"""
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main"><x:Members><x:Property Name="now" Type="InArgument(x:String)" />'
+        "</x:Members><Sequence>"
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:String" Name="today" Default="abc" />'
+        '</Sequence.Variables><ui:MessageBox Text="[&quot;inner &quot; &amp; today]" /></Sequence>'
+        '<Sequence><ui:MessageBox Text="[&quot;outer &quot; &amp; Today.ToString(&quot;yyyy&quot;)]" /></Sequence>'
+        '<TryCatch><TryCatch.Variables><Variable x:TypeArguments="x:String" Name="Today" Default="n" /></TryCatch.Variables>'
+        '<TryCatch.Try><ui:MessageBox Text="[&quot;try &quot; &amp; Today]" /></TryCatch.Try></TryCatch>'
+        '<ui:MessageBox Text="[&quot;arg &quot; &amp; now]" />'
+        "</Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["Main"](now="ARG")
+    import datetime
+    assert stdout.getvalue().splitlines() == ["inner abc", f"outer {datetime.date.today():%Y}", "try n", "arg ARG"]
+
+
+def test_vb_cmp_date_with_string_uses_cdate_forms():
+    """Operators.vb の CompareObject: Date と String は CDate(ja-JP の TryParse)で日時にして比べる。
+    TimeSpan と数値は UserDefined で演算子が無く例外(Python も TypeError)。"""
+    import datetime
+    namespace: dict = {}
+    from dump_daemon.uipath_codegen import _collect_imports
+    exec("\n\n".join(_collect_imports([f"{VB_CMP_HELPER_NAME}(x)"])), namespace)  # noqa: S102
+    cmp = namespace[VB_CMP_HELPER_NAME]
+    d = datetime.datetime(2026, 12, 20, 13, 5, 6)
+    assert cmp(d, "2026/12/20 13:05:06") == (d, d)
+    assert cmp("2026-12-20", datetime.date(2026, 12, 20))[0] == datetime.datetime(2026, 12, 20)
+    assert cmp(d, "13:05")[1] == datetime.datetime(1, 1, 1, 13, 5)
+    with pytest.raises(NotImplementedError):
+        cmp(d, "Dec 20, 2026")
+    a, b = cmp(datetime.timedelta(seconds=1), 1)
+    with pytest.raises(TypeError):
+        a < b
+
+
+def test_review_0533fa6_followups(tmp_path):
+    """レビュー: 補間の穴の中の引用符、ForEach の項目 now は TODO、Catch の変数・ループの変数の表記をそろえる、
+    要素形の <Literal>文字</Literal> は文字列、整数・Single・Decimal の範囲。"""
+    from dump_daemon.uipath_codegen import _strip_vb_string_literals
+    assert "vb" in _strip_vb_string_literals('$"{Now.ToString("yyyy")}-{vb}"')
+    assert "x" not in _strip_vb_string_literals('"x" & $"a{{x}}"')
+    wf = WorkflowFile(class_name="T", root=SequenceNode(variables=[
+        VariableDecl(name="i", type_arguments="x:Int32", default="99999999999"),
+        VariableDecl(name="f", type_arguments="x:Single", default="3.4028235E+38"),
+        VariableDecl(name="m", type_arguments="x:Decimal", default="1e300"),
+    ], body=[]))
+    code = generate_python(wf)
+    assert "    f = 3.4028235e+38" in code and "# TODO: literal default '99999999999'" in code
+    assert "# TODO: literal default '1e300'" in code
+    (tmp_path / "L.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="L"><Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="x:String" Name="s"><Variable.Default><Literal x:TypeArguments="x:String">[abc]</Literal>'
+        "</Variable.Default></Variable></Sequence.Variables>"
+        '<ui:ForEach x:TypeArguments="x:String" Values="[{&quot;a&quot;}]"><ui:ForEach.Body>'
+        '<ActivityAction x:TypeArguments="x:String"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:String" '
+        'Name="now" /></ActivityAction.Argument><ui:MessageBox Text="[now]" /></ActivityAction></ui:ForEach.Body></ui:ForEach>'
+        "</Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "L.xaml"))
+    assert "    s = '[abc]'" in code
+    assert "now is also declared in this workflow" in code
+
+
+def test_for_each_body_sequence_variables_are_initialized(tmp_path):
+    """知見354(レビュー): 本体を包む Sequence の変数を落とさない(前は NameError)。Catch の変数の表記もそろえる。"""
+    (tmp_path / "F.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="F"><Sequence>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:String" Name="ex" Default="s" /></Sequence.Variables>'
+        "</Sequence>"
+        '<ui:ForEach x:TypeArguments="x:String" Values="[{&quot;a&quot;, &quot;b&quot;}]"><ui:ForEach.Body>'
+        '<ActivityAction x:TypeArguments="x:String"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:String" '
+        'Name="item" /></ActivityAction.Argument><Sequence><Sequence.Variables>'
+        '<Variable x:TypeArguments="x:String" Name="x" Default="v" /></Sequence.Variables>'
+        '<ui:MessageBox Text="[item &amp; x]" /></Sequence></ActivityAction></ui:ForEach.Body></ui:ForEach>'
+        "</Sequence></Activity>", encoding="utf-8")
+    code = generate_python(parse_workflow_file(tmp_path / "F.xaml"))
+    assert "TODO" not in code
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["F"]()
+    assert stdout.getvalue().splitlines() == ["av", "bv"]
+    wf = _wrap([TryCatchNode(try_body=[], catches=[CatchArm(exception_type="System.Exception", var_name="Ex", body=[])])])
+    wf.root.variables.append(VariableDecl(name="ex", type_arguments="x:String"))
+    assert "except Exception as ex:" in generate_python(wf)
+
+
+def test_linq_where_on_datarow_array_argument_reads_rows():
+    """知見359: DataRow[] の引数の Where のラムダの引数は行(列名で読む)。"""
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[
+            AssignNode(target=VbExpr(text="n"),
+                       value=VbExpr(text='rows.Where(Function(Row) Not String.IsNullOrWhiteSpace(Row("Name").ToString))'
+                                         '.Select(Function(Row) Row("Name").ToString).Distinct().ToArray()')),
+            AssignNode(target=VbExpr(text="f"), value=VbExpr(text='rows.First(Function(r) r("Name").ToString = "b")("ID")')),
+        ]),
+        arguments={"rows": "InArgument(sd:DataRow[])", "n": "OutArgument(s:String[])", "f": "OutArgument(x:Object)"},
+    )
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    rows = [{"Name": "a", "ID": 1}, {"Name": " ", "ID": 2}, {"Name": "b", "ID": 3}, {"Name": "a", "ID": 4}]
+    assert ns["Test"](rows) == {"n": ["a", "b"], "f": 3}
+
+
+def test_linq_helpers_stop_through_an_outer_try_catch():
+    """知見359 のレビュー: ヘルパーが止める(確かめていない形)ときは外側の Catch(System.Exception)に入らない。"""
+    wf = WorkflowFile(
+        class_name="Test",
+        root=SequenceNode(body=[TryCatchNode(
+            try_body=[AssignNode(target=VbExpr(text="o"),
+                                 value=VbExpr(text='String.Join(",", rows.Where(Function(r) r("ID").ToString <> "")'
+                                                   '.Select(Function(r) r("ID")).Distinct().ToArray)'))],
+            catches=[CatchArm(exception_type="s:Exception", var_name="ex",
+                              body=[AssignNode(target=VbExpr(text="o"), value=VbExpr(text='"CAUGHT"'))])],
+        )]),
+        arguments={"rows": "InArgument(scg:List(sd:DataRow))", "o": "OutArgument(x:String)"},
+    )
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    with pytest.raises(BaseException, match="not all strings") as info:
+        ns["Test"]([{"ID": 1}, {"ID": 2}])  # .NET の Distinct は数も扱う(測っていないので止める)
+    assert not isinstance(info.value, Exception)
+
+
+def test_string_remove_insert_in_a_generated_module():
+    """知見360 のレビュー: 生成したモジュールだけで動く(ヘルパーが使うヘルパーも出る)。Dictionary の Remove は TODO。"""
+    wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
+        AssignNode(target=VbExpr(text="x"), value=VbExpr(text='y.Remove(i, 1).Insert(i, "|")')),
+        AssignNode(target=VbExpr(text="z"), value=VbExpr(text="y.Remove(n)"))]),
+        arguments={"y": "InArgument(x:String)", "i": "InArgument(x:Int32)", "n": "InArgument(x:Int32)",
+                   "x": "OutArgument(x:String)", "z": "OutArgument(x:String)"})
+    code = generate_python(wf)
+    assert "# TODO" not in code
+    ns: dict[str, object] = {"__name__": "generated"}
+    exec(code, ns)  # noqa: S102 - テスト対象は自作のコード
+    assert ns["Test"]("a,b", 1, 1) == {"x": "a|b", "z": "a"}
+    with pytest.raises(BaseException, match="differs between .NET versions") as info:
+        ns["Test"]("a,b", 1, 3)  # Remove(Length) は止める(外側の Catch に捕まらない例外)
+    assert not isinstance(info.value, Exception)
+    for decl in ("scg:Dictionary(x:String, x:Object)", "scg1:Dictionary(x:String, x:String)", "scg1:List(x:String)"):
+        wf = WorkflowFile(class_name="Test", root=SequenceNode(body=[
+            AssignNode(target=VbExpr(text="b"), value=VbExpr(text='d.Remove("k")'))]),
+            arguments={"d": f"InArgument({decl})", "b": "OutArgument(x:Boolean)"})
+        assert "# TODO" in generate_python(wf), decl
+
+
+def test_file_info_variable_like_corpus_take_screenshot(tmp_path):
+    """知見368: コーパスの TakeScreenshot.xaml と同じ形(si:FileInfo の変数に New FileInfo を入れ、DirectoryName を使う)。"""
+    target = tmp_path / "shots" / "s.png"
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} xmlns:si="clr-namespace:System.IO;assembly=System.Runtime" x:Class="Main">'
+        '<x:Members><x:Property Name="in_Fi" Type="InArgument(si:FileInfo)" /></x:Members>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="si:FileInfo" Name="ScreenshotFileInfo" />'
+        '<Variable x:TypeArguments="System.IO.FileInfo" Name="other" /></Sequence.Variables>'
+        '<ui:MessageBox Text="[in_Fi.Extension &amp; other.Extension]" />'
+        '<Assign><Assign.To><OutArgument x:TypeArguments="si:FileInfo">[ScreenshotFileInfo]</OutArgument></Assign.To>'
+        f'<Assign.Value><InArgument x:TypeArguments="si:FileInfo">[New FileInfo(&quot;{target}&quot;)]</InArgument>'
+        "</Assign.Value></Assign>"
+        '<ui:MessageBox Text="[ScreenshotFileInfo.Name &amp; &quot;|&quot; &amp; screenshotfileinfo.Extension]" />'
+        '<If Condition="[Not Directory.Exists(ScreenshotFileInfo.DirectoryName)]"><If.Then>'
+        '<ui:MessageBox Text="no folder" /></If.Then></If>'
+        '<ui:MessageBox Text="[ScreenshotFileInfo.Length.ToString]" />'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "ScreenshotFileInfo = _net_file_info(" in code
+    assert "_vb_path_dirname(_net_fi(ScreenshotFileInfo))" in code
+    assert "_vb_path_ext(_net_fi(in_Fi), info=True)" in code and "_vb_path_ext(_net_fi(other), info=True)" in code
+    assert code.count("# TODO") == 1 and "FileInfo.Length of a variable" in code  # 変数の Length は len にしない
+    _compiles(code)
+
+
+def test_string_variable_index_like_corpus(tmp_path):
+    """コーパスの ExtraireNumeroSocietaire.xaml と同じ形。ほかの型でも宣言された名前は String と決めない。"""
+    (tmp_path / "Main.xaml").write_text(
+        f'<Activity {_OUT_PROBE_NS} x:Class="Main">'
+        '<x:Members><x:Property Name="in_Address" Type="InArgument(x:String)" /></x:Members>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:String" Name="input" Default="A1x" />'
+        '<Variable x:TypeArguments="x:String" Name="mixed" /></Sequence.Variables>'
+        '<Sequence><Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="mixed" /></Sequence.Variables></Sequence>'
+        '<If Condition="[(Char.IsUpper(input(0)) OrElse Char.IsDigit(input(0))) AndAlso '
+        '(Char.IsUpper(input(1)) OrElse Char.IsDigit(input(1)))]">'
+        '<If.Then><ui:MessageBox Text="[in_Address(0).ToString]" /></If.Then></If>'
+        '<ui:MessageBox Text="[mixed(0).ToString]" />'
+        "</Sequence></Activity>",
+        encoding="utf-8",
+    )
+    code = generate_python(parse_workflow_file(tmp_path / "Main.xaml"))
+    assert "_vb_str_chars(input, 0)" in code and "_vb_str_chars(in_Address, 0)" in code
+    assert code.count("# TODO") == 1 and "mixed" in code.split("# TODO", 1)[1].splitlines()[0]
+    _compiles(code)
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102 - テスト対象は信頼できる自作コード
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        namespace["Main"](in_Address="Zz")
+    assert stdout.getvalue().splitlines() == ["Z", ""]  # TODO の MessageBox は前からの作りで空を出す
+
+
+def test_typed_element_literal_is_read_by_type():
+    """知見370: `<InArgument x:TypeArguments="x:Boolean">False</InArgument>` は文字列 'False'(真)ではなく False。"""
+    from lxml import etree as _et
+    from dump_daemon.uipath_dsl.xaml_tree import parse_activity
+
+    ns = ('xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
+          'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.uipath.com/workflow/activities" '
+          'xmlns:scg="clr-namespace:System.Collections.Generic;assembly=mscorlib"')
+
+    def assign(ty, text):
+        xml = (f'<Assign {ns}><Assign.To><OutArgument x:TypeArguments="{ty}">[v]</OutArgument></Assign.To>'
+               f'<Assign.Value><InArgument x:TypeArguments="{ty}">{text}</InArgument></Assign.Value></Assign>')
+        lines = generate_python(_wrap([parse_activity(_et.fromstring(xml))])).splitlines()
+        return [ln.strip() for ln in lines if ln.strip().startswith(("v = ", "# TODO"))]
+
+    assert assign("x:Boolean", "False") == ["v = False"]
+    assert assign("x:Boolean", " true ") == ["v = True"]
+    assert assign("x:Int32", "0") == ["v = 0"]
+    assert assign("x:Int32", "-5") == ["v = -5"]
+    assert assign("x:Double", "1.5") == ["v = 1.5"]
+    assert assign("x:String", "abc") == ["v = 'abc'"]
+    # 変換の対象でない型は前と同じく文字列のまま(Char・GenericValue は生成コードでも str)
+    assert assign("x:Char", "a") == ["v = 'a'"]
+    assert assign("ui:GenericValue", "abc") == ["v = 'abc'"]
+    # 読めない形は型の既定値で進まず、評価すると止まる(.NET は +5・&H10 を読むが、ここでは変換しない)
+    for ty, text in [("x:Int32", "1,000"), ("x:Int32", "+5"), ("x:Int32", "&amp;H10"), ("x:Int32", "99999999999"),
+                     ("x:Double", "NaN"), ("x:Int32", "\uff15")]:
+        got = assign(ty, text)
+        assert len(got) == 2 and got[0].startswith("# TODO") and got[1].startswith("v = _unresolved_vb_expr("), (ty, text, got)
+
+    xml = (f'<ui:MultipleAssign {ns}><ui:MultipleAssign.AssignOperations><scg:List x:TypeArguments="ui:AssignOperation">'
+           '<ui:AssignOperation><ui:AssignOperation.To><OutArgument x:TypeArguments="x:Single">[f]</OutArgument>'
+           '</ui:AssignOperation.To><ui:AssignOperation.Value><InArgument x:TypeArguments="x:Single">2</InArgument>'
+           '</ui:AssignOperation.Value></ui:AssignOperation></scg:List></ui:MultipleAssign.AssignOperations></ui:MultipleAssign>')
+    assert "    f = 2.0\n" in generate_python(_wrap([parse_activity(_et.fromstring(xml))]))
+
+    xml = (f'<ui:InvokeWorkflowFile {ns} WorkflowFileName="Sub.xaml"><ui:InvokeWorkflowFile.Arguments>'
+           '<InArgument x:TypeArguments="x:Int32" x:Key="n">5</InArgument>'
+           '<InArgument x:TypeArguments="x:String" x:Key="s">5</InArgument>'
+           '</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>')
+    code = generate_python(_wrap([parse_activity(_et.fromstring(xml))]), invoke_resolver={"Sub.xaml": "Sub"})
+    assert "Sub(n=5, s='5')" in code, code

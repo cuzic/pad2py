@@ -1,0 +1,22 @@
+<!-- 2026-11-30 取得。ライセンス表示のない下記実例から、
+     Activity 直下・入れ子・Variables の構造を再構成した。活動と値は試験用。
+     https://github.com/UiPath-Services/StudioTemplates/blob/1fb525b50478a3bd08f409de3648fdb579249cb5/EnterExcelDataIntoWebsite/contentFiles/any/any/pt0/VisualBasic/Main.xaml
+     https://github.com/Ciatel-Arlanta/rpa/blob/4a434eee224caa64336428713b8e9e1bea1bdffa/7.xaml -->
+<Activity x:Class="SequenceXExample" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ueab="clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities">
+  <ueab:SequenceX DisplayName="Single Excel Process Scope">
+    <ueab:SequenceX.Variables>
+      <Variable x:TypeArguments="x:String" Name="outerMessage" Default="outer value" />
+    </ueab:SequenceX.Variables>
+    <WriteLine Text="[outerMessage]" />
+    <Sequence>
+      <ueab:SequenceX>
+        <ueab:SequenceX.Variables>
+          <Variable x:TypeArguments="x:String" Name="innerMessage" Default="inner value" />
+        </ueab:SequenceX.Variables>
+        <WriteLine Text="[innerMessage]" />
+        <ueab:ExcelApplicationCard DisplayName="Use Excel File" />
+      </ueab:SequenceX>
+    </Sequence>
+    <WriteLine Text="last child" />
+  </ueab:SequenceX>
+</Activity>

@@ -56,6 +56,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Union
 
@@ -117,10 +118,13 @@ comp_op: EQ | NE | LE | GE | LT | GT | IS | ISNOT
 ?postfix: atom
         | postfix "." IDENT "(" arglist ")" -> chained_call
         | postfix "." IDENT                 -> chained_access
+        | postfix "(" arglist ")"           -> invoke
 
 ?atom: IDENT "(" arglist ")" -> func_call
      | IDENT                 -> ident
+     | CHAR                  -> char_lit
      | STRING                -> string_lit
+     | _FUNCTION "(" IDENT ")" expr -> lambda_
      | INTERP_STRING         -> interp_string
      | NUMBER                -> number_lit
      | TRUE                  -> true_lit
@@ -131,6 +135,7 @@ comp_op: EQ | NE | LE | GE | LT | GT | IS | ISNOT
      | _NEW IDENT "(" ")" "{" arglist "}" -> new_array_lit
      | _NEW IDENT "(" expr ("," expr)* ")" -> new_object
      | _NEW IDENT "(" _OF IDENT ("," IDENT)* ")" -> new_generic
+     | _NEW IDENT "(" _OF IDENT ("," IDENT)* ")" _FROM "{" arglist "}" -> new_generic_from
 
 arglist: [expr ("," expr)*]
 
@@ -164,10 +169,15 @@ FALSE.2: /False\b/i
 NOTHING.2: /Nothing\b/i
 _NEW.2: /New\b/i
 _OF.2: /Of\b/i
+_FROM.2: /From\b/i
+_FUNCTION.3: /Function\b/i
 
 INTERP_STRING.3: /\$"([^"]|"")*"/
+CHAR.2: /"([^"]|"")"[cC](?![A-Za-z0-9_])/
 STRING.1: /"([^"]|"")*"/
-NUMBER.1: /\d+\.\d+|\d+/
+// 知見366: 指数(1E3)と型文字(10L・3R・1.5D など)。記号の型文字(% & @ ! #)は `&` 演算子と紛れるので扱わない。
+// 先読みは型文字の後ろだけ(`3And 1`・`10Mod 3` は数字と演算子に分ける、レビュー 4949746)
+NUMBER.1: /(\d+\.\d+|\d+)([eE][+-]?\d+)?((?i:UI|UL|US|[SILDFR])(?![A-Za-z0-9_]))?/
 IDENT.0: /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/
 
 %import common.WS
@@ -248,6 +258,23 @@ class StringLiteral:
     (知見36)。"""
 
     value: str
+    char: bool = False  # `"x"c`(Char のリテラル)。値は 1 文字の文字列
+
+
+@dataclass(frozen=True)
+class Invoke:
+    """`x(0)("列")` の 2 段目以降の呼び出し(関数呼び出し・添字の結果をさらに呼ぶ)。"""
+
+    target: "ExprNode"
+    args: tuple["ExprNode", ...]
+
+
+@dataclass(frozen=True)
+class Lambda:
+    """`Function(r) 式`(1 引数のラムダ式。LINQ の Select などの引数)。"""
+
+    param: str
+    body: "ExprNode"
 
 
 @dataclass(frozen=True)
@@ -262,6 +289,8 @@ class InterpolatedString:
 @dataclass(frozen=True)
 class NumberLiteral:
     value: float | int
+    # 型文字(大文字に揃えたもの)。"" は無し。D(Decimal)・F(Single)は生成コードに同じ型が無いので描画で止める。
+    type_char: str = ""
 
 
 @dataclass(frozen=True)
@@ -301,6 +330,8 @@ class NewObject:
     args: tuple["ExprNode", ...]
     # `New Dictionary(Of String, Object)` の型引数(引数無しの総称型構築)。
     type_args: tuple[str, ...] = ()
+    # コレクション初期化子 `From {a, b}` の項目(知見371)。None は `From` 無し
+    from_items: tuple["ExprNode", ...] | None = None
 
 
 ExprNode = Union[
@@ -317,6 +348,8 @@ ExprNode = Union[
     NothingLiteral,
     ArrayLiteral,
     NewObject,
+    Invoke,
+    Lambda,
 ]
 
 
@@ -340,6 +373,18 @@ class _ExprTransformer(Transformer):
         (tok,) = children
         return StringLiteral(value=_unescape_vb_string(str(tok)))
 
+    def char_lit(self, children: list) -> StringLiteral:
+        (tok,) = children
+        return StringLiteral(value=_unescape_vb_string(str(tok)[:-1]), char=True)
+
+    def invoke(self, children: list) -> "Invoke":
+        target, args = children
+        return Invoke(target=target, args=tuple(args))
+
+    def lambda_(self, children: list) -> "Lambda":
+        param, body = children
+        return Lambda(param=str(param), body=body)
+
     def interp_string(self, children: list) -> InterpolatedString:
         (tok,) = children
         raw = self._interp_placeholders.get(str(tok), str(tok))
@@ -347,9 +392,18 @@ class _ExprTransformer(Transformer):
 
     def number_lit(self, children: list) -> NumberLiteral:
         (tok,) = children
-        text = str(tok)
-        value: float | int = float(text) if "." in text else int(text)
-        return NumberLiteral(value=value)
+        m = re.fullmatch(r"([\d.]+(?:[eE][+-]?\d+)?)([A-Za-z]*)", str(tok))
+        digits, type_char = m.group(1), m.group(2).upper()
+        is_float = "." in digits or "e" in digits.lower()
+        if type_char in ("S", "I", "L", "US", "UI", "UL"):
+            if is_float:
+                # VB では整数の型文字を小数・指数に付けられない(コンパイルエラー)。
+                raise ValueError(f"integral type character on a floating literal: {tok}")
+            return NumberLiteral(value=int(digits), type_char=type_char)
+        value: float | int = float(digits) if is_float or type_char == "R" else int(digits)
+        if value == float("inf"):
+            raise ValueError(f"literal overflows Double: {tok}")
+        return NumberLiteral(value=value, type_char=type_char)
 
     def true_lit(self, children: list) -> BoolLiteral:
         return BoolLiteral(value=True)
@@ -386,6 +440,11 @@ class _ExprTransformer(Transformer):
     def new_generic(self, children: list) -> NewObject:
         class_name_tok, *type_toks = children
         return NewObject(class_name=str(class_name_tok), args=(), type_args=tuple(map(str, type_toks)))
+
+    def new_generic_from(self, children: list) -> NewObject:
+        class_name_tok, *type_toks, items = children
+        return NewObject(class_name=str(class_name_tok), args=(), type_args=tuple(map(str, type_toks)),
+                         from_items=tuple(items))
 
     def func_call(self, children: list) -> FuncCall:
         name_tok, args = children
@@ -503,11 +562,15 @@ def render_expr(node: ExprNode) -> str:
     if isinstance(node, Ident):
         return node.name
     if isinstance(node, StringLiteral):
-        return '"' + node.value.replace('"', '""') + '"'
+        return '"' + node.value.replace('"', '""') + '"' + ("c" if node.char else "")
+    if isinstance(node, Invoke):
+        return f"{render_expr(node.target)}({', '.join(render_expr(a) for a in node.args)})"
+    if isinstance(node, Lambda):
+        return f"Function({node.param}) {render_expr(node.body)}"
     if isinstance(node, InterpolatedString):
         return node.raw
     if isinstance(node, NumberLiteral):
-        return str(node.value)
+        return str(node.value) + node.type_char
     if isinstance(node, BoolLiteral):
         return "True" if node.value else "False"
     if isinstance(node, NothingLiteral):

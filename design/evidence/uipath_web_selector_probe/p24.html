@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><title>p24</title></head><body>
+<div id="now">now</div>
+<div id="hid" style="display:none">hid</div>
+<div id="vis" style="visibility:hidden">vis</div>
+<div id="empty"></div>
+<div id="off" style="position:absolute;left:-9999px">off</div>
+<div id="showlater" style="display:none">later</div>
+<input id="inp" value="x">
+<script>
+setTimeout(() => { const d = document.createElement('div'); d.id = 'late'; d.textContent = 'late'; document.body.appendChild(d); }, 1500);
+setTimeout(() => { showlater.style.display = 'block'; }, 1500);
+</script></body></html>

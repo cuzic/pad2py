@@ -28,8 +28,15 @@ Python式へ変換できない場合、でっち上げた真偽値/反復対象�
 性質が異なると判断——既存の実装(厳格モード)を変更せず、この
 docstringへ`ForEach.Values`を正式に明記することで方針を確定した。
 
+知見344で変更: コード生成を失敗させると単位(呼び出し元を含むプロジェクト全体)が
+丸ごと消え、人が仕上げる下書きにもならない。今は `# TODO` を残し、式の位置には
+評価すると例外(`BaseException` の子、生成した TryCatch に捕まらない)を出す
+`_unresolved_vb_expr(...)` を置く——
+真偽値や反復対象をでっち上げないという上の理由はそのまま守られる(実行すれば
+その分岐・ループに入る前に止まる)。
+
 **複数ファイル結線**: `generate_project_python()`が、`Invoke Workflow File`
-で参照されるサブワークフロー(同じディレクトリ内の別`.xaml`)を実際に辿り、
+で参照されるサブワークフロー(プロジェクトの直下から探す別`.xaml`、知見341)を実際に辿り、
 1つのPythonモジュールへまとめて変換する公開エントリポイント。到達できる
 参照先ファイルをBFSで発見し、各ファイルを個別のPython関数として生成した上で、
 `Invoke Workflow File`呼び出しをそのファイル名に対応する関数呼び出しへ
@@ -53,8 +60,10 @@ from __future__ import annotations
 import ast
 import dataclasses
 import json
+import os
 import re
-from pathlib import Path
+from contextvars import ContextVar
+from pathlib import Path, PureWindowsPath
 
 from openpyxl.utils import column_index_from_string
 from openpyxl.utils.cell import coordinate_from_string
@@ -157,6 +166,8 @@ from ..uipath_dsl.types import (
     RepeatNumberOfTimesXNode,
     GenerateDataTableNode,
     GetAttributeNode,
+    ModernExtractTableNode,
+    ExtractDataNode,
     GetOcrTextNode,
     ReadPDFWithOCRNode,
     GetOutlookMailMessagesNode,
@@ -193,6 +204,11 @@ from ..uipath_dsl.types import (
     LogMessageNode,
     ManagePdfPasswordNode,
     MessageBoxNode,
+    ModernApplicationCardNode,
+    ModernCheckStateNode,
+    ModernMouseScrollNode,
+    ModernSetTextNode,
+    ModernTargetInfo,
     MoveFileNode,
     MultipleAssignNode,
     Node,
@@ -237,6 +253,7 @@ from ..uipath_dsl.types import (
     SendMailNode,
     SendOutlookMailNode,
     SequenceNode,
+    SequenceXNode,
     SetToClipboardNode,
     SwitchNode,
     TakeScreenshotNode,
@@ -274,9 +291,27 @@ from ..uipath_dsl.types import (
     GetXMLNodeAttributesNode,
     WriteLineNode,
 )
-from ..uipath_dsl.xaml_tree import parse_workflow_file
-from ..uipath_selector import selector_text_to_pywinauto
+from ..uipath_dsl.object_repository import ObjectRepository
+from ..uipath_dsl.xaml_tree import _parse_expr, parse_workflow_file
+import lxml.etree
+from lxml.etree import XMLSyntaxError
+
+from ..uipath_selector import (
+    _WEB_ENGINE_ATTRIBUTES,
+    RenderedSelector,
+    is_full_web_selector,
+    is_web_selector,
+    is_window_selector,
+    map_selector_nodes,
+    parse_selector,
+    render_pywinauto_chain,
+    selector_text_to_playwright,
+    selector_text_to_pywinauto,
+)
+from ..uipath_selector.dynamic import web_selector_template
 from .render import (
+    _var_annotations,
+    FILE_INFO_TARGET,
     VB_ADD_HELPER_NAME,
     VB_ADD_HELPER_SOURCE,
     VB_AND_HELPER_NAME,
@@ -291,10 +326,21 @@ from .render import (
     NET_TO_BOOLEAN_HELPER_SOURCE,
     NET_TO_INT32_HELPER_NAME,
     NET_TO_INT32_HELPER_SOURCE,
+    VB_FLOOR_HELPER_NAME,
+    VB_FLOOR_HELPER_SOURCE,
     VB_CMP_HELPER_NAME,
     VB_CMP_HELPER_SOURCE,
     VB_CSTR_HELPER_NAME,
     VB_CSTR_HELPER_SOURCE,
+    VB_DT_COUNT_HELPER_NAME,
+    VB_DT_COUNT_HELPER_SOURCE,
+    VB_OUTPUT_DATA_TABLE_HELPER_NAME,
+    VB_OUTPUT_DATA_TABLE_HELPER_SOURCE,
+    VB_TIMESPAN_TOTAL_HELPER_NAME,
+    VB_TIMESPAN_TOTAL_HELPER_SOURCE,
+    VB_NET_HELPERS,
+    NET_EXCEPTION_CLASSES_SOURCE,
+    VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE,
     VB_DIV_HELPER_NAME,
     VB_DIV_HELPER_SOURCE,
     VB_MOD_HELPER_NAME,
@@ -308,8 +354,24 @@ from .render import (
     ScopeInfo,
     get_active_scope,
     render_expr,
+    _canonical_name,
     use_scope,
+    vars_in_scope,
 )
+from .runtime_source import runtime_block
+from .web import WEB_HELPER_SOURCE
+
+
+def _load_web_special_key_parts():
+    # 生成コードに埋め込む解析関数そのものを使い、生成時と実行時の判定をそろえる。
+    start = WEB_HELPER_SOURCE.index("_web_special_keys = {")
+    end = WEB_HELPER_SOURCE.index("def _web_type_keys")
+    namespace: dict[str, object] = {"_web_re": re}
+    exec(WEB_HELPER_SOURCE[start:end], namespace)
+    return namespace["_web_special_key_parts"]
+
+
+_web_special_key_parts = _load_web_special_key_parts()
 
 INDENT = "    "
 
@@ -320,11 +382,9 @@ __all__ = [
     "generate_project_from_json",
 ]
 
-# .NET例外型名 → Pythonの組み込み例外へのマッピング。知見確認済みの
-# `s:Exception`(`System.Exception`のCLR名前空間エイリアス表記、知見6)
-# 以外は未確認——未知の型は無条件で`Exception`にフォールバックする
-# (個別の.NET例外階層をPythonの例外階層へ精密対応させることは
-# v1スコープ外)。
+# .NET例外型名 → Pythonの例外。ここに無い型の Catch は変換しない(知見348)。
+# キーは xaml_tree が接頭辞を解決した名前(`System.Exception`・`ui:BusinessRuleException`)。`s:exception` は
+# 接頭辞を解決できなかったとき(DSL を直接組み立てたテストなど)の慣用の形。ほかの型は変換しない(Catch を TODO に)。
 _EXCEPTION_TYPE_MAP = {
     "s:exception": "Exception",
     "system.exception": "Exception",
@@ -344,6 +404,47 @@ def _collect_out_arg_names(arguments: dict[str, str]) -> frozenset[str]:
         for arg_name, type_str in arguments.items()
         if type_str.lower().startswith(("outargument", "inoutargument"))
     )
+
+
+def _in_value_type_default(type_str: str) -> str | None:
+    """`InArgument(x:Int32)` のような値型の In 引数なら型の既定値のリテラル(`0`)、それ以外は None。"""
+    m = re.fullmatch(r"\s*inargument\((.*)\)\s*", type_str, re.IGNORECASE)
+    value = _default_value_literal(m.group(1).strip()) if m else "None"
+    return None if value == "None" else value
+
+
+def _out_only_type(type_str: str) -> str | None:
+    """`OutArgument(x:String)` なら中の型 `x:String`、それ以外(In・InOut)は None。"""
+    m = re.fullmatch(r"\s*outargument\((.*)\)\s*", type_str, re.IGNORECASE)
+    return m.group(1).strip() if m else None
+
+
+def _generate_argument_defaults(workflow: WorkflowFile, out_only: dict[str, str]) -> list[str]:
+    """知見350: 関数の先頭で、渡されなかった(None の)In・InOut 引数に XAML の既定値か型の既定値を入れる。
+    値型に空・リテラルの Nothing を束ねた呼び出しは、呼ぶ側が型の既定値を渡す(_generate_invoke_workflow_file)。"""
+    lines: list[str] = []
+    for n, t in workflow.arguments.items():
+        if n in out_only:
+            continue
+        m = re.fullmatch(r"\s*(?:in|inout)argument\((.*)\)\s*", t, re.IGNORECASE)
+        inner = m.group(1).strip() if m else ""
+        if n not in workflow.argument_defaults and _default_value_literal(inner) == "None":
+            continue
+        todo: list[str] = []
+        default = workflow.argument_defaults.get(n)
+        if n in workflow.argument_defaults and default is None:
+            todo.append(f"{INDENT * 2}# TODO: default value of argument {n} not read (C# or an unknown form); not converted")
+            value = "None"
+        else:
+            value = _render_default_value(inner, default, n, INDENT * 2, todo)
+        lines += [f"{INDENT}if {n} is None:", *todo, f"{INDENT * 2}{n} = {value}"]
+    return lines
+
+
+# Out/InOut 引数を持つワークフローの `return` 文(知見341・342)。持たなければ None、Finally のある TryCatch の中は ""。
+_out_return: ContextVar[str | None] = ContextVar("_out_return", default=None)
+# `--layout package` の根のフローチャートを節の関数に分けるとき (関数名, 節の本体を足す先)。
+_flow_split: ContextVar[tuple[str, list[list[str]]] | None] = ContextVar("_flow_split", default=None)
 
 
 def _walk_scope_sources(obj, visited: set[int], on_node) -> None:
@@ -378,13 +479,16 @@ def _walk_scope_sources(obj, visited: set[int], on_node) -> None:
 def _declared_index_kind(type_text: str) -> str | None:
     """宣言型(`InArgument(sd:DataRow)`・`scg:Dictionary(x:String, x:Object)`等)から
     `name(key)` を添字として読めるかを返す: DataRow は "row"、Dictionary/List/配列は
-    "index"、それ以外(関数呼び出しと区別できない)は None。"""
+    "index"、DataTable は "table"(添字ではなくメンバーの扱いに使う)、それ以外(関数呼び出しと区別できない)は None。"""
     t = type_text.strip()
     m = re.fullmatch(r"(?:In|Out|InOut)Argument\((.*)\)", t)
     t = (m.group(1) if m else t).strip().lower()
     if t == "sd:datarow":
         return "row"
-    if t.startswith(("scg:dictionary(", "scg:idictionary(", "scg:list(")) or t.endswith("[]"):
+    # 接頭辞は System.Data に付いた名前(sd・sd1 など、ファイルごとに違う)。
+    if re.fullmatch(r"(?:\w+:)?datatable", t):
+        return "table"
+    if re.match(r"scg\d*:(?:i?dictionary|list)\(", t) or t.endswith("[]"):  # scg1: などの接頭辞もある
         return "index"
     return None
 
@@ -399,6 +503,8 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     `data_row_vars`/`data_table_columns`はまだ消費側が無く、将来の
     拡張に備えてフィールドだけ用意してある。"""
     canonical_names: dict[str, str] = {}
+    variable_names = {d.name.lower() for d in workflow.variables}
+    other_declared_names: set[str] = set()  # ForEach の項目・Catch の変数など、Variable でも引数でもない宣言
 
     def register_name(name: str) -> None:
         key = name.lower()
@@ -416,6 +522,13 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
     json_object_vars: set[str] = set()
     indexable_vars: set[str] = set()
     exception_vars: set[str] = set()
+    extract_data_tables: set[str] = set()
+    data_table_vars: set[str] = set()
+    datetime_vars: set[str] = set()
+    sequence_vars: set[str] = set()
+    data_row_sequence_vars: set[str] = set()
+    file_info_vars: set[str] = set()
+    declared_types: dict[str, set[str]] = {}  # 小文字の名前 → 宣言型(小文字、In/OutArgument を外したもの)
 
     def register_declared_type(name: str, type_text: str) -> None:
         if re.fullmatch(r"(?:(?:In|Out|InOut)Argument\()?\s*[\w:.]*exception\)?", type_text.strip(), re.I):
@@ -425,6 +538,19 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
             data_row_vars.add(name.lower())
         elif kind == "index":
             indexable_vars.add(name.lower())
+        elif kind == "table":
+            data_table_vars.add(name.lower())
+        inner = re.fullmatch(r"(?:In|Out|InOut)Argument\((.*)\)", type_text.strip())
+        inner_type = (inner.group(1) if inner else type_text).strip().lower()
+        if re.fullmatch(r"(?:\w+:)?datetime", inner_type):
+            datetime_vars.add(name.lower())
+        declared_types.setdefault(name.lower(), set()).add(inner_type)
+        if re.fullmatch(r"(?:\w+:|system\.io\.)?fileinfo", inner_type):
+            file_info_vars.add(name.lower())
+        if inner_type.endswith("[]") or re.match(r"scg\d*:list\(", inner_type):  # scg1: などの接頭辞もある
+            sequence_vars.add(name.lower())
+            if inner_type in ("sd:datarow[]", "scg:list(sd:datarow)"):
+                data_row_sequence_vars.add(name.lower())
 
     for arg_name, arg_type in workflow.arguments.items():
         register_declared_type(arg_name, arg_type)
@@ -435,8 +561,11 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         nonlocal has_log_fields
         if isinstance(obj, VariableDecl):
             register_name(obj.name)
+            variable_names.add(obj.name.lower())
             register_declared_type(obj.name, obj.type_arguments)
         elif isinstance(obj, ForEachNode):
+            if obj.item_var:
+                other_declared_names.add(obj.item_var.lower())
             if obj.type_arguments.lower() == "sd:datarow":
                 register_name(obj.item_var)
                 data_row_vars.add(obj.item_var.lower())
@@ -448,6 +577,14 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
                 # (`currentItem("picture")`)対象として追跡する。
                 register_name(obj.item_var)
                 json_object_vars.add(obj.item_var.lower())
+        elif isinstance(obj, ExtractDataNode):
+            if isinstance(obj.data_table, VbExpr):
+                register_name(obj.data_table.text)
+                extract_data_tables.add(obj.data_table.text.strip().lower())
+        elif isinstance(obj, ModernExtractTableNode):
+            if isinstance(obj.output, VbExpr) and obj.columns and not obj.modern_target.unsupported_options:
+                register_name(obj.output.text)
+                data_table_columns[obj.output.text.lower()] = [name for _, name in obj.columns]
         elif isinstance(obj, BuildDataTableNode):
             if isinstance(obj.data_table, VbExpr):
                 register_name(obj.data_table.text)
@@ -455,6 +592,7 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
         elif isinstance(obj, CatchArm):
             if obj.var_name:
                 exception_vars.add(obj.var_name.lower())
+                other_declared_names.add(obj.var_name.lower())
         elif isinstance(obj, (AddLogFieldsNode, RemoveLogFieldsNode)):
             has_log_fields = True
         elif isinstance(obj, DeserializeJsonNode):
@@ -470,12 +608,25 @@ def _build_scope_info(workflow: WorkflowFile) -> ScopeInfo:
 
     return ScopeInfo(
         canonical_names=canonical_names,
+        argument_names=frozenset(n.lower() for n in workflow.arguments),
+        variable_names=frozenset(variable_names),
+        other_declared_names=frozenset(other_declared_names),
         data_row_vars=frozenset(data_row_vars),
         data_table_columns=data_table_columns,
         has_log_fields=has_log_fields,
         json_object_vars=frozenset(json_object_vars),
         indexable_vars=frozenset(indexable_vars),
         exception_vars=frozenset(exception_vars),
+        extract_data_tables=frozenset(extract_data_tables),
+        data_table_vars=frozenset(data_table_vars),
+        datetime_vars=frozenset(datetime_vars),
+        sequence_vars=frozenset(sequence_vars),
+        data_row_sequence_vars=frozenset(data_row_sequence_vars),
+        file_info_vars=frozenset(file_info_vars),
+        string_vars=frozenset(
+            name for name, types in declared_types.items()
+            if all(re.fullmatch(r"(?:\w+:|system\.)?string", t) for t in types) and name not in other_declared_names
+        ),
     )
 
 
@@ -483,7 +634,8 @@ def generate_python(
     workflow: WorkflowFile,
     invoke_resolver: dict[str, str] | None = None,
     func_name: str | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
+    *, web_workflow_functions: frozenset[str] | None = None,
 ) -> str:
     """`WorkflowFile`(`uipath_dsl.parse_workflow_file()`の戻り値)から
     スタンドアロンのPython関数定義ソースを生成する(末尾改行付き)。
@@ -499,40 +651,67 @@ def generate_python(
     `func_name`は定義する関数名を`class_name`由来のデフォルトから上書きする
     (`generate_project_python()`が同名クラスの衝突を避けるために使う)。
 
-    知見78: `workflow.arguments`の値(`<x:Property Type="...">`の生テキスト、
-    例: `"InArgument(x:String)"`)が`OutArgument`/`InOutArgument`で始まる
-    場合、VBの引数方向付きByRef渡し(呼び出し元の変数へ結果を書き戻す)に
-    相当するPython機能は無い——Pythonの関数パラメータは常に値渡しで、
-    関数側での再代入は呼び出し元に伝播しない。架空の戻り値バインディング
-    (`return`文の追加や呼び出し側での`var = func(...)`への変換)をでっち
-    上げる代わりに、関数本体の先頭に`# TODO`を1行追記して明示する
-    ——関数自体は(`In`方向の引数は問題無く機能するため)生成を続ける。
+    知見341・342: Out/InOutArgument は、正常に終わったときだけ呼ぶ側の変数へ書き戻す。関数は
+    Out・InOut の値を辞書で返し(最後と `Return` で)、例外なら返らないので書き戻されない。
+    Out は仮引数にせず型の既定値から始める(呼ぶ側の値は渡らず、代入しなければ既定値が戻る)。
+    `out_arg_resolver` は `invoke_resolver` と同じキーで、呼び出し先の Out/InOut 引数の
+    名前→型文字列を渡す(`generate_project_python()` が作る。省略すると呼ぶ側は書き戻さない)。"""
+    imports, function = _workflow_parts(
+        workflow, invoke_resolver, func_name, out_arg_resolver, web_workflow_functions=web_workflow_functions
+    )
+    lines = [*imports, ""] if imports else []
+    lines.extend(function)
+    return "\n".join(lines) + "\n"
 
-    知見86: `invoke_resolver`と同じキー(`workflow_file`文字列)で、その
-    呼び出し先が持つOut/InOutArgument方向の引数名集合を渡す
-    `out_arg_resolver`——`_generate_invoke_workflow_file`が呼び出し元側の
-    `Invoke Workflow File`呼び出し文自身にも`# WARNING`を付けられるように
-    する(知見78は呼び出し先の関数定義側にしか`# TODO`が出ず、呼び出し元
-    の呼び出し文には何の手がかりも残らなかった、という残課題の解消)。
-    `generate_project_python()`経由でのみ構築され、単体の
-    `generate_python()`呼び出しでは省略してよい(その場合は警告無し、
-    既存の後方互換動作のまま)。"""
-    params = list(workflow.arguments.keys())
+
+def _workflow_parts(
+    workflow: WorkflowFile,
+    invoke_resolver: dict[str, str] | None = None,
+    func_name: str | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
+    *, web_workflow_functions: frozenset[str] | None = None, typed: bool = False, split: bool = True,
+) -> tuple[list[str], list[str]]:
+    """`generate_python` の中身。(import と部品の定義, 関数の行) を分けて返す(`--layout package` が使う)。
+    `typed` なら XAML の宣言の型で引数・変数・戻り値に型を付ける(`--layout package`。1 ファイルの出力は付けない)。"""
+    # 知見342: Out は呼ぶ側の値を受け取らず、型の既定値から始まる。仮引数にはしない。
+    out_only = {n: t for n, t in ((n, _out_only_type(t)) for n, t in workflow.arguments.items()) if t is not None}
+    annotations = _declared_annotations(workflow) if typed else None
     name = func_name or _safe_func_name(workflow.class_name)
-    header = f"def {name}({', '.join(params)}):"
-    scope = _build_scope_info(workflow)
-    with use_scope(scope):
-        body = _generate_node(
-            workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
-        )
-    out_params = _collect_out_arg_names(workflow.arguments)
-    if out_params:
-        body = [
-            f"{INDENT}# TODO: argument(s) {', '.join(sorted(out_params))} are Out/InOutArgument "
-            "— VB ByRef write-back to the caller's variable is not supported, Python "
-            "parameters are always by-value; the caller will not see any updated value",
-            *body,
-        ]
+    scope = dataclasses.replace(_build_scope_info(workflow), web_workflow_functions=web_workflow_functions)
+    out_params = sorted(_collect_out_arg_names(workflow.arguments))
+    # 知見341: 正常に終わったら Out・InOut を書き戻す(戻り値で返す)。例外なら返らないので書き戻さない。
+    out_return = f"return {{{', '.join(f'{n!r}: {n}' for n in out_params)}}}" if out_params else None
+    token = _out_return.set(out_return)
+    annotations_token = _var_annotations.set(annotations)
+    steps: list[list[str]] = []
+    # package 形の根のフローチャートは節ごとの関数にする(依頼 3: C901)
+    split_token = _flow_split.set((name, steps) if typed and split and isinstance(workflow.root, FlowchartNode) else None)
+    try:
+        with use_scope(scope):
+            body = _generate_node(
+                workflow.root, indent=1, invoke_resolver=invoke_resolver, out_arg_resolver=out_arg_resolver
+            )
+            arg_defaults = _generate_argument_defaults(workflow, out_only)
+            out_inits = [_annotated_init(INDENT, n, _default_value_literal(t)) for n, t in out_only.items()]
+    finally:
+        _out_return.reset(token)
+        _var_annotations.reset(annotations_token)
+        _flow_split.reset(split_token)
+    # 知見350(実機 run 41・42): In・InOut は渡さなくてよい。渡さないか Nothing を渡すと XAML の既定値、
+    # 既定値が無ければ型の既定値になる。
+    filled = {m.group(1) for line in arg_defaults if (m := re.fullmatch(r"\s*if (\w+) is None:", line))}
+    params = [_param(n, annotations, n in filled) for n in workflow.arguments if n not in out_only]
+    preamble: list[str] = []
+    returns = ""
+    if annotations is not None and out_params:
+        # shortcut: `<関数名>Out` という名前のワークフローがあると重なる。コーパスには無い。
+        fields = [f"{INDENT}{n}: {annotations[n.lower()]}" for n in out_params]
+        preamble = [f"class {name}Out(TypedDict):", *fields, "", ""]
+        returns = f" -> {name}Out"
+    header = f"def {name}({', '.join(params)}){returns}:"
+    body = [*arg_defaults, *body]
+    if out_return:
+        body = [*out_inits, *body, f"{INDENT}{out_return}"]
     if scope.has_log_fields:
         # 知見240: `AddLogFields`/`RemoveLogFields`は関数ローカルな
         # `_log_fields`辞書を参照する——`if`/`for`/`try`等の入れ子ブロック
@@ -541,12 +720,315 @@ def generate_python(
         body = [f"{INDENT}_log_fields: dict[str, str] = {{}}", *body]
     # 知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行の
     # セレクタ等)の改行が生のコード行として漏れると`compile()`できない。
-    body = [line.replace("\r", "\\r").replace("\n", "\\n") if line.lstrip().startswith("#") else line for line in body]
+    body, steps = _escape_comment_lines(body), [_escape_comment_lines(step) for step in steps]
+    # 分けるときは、引数に既定値を入れる行を `v` に移す前(`T | None` の引数のうち)に置く。欄の型は `T`
+    start = next((i for i in range(len(body)) if body[i:i + len(arg_defaults)] == arg_defaults), 0)
+    rest = [*body[:start], *body[start + len(arg_defaults):]]
+    if steps:
+        assert annotations is not None
+        shared = _split_workflow(name, params, rest, steps, annotations)
+        if shared is None:  # 分けられない形(`_split_workflow`)は while の 1 関数で出し直す
+            return _workflow_parts(workflow, invoke_resolver, func_name, out_arg_resolver,
+                                   web_workflow_functions=web_workflow_functions, typed=typed, split=False)
+        vars_class, body, step_functions = shared
+        body = [*arg_defaults, *body]
+        preamble = [*preamble, *vars_class]
+    else:
+        step_functions = []
+        parts = _sequence_parts(name, rest) if annotations is not None and split else None
+        if parts is not None:
+            shared = _split_workflow(name, params, *parts, annotations, returns="None", v_uses=len(parts[1]),
+                                     steps_uses=0)
+            if shared is not None:
+                vars_class, body, step_functions = shared
+                body = [*arg_defaults, *body]
+                preamble = [*preamble, *vars_class]
+    if workflow.extra.get("csharp_expressions"):
+        body = [
+            f"{INDENT}# TODO: this workflow writes expressions in C# (CSharpValue/CSharpReference), which the "
+            "converter does not read: every expression below is missing (reported as not captured, missing, not set, "
+            "or left as None); port them by hand from the XAML",
+            *body,
+        ]
     body = _ensure_nonempty_suite(body, indent=1)
-    imports = _collect_imports(body)
-    lines = [*imports, ""] if imports else []
-    lines.extend([header, *body])
-    return "\n".join(lines) + "\n"
+    imports = _collect_imports([*body, *step_functions])
+    if annotations is not None:
+        typed_text = "\n".join([*preamble, header, *body, *step_functions])
+        needs = ((r"\bAny\b", "from typing import Any"), (r"\bTypedDict\b", "from typing import TypedDict"),
+                 (r"\bdatetime\b", "import datetime"))
+        imports += [line for pattern, line in needs if re.search(pattern, typed_text) and line not in imports]
+    return imports, [*preamble, header, *body, *step_functions]
+
+
+def _escape_comment_lines(lines: list[str]) -> list[str]:
+    """知見141と同じ罠の一般化: コメントへ埋め込んだ元テキスト(複数行のセレクタ等)の改行が生のコード行として漏れると
+    `compile()`できない。"""
+    return [line.replace("\r", "\\r").replace("\n", "\\n") if line.lstrip().startswith("#") else line for line in lines]
+
+
+def _split_workflow(
+    name: str, params: list[str], body: list[str], steps: list[list[str]], annotations: dict[str, str],
+    *, returns: str = "int | None", v_uses: int = 1, steps_uses: int = 2,
+) -> tuple[list[str], list[str], list[str]] | None:
+    """節の関数(モジュール直下。入れ子の関数は ruff が親の C901 に数える)と、それらが共有する変数のクラス。
+    関数の本体で束ねる名前と仮引数を `v.<名前>` に書き換え、宣言の `x: T = 値` は `v.x = 値` にして型はクラスに置く。
+    (変数のクラス, 関数の本体, 節の関数) を返す。書き換えると意味が変わりうる形
+    (節の中の同名の宣言・lambda や内包の同名の変数・except の名前・`:=`・節の中の return・ループの外の break と continue・
+    `v` という名前)なら None。"""
+    param_names = [p.split(":")[0].split("=")[0].strip() for p in params]
+    chunks = [body, *steps]
+    source = "".join("def _f():\n" + "".join(f"{line}\n" for line in chunk) for chunk in chunks)
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    functions = tree.body
+    shared = dict.fromkeys(param_names)
+    for node in ast.walk(functions[0]):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id not in ("_flow", "_steps"):
+            shared[node.id] = None
+    # `v` はディスパッチの `_steps[_flow](v)` の 1 つだけ、`_steps` はディスパッチの 2 つだけ(レビュー)
+    names = [n.id if isinstance(n, ast.Name) else n.arg for n in ast.walk(tree) if isinstance(n, ast.Name | ast.arg)]
+    if "v" in shared or "log_fields" in shared or names.count("v") != v_uses or names.count("_steps") != steps_uses:
+        return None
+    field_types = {n: annotations.get(n.lower(), "dict[str, str]" if n == "_log_fields" else "Any") for n in shared}
+    # クラスの欄の注釈は import のときに評価される。`list: list[str]` のように欄の名前が注釈の名前を隠すと落ちる(レビュー)
+    if set(re.findall(r"[A-Za-z_]\w*", " ".join(field_types.values()))) & shared.keys():
+        return None
+    # 本体で束ねず節で束ねる名前(一時の変数)を、別の節が読むと NameError になる(VB のスコープでは作れない形)
+    step_stores = [{n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                   for f in functions[1:]]
+    for i, f in enumerate(functions[1:]):
+        loads = {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        others = set().union(*(st for j, st in enumerate(step_stores) if j != i))
+        if (loads - step_stores[i] - shared.keys()) & others:
+            return None
+    annotation_names = {id(n) for a in ast.walk(tree) if isinstance(a, ast.AnnAssign) for n in ast.walk(a.annotation)}
+    handler_names = {h.name for h in ast.walk(functions[0]) if isinstance(h, ast.ExceptHandler) and h.name}
+    edits: list[tuple[int, int, int, str]] = []  # (source の行, 始まりの byte, 終わりの byte, 入れる文字)
+    for index, function in enumerate(functions):
+        for node in ast.walk(function):
+            bound = None
+            if isinstance(node, ast.arg):
+                bound = node.arg
+            elif isinstance(node, ast.ExceptHandler):
+                bound = node.name
+            elif isinstance(node, ast.NamedExpr | ast.Global | ast.Nonlocal | ast.Yield | ast.YieldFrom):
+                return None
+            elif isinstance(node, ast.comprehension):
+                bound = next((n.id for n in ast.walk(node.target) if isinstance(n, ast.Name) and n.id in shared), None)
+            if bound in shared:
+                return None
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id in shared:
+                if index or node.value is None or node.value.lineno != node.target.lineno:
+                    return None  # 節の中で同じ名前を宣言している(VB の内側のスコープ)
+                edits.append((node.lineno, node.target.end_col_offset, node.value.col_offset, " = "))
+            if isinstance(node, ast.Name) and node.id == "_log_fields":  # 欄は `log_fields`(`v._x` は reportPrivateUsage)
+                edits.append((node.lineno, node.col_offset, node.end_col_offset, "v.log_fields"))
+            elif isinstance(node, ast.Name) and node.id in shared and id(node) not in annotation_names:
+                edits.append((node.lineno, node.col_offset, node.col_offset, "v."))
+        # except の名前(`ast.Name` でない)を節が読む・本体が節でだけ束ねた名前を読むと NameError(レビュー)
+        loads = {n.id for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        if index and (loads - step_stores[index - 1]) & handler_names:
+            return None
+        if not index and (loads - shared.keys()) & set().union(*step_stores):
+            return None
+        if index and not _flow_step_exits_ok(function.body):
+            return None
+    lines = source.split("\n")
+    for lineno, start, end, text in sorted(edits, reverse=True):
+        raw = lines[lineno - 1].encode()
+        lines[lineno - 1] = (raw[:start] + text.encode() + raw[end:]).decode()
+    rewritten: list[list[str]] = []
+    position = 0
+    for chunk in chunks:
+        rewritten.append(lines[position + 1:position + 1 + len(chunk)])
+        position += 1 + len(chunk)
+    class_name = f"{name}Vars"
+    # shortcut: `<関数名>Vars` という名前のワークフローがあると重なる。コーパスには無い。
+    # 欄の `= _vb_nothing(型)` は型の点検のため(reportUninitializedInstanceVariable)。値は関数の先頭で入れる。
+    fields = [f"{INDENT}{n.lstrip('_') if n == '_log_fields' else n}: {t} = {'None' if t == 'Any' else _nothing(t)}"
+              for n, t in field_types.items()]
+    vars_class = [f"class {class_name}:", f'{INDENT}"""{name} の変数(節の関数が共有する。値は {name} の先頭で入れる)。"""',
+                  "", *fields, "", ""]
+    for chunk in rewritten:
+        for k, line in enumerate(chunk):
+            if re.match(r"\s*(async )?for v\.", line):  # ruff は `for v.x in v.y` を B020 と見る(意味は前の for と同じ)
+                chunk[k] = f"{line}  # noqa: B020"
+    outer = [f"{INDENT}v = {class_name}()", *(f"{INDENT}v.{n} = {n}" for n in param_names), *rewritten[0]]
+    step_functions: list[str] = []
+    for i, step in enumerate(rewritten[1:]):
+        step_functions += ["", "", f"def _{name}_{i}(v: {class_name}) -> {returns}:", *step]
+    return vars_class, outer, step_functions
+
+
+_MAX_COMPLEXITY = 10  # 研修のテンプレートの ruff(mccabe)の上限
+
+
+def _complexity(node: ast.AST) -> int:
+    """文の中の分かれ道の数(if・elif・for・while・except・match の case)。ruff の C901 と、生成コードが出す形では同じ
+    (try の else・入れ子の def と class・`case _` は数え方が違うが、生成コードは出さない)。"""
+    count = 0
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.If | ast.For | ast.While | ast.AsyncFor | ast.ExceptHandler | ast.match_case):
+            count += 1
+        if isinstance(child, ast.stmt | ast.ExceptHandler | ast.match_case):
+            count += _complexity(child)
+    return count
+
+
+def _sequence_parts(name: str, body: list[str]) -> tuple[list[str], list[list[str]]] | None:
+    """依頼 3: C901 を超える関数の本体を、続いた文のかたまり(複雑さ `_MAX_COMPLEXITY - 1` まで)ごとの関数に分ける。
+    1 つで超える with・try・if・for・while は中の本体に降りて分ける。宣言(`x: T = 値`)は本体に残す(節の関数が共有する)。
+    (本体, かたまりの行) を返す。上限を超えなければ None。"""
+    source = "def _f():\n" + "".join(f"{line}\n" for line in body)
+    try:
+        function = ast.parse(source).body[0]
+    except SyntaxError:
+        return None
+    assert isinstance(function, ast.FunctionDef)
+    if 1 + _complexity(function) <= _MAX_COMPLEXITY:
+        return None
+    lines = source.split("\n")
+    chunks: list[tuple[int, int, int]] = []  # (source の始まりの行, 終わりの行, 字下げ)
+
+    def own(stmt: ast.stmt) -> int:
+        return int(isinstance(stmt, ast.If | ast.For | ast.While | ast.AsyncFor))
+
+    def split(suite: list[ast.stmt]) -> None:
+        run: list[ast.stmt] = []
+        weight = 0
+
+        def close() -> None:
+            nonlocal run, weight
+            if run:
+                start = run[0].lineno
+                while start - 1 > 1 and lines[start - 2].strip().startswith("#"):  # 直前のコメントも持っていく
+                    start -= 1
+                chunks.append((start, run[-1].end_lineno or run[-1].lineno, run[0].col_offset))
+            run, weight = [], 0
+
+        chain_start = 0  # `temps` を束ねた最初の文の、かたまりの中の位置
+        temps: set[str] = set()  # かたまりの中で束ねた一時の変数(`_wb` など)。読む文とは切り離さない
+        for stmt in suite:
+            cost = own(stmt) + _complexity(stmt)
+            # 変数の宣言と Out の戻り値(`return {...}`)・break・continue は本体に残す。`_rows: list[Any] = ...` は活動の一時の変数
+            if isinstance(stmt, ast.Return | ast.Break | ast.Continue) or (
+                isinstance(stmt, ast.AnnAssign) and not _is_temp(stmt.target)
+            ):
+                close()
+                continue
+            loads = {n.id for n in ast.walk(stmt) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+            if run and loads & temps and cost > _MAX_COMPLEXITY - 1:
+                # 一時の変数を読む大きい文(RetryScope の for など)は、その一時の変数を束ねる文と一緒に本体に残して降りる
+                run = run[:chain_start]
+                temps = set()
+            elif run and loads & temps:
+                run.append(stmt)
+                weight += cost
+                temps |= _stored_temps(stmt)
+                continue
+            else:
+                temps = set()
+                chain_start = len(run)
+            if cost > _MAX_COMPLEXITY - 1:
+                close()
+                if isinstance(stmt, ast.With | ast.Try | ast.If | ast.For | ast.While):
+                    split_branchy(stmt.body)
+                    for handler in getattr(stmt, "handlers", []):
+                        split_branchy(handler.body)
+                    if isinstance(stmt, ast.If):
+                        split_else(stmt.orelse)
+                continue
+            if weight + cost > _MAX_COMPLEXITY - 1:
+                close()
+            run.append(stmt)
+            weight += cost
+            temps |= _stored_temps(stmt)
+        close()
+
+    def split_else(orelse: list[ast.stmt]) -> None:
+        # `elif` は切り出せない(行が `elif` で始まる)ので、その本体と先の else に降りる
+        if len(orelse) == 1 and isinstance(orelse[0], ast.If) and lines[orelse[0].lineno - 1].lstrip().startswith("elif"):
+            split_branchy(orelse[0].body)
+            split_else(orelse[0].orelse)
+        else:
+            split_branchy(orelse)
+
+    def split_branchy(suite: list[ast.stmt]) -> None:
+        # 降りた先は、分かれ道のある本体だけ分ける(分かれ道の無い本体を関数にしても複雑さは減らない)
+        if any(own(stmt) + _complexity(stmt) for stmt in suite):
+            split(suite)
+
+    split(function.body)
+    if not chunks:
+        return None
+    parts: list[list[str]] = []
+    for start, end, col in chunks:
+        parts.append([INDENT + line[col:] if line.strip() else line for line in lines[start - 1:end]])
+    order = sorted(range(len(chunks)), key=lambda k: chunks[k][0])
+    numbers = {k: n for n, k in enumerate(order)}
+    for k in sorted(range(len(chunks)), key=lambda k: chunks[k][0], reverse=True):
+        start, end, col = chunks[k]
+        lines[start - 1:end] = [f"{' ' * col}_{name}_{numbers[k]}(v)"]
+    if 1 + _complexity(ast.parse("\n".join(lines)).body[0]) > _MAX_COMPLEXITY:
+        return None  # 分けても減らない(11 分岐の Switch など)。分けずに出す
+    return lines[1:-1], [parts[k] for k in order]
+
+
+def _is_temp(target: ast.expr) -> bool:
+    return isinstance(target, ast.Name) and target.id.startswith("_") and target.id != "_log_fields"
+
+
+def _stored_temps(stmt: ast.stmt) -> set[str]:
+    return {n.id for n in ast.walk(stmt) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id[0] == "_"}
+
+
+def _flow_step_exits_ok(body: list[ast.stmt]) -> bool:
+    """節の関数の本体に、節の終わりの `return <数 か None>` 以外の return と、ループの外の break・continue が無いか。"""
+    def visit(node: ast.AST, in_loop: bool) -> bool:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda | ast.ClassDef):
+            return True
+        if isinstance(node, ast.Return) and not (
+            isinstance(node.value, ast.Constant) and (node.value.value is None or type(node.value.value) is int)
+        ):
+            return False
+        if isinstance(node, ast.Break | ast.Continue) and not in_loop:
+            return False
+        loop = isinstance(node, ast.For | ast.While | ast.AsyncFor)
+        for field, value in ast.iter_fields(node):
+            children = value if isinstance(value, list) else [value]
+            inside = in_loop or (loop and field == "body")
+            if not all(visit(c, inside) for c in children if isinstance(c, ast.AST)):
+                return False
+        return True
+    return all(visit(stmt, False) for stmt in body)
+
+
+def _declared_annotations(workflow: WorkflowFile) -> dict[str, str]:
+    """引数と `<Variable>` の小文字の名前 → 型の注釈。同じ名前を違う型で宣言していれば `Any`。"""
+    types: dict[str, set[str]] = {}
+    for n, t in workflow.arguments.items():
+        m = re.fullmatch(r"\s*(?:in|out|inout)argument\((.*)\)\s*", t, re.IGNORECASE | re.S)
+        types.setdefault(n.lower(), set()).add(_python_type(m.group(1)) if m else "Any")
+    variables: list[VariableDecl] = []  # `workflow.variables` には Flowchart の変数が入らない
+    _walk_scope_sources(
+        workflow.root, set(), lambda obj: variables.append(obj) if isinstance(obj, VariableDecl) else None
+    )
+    for v in [*workflow.variables, *variables]:
+        types.setdefault(v.name.lower(), set()).add(_python_type(v.type_arguments))
+    return {n: ts.pop() if len(ts) == 1 else "Any" for n, ts in types.items()}
+
+
+def _param(name: str, annotations: dict[str, str] | None, filled: bool) -> str:
+    """仮引数。渡されないと None。関数の先頭で既定値を入れるもの(`filled`)は `T | None` で、入れたあとは `T`。
+    入れないものは `T = _vb_not_passed`(値は None、型の点検では `T`)。"""
+    if annotations is None:
+        return f"{name}=None"
+    annotation = annotations[name.lower()]
+    if annotation == "Any":
+        return f"{name}: Any = None"
+    return f"{name}: {annotation} | None = None" if filled else f"{name}: {annotation} = _vb_not_passed"
 
 
 def _safe_func_name(class_name: str) -> str:
@@ -570,6 +1052,7 @@ def _collect_imports(body: list[str]) -> list[str]:
     simple_import_triggers: tuple[tuple[tuple[str, ...], str], ...] = (
         (("pyperclip.",), "import pyperclip"),
         (("Desktop(",), "from pywinauto import Desktop"),
+        (("except pywinauto.timings.TimeoutError:",), "import pywinauto.timings"),
         # `send_keys`(`CloseTab`→`send_keys('^w')`変換先、知見170——対象を
         # 指定しないグローバルなキー送信)。
         (("send_keys(",), "from pywinauto.keyboard import send_keys"),
@@ -639,7 +1122,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         ),
         ((f"{_WIN32_CRED_READ_HELPER_NAME}(",), "import pywintypes"),
         # `time`(`Click`の`DelayBefore`→`time.sleep(...)`変換先、知見106)。
-        (("time.sleep(",), "import time"),
+        (("time.sleep(", "time.time_ns("), "import time"),
         # `sqlite3`(`DatabaseConnect`の`ProviderName="System.Data.SQLite"`
         # →`sqlite3.connect(...)`変換先、知見114)。標準ライブラリだが
         # 他のヘルパー同様、使用時のみ注入する。
@@ -680,13 +1163,13 @@ def _collect_imports(body: list[str]) -> list[str]:
             (
                 "os.path.", "os.getcwd(", "os.remove(", "os.rmdir(", "os.scandir(",
                 "os.walk(", "os.rename(", "os.environ.", "os.environ[",
-                "os.listdir(", "os.makedirs(",
+                "os.listdir(", "os.makedirs(", "os.linesep",
             ),
             "import os",
         ),
         # `datetime`(VB組み込み識別子`Today`/`Now`・`DateAndTime.Now`等の
         # 変換先、知見273)。
-        (("datetime.date.today(", "datetime.datetime.now("), "import datetime"),
+        (("datetime.date.today(", "datetime.datetime.now(", "datetime.datetime(1, 1, 1)", "datetime.timedelta("), "import datetime"),
         # `calendar`(`FindStartEndDateModification`→`calendar.
         # monthrange(...)`変換先、知見273)。
         (("calendar.monthrange(",), "import calendar"),
@@ -711,17 +1194,16 @@ def _collect_imports(body: list[str]) -> list[str]:
         # `re`(`Regex.Replace`→`re.sub(...)`変換先、知見144。`IsMatch`→
         # `re.search(...)`変換先、知見213)。
         (("re.sub(", "re.search("), "import re"),
-        # `logging`(`LogMessage`→`logging.info(...)`/`.error(...)`変換先、
-        # 知見119)。
-        (("logging.info(", "logging.error("), "import logging"),
+        # `logging`(`LogMessage`→`logging.debug(...)`〜`.critical(...)`変換先、
+        # 知見119・341)。
+        (("logging.debug(", "logging.info(", "logging.warning(", "logging.error(", "logging.critical("),
+         "import logging"),
         # `json`(`DeserializeJson`→`json.loads(...)`変換先、知見241)。
         (("json.loads(",), "import json"),
         # `subprocess`(`OpenApplication`→`subprocess.Popen(...)`変換先、
         # 知見154、`KillProcess`→`subprocess.run(...)`変換先、知見169)。
         (("subprocess.Popen(", "subprocess.run("), "import subprocess"),
-        # `webbrowser`(`OpenBrowser`→`webbrowser.open(...)`変換先、
-        # 知見168)。
-        (("webbrowser.open(",), "import webbrowser"),
+        (("ntpath.normcase(",), "import ntpath"),
     )
     # 複数行のヘルパー関数定義(未使用時は注入しない)を追加するトリガー群
     # ——importのソート対象外で、元の登録順のまま末尾に追加する。1トリガーに
@@ -730,6 +1212,10 @@ def _collect_imports(body: list[str]) -> list[str]:
     helper_triggers: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
         # `_vb_cstr`(CStr/`&`の変換先、知見46)。
         ((f"{VB_CSTR_HELPER_NAME}(",), (VB_CSTR_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_DT_COUNT_HELPER_NAME}(",), (VB_DT_COUNT_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_OUTPUT_DATA_TABLE_HELPER_NAME}(",), (VB_OUTPUT_DATA_TABLE_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_TIMESPAN_TOTAL_HELPER_NAME}(",), (VB_TIMESPAN_TOTAL_HELPER_SOURCE.rstrip("\n"),)),
+        *(((f"{name}(",), (source.rstrip("\n"),)) for name, source in VB_NET_HELPERS.items()),
         # `_vb_cmp`(比較演算子の型変換先、知見47)。
         ((f"{VB_CMP_HELPER_NAME}(",), (VB_CMP_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_add`(`+`演算子の型混在ディスパッチ先、知見48)。
@@ -740,12 +1226,15 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_DIV_HELPER_NAME}(",), (VB_DIV_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_cdbl`(`CDbl`のNothing/桁区切り文字列強制先、知見52)。
         ((f"{VB_CDBL_HELPER_NAME}(",), (VB_CDBL_HELPER_SOURCE.rstrip("\n"),)),
+        (("ApplicationException(", "SystemException(", "ArgumentException("), (NET_EXCEPTION_CLASSES_SOURCE.rstrip("\n"),)),
+        (("_vb_exception_type_name(",), (VB_EXCEPTION_TYPE_NAME_HELPER_SOURCE.rstrip("\n"),)),
         (
             (f"{BUSINESS_RULE_EXCEPTION_NAME}(", f"except {BUSINESS_RULE_EXCEPTION_NAME}"),
             (BUSINESS_RULE_EXCEPTION_SOURCE.rstrip("\n"),),
         ),
         ((f"{NET_TO_INT32_HELPER_NAME}(",), ("import re", NET_TO_INT32_HELPER_SOURCE.rstrip("\n"))),
         ((f"{NET_TO_BOOLEAN_HELPER_NAME}(",), (NET_TO_BOOLEAN_HELPER_SOURCE.rstrip("\n"),)),
+        ((f"{VB_FLOOR_HELPER_NAME}(",), (VB_FLOOR_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_mod`(`Mod`のゼロ除算の型依存処理先、知見54)。
         ((f"{VB_MOD_HELPER_NAME}(",), (VB_MOD_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_and`/`_vb_or`/`_vb_xor`(`And`/`Or`/`Xor`の`Nothing`処理先、
@@ -755,6 +1244,8 @@ def _collect_imports(body: list[str]) -> list[str]:
         ((f"{VB_XOR_HELPER_NAME}(",), (VB_XOR_HELPER_SOURCE.rstrip("\n"),)),
         # `_vb_bool`(`AndAlso`/`OrElse`のBoolean変換先、知見60)。
         ((f"{VB_BOOL_HELPER_NAME}(",), (VB_BOOL_HELPER_SOURCE.rstrip("\n"),)),
+        # 変換できなかった条件・反復対象の置き場(知見344)。
+        ((f"{_UNRESOLVED_EXPR_HELPER_NAME}(",), ("from typing import NoReturn", _UNRESOLVED_EXPR_HELPER_SOURCE.rstrip("\n"))),
         # `_pywinauto_type_keys_escape`(`TypeInto`→`type_keys()`の特殊
         # 文字エスケープ先、知見110)。
         (
@@ -832,6 +1323,11 @@ def _collect_imports(body: list[str]) -> list[str]:
             (f"{_AUTO_RENAME_PATH_HELPER_NAME}(",),
             ("import os", _AUTO_RENAME_PATH_HELPER_SOURCE.rstrip("\n")),
         ),
+        (
+            (f"{_WORKBOOK_FOR_WRITE_HELPER_NAME}(",),
+            ("import os", "import openpyxl", _WORKBOOK_FOR_WRITE_HELPER_SOURCE.rstrip("\n")),
+        ),
+        ((f"{_WRITE_ROWS_HELPER_NAME}(",), (_WRITE_ROWS_HELPER_SOURCE.rstrip("\n"),)),
     )
     imports: list[str] = []
     for triggers, import_line in simple_import_triggers:
@@ -839,14 +1335,35 @@ def _collect_imports(body: list[str]) -> list[str]:
             imports.append(import_line)
     imports.sort()
     for triggers, append_lines in helper_triggers:
-        if any(trigger in line for line in body for trigger in triggers):
+        # 前に足したヘルパーが使うヘルパー(_unresolved_vb_expr など。後ろにあるもの)も足す
+        if any(trigger in line for line in [*body, *imports] for trigger in triggers):
             imports.extend(append_lines)
+    # 部品が登録の順で前の部品を使うとき(`_vb_dt_column` → `_vb_dt_cell`)は 1 回目で拾えないので、増えなくなるまで見直す
+    while missing := [
+        append_lines
+        for triggers, append_lines in helper_triggers
+        if append_lines[-1] not in imports and any(trigger in line for line in imports for trigger in triggers)
+    ]:
+        imports.extend(missing[0])
+    # 部品の型(VB の遅延束縛の値は Any)。定義より前に読み込む
+    if any(re.search(r"(: |-> |\[)Any\b", item) for item in imports if "\n" in item):
+        imports.insert(0, "from typing import Any")
+    if _uses_web_page(body):
+        imports.append(WEB_HELPER_SOURCE)
     return imports
+
+
+def _uses_web_page(lines: list[str]) -> bool:
+    return any(
+        not line.lstrip().startswith("#")
+        and any(call in line for call in ("_web_select(", "_web_open(", "_web_current(", "_web_close_tab(", "with _web_scope(", "_web_window_state("))
+        for line in lines
+    )
 
 
 def _generate_body(
     nodes: list[Node], indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     lines: list[str] = []
     for node in nodes:
@@ -884,19 +1401,66 @@ def _todo_value(prefix: str, expr_desc: str) -> list[str]:
     return [f"{prefix}# TODO: unresolved VB expression: {single_line}"]
 
 
-def _render_value_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
+def _render_value_or_todo(expr, prefix: str, todo_lines: list[str], annotation: str = "Any") -> str:
+    """`annotation` は代入先の型(`--layout package`)。変換できない値の `_vb_todo(式, 型)` の型の点検に使う。"""
+    tag = expr.type_arguments.lower() if isinstance(expr, Literal) and expr.type_arguments else ""
+    if tag in _SWITCH_NUMERIC_TYPES or tag in _BOOLEAN_TYPES or tag.endswith(":timespan"):
+        # 知見370: 要素形の型付きリテラル(`x:Int32` の `0`・`x:Boolean` の `False`)は変数の既定値と同じく型どおりに読む。
+        # 読めない形(`+5`・`&H10`・`NaN`)は型の既定値で進まず、評価すると止まる呼び出しを置く(レビュー)
+        own: list[str] = []
+        value = _render_default_value(expr.type_arguments, expr, "Assign value or argument", prefix, own)
+        if not own:
+            return value
+        todo_lines.extend(own)
+        return f"{_UNRESOLVED_EXPR_HELPER_NAME}({f'literal {expr.value!r} of type {expr.type_arguments} not converted'!r})"
     try:
         return render_expr(expr)
     except NotImplementedError as e:
         todo_lines.extend(_todo_value(prefix, str(e)))
+        if _var_annotations.get() is not None and isinstance(expr, VbExpr):
+            # 値は前と同じ None。人が直す所(`--layout package`)
+            return f"_vb_todo({expr.text!r})" if annotation == "Any" else f"_vb_todo({expr.text!r}, {annotation})"
         return "None"
+
+
+_UNRESOLVED_EXPR_HELPER_NAME = "_unresolved_vb_expr"
+# BaseException の子にする: 生成した TryCatch(`except Exception`)・RetryScope に捕まって進まないように。
+_UNRESOLVED_EXPR_HELPER_SOURCE = runtime_block("vb", "UnresolvedVbExpression", "_unresolved_vb_expr")
+
+
+def _render_control_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
+    """条件・反復対象・Switch の式用(知見344)。変換できなければ `# TODO` を足し、式の位置には
+    評価すると例外を出す呼び出しを置く(値の `None` と違い、分岐やループを黙って進めない)。
+    例外は `except Exception` で捕まらない `BaseException` の子(TryCatch の中でも止まる)。
+    知見346: 式が無い(`None`)ときも同じ。C# の式(知見129)は読まないので `None` になる。If・ForEach などの
+    条件・反復対象は必須の引数で、空のままではロボットも動かない。"""
+    if expr is None:
+        message = "expression not captured (empty, or a C# expression, which the converter does not read)"
+        todo_lines.append(f"{prefix}# TODO: {message}")
+        return f"{_UNRESOLVED_EXPR_HELPER_NAME}({message!r})"
+    try:
+        return render_expr(expr)
+    except NotImplementedError as e:
+        todo_lines.extend(_todo_value(prefix, str(e)))
+        return f"{_UNRESOLVED_EXPR_HELPER_NAME}({str(e)!r})"
 
 
 def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
     """代入先用の`_render_value_or_todo`。描画結果が`None`・関数呼び出し等の
     代入できない式なら(`None = ...`のような構文エラーを作らず)`# TODO`へ倒す。
     呼び出し側は値用と同じく「todoが1件でもあれば代入文を作らない」規約に従う。"""
-    target = _render_value_or_todo(expr, prefix, todo_lines)
+    token = FILE_INFO_TARGET.set(True)
+    try:
+        target = _render_value_or_todo(expr, prefix, todo_lines)
+    finally:
+        FILE_INFO_TARGET.reset(token)
+    try:
+        call = ast.parse(target, mode="eval").body
+    except SyntaxError:
+        call = None
+    if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "_vb_dt_cell":
+        # DataRow の列への代入(知見357)。列があるかを確かめてから書く(.NET は無い列なら ArgumentException)
+        target = f"_vb_dt_column({ast.unparse(call.args[0])}, {ast.unparse(call.args[1])}).value"
     try:
         assignable = isinstance(
             ast.parse(f"{target} = None").body[0].targets[0], (ast.Name, ast.Attribute, ast.Subscript)
@@ -910,16 +1474,22 @@ def _render_target_or_todo(expr, prefix: str, todo_lines: list[str]) -> str:
 
 def _generate_node(
     node: Node, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
+    classic = _classic_dynamic_web_target(node)
+    if classic is not None:
+        token = _classic_web_selector.set(classic)
+        try:
+            return _generate_node(
+                dataclasses.replace(node, selector=classic[0]), indent, invoke_resolver, out_arg_resolver,
+            )
+        finally:
+            _classic_web_selector.reset(token)
     if isinstance(node, FlowchartNode):
         return _generate_flowchart(node, indent, invoke_resolver, out_arg_resolver)
-    if isinstance(node, SequenceNode):
-        return [
-            *_generate_variable_inits(node.variables, indent),
-            *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
-        ]
+    if isinstance(node, (SequenceNode, SequenceXNode)):
+        return _generate_sequence(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, AssignNode):
         return _generate_assign(node, indent)
     if isinstance(node, MultipleAssignNode):
@@ -930,6 +1500,10 @@ def _generate_node(
         return _generate_input_dialog(node, indent)
     if isinstance(node, IfNode):
         return _generate_if(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, ModernCheckStateNode):
+        return _generate_modern_check_state(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, (ModernMouseScrollNode, ModernSetTextNode)):
+        return _generate_modern_target_action(node, indent)
     if isinstance(node, IfElseIfV2Node):
         return _generate_if_else_if_v2(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, AddLogFieldsNode):
@@ -971,7 +1545,12 @@ def _generate_node(
     if isinstance(node, ContinueNode):
         return [f"{prefix}continue"]
     if isinstance(node, ReturnNode):
-        return [f"{prefix}return"]
+        out_return = _out_return.get()
+        if out_return == "":
+            # Python は return の値を作ってから finally を走らせ、finally の中の return は例外を握りつぶす
+            return [f"{prefix}# TODO: Return inside TryCatch with Finally in a workflow with Out/InOut "
+                    "arguments — write-back order around Finally is unmeasured"]
+        return [f"{prefix}{out_return or 'return'}"]
     if isinstance(node, StartTimerNode):
         return _generate_start_timer(node, indent)
     if isinstance(node, StopTimerNode):
@@ -1108,6 +1687,10 @@ def _generate_node(
         return _generate_get_text(node, indent)
     if isinstance(node, GenerateDataTableNode):
         return _generate_generate_data_table(node, indent)
+    if isinstance(node, ExtractDataNode):
+        return _generate_extract_data(node, indent)
+    if isinstance(node, ModernExtractTableNode):
+        return _generate_modern_extract_table(node, indent)
     if isinstance(node, GetAttributeNode):
         return _generate_get_attribute(node, indent)
     if isinstance(node, GetPasswordNode):
@@ -1216,6 +1799,8 @@ def _generate_node(
         return _generate_download_file_from_url(node, indent)
     if isinstance(node, AttachWindowNode):
         return _generate_attach_window(node, indent, invoke_resolver, out_arg_resolver)
+    if isinstance(node, ModernApplicationCardNode):
+        return _generate_modern_application_card(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, OpenApplicationNode):
         return _generate_open_application(node, indent, invoke_resolver, out_arg_resolver)
     if isinstance(node, StartProcessNode):
@@ -1337,7 +1922,10 @@ def _generate_assign(node: AssignNode, indent: int) -> list[str]:
     target = _render_target_or_todo(node.target, prefix, todo)
     if todo:
         return todo
-    value = _render_value_or_todo(node.value, prefix, todo)
+    annotation = (_var_annotations.get() or {}).get(target.lower(), "Any")
+    value = _render_value_or_todo(node.value, prefix, todo, annotation)
+    if value == "None" and annotation != "Any":
+        value = _nothing(annotation)  # 参照型の変数に Nothing(`--layout package` の型の注釈)
     return [*todo, f"{prefix}{target} = {value}"]
 
 
@@ -1390,12 +1978,13 @@ def _generate_message_box(node: MessageBoxNode, indent: int) -> list[str]:
         ]
     todo: list[str] = []
     text = _render_value_or_todo(node.text, prefix, todo)
+    # 実機 run 46: Text は Object(TimeSpan を渡しても発行でき、動く)。活動が ToString() するので g=True(知見354)
     if node.caption is None:
-        return [*todo, f"{prefix}print({text})"]
+        return [*todo, f"{prefix}print({VB_CSTR_HELPER_NAME}({text}, g=True))"]
     caption = _render_value_or_todo(node.caption, prefix, todo)
     return [
         *todo,
-        f"{prefix}print({VB_CSTR_HELPER_NAME}({caption}) + ': ' + {VB_CSTR_HELPER_NAME}({text}))",
+        f"{prefix}print({VB_CSTR_HELPER_NAME}({caption}) + ': ' + {VB_CSTR_HELPER_NAME}({text}, g=True))",
     ]
 
 
@@ -1445,11 +2034,11 @@ def _generate_input_dialog(node: InputDialogNode, indent: int) -> list[str]:
 
 def _generate_if(
     node: IfNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    # 条件式は値より厳格——変換できなければ例外を伝播させてコード生成自体を
-    # 失敗させる(モジュールdocstring参照)。`If...Then...Else Statement`
+    # 条件式は値より厳格——変換できなければ `# TODO` を残し、実行時にその場で止める
+    # (モジュールdocstring参照、知見344)。`If...Then...Else Statement`
     # ページが「conditionはTrue/Falseに評価できるか、暗黙的にBooleanへ
     # 変換可能な型」と明記しているため(知見61)、`_vb_bool()`(知見60の
     # `AndAlso`/`OrElse`と同じヘルパー)で明示的にBooleanへ変換する——
@@ -1457,8 +2046,9 @@ def _generate_if(
     # 常に`True`)はVBのCBool規則と食い違う(例: `If someStr Then`で
     # `someStr`が`"False"`/`"0"`の場合、VBは`False`扱いだがPythonの
     # 素の`if "False":`は`True`になる)。
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
     then_body = _ensure_nonempty_suite(
         _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1474,27 +2064,31 @@ def _generate_if(
 
 def _generate_if_else_if_v2(
     node: IfElseIfV2Node, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見239: `ui:IfElseIfV2`。`Condition`(トップレベルif)+`.Then`+
     `.ElseIfs`(`BindingList<ui:IfElseIfBlock>`、各要素も`Condition`+
     `.Then`を持つ)+`.Else`——Pythonの`if/elif*/else`に直接対応する。
-    `_generate_if`と同じ厳格な失敗モードを全ての`Condition`(トップレベル
+    `_generate_if`と同じ扱い(知見344)を全ての`Condition`(トップレベル
     ・各`ElseIfs`要素)に適用する(モジュールdocstring参照)——分岐の
     どこか1箇所でも誤って推測すると、その後続の`elif`/`else`評価全体が
     ずれるため。"""
     prefix = INDENT * indent
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
     then_body = _ensure_nonempty_suite(
         _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
     lines.extend(then_body)
     for block in node.else_ifs:
-        block_cond = render_expr(block.condition)
+        # elif の前に文を置けないので、TODO はその elif の本体の先頭に置く。
+        block_todo: list[str] = []
+        block_cond = _render_control_or_todo(block.condition, INDENT * (indent + 1), block_todo)
         lines.append(f"{prefix}elif {VB_BOOL_HELPER_NAME}({block_cond}):")
         block_body = _ensure_nonempty_suite(
-            _generate_body(block.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+            block_todo + _generate_body(block.then_body, indent + 1, invoke_resolver, out_arg_resolver),
+            indent + 1,
         )
         lines.extend(block_body)
     if node.else_body:
@@ -1549,7 +2143,7 @@ def _generate_remove_log_fields_body(node: RemoveLogFieldsNode, indent: int) -> 
         return todo
     if not names:
         return [f"{prefix}pass"]
-    lines = [f"{prefix}_log_fields.pop({name}, None)" for name in names]
+    lines = [f"{prefix}_ = _log_fields.pop({name}, None)" for name in names]
     return lines
 
 
@@ -1624,15 +2218,14 @@ def _generate_deserialize_json_array_body(
 
 def _generate_for_each(
     node: ForEachNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    # `Values`も`If`/`While`/`Switch`と同じ厳格な失敗モード(モジュール
-    # docstring参照、知見155で明文化): 反復対象を誤って推測すると全ての
-    # 反復が間違ったデータに対して実行されてしまうため、変換できなければ
-    # `NotImplementedError`をそのまま伝播させてコード生成自体を失敗させる。
-    values = render_expr(node.values)
-    lines = [f"{prefix}for {node.item_var or '_item'} in {values}:"]
+    # `Values`も`If`/`While`/`Switch`と同じ扱い(モジュールdocstring参照、知見155・344):
+    # 反復対象をでっち上げず、変換できなければ `# TODO` を残して実行時にその場で止める。
+    lines: list[str] = []
+    values = _render_control_or_todo(node.values, prefix, lines)
+    lines.append(f"{prefix}for {_canonical_name(node.item_var) if node.item_var else '_item'} in {values}:")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1643,7 +2236,7 @@ def _generate_for_each(
 def _generate_parallel_for_each(
     node: ParallelForEachNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見270: `ParallelForEach`——`ParallelNode`(知見19・20)が確立した
     「Pythonネイティブの軽量な並行実行の代替が無いため、v1ではブランチを
@@ -1652,11 +2245,14 @@ def _generate_parallel_for_each(
     values:`ループへ変換するが、先頭に`ParallelNode`と同じ形式の
     `# NOTE`コメントを追加する。"""
     prefix = INDENT * indent
-    values = render_expr(node.values)
-    lines = [
+    if _contains_node(node.body, lambda obj: isinstance(obj, DelayNode)):  # Parallel と同じ(知見335)
+        return [f"{prefix}# TODO: ParallelForEach with a Delay in the body — iterations run sequentially here, order would change"]
+    lines: list[str] = []
+    values = _render_control_or_todo(node.values, prefix, lines)
+    lines += [
         f"{prefix}# NOTE: source used ParallelForEach; iterations run "
         "sequentially here",
-        f"{prefix}for {node.item_var or '_item'} in {values}:",
+        f"{prefix}for {_canonical_name(node.item_var) if node.item_var else '_item'} in {values}:",
     ]
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
@@ -1668,7 +2264,7 @@ def _generate_parallel_for_each(
 def _generate_repeat_number_of_times_x(
     node: RepeatNumberOfTimesXNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見227: `ui:RepeatNumberOfTimesX`。`StartAt`は`CurrentItem`の
     開始値のみを決め、反復回数には影響しない(公式ドキュメント確認
@@ -1694,7 +2290,7 @@ def _generate_repeat_number_of_times_x(
     lines = [
         f"{prefix}_rnt_start = round({VB_CDBL_HELPER_NAME}({start_at}))",
         f"{prefix}_rnt_count = round({VB_CDBL_HELPER_NAME}({number_of_times}))",
-        f"{prefix}for {node.item_var or 'CurrentItem'} in "
+        f"{prefix}for {_canonical_name(node.item_var) if node.item_var else 'CurrentItem'} in "
         "range(_rnt_start, _rnt_start + _rnt_count):",
     ]
     body = _ensure_nonempty_suite(
@@ -1707,12 +2303,13 @@ def _generate_repeat_number_of_times_x(
 
 def _generate_while(
     node: WhileNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     # `While`の条件も`If`と同じBoolean変換規則に従う(知見61)。
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}while {VB_BOOL_HELPER_NAME}({cond}):"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}while {VB_BOOL_HELPER_NAME}({cond}):")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -1722,7 +2319,7 @@ def _generate_while(
 
 def _generate_do_while(
     node: DoWhileNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """WFの`InterruptibleDoWhile`に相当するPythonネイティブ構文は無いため、
     `while True: ... ; if not (cond): break`の定石パターンへ変換する。
@@ -1730,10 +2327,12 @@ def _generate_do_while(
     知見38相当)の場合は意図が不明なため変換せずTODOに倒す。"""
     prefix = INDENT * indent
     if node.condition is None:
-        return [f"{prefix}# TODO: Do While with no Condition set — intent unclear"]
+        return [f"{prefix}# TODO: Do While with no Condition set — intent unclear",
+                f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}('Do While with no Condition')"]
     # `DoWhile`の条件も`If`/`While`と同じBoolean変換規則に従う(知見61)。
-    cond = render_expr(node.condition)
-    lines = [f"{prefix}while True:"]
+    lines: list[str] = []
+    cond = _render_control_or_todo(node.condition, prefix, lines)
+    lines.append(f"{prefix}while True:")
     body = _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver)
     body.append(f"{INDENT * (indent + 1)}if not ({VB_BOOL_HELPER_NAME}({cond})):")
     body.append(f"{INDENT * (indent + 2)}break")
@@ -1743,11 +2342,10 @@ def _generate_do_while(
 
 def _generate_try_catch(
     node: TryCatchNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見76: `catches`が2件以上の場合、それぞれの.NET例外型が
-    `_EXCEPTION_TYPE_MAP`で同じPython例外型(未知の型は無条件で
-    `Exception`にフォールバックするため衝突しうる)へ解決されると、
+    `_EXCEPTION_TYPE_MAP`で同じPython例外型へ解決されると、
     生成される`except`節は先に書いた方が常に先勝ちする(Pythonの仕様)
     ——後続の`except`節が到達不能な死んだコードになり、意図した
     「特定の例外だけ別処理、それ以外は汎用処理」という制御フローが
@@ -1757,32 +2355,111 @@ def _generate_try_catch(
     `# TODO`へ全体を倒す——`try_body`だけ正しく生成して`except`を
     壊すより、安全側に倒す。"""
     prefix = INDENT * indent
-    if len(node.catches) > 1:
-        resolved_types = [
-            _EXCEPTION_TYPE_MAP.get(c.exception_type.lower(), "Exception") for c in node.catches
+    exc_types = ", ".join(c.exception_type for c in node.catches)
+    resolved = [_EXCEPTION_TYPE_MAP.get(c.exception_type.lower()) for c in node.catches]
+    known = [t for t in resolved if t]
+    if len(set(known)) < len(known):
+        return [
+            f"{prefix}# TODO: TryCatch with ambiguous/colliding exception type "
+            f"mapping among multiple catches ({exc_types}) — generating except "
+            "clauses would silently shadow one handler with another, refusing "
+            "to guess",
+            # 本体ごと落とすので、黙って先へ進まず止める(知見344・346 と同じ方針、再レビュー)
+            f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}({'TryCatch not converted: ' + exc_types!r})",
         ]
-        if len(set(resolved_types)) < len(resolved_types):
-            exc_types = ", ".join(c.exception_type for c in node.catches)
+    # .NET の TryCatch は順序ではなく型の一番狭い Catch に入る(CoreWF TryCatch.FindCatch)。変換しない Catch
+    # (Python に対応する例外が無い型)を落とすと、その例外が順序に関係なく System.Exception のハンドラに入ってしまう。
+    if "Exception" in resolved and None in resolved:
+        return [
+            f"{prefix}# TODO: TryCatch mixes a catch of System.Exception with a .NET exception that has no "
+            f"Python counterpart ({exc_types}) — the specific handler cannot be told apart",
+            f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}({'TryCatch not converted: ' + exc_types!r})",
+        ]
+    token = _out_return.set("" if node.finally_body and _out_return.get() is not None else _out_return.get())
+    try:
+        return _generate_try_catch_body(node, indent, invoke_resolver, out_arg_resolver)
+    finally:
+        _out_return.reset(token)
+
+
+def _with_node_vars(fn):
+    """ノードの `<Variable>` を、生成する間だけ見える変数として積む(実機 run 45)。"""
+    def wrapper(node, *args, **kwargs):
+        with vars_in_scope(node.variables):
+            return fn(node, *args, **kwargs)
+    return wrapper
+
+
+@_with_node_vars
+def _generate_sequence(
+    node: SequenceNode | SequenceXNode, indent: int, invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    prefix = INDENT * indent
+    if isinstance(node, SequenceXNode):
+        # 知見296: `SequenceX` は公式仕様で Single Excel Process Scope。この
+        # スコープ(Excel プロセスとプロジェクトの Excel 設定)が効くのは中の
+        # Modern Excel 活動(`UiPath.Excel.Activities` 名前空間)だけなので、
+        # 子孫にそれが無ければ普通の Sequence と同じく実行するコードを出す。
+        # 1 つでもあれば、スコープを再現できないので本体を実行されない形で
+        # 残して TODO にする(子の活動は落とさない)。
+        if not _contains_modern_excel_activity(node.body):
             return [
-                f"{prefix}# TODO: TryCatch with ambiguous/colliding exception type "
-                f"mapping among multiple catches ({exc_types}) — generating except "
-                "clauses would silently shadow one handler with another, refusing "
-                "to guess"
+                f"{prefix}# NOTE: SequenceX (Single Excel Process Scope) contains no "
+                "Modern Excel activities — generated as a plain sequence",
+                *_generate_variable_inits(node.variables, indent),
+                *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
             ]
+        return [
+            f"{prefix}# TODO: SequenceX Single Excel Process Scope is not implemented",
+            f"{prefix}if False:  # Excel scope required",
+            *_ensure_nonempty_suite([
+                *_generate_variable_inits(node.variables, indent + 1),
+                *_generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver),
+            ], indent + 1),
+        ]
+    return [
+        *_generate_variable_inits(node.variables, indent),
+        *_generate_body(node.body, indent, invoke_resolver, out_arg_resolver),
+    ]
+
+
+@_with_node_vars
+def _generate_try_catch_body(
+    node: TryCatchNode, indent: int, invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    prefix = INDENT * indent
     lines = _generate_variable_inits(node.variables, indent)
+    # 狭い型が先(.NET は順序でなく一番狭い型の Catch に入る。BusinessRuleException は Exception の派生)。
+    catches = sorted((c for c in node.catches if c.exception_type.lower() in _EXCEPTION_TYPE_MAP),
+                     key=lambda c: _EXCEPTION_TYPE_MAP[c.exception_type.lower()] == "Exception")
+    dropped = [c.exception_type for c in node.catches if c not in catches]
+    lines.extend(
+        f"{prefix}# TODO: Catch of {c} not converted (no Python counterpart for this "
+        ".NET exception) — any exception in the Try stops the run instead"
+        for c in dropped
+    )
+    if not catches and not dropped and not node.finally_body:
+        lines.extend(_generate_body(node.try_body, indent, invoke_resolver, out_arg_resolver))
+        return lines
     lines.append(f"{prefix}try:")
     try_body = _ensure_nonempty_suite(
         _generate_body(node.try_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
     lines.extend(try_body)
-    for catch in node.catches:
-        exc_type = _EXCEPTION_TYPE_MAP.get(catch.exception_type.lower(), "Exception")
-        as_clause = f" as {catch.var_name}" if catch.var_name else ""
+    for catch in catches:
+        exc_type = _EXCEPTION_TYPE_MAP[catch.exception_type.lower()]
+        as_clause = f" as {_canonical_name(catch.var_name)}" if catch.var_name else ""
         lines.append(f"{prefix}except {exc_type}{as_clause}:")
         body = _ensure_nonempty_suite(
             _generate_body(catch.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
         )
         lines.extend(body)
+    if dropped:
+        # 落とした Catch が受けるはずの例外を、外側の except Exception に渡さない(再レビュー)
+        lines += [f"{prefix}except Exception:",
+                  f"{prefix}{INDENT}{_UNRESOLVED_EXPR_HELPER_NAME}({'Catch not converted: ' + ', '.join(dropped)!r})"]
     if node.finally_body:
         lines.append(f"{prefix}finally:")
         body = _ensure_nonempty_suite(
@@ -1833,34 +2510,234 @@ def _default_value_literal(type_arguments: str) -> str:
         return "0.0" if type_tag in {"x:double", "x:single", "x:decimal"} else "0"
     if type_tag in _BOOLEAN_TYPES:
         return "False"
+    if type_tag.endswith(":datetime"):
+        return "datetime.datetime(1, 1, 1)"  # .NET の default(DateTime)(0001/01/01 0:00:00)
+    if type_tag.endswith(":timespan"):
+        return "datetime.timedelta(0)"  # .NET の default(TimeSpan)
     return "None"
 
 
-def _render_variable_init(decl: VariableDecl) -> str:
-    if decl.default is None:
-        value = _default_value_literal(decl.type_arguments)
-    else:
-        type_tag = decl.type_arguments.lower()
-        if type_tag in _SWITCH_NUMERIC_TYPES:
-            value = decl.default
-        elif type_tag in _BOOLEAN_TYPES:
-            value = "True" if decl.default.strip().lower() == "true" else "False"
-        else:
-            value = repr(decl.default)
-    return f"{decl.name} = {value}"
+def _split_type_args(text: str) -> list[str]:
+    """`x:String, scg:List(x:Int32)` → 括弧の外のカンマで分ける。"""
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(text):
+        depth += (c == "(") - (c == ")")
+        if c == "," and depth == 0:
+            parts.append(text[start:i].strip())
+            start = i + 1
+    return [*parts, text[start:].strip()]
+
+
+def _python_type(type_arguments: str) -> str:
+    """XAML の型(`x:String`・`scg:Dictionary(x:String, x:Object)` など)→ 生成コードでの値の型の注釈。
+    分からない型は `Any`。DataTable は辞書行のリスト(依頼元と取り決めた形)。"""
+    t = type_arguments.strip()
+    if t.endswith("[]"):
+        return f"list[{_python_type(t[:-2])}]"  # 配列はリストで表す
+    m = re.fullmatch(r"(?:\w+:)?(\w+)\((.*)\)", t, re.S)
+    if m:
+        args = [_python_type(a) for a in _split_type_args(m.group(2))]
+        generic = m.group(1).lower()
+        if generic == "dictionary" and len(args) == 2:
+            return f"dict[{args[0]}, {args[1]}]"
+        if generic == "list" and len(args) == 1:
+            return f"list[{args[0]}]"
+        return "Any"
+    # 接頭辞は名前空間(x・s・sd・sd1 など、ファイルごとに違う)。外した名前で読む
+    bare = t.lower().rsplit(":", 1)[-1]
+    simple = {
+        "string": "str", "boolean": "bool", "object": "object", "datetime": "datetime.datetime",
+        "timespan": "datetime.timedelta", "datatable": "_vb_DataTable", "datarow": "_vb_DataRow",
+        "double": "float", "single": "float", "decimal": "float",
+        **dict.fromkeys(("int32", "int16", "int64", "byte"), "int"),
+    }
+    return simple.get(bare, "Any")
+
+
+
+
+def _annotated_init(prefix: str, name: str, value: str) -> str:
+    """変数の初期化の行。型の注釈が要れば付け、参照型の Nothing は `_vb_nothing`(値は None、型は宣言の型)。"""
+    annotation = (_var_annotations.get() or {}).get(name.lower())
+    if annotation is None or annotation == "Any":  # 型の分からない変数は注釈せず、代入の値から型を読ませる
+        return f"{prefix}{name} = {value}"
+    if value == "None" and annotation != "Any":
+        value = _nothing(annotation)
+    return f"{prefix}{name}: {annotation} = {value}"
+
+
+def _nothing(annotation: str) -> str:
+    """参照型の Nothing。値は None、型の点検では `annotation` の型。
+    型の式は実行時に読む。同じ名前の変数が関数にあれば、package.py の `_unshadow_types` が型を外す。"""
+    return f"_vb_nothing({annotation})"
+
+
+def _list_rows_ignore() -> str:
+    """行がリストの DataTable は `_vb_DataTable`(辞書行)の型の外。`--layout package` では型の点検に知らせない。"""
+    return "  # pyright: ignore[reportAssignmentType]" if _var_annotations.get() is not None else ""
+
+
+def _read_rows_lines(prefix: str, target: str, add_headers: str) -> list[str]:
+    """Read Range: シート `_ws` の行を DataTable `target` に入れる。AddHeaders なら 1 行目を列の名前にした辞書行。
+    `--layout package` の辞書行は部品の `_vb_dt_from_rows`(openpyxl の値の型を `_vb_DataTable` に入れる)。"""
+    if add_headers == "True" and _var_annotations.get() is not None:
+        return [f"{prefix}{target} = _vb_dt_from_rows(_ws.iter_rows(values_only=True))"]
+    lines = [f"{prefix}_rows = list(_ws.iter_rows(values_only=True))"]
+    if add_headers == "True":
+        return [*lines, f"{prefix}{target} = [dict(zip(_rows[0], _r)) for _r in _rows[1:]] if _rows else []"]
+    return [*lines, f"{prefix}{target} = [list(_r) for _r in _rows]{_list_rows_ignore()}"]
+
+
+def _extract_data_table_var(name: str) -> bool:
+    # 空の [] は辞書行を書き込む Extract Structured Data の出力先だけに使う。AddDataColumn・
+    # AddDataRow は空のリストでは列を保てないので、ほかの変数は従来どおり失敗させる。
+    scope = get_active_scope()
+    return scope is not None and name.lower() in scope.extract_data_tables
+
+
+_INT_RANGES = {"x:byte": (0, 255), "x:int16": (-2**15, 2**15 - 1), "x:int32": (-2**31, 2**31 - 1),
+               "x:int64": (-2**63, 2**63 - 1)}
+
+
+def _in_int_range(type_tag: str, value: int) -> bool:
+    low, high = _INT_RANGES.get(type_tag, (value, value))
+    return low <= value <= high
+
+
+def _in_float_range(type_tag: str, value: float) -> bool:
+    """範囲外のリテラルは変換しない(.NET の読み方は未確認)。Single は float32 に丸めて表せる値。"""
+    if type_tag == "x:single":
+        import struct
+        try:
+            struct.pack("f", value)
+        except OverflowError:
+            return False
+        return True
+    if type_tag == "x:decimal":
+        return abs(value) <= 79228162514264337593543950335
+    return abs(value) != float("inf")
+
+
+def _render_default_value(type_arguments: str, default, name: str, prefix: str, todo: list[str]) -> str:
+    """変数・引数の既定値(知見350)。`[式]` は VB の式として変換し、リテラルは型に合わせる。
+    default が None なら型の既定値。"""
+    if default is None:
+        return _default_value_literal(type_arguments)
+    type_tag = type_arguments.lower()
+    if isinstance(default, VbExpr):
+        if type_tag.endswith(":datatable") and _extract_data_table_var(name) and re.fullmatch(
+            r"\s*new\s+(system\.data\.)?datatable\s*(\(\s*\))?\s*", default.text, re.IGNORECASE
+        ):
+            return "[]"  # 空の DataTable(このコード生成では DataTable は辞書行のリスト)
+        return _render_value_or_todo(default, prefix, todo)
+    text = default.value.strip(" \t\n\v\f\r")  # .NET の数の書式が飛ばす空白だけ(全角の空白・数字は読まない、知見370)
+    if type_tag in {"x:double", "x:single", "x:decimal"}:
+        if re.fullmatch(r"-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", text, re.I | re.A) and _in_float_range(type_tag, float(text)):
+            return repr(float(text))
+    elif type_tag in _SWITCH_NUMERIC_TYPES and re.fullmatch(r"-?\d+", text, re.A) and _in_int_range(type_tag, int(text)):
+        return str(int(text))
+    if type_tag in _BOOLEAN_TYPES and text.lower() in ("true", "false"):
+        return "True" if text.lower() == "true" else "False"
+    if type_tag in ("x:string", "x:object"):
+        return repr(default.value)
+    seconds = _parse_timespan_literal_seconds(text) if type_tag.endswith(":timespan") else None
+    if seconds is not None:
+        return f"datetime.timedelta(seconds={seconds!r})"  # 生成コードの TimeSpan は timedelta
+    # TimeSpan・DateTime など、XAML の型変換器が文字列から作る値は変換しない(前は文字列のまま入れていた)
+    todo.append(f"{prefix}# TODO: literal default {default.value!r} of type {type_arguments} not converted ({name})")
+    return _default_value_literal(type_arguments)
+
+
+def _strip_vb_string_literals(text: str) -> str:
+    """VB の文字列リテラルを消す。補間文字列 `$"…{式}…"` は穴の中の式だけ残す(穴の中の文字列・入れ子の補間も
+    左から読む。レビュー)。"""
+    out: list[str] = []
+    i, n = 0, len(text)
+
+    def skip_string(j: int, interpolated: bool) -> int:  # text[j] は開きの `"`。閉じの次の位置を返す
+        j += 1
+        while j < n:
+            c = text[j]
+            if c == '"':
+                if j + 1 < n and text[j + 1] == '"':
+                    j += 2
+                    continue
+                return j + 1
+            if interpolated and c == "{":
+                if j + 1 < n and text[j + 1] == "{":
+                    j += 2
+                    continue
+                j = hole(j + 1)
+                continue
+            j += 1
+        return j
+
+    def hole(j: int) -> int:  # 穴の中の式を out に写し、閉じの `}` の次の位置を返す
+        depth = 0
+        while j < n:
+            c = text[j]
+            if c == '"' or (c == "$" and j + 1 < n and text[j + 1] == '"'):
+                interp = c == "$"
+                j = skip_string(j + 1 if interp else j, interp)
+                out.append(' "" ')
+                continue
+            if c in "({[":
+                depth += 1
+            elif c in ")]" or (c == "}" and depth):
+                depth -= 1
+            elif c == "}":
+                out.append(" ")
+                return j + 1
+            out.append(c)
+            j += 1
+        return j
+
+    while i < n:
+        c = text[i]
+        if c == '"' or (c == "$" and i + 1 < n and text[i + 1] == '"'):
+            interp = c == "$"
+            out.append(" ")
+            i = skip_string(i + 1 if interp else i, interp)
+            out.append(' "" ')
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
 
 
 def _generate_variable_inits(variables: list[VariableDecl], indent: int) -> list[str]:
     """`Sequence`/`TryCatch`の`<Container.Variables>`配下の変数を、その
     スコープの先頭で初期化する文に変換する(モジュールdocstring「変数の
-    既定値」節参照)。"""
+    既定値」節参照)。知見350: 既定値の `[式]` は式として変換する(前は `[1+2]` がリストになった)。"""
     prefix = INDENT * indent
-    return [f"{prefix}{_render_variable_init(v)}" for v in variables]
+    lines: list[str] = []
+    # 要素形の <Literal Value="…"> は式として読まない(レビュー)
+    defaults = [None if v.default is None else Literal(value=v.default) if v.default_literal else _parse_expr(v.default)
+                for v in variables]
+    names = {v.name.lower() for v in variables}
+    def idents(text: str) -> set[str]:  # 文字列リテラルと `.名前`・`Of 型` を除いた名前(再レビューの誤検出 50 件)
+        text = _strip_vb_string_literals(text)
+        return {w.lower() for w in re.findall(r"(?<![.\w])(?<!\bOf )[A-Za-z_]\w*", text, re.IGNORECASE)}
+
+    if any(isinstance(d, VbExpr) and names & idents(d.text) for d in defaults):
+        # 実機 run 43: 既定値の式から見た、まだ初期化していない(後ろか自分の)変数は型の既定値
+        lines = [_annotated_init(prefix, _canonical_name(v.name), _default_value_literal(v.type_arguments))
+                 for v in variables]
+    for v, default in zip(variables, defaults):
+        todo: list[str] = []
+        if v.default_unreadable:
+            todo.append(f"{prefix}# TODO: default value of variable {v.name} not read (C# or an unknown form); not converted")
+            default = None
+        value = _render_default_value(v.type_arguments, default, v.name, prefix, todo)
+        # 参照と同じ表記にする(知見130: 別のスコープに大文字小文字だけ違う同名の変数があると、参照は最初の表記になる)
+        lines += [*todo, _annotated_init(prefix, _canonical_name(v.name), value)]
+    return lines
 
 
+@_with_node_vars
 def _generate_flowchart(
     node: FlowchartNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見100: Flowchartのグラフ(循環・合流を含む一般の有向グラフ——知見100
     で確認した実機XAML例が実際にループを含んでいた)をPythonへ変換する。
@@ -1914,57 +2791,88 @@ def _generate_flowchart(
     def _label_of(n) -> str:
         return "None" if n is None else str(labels[id(n)])
 
+    split = _flow_split.get()
+    if split is not None and indent == 1:
+        # `--layout package` の根のフローチャート: 節ごとにモジュール直下の関数にする(`_split_workflow`)。
+        # 節の中のフローチャートは今まで通り while にする。
+        func_name, steps = split
+        token = _flow_split.set(None)
+        try:
+            for n in order:
+                steps.append(_flow_node_lines(
+                    n, 1, lambda p, target: f"{p}return {_label_of(target)}", invoke_resolver, out_arg_resolver
+                ))
+        finally:
+            _flow_split.reset(token)
+        names = ", ".join(f"_{func_name}_{i}" for i in range(len(order)))
+        return [
+            *lines,
+            f"{prefix}_steps = ({names}{',' if len(order) == 1 else ''})",
+            f"{prefix}_flow: int | None = {labels[id(node.start)]}",
+            f"{prefix}while _flow is not None:",
+            f"{prefix}{INDENT}_flow = _steps[_flow](v)",
+        ]
+
     lines.append(f"{prefix}_flow = {labels[id(node.start)]}")
     lines.append(f"{prefix}while _flow is not None:")
-    body_indent = indent + 1
-    body_prefix = INDENT * body_indent
+    body_prefix = INDENT * (indent + 1)
     for i, n in enumerate(order):
         keyword = "if" if i == 0 else "elif"
         lines.append(f"{body_prefix}{keyword} _flow == {i}:")
-        inner_indent = body_indent + 1
-        inner_prefix = INDENT * inner_indent
-        if isinstance(n, FlowStepNode):
-            lines.extend(_generate_body(n.body, inner_indent, invoke_resolver, out_arg_resolver))
-            lines.append(f"{inner_prefix}_flow = {_label_of(n.next)}")
-        elif isinstance(n, FlowDecisionNode):
-            if n.condition is None:
-                lines.append(f"{inner_prefix}# TODO: FlowDecision with no Condition set — intent unclear")
-                lines.append(f"{inner_prefix}_flow = None")
-                continue
-            cond = render_expr(n.condition)
-            lines.append(f"{inner_prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
-            lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(n.true_branch)}")
-            lines.append(f"{inner_prefix}else:")
-            lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(n.false_branch)}")
+        lines.extend(_flow_node_lines(
+            n, indent + 2, lambda p, target: f"{p}_flow = {_label_of(target)}", invoke_resolver, out_arg_resolver
+        ))
+    return lines
+
+
+def _flow_node_lines(n, inner_indent: int, goto, invoke_resolver, out_arg_resolver) -> list[str]:
+    """フローチャートの 1 つの節の行。次の節へは `goto(字下げ, 次の節)`(None は終わり)。"""
+    inner_prefix = INDENT * inner_indent
+    lines: list[str] = []
+    if isinstance(n, FlowStepNode):
+        lines.extend(_generate_body(n.body, inner_indent, invoke_resolver, out_arg_resolver))
+        lines.append(goto(inner_prefix, n.next))
+    elif isinstance(n, FlowDecisionNode):
+        if n.condition is None:
+            lines.append(f"{inner_prefix}# TODO: FlowDecision with no Condition set — intent unclear")
+            lines.append(goto(inner_prefix, None))
+            return lines
+        cond = _render_control_or_todo(n.condition, inner_prefix, lines)
+        lines.append(f"{inner_prefix}if {VB_BOOL_HELPER_NAME}({cond}):")
+        lines.append(goto(INDENT * (inner_indent + 1), n.true_branch))
+        lines.append(f"{inner_prefix}else:")
+        lines.append(goto(INDENT * (inner_indent + 1), n.false_branch))
+    else:
+        if n.expression is None:
+            lines.append(f"{inner_prefix}# TODO: FlowSwitch with no Expression set — intent unclear")
+            lines.append(goto(inner_prefix, None))
+            return lines
+        expr = _render_control_or_todo(n.expression, inner_prefix, lines)
+        if expr.startswith(_UNRESOLVED_EXPR_HELPER_NAME):  # 既定の分岐だけでも先に止める
+            lines.append(f"{inner_prefix}{expr}")
+        default_arm = next((a for a in n.arms if a.key is None), None)
+        value_arms = [a for a in n.arms if a.key is not None]
+        for j, arm in enumerate(value_arms):
+            arm_keyword = "if" if j == 0 else "elif"
+            key_literal = _render_switch_key(arm.key, n.type_arguments)
+            lines.append(
+                f"{inner_prefix}{arm_keyword} (lambda _t: _t[0] == _t[1])"
+                f"({VB_CMP_HELPER_NAME}({expr}, {key_literal})):"
+            )
+            lines.append(goto(INDENT * (inner_indent + 1), arm.node))
+        if value_arms or default_arm is not None:
+            header = "else" if value_arms else "if True"
+            lines.append(f"{inner_prefix}{header}:")
+            target = default_arm.node if default_arm is not None else None
+            lines.append(goto(INDENT * (inner_indent + 1), target))
         else:
-            if n.expression is None:
-                lines.append(f"{inner_prefix}# TODO: FlowSwitch with no Expression set — intent unclear")
-                lines.append(f"{inner_prefix}_flow = None")
-                continue
-            expr = render_expr(n.expression)
-            default_arm = next((a for a in n.arms if a.key is None), None)
-            value_arms = [a for a in n.arms if a.key is not None]
-            for j, arm in enumerate(value_arms):
-                arm_keyword = "if" if j == 0 else "elif"
-                key_literal = _render_switch_key(arm.key, n.type_arguments)
-                lines.append(
-                    f"{inner_prefix}{arm_keyword} (lambda _t: _t[0] == _t[1])"
-                    f"({VB_CMP_HELPER_NAME}({expr}, {key_literal})):"
-                )
-                lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(arm.node)}")
-            if value_arms or default_arm is not None:
-                header = "else" if value_arms else "if True"
-                lines.append(f"{inner_prefix}{header}:")
-                target = default_arm.node if default_arm is not None else None
-                lines.append(f"{INDENT * (inner_indent + 1)}_flow = {_label_of(target)}")
-            else:
-                lines.append(f"{inner_prefix}_flow = None")
+            lines.append(goto(inner_prefix, None))
     return lines
 
 
 def _generate_switch(
     node: SwitchNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見77: Microsoft Learn「Select...Case Statement」のRemarksが
     「`Case expression`は`testexpression = expression`の特殊形として
@@ -1979,8 +2887,10 @@ def _generate_switch(
     統一して解消する——`key_literal`自体のレンダリング(`_render_switch_key`、
     数値型は裸のリテラル・それ以外は文字列リテラル)は変更しない。"""
     prefix = INDENT * indent
-    expr = render_expr(node.expression)
     lines: list[str] = []
+    expr = _render_control_or_todo(node.expression, prefix, lines)
+    if expr.startswith(_UNRESOLVED_EXPR_HELPER_NAME):  # 既定の分岐だけ・分岐無しでも先に止める
+        lines.append(f"{prefix}{expr}")
     default_arm = None
     value_arms = []
     for arm in node.arms:
@@ -2013,12 +2923,15 @@ def _generate_switch(
 
 def _generate_parallel(
     node: ParallelNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """WFの`Parallel`(複数ブランチを並行実行)に相当するPythonネイティブの
     軽量な代替は無いため、v1では**ブランチを単純に順次実行**する
     (でっち上げた並行実行を装わない、明示的なコメント付きの簡略化)。"""
     prefix = INDENT * indent
+    # Delay で枝が止まると他の枝が先に進むので、順に実行すると順序が変わる(知見335)。
+    if _contains_node(node.branches, lambda obj: isinstance(obj, DelayNode)):
+        return [f"{prefix}# TODO: Parallel with a Delay in a branch — branches run sequentially here, order would change"]
     lines = [f"{prefix}# NOTE: source used Parallel; branches run sequentially here"]
     for branch in node.branches:
         lines.extend(_generate_node(branch, indent, invoke_resolver, out_arg_resolver))
@@ -2041,7 +2954,8 @@ def _resolve_append_line_encoding(node: AppendLineNode):
         return _UNCONFIRMED_ENCODING
     if node.use_default_encoding == "False":
         return "utf-8"
-    # True または未設定: OSの既定エンコーディング——Pythonの`open()`も
+    # True または未設定: OSの既定エンコーディング。知見340: 未設定は Windows プロジェクトで BOM 付きの UTF-8 だったが、
+    # コーパスの未設定は Legacy 時代のプロジェクトだけで測っていないので変えない。——Pythonの`open()`も
     # `encoding=`を省略すればロケールの既定エンコーディングを使うため、
     # kwarg自体を付けないことがそのまま正しいマッピングになる。
     return None
@@ -2082,11 +2996,14 @@ def _generate_append_line(node: AppendLineNode, indent: int) -> list[str]:
     todo: list[str] = []
     file_name = _render_value_or_todo(node.file_name, prefix, todo)
     text = _render_value_or_todo(node.text, prefix, todo)
+    if todo:
+        return todo
     encoding_kwarg = f", encoding={encoding!r}" if encoding else ""
     return [
-        *todo,
-        f'{prefix}with open({file_name}, "a"{encoding_kwarg}) as _f:',
-        f'{INDENT * (indent + 1)}_f.write({VB_CSTR_HELPER_NAME}({text}) + "\\n")',
+        # .NET は文字列の改行を変えずに書くので newline="" で開く(Text の vbCrLf が Windows で \r\r\n にならない)。
+        # 知見340: 空でないファイルには本文の前に "\r\n" を書き、末尾には書かない(Windows の run 34・35)。
+        f'{prefix}with open({file_name}, "a"{encoding_kwarg}, newline="") as _f:',
+        f'{INDENT * (indent + 1)}_ = _f.write(("\\r\\n" if _f.tell() else "") + {VB_CSTR_HELPER_NAME}({text}))',
     ]
 
 
@@ -2119,7 +3036,8 @@ def _generate_read_text_file(node: ReadTextFileNode, indent: int) -> list[str]:
     # 関数だけが従っていなかった(抜け漏れ)。
     if todo:
         return todo
-    return [f'{prefix}{target} = open({file_name}, encoding="utf-8").read()']
+    # 知見340: BOM 付きのファイルは BOM を外して読んだ(run 35)。utf-8-sig は BOM が無ければ utf-8 と同じ。
+    return [f'{prefix}{target} = open({file_name}, encoding="utf-8-sig", newline="").read()']
 
 
 def _generate_write_text_file(node: WriteTextFileNode, indent: int) -> list[str]:
@@ -2152,7 +3070,7 @@ def _generate_write_text_file_body(node: WriteTextFileNode, indent: int) -> list
     if todo:
         return todo
     return [
-        f'{prefix}open({file_name}, "w", encoding="utf-8").write('
+        f'{prefix}open({file_name}, "w", encoding="utf-8", newline="").write('
         f"{VB_CSTR_HELPER_NAME}({text}))"
     ]
 
@@ -2691,7 +3609,9 @@ def _generate_modify_text_body(node: ModifyTextNode, indent: int) -> list[str]:
     if todo:
         return todo
     lines = [f"{prefix}_mod_text = {VB_CSTR_HELPER_NAME}({source_text})"]
-    for child in node.body:
+    variables, children = _unwrap_scope_body(node.body)
+    lines += _generate_variable_inits(variables, indent)  # 包みの Sequence の変数(知見354)
+    for child in children:
         child_lines = _generate_modify_text_child_lines(child, "_mod_text", prefix)
         if child_lines is None:
             return [
@@ -2767,7 +3687,9 @@ def _generate_modify_date_body(node: ModifyDateNode, indent: int) -> list[str]:
     if todo:
         return todo
     lines = [f"{prefix}_mod_date = {source_date}"]
-    for child in node.body:
+    variables, children = _unwrap_scope_body(node.body)
+    lines += _generate_variable_inits(variables, indent)  # 包みの Sequence の変数(知見354)
+    for child in children:
         child_lines = _generate_modify_date_child_lines(child, "_mod_date", prefix)
         if child_lines is None:
             return [
@@ -2876,10 +3798,266 @@ def _generate_click(node: ClickNode, indent: int) -> list[str]:
     text'"`)は捕捉済みだがこれまで未活用だった——`# TODO`に倒れる場合も
     含め、どの`Click`を指しているか一目で分かるようコメントとして
     先頭に追記する(知見75・79と同系統の「捕捉済みデータを活かす」改善、
-    コメントのみなので挙動は変えない)。"""
+    コメントのみなので挙動は変えない)。
+
+    design/adr-uipath-modern-ui.md 段階A: `uix:NClick` 由来の `ClickNode`
+    (`modern_target` あり)は同じ `_generate_click_body` を通し、その前に
+    NOTE(Fuzzy/Image フォールバック非再現)・Fuzzy セレクタのコメント・
+    未知属性名の WARNING を付ける。Classic の `ClickNode`
+    (`modern_target` は `None`)の出力は一切変えない。"""
     prefix = INDENT * indent
     lines = _generate_click_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _modern_target_comment_lines(
+    modern: ModernTargetInfo, prefix: str, *, has_target: bool = True
+) -> list[str]:
+    """Modern UI 活動のターゲットに付ける注記行。"""
+    search_steps = modern.search_steps if modern.search_steps else "(not set)"
+    lines: list[str] = []
+    if has_target:
+        lines.append(
+            f"{prefix}# NOTE: Modern target — FuzzySelector/Image fallback "
+            f"(SearchSteps={search_steps}) not reproduced; strict selector only"
+        )
+    if has_target and modern.fuzzy_selector:
+        # 知見141と同種の防御: 万一改行を含む場合でも単一行のコメントに。
+        fuzzy = modern.fuzzy_selector.replace("\n", "\\n")
+        lines.append(f"{prefix}# Fuzzy selector (not used): {fuzzy}")
+    if modern.object_reference:
+        reference = repr(modern.object_reference)
+        status = modern.object_repository_status
+        if status == "resolved":
+            lines.append(f"{prefix}# NOTE: Object Repository target resolved locally: {reference}")
+        elif status == "inline":
+            lines.append(f"{prefix}# WARNING: using inline selector for Object Repository target {reference}")
+        else:
+            lines.append(f"{prefix}# TODO: Object Repository target {reference}: {status}")
+    if modern.unknown_attributes:
+        lines.append(
+            f"{prefix}# WARNING: unconfirmed Modern target attributes ignored: "
+            + ", ".join(modern.unknown_attributes)
+        )
+    if modern.has_verify_options:
+        lines.append(
+            f"{prefix}# WARNING: VerifyOptions (execution verification) "
+            "is not reproduced"
+        )
+    return lines
+
+
+def _web_delay_after(node: ClickNode | TypeIntoNode | GetTextNode, prefix: str, todo: list[str]) -> list[str]:
+    after = node.delay_after
+    if after is None and isinstance(node, (ClickNode, TypeIntoNode)):
+        after = node.delay_ms  # 知見340。Get Text などの DelayMS は測っていない
+    if after is None:
+        return []
+    delay = _render_value_or_todo(after, prefix, todo)
+    return [f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay}) / 1000.0)"]
+
+
+def _web_selector_todo(label: str, warnings: list[str], prefix: str) -> list[str]:
+    return [f"{prefix}# TODO: {label} Web selector: {'; '.join(warnings)}"]
+
+
+def _web_action_options(
+    node: ClickNode | TypeIntoNode | GetTextNode, prefix: str, todo: list[str],
+) -> tuple[list[str], str]:
+    """待機は既存の VB 数値変換を使い、Playwright にミリ秒を渡す。"""
+    lines = []
+    if node.delay_before is not None:
+        delay = _render_value_or_todo(node.delay_before, prefix, todo)
+        lines.append(f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay}) / 1000.0)")
+    timeout = ""
+    if node.timeout_ms is not None:
+        value = _render_value_or_todo(node.timeout_ms, prefix, todo)
+        timeout = f"timeout={VB_NUM_HELPER_NAME}({value})"
+    return lines, timeout
+
+
+# 一番内側の UI スコープが Classic のブラウザー(Attach Browser / Open Browser)か。
+# `<webctrl` で始まる部分セレクタはそのページの中だけで有効なので、それ以外では拒否する。
+_in_classic_web_scope: ContextVar[bool] = ContextVar("_in_classic_web_scope", default=False)
+
+
+# Classic の活動の Selector が VB 式の動的 Web セレクタなら、Modern と同じ形
+# (変数を目印に置き換えたセレクタと束縛)に直す。ブラウザーのスコープなどは対象外。
+_CLASSIC_DYNAMIC_WEB_NODES = (
+    ClickNode, HoverNode, CheckNode, TypeIntoNode, SendHotkeyNode, GetTextNode, GetAttributeNode,
+    SelectItemNode, UiElementExistsNode, WaitUiElementAppearNode, ExtractDataNode,
+)
+_classic_web_selector: ContextVar[tuple[str, ModernTargetInfo] | None] = ContextVar(
+    "_classic_web_selector", default=None,
+)
+
+
+def _classic_dynamic_web_target(node) -> tuple[str, ModernTargetInfo] | None:
+    selector = getattr(node, "selector", None)
+    if (
+        not isinstance(node, _CLASSIC_DYNAMIC_WEB_NODES) or getattr(node, "modern_target", None) is not None
+        or not selector or not selector.startswith("[") or not selector.endswith("]")
+    ):
+        return None
+    expression = selector[1:-1]
+    dynamic = web_selector_template("", expression)
+    if dynamic is None:
+        return None
+    template, variables, concat, is_format = dynamic
+    return template, ModernTargetInfo(
+        web_selector_variables=variables,
+        web_selector_concat=None if concat is None else (expression, concat),
+        web_selector_format=is_format,
+    )
+
+
+def _render_web_target(node, *, modern_target=None, **options) -> RenderedSelector:
+    if (
+        node.selector and not is_full_web_selector(node.selector)
+        and not _in_classic_web_scope.get()
+    ):
+        return RenderedSelector("", ["partial Web selector outside Attach Browser / Open Browser"])
+    modern = modern_target if modern_target is not None else getattr(node, "modern_target", None)
+    classic = _classic_web_selector.get()
+    if modern is None and classic is not None and classic[0] == node.selector:
+        modern = classic[1]
+    if modern is None or not modern.web_selector_variables:
+        return selector_text_to_playwright(node.selector, **options)
+    bindings = {
+        marker: f"_web_values[{index}]"
+        for index, marker in enumerate(modern.web_selector_variables)
+    }
+    rendered = selector_text_to_playwright(node.selector, bindings=bindings, **options)
+    if not rendered.expr:
+        return rendered
+    try:
+        values = [render_expr(VbExpr(name)) for name in modern.web_selector_variables.values()]
+        if modern.web_selector_format:
+            checked = [f"_web_format_selector_value({value})" for value in values]
+        else:
+            checked = [f"_web_selector_value({VB_CSTR_HELPER_NAME}({value}))" for value in values]
+        prepared = f"({', '.join(checked)},)"
+        if modern.web_selector_concat is not None:
+            expression, template = modern.web_selector_concat
+            evaluated = render_expr(VbExpr(expression))
+            prepared = (
+                f"_web_check_selector_concat({evaluated}, {template!r}, {tuple(bindings)!r}, {prepared})"
+            )
+    except NotImplementedError:
+        return RenderedSelector("", ["unsupported Web selector expression"])
+    return RenderedSelector(f"(lambda _web_values: {rendered.expr})({prepared})", rendered.warnings)
+
+
+def _generate_web_w2(node, indent: int, label: str, method: str, *,
+                     arguments: tuple[str, ...] = (), target: str = "") -> list[str]:
+    """知見298: W1 と同じ期限を使い、選択結果や属性値を必要に応じて代入する。"""
+    prefix = INDENT * indent
+    rendered = _render_web_target(node, deadline="_deadline", probe=method in ("_web_wait", "_web_find_element"))
+    if not rendered.expr:
+        return _web_selector_todo(label, rendered.warnings, prefix)
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    args = [f"lambda _deadline: {rendered.expr}", *arguments]
+    if timeout:
+        args.append(timeout)
+    return todo or [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *delays, f"{prefix}{target}{method}({', '.join(args)})", *after,
+    ]
+
+
+_web_card_interaction_mode: ContextVar[str | None] = ContextVar(
+    "web_card_interaction_mode", default=None,
+)
+
+
+def _web_input_mode(
+    target: ModernTargetInfo | None, prefix: str, label: str,
+) -> tuple[str | None, list[str]]:
+    if target is None:
+        return None, []
+    mode = target.web_interaction_mode
+    if mode in (None, "SameAsCard"):
+        mode = _web_card_interaction_mode.get()
+        if mode is None:
+            return None, [f"{prefix}# TODO: {label} Web SameAsCard requires a literal card InteractionMode"]
+    if mode == "(card default)" and label not in ("Click", "Type Into"):
+        return None, [f"{prefix}# TODO: {label} Web input mode of a Use Browser without InteractionMode is unmeasured"]
+    if mode == "(card default)":
+        mode = "HardwareEvents"
+        return mode, [f"{prefix}# WARNING: {label} uses the Use Browser default input (measured as trusted events, like HardwareEvents); a project setting may change it."]
+    if mode == "HardwareEvents":
+        return mode, [f"{prefix}# WARNING: {label} HardwareEvents uses Playwright browser input without physical mouse or keyboard input."]
+    if mode == "DebuggerApi":
+        return mode, []
+    if mode == "Simulate":
+        return mode, [f"{prefix}# WARNING: {label} Simulate uses Playwright DOM input. UiPath accessibility event details are unconfirmed."]
+    return None, [f"{prefix}# TODO: {label} Web InteractionMode={mode!r}"]
+
+
+_WEB_CURSOR_ANCHORS = (None, "Center", "TopLeft", "TopRight", "BottomLeft", "BottomRight")
+
+
+def _generate_web_click(node: ClickNode, indent: int, click_type: str, mouse: str) -> list[str]:
+    prefix = INDENT * indent
+    rendered = _render_web_target(node, deadline="_deadline")
+    if not rendered.expr:
+        return _web_selector_todo("Click", rendered.warnings, prefix)
+    cursor = None
+    if node.cursor_position not in _CURSOR_POSITION_CONFIRMED_DEFAULTS or (
+        node.cursor_offset_x is not None or node.cursor_offset_y is not None
+    ):
+        # 知見306: Classic の CursorPosition は要素の border box の角・中心からのオフセット。
+        try:
+            offset = tuple(int(value) if value is not None else 0
+                           for value in (node.cursor_offset_x, node.cursor_offset_y))
+        except ValueError:
+            offset = None
+        if node.modern_target is not None or offset is None or node.cursor_position not in _WEB_CURSOR_ANCHORS:
+            return [f"{prefix}# TODO: Click Web offset references a different coordinate box"]
+        cursor = (node.cursor_position or "Center", *offset)
+    if node.modern_target and node.modern_target.unsupported_options:
+        return [f"{prefix}# TODO: Click with unsupported Modern options {node.modern_target.unsupported_options!r}"]
+    if node.web_unsupported_options:
+        return [f"{prefix}# TODO: Click Web input options {node.web_unsupported_options!r}"]
+    if node.web_simulate_click:
+        # 知見307 は Position="Center" で測った。位置指定なしも既定の Center として扱う。
+        cursor = cursor or ("Center", 0, 0)
+        mode, mode_lines = "Simulate", [
+            f"{prefix}# WARNING: Click SimulateClick uses Playwright DOM input. UiPath accessibility event details are unconfirmed."
+        ]
+    else:
+        mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Click")
+    if mode is None and mode_lines:
+        return mode_lines
+    if mode == "Simulate" and (click_type != "CLICK_SINGLE" or mouse != "BTN_LEFT"):
+        return [f"{prefix}# TODO: Click Web Simulate requires a single left click"]
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    button = _MOUSE_BUTTON_KWARGS[mouse].get("button")
+    method = "dblclick" if click_type == "CLICK_DOUBLE" else "click"
+    args = [f"lambda _deadline: {rendered.expr}", f"{method!r}"]
+    if mode == "Simulate":
+        args[1] = repr("dispatch_event")
+        args.append('type="click"')
+        if node.modern_target is not None:
+            # 知見311: Modern の Simulate は中心の座標で mousemove・mousedown・mouseup・click を送る。
+            cursor = cursor or ("Center", 0, 0)
+            args.append('events=("mousemove", "mousedown", "mouseup", "click")')
+    elif button:
+        args.append(f"button={button!r}")
+    if cursor is not None:
+        args.append(f"cursor={cursor!r}")
+    if timeout:
+        args.append(timeout)
+    return todo or [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *mode_lines, *delays, f"{prefix}_web_click({', '.join(args)})", *after,
+    ]
 
 
 def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
@@ -2900,7 +4078,9 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
             "capture, refusing to guess"
         ]
     coords_kwargs: dict[str, object] = {}
-    if node.cursor_position == "TopLeft":
+    if is_web_selector(node.selector):
+        pass  # Web のカーソル位置は _generate_web_click が扱う(知見306)。
+    elif node.cursor_position == "TopLeft":
         try:
             x = int(node.cursor_offset_x) if node.cursor_offset_x is not None else 0
             y = int(node.cursor_offset_y) if node.cursor_offset_y is not None else 0
@@ -2922,12 +4102,11 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
             f"OffsetY={node.cursor_offset_y!r}) — offset mapping not confirmed via "
             "real capture, refusing to guess"
         ]
-    if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Click with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented by "
-            "UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess"
-        ]
+    # 知見340: Web では操作の後に待つ時間(既定の約 300ms の代わり)。DelayAfter と両方あるものとデスクトップは測っていない。
+    if node.delay_ms is not None and not (is_web_selector(node.selector) and node.delay_after is None):
+        return [_unconfirmed_attr_todo(prefix, "Click", "DelayMS", node.delay_ms)]
+    if is_web_selector(node.selector):
+        return _generate_web_click(node, indent, click_type, mouse_button)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -2969,11 +4148,22 @@ def _generate_click_body(node: ClickNode, indent: int) -> list[str]:
 def _generate_hover(node: HoverNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_hover_body(node, indent)
+    if node.modern_target is not None:
+        comments = _modern_target_comment_lines(node.modern_target, prefix)
+        hover_time = node.hover_time if node.hover_time is not None else "1 (default)"
+        comments.append(
+            f"{prefix}# WARNING: Modern Hover dwell time (HoverTime={hover_time!r}) "
+            "is not reproduced"
+        )
+        lines = [*comments, *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_hover_body(node: HoverNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return [f"{prefix}# TODO: Hover with unsupported Modern options ({options})"]
     if not node.selector:
         return [f"{prefix}# TODO: Hover with no selector captured"]
     coords_kwargs: dict[str, object] = {}
@@ -3000,11 +4190,7 @@ def _generate_hover_body(node: HoverNode, indent: int) -> list[str]:
             "real capture, refusing to guess"
         ]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Hover with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented by "
-            "UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Hover", "DelayMS", node.delay_ms)]
     if _literal_str(node.send_window_messages) not in (None, "False"):
         return [
             f"{prefix}# TODO: Hover with non-default SendWindowMessages "
@@ -3018,6 +4204,10 @@ def _generate_hover_body(node: HoverNode, indent: int) -> list[str]:
             "technology\" per UiPath docs convention for other Simulate* "
             "attributes, exact mechanism not confirmed, refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        if coords_kwargs:
+            return [f"{prefix}# TODO: Hover Web offset references a different coordinate box"]
+        return _generate_web_w2(node, indent, "Hover", "_web_action", arguments=(repr("hover"),))
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3055,18 +4245,9 @@ def _generate_activate_body(node: ActivateNode, indent: int) -> list[str]:
     if not node.selector:
         return [f"{prefix}# TODO: Activate with no selector captured"]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Activate with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Activate", "DelayMS", node.delay_ms)]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Activate with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Activate", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3096,30 +4277,38 @@ def _generate_activate_body(node: ActivateNode, indent: int) -> list[str]:
 # `2=indeterminate`)を使い、現在の状態が目的の状態と異なる場合のみ
 # `toggle()`するヘルパーを経由する。
 _SET_TOGGLE_STATE_HELPER_NAME = "_pywinauto_set_toggle_state"
-_SET_TOGGLE_STATE_HELPER_SOURCE = '''\
-def _pywinauto_set_toggle_state(elem, checked):
-    if (elem.get_toggle_state() == 1) != checked:
-        elem.toggle()
-'''
+_SET_TOGGLE_STATE_HELPER_SOURCE = runtime_block("vb", "_pywinauto_set_toggle_state")
 _CHECK_ACTION_CHECKED = {"check": True, "uncheck": False}
 
 
 def _generate_check(node: CheckNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_check_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
 
 
 def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    modern = node.modern_target
+    if modern is not None and modern.unsupported_options:
+        return [f"{prefix}# TODO: Check with unsupported Modern options "
+                f"({', '.join(modern.unsupported_options)})"]
     if not node.selector:
         return [f"{prefix}# TODO: Check with no selector captured"]
     action_lower = (node.action or "").lower()
-    if action_lower not in _CHECK_ACTION_CHECKED:
+    modern_toggle = (modern is not None or is_web_selector(node.selector)) and node.action == "Toggle"
+    if action_lower not in _CHECK_ACTION_CHECKED and not modern_toggle:
         return [
             f"{prefix}# TODO: Check with unrecognized Action "
             f"({node.action!r}) — refusing to guess"
         ]
+    if is_web_selector(node.selector) and node.continue_on_error is None:
+        if modern_toggle:
+            return _generate_web_w2(node, indent, "Check", "_web_toggle")
+        method = "check" if _CHECK_ACTION_CHECKED[action_lower] else "uncheck"
+        return _generate_web_w2(node, indent, "Check", "_web_action", arguments=(repr(method),))
     if node.delay_after is not None:
         return [
             f"{prefix}# TODO: Check with DelayAfter set "
@@ -3128,11 +4317,7 @@ def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
             "confirmed, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Check with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Check", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3149,6 +4334,9 @@ def _generate_check_body(node: CheckNode, indent: int) -> list[str]:
     lines = [f"{prefix}# WARNING: {w}" for w in rendered.warnings]
     if delay_before is not None:
         lines.append(f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay_before}) / 1000.0)")
+    if modern_toggle:
+        lines.append(f"{prefix}{rendered.expr}.wrapper_object().toggle()")
+        return lines
     checked = _CHECK_ACTION_CHECKED[action_lower]
     lines.append(
         f"{prefix}{_SET_TOGGLE_STATE_HELPER_NAME}({rendered.expr}, {checked!r})"
@@ -3196,11 +4384,7 @@ def _generate_close_application_body(node: CloseApplicationNode, indent: int) ->
     if not node.selector:
         return [f"{prefix}# TODO: CloseApplication with no selector captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CloseApplication with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CloseApplication", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3234,11 +4418,7 @@ def _generate_close_window_body(node: CloseWindowNode, indent: int) -> list[str]
     if not node.selector:
         return [f"{prefix}# TODO: CloseWindow with no selector captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CloseWindow with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CloseWindow", "ContinueOnError", node.continue_on_error)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -3266,6 +4446,18 @@ def _generate_window_state(node: WindowStateNode, indent: int) -> list[str]:
 
 def _generate_window_state_body(node: WindowStateNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    browser = re.fullmatch(r"\s*([A-Za-z_]\w*)\.Element(?:\.GetTopLevelWindow(?:\(\s*\))?)?\s*", node.window.text, re.I) if (
+        isinstance(node.window, VbExpr) and node.continue_on_error is None
+    ) else None
+    if browser:
+        # 知見323(実機 run 28): UiBrowser 変数の Element・GetTopLevelWindow はブラウザーのウィンドウ。
+        todo: list[str] = []
+        page = _render_value_or_todo(VbExpr(browser[1]), prefix, todo)
+        state = {"maximize": "maximized", "minimize": "minimized", "restore": "restore"}[node.method]
+        return todo or [
+            f"{prefix}# WARNING: only the browser window changes; the page viewport keeps its fixed size",
+            f"{prefix}_web_window_state({page}, {state!r})",
+        ]
     if node.window is not None:
         return [
             f"{prefix}# TODO: {node.method.capitalize()}Window with Window set "
@@ -3273,11 +4465,7 @@ def _generate_window_state_body(node: WindowStateNode, indent: int) -> list[str]
             "reference not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {node.method.capitalize()}Window with "
-            f"ContinueOnError set ({_describe_expr_for_comment(node.continue_on_error)}) "
-            "— error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, f"{node.method.capitalize()}Window", "ContinueOnError", node.continue_on_error)]
     return [f'{prefix}Desktop(backend="uia").window(active_only=True).{node.method}()']
 
 
@@ -3365,28 +4553,217 @@ def _generate_generate_data_table_body(
     return [
         f"{prefix}_gdt_header, *_gdt_rows = "
         f"[_l.split({sep}) for _l in {input_text}.splitlines() if _l]",
-        f"{prefix}{target} = [dict(zip(_gdt_header, _row)) for _row in _gdt_rows]",
+        f"{prefix}{target} = [dict(zip(_gdt_header, _row, strict=True)) for _row in _gdt_rows]",
     ]
+
+
+def _generate_modern_extract_table(node: ModernExtractTableNode, indent: int) -> list[str]:
+    """知見299: 確認済みの表設定を辞書行リストに変換する。"""
+    prefix = INDENT * indent
+    lines = _modern_target_comment_lines(node.modern_target, prefix)
+    if node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        lines.append(f"{prefix}# TODO: Extract Table Data with unsupported settings ({options})")
+    else:
+        todo: list[str] = []
+        output = _render_value_or_todo(node.output, prefix, todo)
+        lines.extend(todo or _generate_web_w2(
+            node, indent, "Extract Table Data", "_web_extract_table",
+            arguments=(repr(node.columns),), target=f"{output} = ",
+        ))
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _extract_list_steps(element) -> list[list] | str:
+    """知見317・318: 段は tag・class(完全一致)・idx だけを測った。"""
+    steps = []
+    for step in element:
+        attrs = dict(step.attrib)
+        if step.tag != "webctrl" or "tag" not in attrs or set(attrs) - {"tag", "class", "idx"} or "*" in attrs["tag"]:
+            return f"unmeasured step {lxml.etree.tostring(step, encoding='unicode')}"
+        idx = attrs.get("idx")
+        if idx is not None and not (idx.isdigit() and int(idx) >= 1):
+            return f"unmeasured idx {idx!r}"
+        steps.append([attrs["tag"].lower(), attrs.get("class"), None if idx is None else int(idx)])
+    return steps
+
+
+def _extract_list_spec(metadata) -> dict | str:
+    """`<extract>` を実行時の仕様へ。未測定の形は理由の文字列を返す。"""
+    if metadata.attrib:
+        return "attributes on <extract>"
+    row = None
+    columns = []
+    for child in metadata:
+        if child.get("exact") != "1":
+            return f"exact={child.get('exact')!r}"
+        steps = _extract_list_steps(child)
+        if isinstance(steps, str):
+            return steps
+        if child.tag == "row" and row is None and not columns and set(child.attrib) == {"exact"}:
+            row = steps
+            continue
+        if child.tag != "column":
+            return f"<{child.tag}>"
+        fields, n = [], 1
+        while child.get("name" if n == 1 else f"name{n}") is not None:
+            suffix = "" if n == 1 else str(n)
+            fields.append([child.get("name" + suffix), child.get("attr" + suffix)])
+            n += 1
+        if not fields or set(child.attrib) != {"exact", *(f"{k}{'' if i == 1 else i}" for i in range(1, n) for k in ("name", "attr"))}:
+            return "column attributes"
+        if any(attr not in ("text", "fulltext", "href") for _, attr in fields):
+            return "unmeasured attr"
+        columns.append((steps, fields))
+    if not columns:
+        return "no columns"
+    names = [name for _, fields in columns for name, _ in fields]
+    if len({name.lower() for name in names}) != len(names):
+        return "repeated column names"
+    first_column_rows = row is None
+    if row is not None and all(idx is not None for _, _, idx in row):
+        return "a <row> without a repeated step"
+    if row is None:
+        first = columns[0][0]
+        repeats = [i for i, (_, _, idx) in enumerate(first) if idx is None]
+        if not repeats:
+            return "a column without a repeated step"
+        row = first[: repeats[-1] + 1]
+    spec_columns = []
+    for steps, fields in columns:
+        path = steps[len(row):]
+        # 知見317・318: 列が行の先頭と違う形と、<row> と同じ要素で終わる列は 0 行になった。
+        # <row> が無ければ、繰り返しの段で終わる列はその要素自身を読む(r1-self)。
+        if steps[: len(row)] != row or (not path and not first_column_rows) or any(idx is None for _, _, idx in path):
+            return "a column that does not extend the row with idx steps"
+        spec_columns.append({"path": path, "fields": fields})
+    return {"row": row, "columns": spec_columns, "first_column_rows": first_column_rows}
+
+
+_EXTRACT_TABLE_OPTIONS = {
+    "get_columns_name": ("0", "1"), "get_empty_columns": ("0", "1"), "columns_name_source": ("Longest",),
+}
+
+
+def _generate_extract_data(node: ExtractDataNode, indent: int) -> list[str]:
+    prefix = INDENT * indent
+    lines = _generate_extract_data_body(node, indent)
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _generate_extract_data_body(node: ExtractDataNode, indent: int) -> list[str]:
+    """知見315・316: Classic の Extract Structured Data のうち HTML 表の抽出。"""
+    prefix = INDENT * indent
+    if not node.selector or not is_web_selector(node.selector):
+        return [f"{prefix}# TODO: Extract Structured Data outside a Web page is unmeasured"]
+    if node.data_table is None:
+        return [f"{prefix}# TODO: Extract Structured Data with no DataTable captured"]
+    try:
+        metadata = lxml.etree.fromstring(node.metadata or "")
+    except XMLSyntaxError:
+        return [f"{prefix}# TODO: Extract Structured Data with unreadable ExtractMetadata"]
+    list_spec = None
+    options: dict[str, str] = {}
+    if metadata.tag == "extract":
+        list_spec = _extract_list_spec(metadata)
+        if isinstance(list_spec, str):
+            return [f"{prefix}# TODO: Extract Structured Data list extraction: {list_spec}"]
+    elif metadata.tag != "extract-table":
+        return [f"{prefix}# TODO: Extract Structured Data <{metadata.tag}> is unmeasured"]
+    else:
+        options = dict(metadata.attrib)
+        if any(value not in _EXTRACT_TABLE_OPTIONS.get(key, ()) for key, value in options.items()) or any(
+            child.tag != "column" for child in metadata
+        ):
+            return [f"{prefix}# TODO: Extract Structured Data table options are unmeasured: {node.metadata}"]
+    continue_on_error = _literal_str(node.continue_on_error)
+    if node.continue_on_error is not None and continue_on_error not in ("True", "False"):
+        return [f"{prefix}# TODO: Extract Structured Data with a non-literal ContinueOnError"]
+    todo: list[str] = []
+    data_table = _render_value_or_todo(node.data_table, prefix, todo)
+    args = [] if list_spec is None else [f"list_spec={list_spec!r}"]
+    if options.get("get_columns_name", "1") == "0":
+        args.append("names=False")
+    if options.get("get_empty_columns", "1") == "0":
+        args.append("empty_columns=False")
+    if node.max_results is not None:
+        args.append(f"max_results={VB_NUM_HELPER_NAME}({_render_value_or_todo(node.max_results, prefix, todo)})")
+    lines = []
+    if node.next_link_selector is not None:
+        simulate_click = _literal_str(node.simulate_click)
+        if node.simulate_click is not None and simulate_click not in ("True", "False"):
+            return [f"{prefix}# TODO: Extract Structured Data with a non-literal SimulateClick"]
+        next_link = _render_web_target(ExtractDataNode(selector=node.next_link_selector), deadline="_deadline")
+        if not next_link.expr:
+            return _web_selector_todo("Extract Structured Data next link", next_link.warnings, prefix)
+        lines += [f"{prefix}# WARNING: {warning}" for warning in next_link.warnings]
+        args.append(f"next_link=lambda _deadline: {next_link.expr}")
+        if simulate_click == "False":
+            args.append("simulate_click=False")  # 知見316: False は本物のクリック、True・省略は untrusted
+        if node.delay_between_pages is not None:
+            delay = _render_value_or_todo(node.delay_between_pages, prefix, todo)
+            args.append(f"delay_between_pages={VB_NUM_HELPER_NAME}({delay})")
+        lines.append(
+            f"{prefix}# WARNING: Extract Structured Data reads the first change under the target after each Next "
+            "click, as UiPath did (also a Loading row); its pauses are approximated from measurements, so pages "
+            "that keep changing on timers can be read differently."
+        )
+    if continue_on_error == "True":
+        args.append("continue_on_error=True")
+    if todo:
+        return todo
+    return [*lines, *_generate_web_w2(
+        node, indent, "Extract Structured Data", "_web_extract_data",
+        arguments=(data_table, *args), target=f"{data_table} = ",
+    )]
 
 
 def _generate_get_attribute(node: GetAttributeNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_get_attribute_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
+
+
+# 知見298: UiPath v22.4 は visibleInnerText を DOM の innerText と定義する。
+_WEB_ATTRIBUTE_METHODS = {"visibleinnertext": "inner_text"}
+# Get Attribute の値を実機で測った属性(知見305・306・309 の aaname、307・308 の tableRow・tableCol、
+# 310 のその他。実機 probe の run 3・5・8・10)。セレクタの照合と同じエンジンの計算で読む。
+# 綴りは実機で使ったものとの完全一致だけ(`innerText` は DOM の innerText と紛らわしく、測っていない)。
+_WEB_ATTRIBUTE_VALUES = {
+    "aaname": ("aaname", "aaname"), "tableRow": ("table", "tableRow"), "tableCol": ("table", "tableCol"),
+    **{key: value for key, value in _WEB_ENGINE_ATTRIBUTES.items() if key != "visibleinnertext"},
+    # 知見335: 入力後も HTML の value 属性(無ければ "")を返した(run 4・7・9)。セレクタの照合には使わない。
+    "value": ("attr", "value"),
+    # 知見340: DOM の outerHTML(元の HTML の文字列ではなく直列化)。綴りは実機で使った 2 つだけ(run 34)。
+    "outerHTML": ("outerhtml", "outerHTML"), "outerHtml": ("outerhtml", "outerHTML"),
+}
 
 
 def _generate_get_attribute_body(node: GetAttributeNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return [f"{prefix}# TODO: GetAttribute with unsupported Modern options ({options})"]
     if not node.selector:
         return [f"{prefix}# TODO: GetAttribute with no selector captured"]
     if node.result is None:
         return [f"{prefix}# TODO: GetAttribute with no output Result captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: GetAttribute with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "GetAttribute", "ContinueOnError", node.continue_on_error)]
+    if is_web_selector(node.selector):
+        method = _WEB_ATTRIBUTE_METHODS.get((node.attribute or "").lower())
+        value = _WEB_ATTRIBUTE_VALUES.get(node.attribute or "")
+        if method is None and value is None:
+            return [f"{prefix}# TODO: GetAttribute Web attribute {node.attribute!r} mapping unconfirmed"]
+        todo: list[str] = []
+        target = _render_value_or_todo(node.result, prefix, todo)
+        if value is not None:
+            return todo or _generate_web_w2(node, indent, "GetAttribute", "_web_get_attribute",
+                                            arguments=tuple(map(repr, value)), target=f"{target} = ")
+        return todo or _generate_web_w2(node, indent, "GetAttribute", "_web_action",
+                                        arguments=(repr(method),), target=f"{target} = ")
     attribute_desc = f"Attribute={node.attribute!r}" if node.attribute else "no Attribute set"
     return [
         f"{prefix}# TODO: GetAttribute ({attribute_desc}) — no pywinauto/UIA "
@@ -3423,15 +4800,7 @@ def _generate_get_password_body(node: GetPasswordNode, indent: int) -> list[str]
 # ことをWebSearch経由で独立に確認済み(`GetSecureCredentialNode`の
 # docstring参照)——この例外を`None`へ変換するヘルパーを注入する。
 _WIN32_CRED_READ_HELPER_NAME = "_win32_cred_read"
-_WIN32_CRED_READ_HELPER_SOURCE = '''\
-def _win32_cred_read(target_name, cred_type):
-    try:
-        return win32cred.CredRead(Type=cred_type, TargetName=target_name)
-    except pywintypes.error as e:
-        if e.winerror == 1168:
-            return None
-        raise
-'''
+_WIN32_CRED_READ_HELPER_SOURCE = runtime_block("credentials", "_win32_cred_read")
 
 _CREDENTIAL_TYPE_CONSTANTS = {"Generic": "win32cred.CRED_TYPE_GENERIC"}
 _PERSISTANCE_TYPE_CONSTANTS = {"Enterprise": "win32cred.CRED_PERSIST_ENTERPRISE"}
@@ -3466,11 +4835,7 @@ def _generate_get_secure_credential_body(
             "value is implemented, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: GetSecureCredential with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "GetSecureCredential", "ContinueOnError", node.continue_on_error)]
     try:
         target = render_expr(node.target)
     except NotImplementedError as e:
@@ -3544,11 +4909,7 @@ def _generate_add_credential_body(node: AddCredentialNode, indent: int) -> list[
             "value is implemented, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: AddCredential with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "AddCredential", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     target = _render_value_or_todo(node.target, prefix, todo)
     username = _render_value_or_todo(node.username, prefix, todo)
@@ -3585,11 +4946,7 @@ def _generate_request_credential_body(node: RequestCredentialNode, indent: int) 
             "Password output binding"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: RequestCredential with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "RequestCredential", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     username_target = _render_target_or_todo(node.username, prefix, todo)
     password_target = _render_target_or_todo(node.password, prefix, todo)
@@ -3616,12 +4973,7 @@ def _generate_request_credential_body(node: RequestCredentialNode, indent: int) 
 # `.Password`のドット記法アクセスを可能にする薄いラッパー
 # (`_ImapMailMessage`(知見250)と同じ判断クラス)。
 _WIN32_CREDENTIAL_HELPER_NAME = "_Win32Credential"
-_WIN32_CREDENTIAL_HELPER_SOURCE = '''\
-class _Win32Credential:
-    def __init__(self, cred):
-        self.Username = cred["UserName"]
-        self.Password = cred["CredentialBlob"].decode("utf-16-le")
-'''
+_WIN32_CREDENTIAL_HELPER_SOURCE = runtime_block("vb", "_Win32Credential")
 
 
 def _generate_get_username_password_x(node: GetUsernamePasswordXNode, indent: int) -> list[str]:
@@ -4450,7 +5802,8 @@ def _generate_add_data_row_body(node: AddDataRowNode, indent: int) -> list[str]:
     if scope is not None and isinstance(node.data_table, VbExpr):
         columns = scope.data_table_columns.get(node.data_table.text.lower())
     if columns:
-        return [f"{prefix}{data_table}.append(dict(zip({columns!r}, {array_row})))"]
+        # 値の数が列と違う行の扱いは確かめていない(zip で切り詰めると列が減る)ので ValueError にする。
+        return [f"{prefix}{data_table}.append(dict(zip({columns!r}, {array_row}, strict=True)))"]
     return [f"{prefix}{data_table}.append({array_row})"]
 
 
@@ -4645,23 +5998,7 @@ def _generate_output_data_table_body(node: OutputDataTableNode, indent: int) -> 
     target = _render_value_or_todo(node.text, prefix, todo)
     if todo:
         return todo
-    inner = INDENT * (indent + 1)
-    return [
-        f"{prefix}# WARNING: exact CSV formatting (delimiter/quoting/line "
-        "endings) of UiPath's real OutputDataTable not independently "
-        "confirmed — using Python's csv module as a confirmed-standard "
-        "approximation",
-        f"{prefix}_buf = io.StringIO()",
-        f"{prefix}_writer = csv.writer(_buf)",
-        f"{prefix}if {data_table} and isinstance({data_table}[0], dict):",
-        f"{inner}_writer.writerow({data_table}[0].keys())",
-        f"{inner}for _row in {data_table}:",
-        f"{INDENT * (indent + 2)}_writer.writerow(_row.values())",
-        f"{prefix}else:",
-        f"{inner}for _row in {data_table}:",
-        f"{INDENT * (indent + 2)}_writer.writerow(_row)",
-        f"{prefix}{target} = _buf.getvalue()",
-    ]
+    return [f"{prefix}{target} = {VB_OUTPUT_DATA_TABLE_HELPER_NAME}({data_table})"]
 
 
 # 知見198: `ui:AddDataColumn`/`ui:RemoveDataColumn`。知見183の
@@ -5350,12 +6687,7 @@ def _generate_execute_xpath_body(node: ExecuteXPathNode, indent: int) -> list[st
 # `ExecuteXPath`(知見228)と同じ既存の確認済み依存)の各ペアをラップ
 # する。
 _XATTRIBUTE_HELPER_NAME = "_XAttribute"
-_XATTRIBUTE_HELPER_SOURCE = '''\
-class _XAttribute:
-    def __init__(self, name, value):
-        self.Name = name
-        self.Value = value
-'''
+_XATTRIBUTE_HELPER_SOURCE = runtime_block("vb", "_XAttribute")
 
 
 def _generate_get_xml_node_attributes(
@@ -5436,11 +6768,7 @@ def _generate_invoke_powershell_body(node: InvokePowerShellNode, indent: int) ->
             "pipeline output capture not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: InvokePowerShell with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "InvokePowerShell", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     command_text = _render_value_or_todo(node.command_text, prefix, todo)
     if todo:
@@ -5505,7 +6833,7 @@ def _generate_invoke_vbscript_body(node: InvokeVBScriptNode, indent: int) -> lis
 # `# TODO`へ倒す。
 def _generate_retry_scope(
     node: RetryScopeNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_retry_scope_body(node, indent, invoke_resolver, out_arg_resolver)
@@ -5514,7 +6842,7 @@ def _generate_retry_scope(
 
 def _generate_retry_scope_body(
     node: RetryScopeNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.condition_has_body:
@@ -5577,11 +6905,7 @@ def _generate_get_processes_body(node: GetProcessesNode, indent: int) -> list[st
     if node.processes is None:
         return [f"{prefix}# TODO: GetProcesses with no Processes output captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: GetProcesses with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "GetProcesses", "ContinueOnError", node.continue_on_error)]
     try:
         target = render_expr(node.processes)
     except NotImplementedError as e:
@@ -5619,11 +6943,7 @@ def _generate_kill_process_body(node: KillProcessNode, indent: int) -> list[str]
             "guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: KillProcess with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "KillProcess", "ContinueOnError", node.continue_on_error)]
     if node.process is not None:
         try:
             process = render_expr(node.process)
@@ -5659,20 +6979,15 @@ def _generate_close_tab(node: CloseTabNode, indent: int) -> list[str]:
 def _generate_close_tab_body(node: CloseTabNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.browser is not None:
-        return [
-            f"{prefix}# TODO: CloseTab with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
-    return [f"{prefix}send_keys('^w')"]
+        todo: list[str] = []
+        browser = _render_value_or_todo(node.browser, prefix, todo)
+        if todo:
+            return todo
+        page = f"_web_browser_page({browser})"
+        return [f"{prefix}_web_close_page({page})"]
+    return [f"{prefix}_web_close_tab()"]
 
 
-# 知見175: `ui:RefreshBrowser`(GitHub code searchで59件ヒット)。
-# `CloseTab`(知見170)と属性構成・意味論が同型——`Browser`が
-# `{x:Null}`の場合は「現在のページを再読み込みする」という意味論に
-# なり、主要ブラウザ共通の標準キーボードショートカット`F5`
-# (pywinautoの`.venv`ソース`keyboard.py`のCODESグラマーで確認済みの
-# 特殊キー構文)で実現する。
 def _generate_refresh_browser(node: RefreshBrowserNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_refresh_browser_body(node, indent)
@@ -5682,12 +6997,13 @@ def _generate_refresh_browser(node: RefreshBrowserNode, indent: int) -> list[str
 def _generate_refresh_browser_body(node: RefreshBrowserNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     if node.browser is not None:
-        return [
-            f"{prefix}# TODO: RefreshBrowser with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
-    return [f"{prefix}send_keys('{{F5}}')"]
+        todo: list[str] = []
+        browser = _render_value_or_todo(node.browser, prefix, todo)
+        if todo:
+            return todo
+        page = f"_web_browser_page({browser})"
+        return [f"{prefix}{page}.reload()"]
+    return [f"{prefix}_web_current().reload()"]
 
 
 def _generate_go_back(node: GoBackNode, indent: int) -> list[str]:
@@ -5697,50 +7013,38 @@ def _generate_go_back(node: GoBackNode, indent: int) -> list[str]:
 
 
 def _generate_go_back_body(node: GoBackNode, indent: int) -> list[str]:
-    """知見242: `ui:GoBack`。`RefreshBrowser`(知見175)と全く同じ
-    `Browser`属性構成——`{x:Null}`(既定、現在アタッチ中のブラウザ)
-    の場合のみ主要ブラウザ共通の`Alt+Left`(履歴を1つ戻る)に対応する。"""
+    """知見298: 履歴操作はスコープで結合したページに送る。"""
     prefix = INDENT * indent
     if node.browser is not None:
-        return [
-            f"{prefix}# TODO: GoBack with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
-    return [f"{prefix}send_keys('%{{LEFT}}')"]
+        todo: list[str] = []
+        browser = _render_value_or_todo(node.browser, prefix, todo)
+        if todo:
+            return todo
+        page = f"_web_browser_page({browser})"
+        return [f"{prefix}{page}.go_back()"]
+    return [f"{prefix}_web_current().go_back()"]
 
 
 def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
+    """知見297: W1 のナビゲーションは一番内側の Web スコープに従う。"""
     prefix = INDENT * indent
-    lines = _generate_navigate_to_body(node, indent)
+    modern = node.modern_target
+    lines = _modern_target_comment_lines(modern, prefix, has_target=False) if modern else []
+    if modern and modern.unsupported_options:
+        options = ", ".join(modern.unsupported_options)
+        lines.append(f"{prefix}# TODO: Go to URL with unsupported Modern options ({options})")
+    elif node.url is None:
+        lines.append(f"{prefix}# TODO: NavigateTo with no Url captured")
+    else:
+        todo: list[str] = []
+        url = _render_value_or_todo(node.url, prefix, todo)
+        page = "_web_current()"
+        if node.browser is not None:
+            browser = _render_value_or_todo(node.browser, prefix, todo)
+            page = f"_web_browser_page({browser})"
+        lines.extend(todo or [f"{prefix}_ = {page}.goto({VB_CSTR_HELPER_NAME}({url}))"])
     return _with_scope_child_display_name(node, lines, prefix)
 
-
-def _generate_navigate_to_body(node: NavigateToNode, indent: int) -> list[str]:
-    """知見242: `ui:NavigateTo`。`Browser`が`{x:Null}`の場合のみ対応
-    (実機3件いずれも`{x:Null}`、変数参照の実例は`GoBack`と違い未確認
-    だが同じ`# TODO`方針を予防的に適用する)——`Ctrl+L`でアドレスバーへ
-    フォーカスし、`Url`を`TypeInto`(知見110)と同じ
-    `_pywinauto_type_keys_escape()`でエスケープしてから`{ENTER}`で
-    確定する。"""
-    prefix = INDENT * indent
-    if node.browser is not None:
-        return [
-            f"{prefix}# TODO: NavigateTo with Browser set "
-            f"({_describe_expr_for_comment(node.browser)}) — UiBrowser "
-            "variable reference not modeled, refusing to guess"
-        ]
-    if node.url is None:
-        return [f"{prefix}# TODO: NavigateTo with no Url captured"]
-    todo: list[str] = []
-    url = _render_value_or_todo(node.url, prefix, todo)
-    if todo:
-        return todo
-    url_arg = f"{_TYPE_KEYS_ESCAPE_HELPER_NAME}({VB_CSTR_HELPER_NAME}({url}))"
-    return [
-        f"{prefix}send_keys('^l')",
-        f"{prefix}send_keys({url_arg} + '{{ENTER}}')",
-    ]
 
 
 # `pywinauto`の`type_keys()`は`~^%+(){}`を独自の特殊キー構文として解釈する
@@ -5751,17 +7055,10 @@ def _generate_navigate_to_body(node: NavigateToNode, indent: int) -> list[str]:
 # 含まれる可能性を否定できない)ため、コード生成側で常にこのヘルパーを
 # 経由させてエスケープする——各特殊文字を`{c}`で囲む(`{`/`}`自身は
 # `{{}`/`{}}}`、`pad_ui_helpers.py`のドキュメント記載と同じ規則)。
+# 知見343: `type_keys()` は既定で空白・タブ・`\n` を捨てる。UiPath の Type Into(既定の入力方式)は
+# 空白→Space、タブ→Tab、vbCr→Enter、vbLf→Ctrl+Enter のキーを送るので、同じキーにする。
 _TYPE_KEYS_ESCAPE_HELPER_NAME = "_pywinauto_type_keys_escape"
-_TYPE_KEYS_ESCAPE_HELPER_SOURCE = '''\
-def _pywinauto_type_keys_escape(s):
-    out = []
-    for ch in s:
-        if ch in "~^%+(){}":
-            out.append("{" + ch + "}")
-        else:
-            out.append(ch)
-    return "".join(out)
-'''
+_TYPE_KEYS_ESCAPE_HELPER_SOURCE = runtime_block("vb", "_pywinauto_type_keys_escape")
 
 
 def _literal_str(expr: Expr) -> str | None:
@@ -5812,9 +7109,101 @@ def _literal_str(expr: Expr) -> str | None:
 # `"False"`のみ`set_foreground=False`を明示する。それ以外の値(VB式等)
 # は静的に真偽が分からないため`# TODO`へ倒す。
 def _generate_type_into(node: TypeIntoNode, indent: int) -> list[str]:
+    """段階B(design/adr-uipath-modern-ui.md): `uix:NTypeInto` 由来の
+    `TypeIntoNode`(`modern_target` あり)は同じ `_generate_type_into_body`
+    を通し、その前に NOTE・Fuzzy・WARNING を付ける(`_generate_click` と
+    同じ)。再現できない Modern 固有オプション(`unsupported_options`)が
+    あれば `# TODO` に倒す。Classic の出力は一切変えない。"""
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        lines = [
+            f"{prefix}# TODO: Type Into with unsupported Modern options "
+            f"({', '.join(node.modern_target.unsupported_options)}) — "
+            "exact behavior not confirmed, refusing to guess"
+        ]
+        return _with_scope_child_display_name(node, lines, prefix)
     lines = _generate_type_into_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _generate_web_type_into(
+    node: TypeIntoNode, indent: int, click_before: str | None, clear: bool, simulate_type: bool = False,
+) -> list[str]:
+    """単一行の消去は確認済みのキー列を使い、残りは順次入力する。"""
+    prefix = INDENT * indent
+    rendered = _render_web_target(node, deadline="_deadline")
+    if not rendered.expr:
+        return _web_selector_todo("Type Into", rendered.warnings, prefix)
+    classic = node.modern_target is None
+    mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Type Into")
+    if mode is None and mode_lines:
+        return mode_lines
+    if simulate_type:
+        # 知見307: 既存の値は EmptyField に関係なく置き換わり、特殊キー表記は文字のまま入る。
+        mode, mode_lines = "Simulate", [
+            f"{prefix}# WARNING: Type Into SimulateType replays UiPath's keydown/input/change events in JavaScript; the focus event is trusted here."
+        ]
+    if node.modern_target is not None and _literal_str(node.activate_before) == "False":
+        return [f"{prefix}# TODO: Type Into Web ActivateBefore=False targets the active window"]
+    # 知見311: Modern の Simulate は EmptyFieldMode・ClickBeforeMode に関係なく値を置き換え、
+    # クリックしない。特殊キーは NotSupportedException になる。
+    modern_simulate = not classic and mode == "Simulate"
+    if modern_simulate and isinstance(node.text, Literal) and any(
+        token in node.text.value.lower() for token in ("[k(", "[d(", "[u(")
+    ):
+        return [f"{prefix}# TODO: Type Into Web Simulate cannot type special keys (UiPath raises NotSupportedException)"]
+    if mode == "Simulate" and node.delay_between_keys is not None:
+        return [f"{prefix}# TODO: Type Into Web Simulate with a key delay is unconfirmed"]
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    text = _render_value_or_todo(node.text, prefix, todo)
+    delay = None
+    if node.delay_between_keys is not None:
+        delay = _render_value_or_todo(node.delay_between_keys, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    if todo:
+        return todo
+    args = [f"lambda _deadline: {rendered.expr}", f"{VB_CSTR_HELPER_NAME}({text})"]
+    if simulate_type:
+        args.append("simulate=True")
+        args.append("literal_keys=True")
+    elif mode == "Simulate":
+        args.append("simulate=True")
+        args.append("events=True")
+        if clear:
+            args.append("clear=True")  # 知見311: 先に空の値で change を送る
+        mode_lines = [f"{prefix}# WARNING: Type Into Simulate replays UiPath's keydown/input/change events in JavaScript; the focus event is trusted here."]
+    elif mode == "DebuggerApi":
+        mode_lines.append(
+            f"{prefix}# WARNING: Type Into DebuggerApi sends per-character Playwright events instead of UiPath Chromium API bulk input."
+        )
+    if click_before == "True" and mode != "Simulate":  # 知見308・311: Simulate ではクリックしない
+        args.append("click_before=True")
+    if clear and mode != "Simulate":
+        args.append("clear=True")
+    if node.secure and mode != "Simulate":
+        args.append("literal_keys=True")  # 知見314・315: SecureText は特殊キー表記を解釈しない
+    # 知見306・313・314: Simulate 以外は Classic・Modern とも同じ特殊キー表記(`[[`・単独の `[` を含む)。
+    elif mode != "Simulate":
+        if isinstance(node.text, Literal):
+            try:
+                _web_special_key_parts(node.text.value)
+            except ValueError as error:
+                # UiPath でも失敗する、または未測定の入力(知見306)は生成時に止める。
+                return [f"{prefix}# TODO: Type Into Web special keys: {error}"]
+        args.append("special_keys=True")
+    if delay is not None:
+        args.append(f"delay={VB_NUM_HELPER_NAME}({delay})")
+    if timeout:
+        args.append(timeout)
+    return [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *mode_lines, *delays,
+        f"{prefix}_web_type_into({', '.join(args)})",
+        *after,
+    ]
 
 
 def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
@@ -5823,7 +7212,10 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
         return [f"{prefix}# TODO: Type Into with no selector captured"]
     if node.text is None:
         return [f"{prefix}# TODO: Type Into with no Text captured"]
-    if _literal_str(node.simulate_type) not in (None, "False"):
+    # 知見307: Web の Classic SimulateType=True・EmptyField=True は実機で確認した。
+    web_classic = node.modern_target is None and is_web_selector(node.selector)
+    simulate_type = web_classic and _literal_str(node.simulate_type) == "True"
+    if _literal_str(node.simulate_type) not in (None, "False") and not simulate_type:
         return [
             f"{prefix}# TODO: Type Into with non-default SimulateType "
             f"({node.simulate_type!r}) — \"uses the target app's own "
@@ -5842,19 +7234,30 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             f"{prefix}# TODO: Type Into with unrecognized ClickBeforeTyping "
             f"({node.click_before_typing!r}) — refusing to guess"
         ]
-    if _literal_str(node.empty_field) not in (None, "False"):
+    # 段階B: Modern の `EmptyFieldMode="SingleLine"`(実機11件全てで確認)
+    # だけは例外的に実コード生成する——消去の機構が UiPath 公式ドキュメント
+    # (Modern プロジェクト設定ページ)で `[End, Shift+Home, Del]` のキー連打
+    # と明示されているため、でっち上げではなく確認済みの再現になる。キー名
+    # `{END}`/`{HOME}`/`{DELETE}` と Shift 修飾子 `+` は pywinauto 自身の
+    # ソース(`windows/keyboard.py` の `CODES`/`MODIFIERS`)で確認済み。
+    # Classic(`modern_target` 無し)のガードは一切変えない。
+    clear_keys: str | None = None
+    if node.modern_target is not None and _literal_str(node.empty_field) == "SingleLine":
+        clear_keys = "{END}+{HOME}{DELETE}"
+    elif web_classic and _literal_str(node.empty_field) == "True":
+        clear_keys = "{END}+{HOME}{DELETE}"  # 知見306: End・Shift+Home・Delete の順に押した
+    elif _literal_str(node.empty_field) not in (None, "False") and not (
+        node.modern_target is not None and _literal_str(node.empty_field) == "None"
+        and is_web_selector(node.selector)
+    ):
         return [
             f"{prefix}# TODO: Type Into with EmptyField set "
             f"({node.empty_field!r}) — exact field-clearing mechanism not "
             "confirmed, refusing to guess"
         ]
-    if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: Type Into with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+    # 知見340: Web では操作の後に待つ時間(既定の約 300ms の代わり)。DelayAfter と両方あるものとデスクトップは測っていない。
+    if node.delay_ms is not None and not (is_web_selector(node.selector) and node.delay_after is None):
+        return [_unconfirmed_attr_todo(prefix, "Type Into", "DelayMS", node.delay_ms)]
     if node.alter_if_disabled is not None:
         return [
             f"{prefix}# TODO: Type Into with AlterIfDisabled set "
@@ -5862,17 +7265,15 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
             "default not documented by UiPath, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Type Into with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Type Into", "ContinueOnError", node.continue_on_error)]
     activate_literal = _literal_str(node.activate_before)
     if node.activate_before is not None and activate_literal not in ("True", "False"):
         return [
             f"{prefix}# TODO: Type Into with non-literal Activate/"
             f"ActivateBefore ({node.activate_before!r}) — refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_type_into(node, indent, click_before, clear_keys is not None, simulate_type)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -5898,6 +7299,19 @@ def _generate_type_into_body(node: TypeIntoNode, indent: int) -> list[str]:
         lines.append(f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay_before}) / 1000.0)")
     if click_before == "True":
         lines.append(f"{prefix}{rendered.expr}.click_input()")
+    if clear_keys is not None:
+        # 段階B: `EmptyFieldMode="SingleLine"` の再現。クリック(フォーカス)
+        # の後・入力の前に置く(Studio 内の順序は未確認だが、各 `type_keys()`
+        # は既定 `set_foreground=True` で要素自身を対象にするため順序の
+        # 影響は小さい)。`ActivateBefore="False"` の場合のみ入力行と同じ
+        # `set_foreground=False` を付ける。
+        if activate_literal == "False":
+            lines.append(
+                f'{prefix}{rendered.expr}.type_keys("{clear_keys}", '
+                "set_foreground=False)"
+            )
+        else:
+            lines.append(f'{prefix}{rendered.expr}.type_keys("{clear_keys}")')
     kwarg_parts: list[str] = []
     if activate_literal == "False":
         kwarg_parts.append("set_foreground=False")
@@ -5946,6 +7360,8 @@ def _send_hotkey_key_token(key: str) -> str | None:
     match = _SEND_HOTKEY_NUMPAD_RE.match(lowered)
     if match is not None:
         return f"{{VK_NUMPAD{match.group(1)}}}"
+    if key == " ":
+        return "{SPACE}"  # type_keys は裸の空白を捨てる(with_spaces=False が既定)
     if len(key) == 1:
         if key in _SEND_HOTKEY_SPECIAL_CHARS:
             return f"{{{key}}}"
@@ -5987,16 +7403,63 @@ def _send_hotkey_wrap_with_modifiers(
 def _generate_send_hotkey(node: SendHotkeyNode, indent: int) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_send_hotkey_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
+
+
+_WEB_SHORTCUT_KEYS = {
+    "tab": "Tab", "enter": "Enter", "down": "ArrowDown", "end": "End",
+    "del": "Delete", "f3": "F3", "f4": "F4",
+    # Classic の SendHotkey と同じ名前付きキー(`_SEND_HOTKEY_NAMED_KEYS`)の Playwright 名。
+    "esc": "Escape", "pgup": "PageUp", "pgdn": "PageDown", "home": "Home",
+    "up": "ArrowUp", "left": "ArrowLeft", "right": "ArrowRight",
+    **{f"f{n}": f"F{n}" for n in range(1, 13)},
+}
+_WEB_SHORTCUT_MODIFIERS = {"Ctrl": "Control", "Alt": "Alt", "Shift": "Shift"}
+
+
+def _generate_web_keyboard_shortcut(node: SendHotkeyNode, indent: int) -> list[str]:
+    prefix = INDENT * indent
+    rendered = _render_web_target(node, deadline="_deadline")
+    if not rendered.expr:
+        return _web_selector_todo("Keyboard Shortcuts", rendered.warnings, prefix)
+    mode, mode_lines = _web_input_mode(node.modern_target, prefix, "Keyboard Shortcuts")
+    if mode is None and mode_lines:
+        return mode_lines
+    if mode == "Simulate":
+        return [f"{prefix}# TODO: Keyboard Shortcuts Web Simulate hotkey semantics are unconfirmed"]
+    key = _literal_str(node.key) or ""
+    if key.lower() in _WEB_SHORTCUT_KEYS:
+        key = key.lower()
+    modifiers = _literal_str(node.key_modifiers)
+    keys = [] if modifiers == "None" else [part.strip() for part in (modifiers or "").split(",")]
+    if modifiers is None or any(modifier not in _WEB_SHORTCUT_MODIFIERS for modifier in keys):
+        return [f"{prefix}# TODO: Keyboard Shortcuts Web modifiers are unsupported"]
+    if key not in _WEB_SHORTCUT_KEYS and not re.fullmatch(r"[a-z0-9]", key):
+        return [f"{prefix}# TODO: Keyboard Shortcuts Web key {key!r} is unsupported"]
+    shortcut = "+".join([*(_WEB_SHORTCUT_MODIFIERS[mod] for mod in keys), _WEB_SHORTCUT_KEYS.get(key, key)])
+    return [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *mode_lines,
+        f"{prefix}_web_action(lambda _deadline: {rendered.expr}, 'press', key={shortcut!r})",
+    ]
 
 
 def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
     prefix = INDENT * indent
+    if node.modern_target is not None and node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        return [
+            f"{prefix}# TODO: Keyboard Shortcuts with unsupported Modern options ({options})"
+        ]
     if not node.selector:
         return [
             f"{prefix}# TODO: SendHotkey with no Target captured (global/"
             "active-window send not yet supported)"
         ]
+    if node.modern_target is not None and is_web_selector(node.selector):
+        return _generate_web_keyboard_shortcut(node, indent)
     key_literal = _literal_str(node.key)
     if key_literal is None:
         return [f"{prefix}# TODO: SendHotkey with no confirmed literal Key captured"]
@@ -6035,12 +7498,7 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
             "confirmed, refusing to guess"
         ]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: SendHotkey with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "SendHotkey", "DelayMS", node.delay_ms)]
     if node.delay_between_keys is not None:
         return [
             f"{prefix}# TODO: SendHotkey with DelayBetweenKeys set "
@@ -6054,6 +7512,18 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
             f"{prefix}# TODO: SendHotkey with non-literal Activate "
             f"({node.activate!r}) — refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        # Classic の Web 要素へのキー送信。上の Classic 固有の属性のチェックは済んでいる。
+        if click_before == "True":
+            return [f"{prefix}# TODO: SendHotkey Web with ClickBeforeTyping=True — click side effects not confirmed"]
+        todo: list[str] = []
+        delay_before = (
+            _render_value_or_todo(node.delay_before, prefix, todo) if node.delay_before is not None else None
+        )
+        if todo:
+            return todo
+        sleep = [f"{prefix}time.sleep({VB_NUM_HELPER_NAME}({delay_before}) / 1000.0)"] if delay_before else []
+        return [*sleep, *_generate_web_keyboard_shortcut(node, indent)]
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6095,9 +7565,43 @@ def _generate_send_hotkey_body(node: SendHotkeyNode, indent: int) -> list[str]:
 # (`Click`のセレクタマッピング同様、「要素を一意に特定できることまでは
 # 主張しない」という既存の警告方針を踏襲)。
 def _generate_get_text(node: GetTextNode, indent: int) -> list[str]:
+    """段階B(design/adr-uipath-modern-ui.md): `uix:NGetText` 由来の
+    `GetTextNode`(`modern_target` あり)は同じ `_generate_get_text_body`
+    を通し、その前に NOTE・Fuzzy・WARNING を付ける(`_generate_click` と
+    同じ)。Classic の出力は一切変えない。"""
     prefix = INDENT * indent
     lines = _generate_get_text_body(node, indent)
+    if node.modern_target is not None:
+        lines = [*_modern_target_comment_lines(node.modern_target, prefix), *lines]
     return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _generate_web_get_text(node: GetTextNode, indent: int) -> list[str]:
+    """Classic は textContent(知見306)、Modern はその前後の空白を除いた値(知見312)。"""
+    prefix = INDENT * indent
+    rendered = _render_web_target(node, deadline="_deadline", require_text_tag=True)
+    if not rendered.expr:
+        return _web_selector_todo("Get Text", rendered.warnings, prefix)
+    todo: list[str] = []
+    delays, timeout = _web_action_options(node, prefix, todo)
+    target = _render_value_or_todo(node.text, prefix, todo)
+    after = _web_delay_after(node, prefix, todo)
+    args = f"lambda _deadline: {rendered.expr}"
+    if timeout:
+        args += f", {timeout}"
+    if node.modern_target is None:
+        # 知見306・310: Classic の Get Text と Get Full Text は textContent をそのまま返す
+        # (非表示の要素も、Get Full Text は IgnoreHidden に関係なく)。
+        args += ", content=True" if node.full_text else ", content=True, input_value=True"
+    else:
+        # 知見312: Modern の Get Text は textContent の前後の空白を除いた値(非表示も読む)。
+        args += ", content=True, trim=True"
+    return todo or [
+        *(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings),
+        *delays,
+        f"{prefix}{target} = _web_get_text({args})",
+        *after,
+    ]
 
 
 def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
@@ -6114,24 +7618,20 @@ def _generate_get_text_body(node: GetTextNode, indent: int) -> list[str]:
     if node.text is None:
         return [f"{prefix}# TODO: {label} with no output Text captured"]
     if node.delay_ms is not None:
-        return [
-            f"{prefix}# TODO: {label} with DelayMS set "
-            f"({_describe_expr_for_comment(node.delay_ms)}) — not documented "
-            "by UiPath (unlike DelayBefore), semantics not confirmed, "
-            "refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, label, "DelayMS", node.delay_ms)]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {label} with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
-    if _literal_str(node.ignore_hidden) not in (None, "False"):
+        return [_unconfirmed_attr_todo(prefix, label, "ContinueOnError", node.continue_on_error)]
+    # 知見310: Web の Get Full Text は IgnoreHidden に関係なく textContent を返した。
+    if _literal_str(node.ignore_hidden) not in (None, "False") and not (
+        node.modern_target is None and is_web_selector(node.selector) and _literal_str(node.ignore_hidden) == "True"
+    ):
         return [
             f"{prefix}# TODO: {label} with non-default IgnoreHidden "
             f"({node.ignore_hidden!r}) — exact mechanism not confirmed, "
             "refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_get_text(node, indent)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6222,7 +7722,16 @@ def _generate_select_folder_body(node: SelectFolderNode, indent: int) -> list[st
 
 def _generate_select_item(node: SelectItemNode, indent: int) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_select_item_body(node, indent)
+    modern = node.modern_target
+    if modern is None:
+        lines = _generate_select_item_body(node, indent)
+    else:
+        lines = _modern_target_comment_lines(modern, prefix)
+        if modern.unsupported_options:
+            options = ", ".join(modern.unsupported_options)
+            lines.append(f"{prefix}# TODO: Select Item with unsupported Modern options ({options})")
+        else:
+            lines.extend(_generate_select_item_body(node, indent))
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -6233,11 +7742,7 @@ def _generate_select_item_body(node: SelectItemNode, indent: int) -> list[str]:
     if node.item is None:
         return [f"{prefix}# TODO: Select Item with no Item captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Select Item with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Select Item", "ContinueOnError", node.continue_on_error)]
     if _literal_str(node.alter_if_disabled) not in (None, "True"):
         return [
             f"{prefix}# TODO: Select Item with AlterIfDisabled set "
@@ -6246,6 +7751,13 @@ def _generate_select_item_body(node: SelectItemNode, indent: int) -> list[str]:
             "refusing to guess how to reproduce False with pywinauto's "
             "select()"
         ]
+    if is_web_selector(node.selector):
+        if node.alter_if_disabled is not None:
+            return [f"{prefix}# TODO: Select Item Web AlterIfDisabled is not reproduced"]
+        todo: list[str] = []
+        item = _render_value_or_todo(node.item, prefix, todo)
+        return todo or _generate_web_w2(node, indent, "Select Item", "_web_action",
+                                        arguments=(repr("select_option"), f"label={VB_CSTR_HELPER_NAME}({item})"))
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6304,11 +7816,7 @@ def _generate_select_multiple_items_body(
     if node.multiple_items is None:
         return [f"{prefix}# TODO: Select Multiple Items with no MultipleItems captured"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Select Multiple Items with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Select Multiple Items", "ContinueOnError", node.continue_on_error)]
     if _literal_str(node.alter_if_disabled) not in (None, "True"):
         return [
             f"{prefix}# TODO: Select Multiple Items with AlterIfDisabled set "
@@ -6384,6 +7892,11 @@ def _generate_ui_element_exists_body(node: UiElementExistsNode, indent: int) -> 
         return [f"{prefix}# TODO: Element Exists with no selector captured"]
     if node.exists is None:
         return [f"{prefix}# TODO: Element Exists with no output Exists captured"]
+    if is_web_selector(node.selector):
+        todo: list[str] = []
+        target = _render_value_or_todo(node.exists, prefix, todo)
+        return todo or _generate_web_w2(node, indent, "Element Exists", "_web_wait",
+                                        arguments=(repr("attached"),), target=f"{target} = ")
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6397,6 +7910,167 @@ def _generate_ui_element_exists_body(node: UiElementExistsNode, indent: int) -> 
     lines = [f"{prefix}# WARNING: {w}" for w in rendered.warnings]
     lines.append(f"{prefix}{target} = {rendered.expr}.exists()")
     return lines
+
+
+def _generate_modern_target_action(
+    node: ModernMouseScrollNode | ModernSetTextNode, indent: int
+) -> list[str]:
+    """位置や書き込み先を取り違えないよう、全階層を解決できる対象だけを使う。"""
+    prefix = INDENT * indent
+    modern = node.modern_target
+    is_scroll = isinstance(node, ModernMouseScrollNode)
+    activity = "Mouse Scroll" if is_scroll else "Set Text"
+    lines = _modern_target_comment_lines(modern, prefix)
+    searched_target = node.searched_target if isinstance(node, ModernMouseScrollNode) else None
+    if searched_target is not None:
+        for warning in _modern_target_comment_lines(searched_target, prefix):
+            if warning not in lines:
+                lines.append(warning)
+    if modern.unsupported_options:
+        options = ", ".join(modern.unsupported_options)
+        return [*lines, f"{prefix}# TODO: {activity} with unsupported Modern options ({options})"]
+    if not node.selector:
+        return [*lines, f"{prefix}# TODO: {activity} with no selector captured"]
+    if searched_target is not None:
+        if node.direction not in (None, "Up", "Down", "Left", "Right"):
+            return [*lines, f"{prefix}# TODO: Mouse Scroll with unsupported Direction ({node.direction!r})"]
+        units = _literal_str(node.movement_units)
+        if node.movement_units is not None and (units is None or not re.fullmatch(r"[1-9][0-9]*", units)):
+            return [*lines, f"{prefix}# TODO: Mouse Scroll requires positive literal MovementUnits"]
+        rendered = _render_web_target(node, modern_target=searched_target, deadline="_deadline")
+        if not rendered.expr:
+            return [*lines, *_web_selector_todo(activity, rendered.warnings, prefix)]
+        lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+        lines.extend([
+            f"{prefix}# WARNING: Mouse Scroll brings the existing element into view without incremental wheel events and can scroll against Direction.",
+            f"{prefix}_web_action(lambda _deadline: {rendered.expr}, 'scroll_into_view_if_needed')",
+        ])
+        return _with_scope_child_display_name(node, lines, prefix)
+    try:
+        selector_nodes = parse_selector(node.selector)
+    except XMLSyntaxError:
+        return [*lines, f"{prefix}# TODO: {activity} with invalid selector XML"]
+    if not is_scroll and any(part.tag not in {"wnd", "ctrl"} for part in selector_nodes):
+        return [*lines, f"{prefix}# TODO: Set Text requires a native UIA edit target"]
+    mapped = map_selector_nodes(selector_nodes)
+    if not mapped or any(not part.kwargs for part in mapped):
+        return [*lines, f"{prefix}# TODO: {activity} selector has an unmappable level"]
+    rendered = render_pywinauto_chain(mapped)
+    lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+
+    if isinstance(node, ModernMouseScrollNode):
+        units = _literal_str(node.movement_units)
+        if node.direction not in ("Up", "Down"):
+            return [*lines, f"{prefix}# TODO: Mouse Scroll with unsupported Direction ({node.direction!r})"]
+        # Win32 receives a signed delta, with 120 units per detent.
+        if units is None or not re.fullmatch(r"[0-9]{1,8}", units) or not 0 < int(units) <= (2**31 - 1) // 120:
+            return [*lines, f"{prefix}# TODO: Mouse Scroll requires positive literal MovementUnits"]
+        wheel_dist = int(units) if node.direction == "Up" else -int(units)
+        lines.append(f"{prefix}{rendered.expr}.wheel_mouse_input(wheel_dist={wheel_dist})")
+    else:
+        if node.text is None:
+            return [*lines, f"{prefix}# TODO: Set Text with no Text captured"]
+        todo: list[str] = []
+        text = _render_value_or_todo(node.text, prefix, todo)
+        if todo:
+            return [*lines, *todo]
+        lines.append(f"{prefix}{rendered.expr}.set_edit_text({VB_CSTR_HELPER_NAME}({text}))")
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _modern_check_state_todo(
+    node: ModernCheckStateNode,
+    lines: list[str],
+    reason: str,
+    indent: int,
+    invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    """条件を変換できない `Check App State` でも、分岐の本体を捨てない。
+    どちらの分岐を実行すべきかは分からないため、両方を `if False:` の下に
+    残し(実行はされない)、`# TODO` で人の確認を求める——どちらかを推測で
+    実行するより安全側に倒す(データを失わない方針)。"""
+    prefix = INDENT * indent
+    out = [*lines, f"{prefix}# TODO: {reason} — neither branch is executed"]
+    for label, body in (("check succeeded", node.then_body), ("check failed", node.else_body)):
+        if not body:
+            continue
+        out.append(f"{prefix}if False:  # TODO: Check App State branch: {label}")
+        out.extend(_ensure_nonempty_suite(
+            _generate_body(body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+        ))
+    return _with_scope_child_display_name(node, out, prefix)
+
+
+def _generate_modern_check_state(
+    node: ModernCheckStateNode,
+    indent: int,
+    invoke_resolver: dict[str, str] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
+) -> list[str]:
+    """待機のタイムアウトだけを失敗側へ送り、分岐本体の例外は伝播させる。"""
+    prefix = INDENT * indent
+    lines = _modern_target_comment_lines(node.modern_target, prefix)
+    if node.modern_target.unsupported_options:
+        options = ", ".join(node.modern_target.unsupported_options)
+        reason = f"Check App State with unsupported Modern options ({options})"
+        if "OutUiElement" in node.modern_target.unsupported_options:
+            reason += " — cannot bind the located UiElement for downstream activities"
+        return _modern_check_state_todo(
+            node, lines, reason,
+            indent, invoke_resolver, out_arg_resolver,
+        )
+    if not node.selector:
+        return _modern_check_state_todo(
+            node, lines, "Check App State with no selector captured",
+            indent, invoke_resolver, out_arg_resolver,
+        )
+    if is_web_selector(node.selector):
+        web = _render_web_target(
+            node, deadline="_deadline", probe=True, visible=node.web_check_visibility,
+        )
+        if not web.expr:
+            return _modern_check_state_todo(
+                node, lines, f"Check App State Web selector: {'; '.join(web.warnings)}",
+                indent, invoke_resolver, out_arg_resolver,
+            )
+        lines.extend(f"{prefix}# WARNING: {warning}" for warning in web.warnings)
+        appeared, disappeared = (
+            ("visible", "hidden") if node.web_check_visibility else ("attached", "detached")
+        )
+        state = disappeared if node.wait_for_disappearance else appeared
+        lines.append(f"{prefix}if _web_wait(lambda _deadline: {web.expr}, {state!r}, timeout={node.timeout_seconds * 1000!r}):")
+        lines.extend(_ensure_nonempty_suite(
+            _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+        ))
+        if node.else_body:
+            lines.append(f"{prefix}else:")
+            lines.extend(_ensure_nonempty_suite(
+                _generate_body(node.else_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+            ))
+        return _with_scope_child_display_name(node, lines, prefix)
+    rendered = selector_text_to_pywinauto(node.selector)
+    if rendered.expr == 'Desktop(backend="uia")':
+        return _modern_check_state_todo(
+            node, lines, "Check App State selector had no mappable attributes",
+            indent, invoke_resolver, out_arg_resolver,
+        )
+    lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+    wait_method = "wait_not" if node.wait_for_disappearance else "wait"
+    lines.extend([
+        f"{prefix}try:",
+        f"{prefix}{INDENT}{rendered.expr}.{wait_method}('exists', timeout={node.timeout_seconds!r})",
+        f"{prefix}except pywinauto.timings.TimeoutError:",
+    ])
+    lines.extend(_ensure_nonempty_suite(
+        _generate_body(node.else_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+    ))
+    if node.then_body:
+        lines.append(f"{prefix}else:")
+        lines.extend(_ensure_nonempty_suite(
+            _generate_body(node.then_body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
+        ))
+    return _with_scope_child_display_name(node, lines, prefix)
 
 
 # 知見264: `ui:WaitUiElementAppear`(DisplayName「Find Element」)。
@@ -6425,6 +8099,8 @@ def _generate_wait_ui_element_appear_body(
             f"({_describe_expr_for_comment(node.found_element)}) — typed "
             "UiElement output not modeled, refusing to guess"
         ]
+    if is_web_selector(node.selector):
+        return _generate_web_find_element(node, indent)
     rendered = selector_text_to_pywinauto(node.selector)
     if rendered.expr == 'Desktop(backend="uia")':
         return [
@@ -6439,6 +8115,20 @@ def _generate_wait_ui_element_appear_body(
     lines = [f"{prefix}# WARNING: {w}" for w in rendered.warnings]
     lines.append(f"{prefix}{rendered.expr}.wait({condition!r}, timeout=30)")
     return lines
+
+
+def _generate_web_find_element(node: WaitUiElementAppearNode, indent: int) -> list[str]:
+    """知見321: Web の Find Element は DOM に現れるまで待ち、時間切れでエラー。WaitActive は効かない。"""
+    prefix = INDENT * indent
+    allowed = (("ContinueOnError", node.continue_on_error, ("True", "False")),
+               ("WaitVisible", node.wait_visible, ("False",)),
+               ("WaitActive", node.wait_active, ("True", "False")))
+    unsupported = [f"{name} ({_describe_expr_for_comment(value)})" for name, value, values in allowed
+                   if value is not None and _literal_str(value) not in values]
+    if unsupported:
+        return [f"{prefix}# TODO: Find Element with unsupported options ({', '.join(unsupported)})"]
+    swallow = ("continue_on_error=True",) if _literal_str(node.continue_on_error) == "True" else ()
+    return _generate_web_w2(node, indent, "Find Element", "_web_find_element", arguments=swallow)
 
 
 def _parse_ado_connection_string(connection_string: str) -> dict[str, str]:
@@ -6555,11 +8245,7 @@ def _execute_query_family_todo(
             "guess"
         ]
     if continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {activity_label} with ContinueOnError set "
-            f"({_describe_expr_for_comment(continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, activity_label, "ContinueOnError", continue_on_error)]
     if timeout_ms is not None:
         return [
             f"{prefix}# TODO: {activity_label} with TimeoutMS set "
@@ -6660,11 +8346,7 @@ def _insert_data_table_family_body(
     if node.data_table is None or node.table_name is None:
         return [f"{prefix}# TODO: {activity_label} with missing DataTable/TableName"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: {activity_label} with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, activity_label, "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     conn = _render_value_or_todo(node.existing_db_connection, prefix, todo)
     data_table = _render_value_or_todo(node.data_table, prefix, todo)
@@ -6709,7 +8391,7 @@ def _generate_bulk_insert(node: BulkInsertNode, indent: int) -> list[str]:
 def _generate_database_transaction(
     node: DatabaseTransactionNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_database_transaction_body(
@@ -6721,7 +8403,7 @@ def _generate_database_transaction(
 def _generate_database_transaction_body(
     node: DatabaseTransactionNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見231: `UseTransaction=False`(「各操作が個別にコミットされる」、
     公式ドキュメント確認済み)は、`Body`配下の子活動(`ExecuteNonQuery`/
@@ -7004,7 +8686,7 @@ def _generate_combine_text_body(node: CombineTextNode, indent: int) -> list[str]
 def _generate_get_last_downloaded_file(
     node: GetLastDownloadedFileNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_get_last_downloaded_file_body(
@@ -7016,7 +8698,7 @@ def _generate_get_last_downloaded_file(
 def _generate_get_last_downloaded_file_body(
     node: GetLastDownloadedFileNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見233: `ui:GetLastDownloadedFile`(公式表示名「Wait for
     Download」)。`File`出力は`ForEachFileX`/`ForEachFolderX`
@@ -7110,8 +8792,7 @@ def _check_true_false_family_body(
     ドキュメント確認済みの「式がfalse(`CheckTrue`)/true(`CheckFalse`)
     の場合、カスタムメッセージ付きの例外を実行時に投げる」に対応する。
     .NET側の正確な例外型(コミュニティ情報では`CheckPointException`が
-    既定の可能性があるが未確定)は未確認のため、既存の
-    `_EXCEPTION_TYPE_MAP`の未知型フォールバックと同じ汎用`Exception`
+    既定の可能性があるが未確定)は未確認のため、汎用`Exception`
     で代用する。`Expression`のブール変換は`If`/`While`(知見61)と
     同じ`_vb_bool()`を再利用する。"""
     prefix = INDENT * indent
@@ -7334,11 +9015,7 @@ def _generate_create_directory_body(
             "refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CreateDirectory with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CreateDirectory", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     path = _render_value_or_todo(node.path, prefix, todo)
     if todo:
@@ -7380,11 +9057,14 @@ def _generate_merge_data_table_body(
     source = _render_value_or_todo(node.source, prefix, todo)
     if todo:
         return todo
+    if _var_annotations.get() is not None:  # 行がリストの DataTable は `_vb_DataTable` の型の外。部品の中で分ける
+        return [f"{prefix}_vb_dt_merge({destination}, {source})"]
     inner = INDENT * (indent + 1)
     return [
         f"{prefix}if {source} and isinstance({source}[0], dict):",
         f"{inner}{destination}.extend(dict(_r) for _r in {source})",
         f"{prefix}else:",
+        # 行がリストの DataTable は `_vb_DataTable`(辞書行)の型の外(`--layout package` の型の注釈)
         f"{inner}{destination}.extend(list(_r) for _r in {source})",
     ]
 
@@ -7535,11 +9215,7 @@ def _generate_copy_file_body(node: CopyFileNode, indent: int) -> list[str]:
             "to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Copy File with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Copy File", "ContinueOnError", node.continue_on_error)]
     if node.overwrite not in ("True", "False"):
         return [
             f"{prefix}# TODO: Copy File with unrecognized/unset Overwrite "
@@ -7586,11 +9262,7 @@ def _generate_move_file_body(node: MoveFileNode, indent: int) -> list[str]:
             "refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: MoveFile with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "MoveFile", "ContinueOnError", node.continue_on_error)]
     if node.overwrite not in ("True", "False"):
         return [
             f"{prefix}# TODO: MoveFile with unrecognized/unset Overwrite "
@@ -7641,11 +9313,7 @@ def _generate_copy_folder_x_body(node: CopyFolderXNode, indent: int) -> list[str
             "to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CopyFolderX with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CopyFolderX", "ContinueOnError", node.continue_on_error)]
     if node.include_subfolders != "True":
         return [
             f"{prefix}# TODO: CopyFolderX with IncludeSubfolders "
@@ -7694,11 +9362,7 @@ def _generate_move_folder_x_body(node: MoveFolderXNode, indent: int) -> list[str
     if node.from_ is None or node.to is None:
         return [f"{prefix}# TODO: MoveFolderX with missing From/To"]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: MoveFolderX with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "MoveFolderX", "ContinueOnError", node.continue_on_error)]
     if node.overwrite not in ("True", "False"):
         return [
             f"{prefix}# TODO: MoveFolderX with unrecognized/unset Overwrite "
@@ -7856,7 +9520,7 @@ def _generate_delete_folder_body(node: DeleteFolderNode, indent: int) -> list[st
 # 未モデル化)は`# TODO`へ倒す。
 def _generate_for_each_file(
     node: ForEachFileNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.order_by not in (None, "NameAscFirst"):
@@ -7871,7 +9535,8 @@ def _generate_for_each_file(
             "set — permission-error suppression not modeled, refusing to "
             "guess"
         ]
-    folder = render_expr(node.folder)
+    lines: list[str] = []
+    folder = _render_control_or_todo(node.folder, prefix, lines)
     if node.include_sub_directories == "True":
         entries_expr = (
             f"sorted((os.path.join(_dp, _fn) for _dp, _dns, _fns in "
@@ -7884,7 +9549,7 @@ def _generate_for_each_file(
         )
     item_var = node.item_var or "CurrentFile"
     index_var = node.index_var or "CurrentIndex"
-    lines = [f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):"]
+    lines.append(f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -7897,7 +9562,7 @@ def _generate_for_each_file(
 # 利用して、ルート自身を含まない全階層のサブフォルダを列挙する。
 def _generate_for_each_folder(
     node: ForEachFolderNode, indent: int, invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.order_by not in (None, "NameAscFirst"):
@@ -7912,7 +9577,8 @@ def _generate_for_each_folder(
             "set — permission-error suppression not modeled, refusing to "
             "guess"
         ]
-    folder = render_expr(node.folder)
+    lines: list[str] = []
+    folder = _render_control_or_todo(node.folder, prefix, lines)
     if node.include_sub_folders == "True":
         entries_expr = (
             f"sorted((os.path.join(_dp, _dn) for _dp, _dns, _fns in "
@@ -7925,7 +9591,7 @@ def _generate_for_each_folder(
         )
     item_var = node.item_var or "CurrentFolder"
     index_var = node.index_var or "CurrentIndex"
-    lines = [f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):"]
+    lines.append(f"{prefix}for {index_var}, {item_var} in enumerate({entries_expr}):")
     body = _ensure_nonempty_suite(
         _generate_body(node.body, indent + 1, invoke_resolver, out_arg_resolver), indent + 1
     )
@@ -8017,11 +9683,7 @@ def _generate_create_file_body(node: CreateFileNode, indent: int) -> list[str]:
             "refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: CreateFile with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "CreateFile", "ContinueOnError", node.continue_on_error)]
     todo: list[str] = []
     path = _render_value_or_todo(node.path, prefix, todo)
     name = _render_value_or_todo(node.name, prefix, todo)
@@ -8056,6 +9718,8 @@ def _generate_build_data_table_body(node: BuildDataTableNode, indent: int) -> li
     prefix = INDENT * indent
     if node.data_table is None:
         return [f"{prefix}# TODO: Build Data Table with no output DataTable captured"]
+    if node.has_rows:
+        return [f"{prefix}# TODO: Build Data Table with data rows in TableInfo (rows are not generated)"]
     todo: list[str] = []
     target = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
@@ -8077,7 +9741,7 @@ def _generate_invoke_workflow_file(
     node: InvokeWorkflowFileNode,
     indent: int,
     invoke_resolver: dict[str, str] | None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """`invoke_resolver`(`generate_project_python()`が構築する、
     `workflow_file`文字列→Python関数名の対応表)に解決先が見つかった場合のみ
@@ -8087,13 +9751,8 @@ def _generate_invoke_workflow_file(
     `ContinueOnError`(知見72)が確認済みの安全な値から外れている場合も
     同様に`# TODO`へ倒す。
 
-    知見86: 呼び出し先の関数定義側には知見78の`# TODO`が出るが、呼び出し元
-    のこの呼び出し文自体には何の警告も出なかった——`out_arg_resolver`
-    (`workflow_file`文字列→呼び出し先のOut/InOutArgument方向の引数名
-    集合)で、今回の呼び出しが実際にそのいずれかへ値を束縛している場合、
-    呼び出し文の直前に`# WARNING`を追記する(呼び出し自体は通常通り
-    生成する——`In`方向の引数は正しく機能するため、呼び出しそのものを
-    妨げる理由は無い)。"""
+    知見341・342: `out_arg_resolver`(呼び出し先の Out/InOut 引数の名前→型)で、束ねた変数へ
+    戻り値の辞書から書き戻す。Out は呼び出し先に渡さない。"""
     prefix = INDENT * indent
     if node.continue_on_error not in _CONTINUE_ON_ERROR_SAFE_VALUES:
         return [
@@ -8103,22 +9762,51 @@ def _generate_invoke_workflow_file(
         ]
     func_name = (invoke_resolver or {}).get(node.workflow_file)
     if func_name is None:
-        return [f"{prefix}# TODO: unresolved Invoke Workflow File: {node.workflow_file}"]
+        if node.workflow_file.startswith("["):
+            why = "the file name is a VB expression computed at run time; port the call by hand"
+        elif invoke_resolver is None:
+            why = "generated as a single file; generate the whole project to resolve it"
+        else:
+            why = ("not found from the project root under the rules of finding 341 (needs project.json, "
+                   "exact case, no ./..); add the missing project.json or file, or fix the path")
+        return [f"{prefix}# TODO: unresolved Invoke Workflow File: {node.workflow_file} — {why}"]
     todo: list[str] = []
     kwargs = []
+    out_args_here = (out_arg_resolver or {}).get(node.workflow_file, {})
+    write_back = []
     for key, expr in node.arguments.items():
-        value = _render_value_or_todo(expr, prefix, todo)
-        kwargs.append(f"{key}={value}")
-    out_args_here = (out_arg_resolver or {}).get(node.workflow_file, frozenset())
-    bound_out_args = sorted(out_args_here & node.arguments.keys())
-    warning = []
-    if bound_out_args:
-        warning = [
-            f"{prefix}# WARNING: {', '.join(bound_out_args)} are Out/InOutArgument on "
-            f"{func_name}() — the bound variable here will NOT be updated after this "
-            "call (VB ByRef write-back not supported, see the TODO in the callee)"
-        ]
-    return [*todo, *warning, f"{prefix}{func_name}({', '.join(kwargs)})"]
+        # 空白だけの要素(`<OutArgument x:Key="o">\n  </OutArgument>`)は束ねていない
+        unbound = expr is None or (isinstance(expr, Literal) and isinstance(expr.value, str) and not expr.value.strip())
+        if node.workflow_file in (out_arg_resolver or {}) and key not in out_args_here:
+            # 実機 run 44: 呼ばれる側に無い名前(大文字小文字の違いも)を渡す Invoke は、UiPath が発行を拒む
+            # 黙って呼ばず止める(書き戻しを落として進まない。知見344・346 と同じ方針、レビュー)
+            return [f"{prefix}# TODO: Invoke Workflow File passes argument {key!r}, which {func_name} does not "
+                    "declare (exact case); UiPath refuses to publish this",
+                    f"{prefix}{_UNRESOLVED_EXPR_HELPER_NAME}({f'Invoke of {func_name} with undeclared argument {key}'!r})"]
+        value_default = _in_value_type_default(out_args_here.get(key, ""))
+        if value_default is not None and (unbound or (isinstance(expr, VbExpr) and expr.text.strip().lower() == "nothing")):
+            kwargs.append(f"{key}={value_default}")  # 知見350(run 41): 値型に空・Nothing を束ねると 0
+            continue
+        if key in _collect_out_arg_names(out_args_here) and not unbound:
+            target_todo: list[str] = []
+            target = _render_target_or_todo(expr, prefix, target_todo)
+            todo.extend(target_todo)  # 代入できない書き戻し先は書き戻さず、TODO だけを残す
+            if not target_todo:
+                write_back.append(f"{prefix}{target} = _invoke_out[{key!r}]")
+        # Out は呼ばれる側に渡らない(知見342)。束ねていない In・InOut は渡さない(呼ばれる側の既定値、知見350)
+        if _out_only_type(out_args_here.get(key, "")) is None and not unbound:
+            value = _render_value_or_todo(expr, prefix, todo)
+            if value == "None" and _var_annotations.get() is not None:
+                m = re.fullmatch(r"\s*(?:in|inout)argument\((.*)\)\s*", out_args_here.get(key, ""), re.IGNORECASE)
+                annotation = _python_type(m.group(1)) if m else "Any"
+                # 参照型の引数に Nothing(`--layout package` の型の注釈)。型の分からない引数は None のまま
+                value = "None" if annotation == "Any" else _nothing(annotation)
+            kwargs.append(f"{key}={value}")
+    call = f"{func_name}({', '.join(kwargs)})"
+    if write_back:
+        # 知見341: 呼ばれる側が正常に終わったときだけ書き戻す(例外なら次の行に進まない)。
+        return [*todo, f"{prefix}_invoke_out = {call}", *write_back]
+    return [*todo, f"{prefix}{call}"]
 
 
 def _with_scope_child_display_name(node: Node, lines: list[str], prefix: str) -> list[str]:
@@ -8145,13 +9833,91 @@ def _with_scope_child_display_name(node: Node, lines: list[str], prefix: str) ->
 # `AttachWindowNode`docstring参照)。`Selector`は実行可能なコードでは
 # なく注釈コメントとして出力し、子はそのまま`_generate_body`で再帰
 # 生成する。
+def _web_scope_lines(
+    body: list[Node], indent: int, lines: list[str], page: str | None,
+    invoke_resolver: dict[str, str] | None,
+    out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    """TODO でも子を保持し、未確定のページでの実行を避ける。"""
+    prefix = INDENT * indent
+    if page is None and not body:
+        return lines
+    header = f"with _web_scope({page}):" if page else "if False:"
+    token = _in_classic_web_scope.set(True)
+    try:
+        children = _generate_body(body, indent + 1, invoke_resolver, out_arg_resolver)
+    finally:
+        _in_classic_web_scope.reset(token)
+    return [*lines, prefix + header, *_ensure_nonempty_suite(children, indent + 1)]
+
+
+def _generate_browser_scope(
+    node: AttachWindowNode, indent: int,
+    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    prefix = INDENT * indent
+    lines = []
+    page = None
+    options = (
+        ("ContinueOnError set", node.continue_on_error), ("SearchScope set", node.search_scope),
+        # AttachWindow/WindowScope の html セレクタもここを通る。従来の
+        # `_generate_attach_window_body` が TODO にしていた 2 つを落とさない
+        # （コードレビューの指摘、2026-12-01）。
+        ("ApplicationWindow output binding set", node.application_window),
+        ("Window set", node.window),
+    )
+    for name, value in options:
+        if value is not None:
+            lines.append(f"{prefix}# TODO: BrowserScope with {name} ({_describe_expr_for_comment(value)})")
+    if not lines and node.browser is not None:
+        # 既存の UiBrowser 変数へのアタッチ。Selector と併用された場合の優先順位は未確認。
+        if node.selector:
+            lines.append(f"{prefix}# TODO: BrowserScope with both Browser and Selector set")
+        else:
+            todo = []
+            browser = _render_value_or_todo(node.browser, prefix, todo)
+            lines.extend(todo)
+            page = None if todo else f"_web_browser_page({browser})"
+    elif not lines:
+        if node.selector:
+            rendered = selector_text_to_playwright(
+                node.selector, page_only=True, browser_type=node.browser_type,
+            )
+            if rendered.expr:
+                page = rendered.expr
+                lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+            else:
+                lines.extend(_web_selector_todo("BrowserScope", rendered.warnings, prefix))
+        else:
+            lines.append(f"{prefix}# TODO: BrowserScope has no page selector")
+        if page and node.timeout_ms is not None:
+            todo: list[str] = []
+            timeout = _render_value_or_todo(node.timeout_ms, prefix, todo)
+            lines.extend(todo)
+            page = None if todo else f"{page[:-1]}, timeout={VB_NUM_HELPER_NAME}({timeout}))"
+    if page and node.ui_browser is not None:
+        # 出力 UiBrowser: アタッチしたタブを変数に入れ、本体はその変数のページで動かす。
+        todo = []
+        target = _render_target_or_todo(node.ui_browser, prefix, todo)
+        if todo:
+            lines.extend(todo)
+            page = None
+        else:
+            lines.append(f"{prefix}{target} = {page}")
+            page = target
+    return _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
+
+
 def _generate_attach_window(
     node: AttachWindowNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_attach_window_body(node, indent, invoke_resolver, out_arg_resolver)
+    if is_web_selector(node.selector) or (node.is_browser_scope and not is_window_selector(node.selector)):
+        lines = _generate_browser_scope(node, indent, invoke_resolver, out_arg_resolver)
+    else:
+        lines = _generate_attach_window_body(node, indent, invoke_resolver, out_arg_resolver)
     return _with_scope_child_display_name(node, lines, prefix)
 
 
@@ -8164,7 +9930,7 @@ def _generate_attach_window(
 def _generate_attach_window_body(
     node: AttachWindowNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     # 知見161: `BrowserScope`(「Attach Browser」)固有の属性(`browser_
@@ -8212,16 +9978,257 @@ def _generate_attach_window_body(
             "output variable not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: BrowserScope with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "BrowserScope", "ContinueOnError", node.continue_on_error)]
     lines: list[str] = []
     if node.selector:
         lines.append(f"{prefix}# Attach window: {node.selector}")
-    lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    token = _in_classic_web_scope.set(False)
+    try:
+        lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    finally:
+        _in_classic_web_scope.reset(token)
     return _ensure_nonempty_suite(lines, indent)
+
+
+# design/adr-uipath-modern-ui.md 段階A: `uix:NApplicationCard`(Modern の
+# Use Application/Browser)。`AttachWindow`(知見153)と同じ透過ラッパー——
+# スコープ変数は作らず、カードの情報はコメントとして出し、子は
+# `_generate_body` で再帰的に生成する。アプリの起動(`OpenMode`/`FilePath`
+# に基づく起動)は実装せず、対象アプリが起動済みであることを前提にする。
+def _generate_modern_application_card(
+    node: ModernApplicationCardNode, indent: int,
+    invoke_resolver: dict[str, str] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
+) -> list[str]:
+    prefix = INDENT * indent
+    lines = _generate_modern_application_card_body(node, indent, invoke_resolver, out_arg_resolver)
+    return _with_scope_child_display_name(node, lines, prefix)
+
+
+def _generate_modern_application_card_body(
+    node: ModernApplicationCardNode, indent: int,
+    invoke_resolver: dict[str, str] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
+) -> list[str]:
+    prefix = INDENT * indent
+    details = []
+    if node.attach_mode is not None:
+        details.append(f"AttachMode={node.attach_mode!r}")
+    if node.open_mode is not None:
+        details.append(f"OpenMode={node.open_mode!r}")
+    if node.close_mode is not None:
+        details.append(f"CloseMode={node.close_mode!r}")
+    if details:
+        lines = [f"{prefix}# Modern ApplicationCard ({', '.join(details)})"]
+    else:
+        lines = [f"{prefix}# Modern ApplicationCard"]
+    if is_web_selector(node.selector) or (
+        not is_window_selector(node.selector) and (node.browser_type is not None or node.url is not None)
+    ):
+        return _generate_modern_browser_card(node, indent, lines, invoke_resolver, out_arg_resolver)
+    lines.extend(_generate_modern_card_launch(node, indent))
+    if node.selector:
+        selector_comment = node.selector.replace("\r", "\\r").replace("\n", "\\n")
+        lines.append(f"{prefix}# Attach window: {selector_comment}")
+    token = _web_card_interaction_mode.set(None)
+    scope_token = _in_classic_web_scope.set(False)
+    try:
+        lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
+    finally:
+        _in_classic_web_scope.reset(scope_token)
+        _web_card_interaction_mode.reset(token)
+    if _modern_card_mode(node.close_mode, "Close") not in (None, "Never"):
+        lines.append(f"{prefix}# TODO: Modern ApplicationCard CloseMode={node.close_mode!r} — closing is not implemented")
+    return _ensure_nonempty_suite(lines, indent)
+
+
+def _generate_modern_browser_card(
+    node: ModernApplicationCardNode, indent: int, lines: list[str],
+    invoke_resolver: dict[str, str] | None, out_arg_resolver: dict[str, dict[str, str]] | None,
+) -> list[str]:
+    """知見297: Classic と同様、ページ未確定時には Web 操作を許可しない。
+
+    Classic の未対応スコープは if False で本体を保持する。Modern は旧版で
+    実行していた非 Web の子を保つため、未結合のスコープで本体を実行する。
+    起動や接続はカード自身の操作なので、本体が空でも生成する。
+    IfNotOpen で起動用 URL がない場合や式が未対応の場合は接続だけを行う。
+    """
+    prefix = INDENT * indent
+    mode = _modern_card_mode(node.open_mode, "Open") or "IfNotOpen"
+    close_mode = _modern_card_mode(node.close_mode, "Close") or "IfOpenedByAppBrowser"
+    page = None
+    can_open_on_miss = False
+    options = list(node.unsupported_launch_options)
+    for name, value in (("FilePath", node.file_path), ("Arguments", node.arguments),
+                        ("WorkingDirectory", node.working_directory)):
+        if value is not None and _literal_str(value) != "":
+            options.append(name)
+    if options:
+        lines.append(f"{prefix}# TODO: Modern Use Browser with unsupported options ({', '.join(options)})")
+    elif mode == "Always":
+        if node.url is None:
+            lines.append(f"{prefix}# TODO: Modern Use Browser has no Url")
+        else:
+            todo: list[str] = []
+            url = _render_value_or_todo(node.url, prefix, todo)
+            lines.extend(todo)
+            if not todo:
+                page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
+    elif mode in ("Never", "IfNotOpen") and node.selector:
+        rendered = selector_text_to_playwright(node.selector, page_only=True, browser_type=node.browser_type)
+        if not rendered.expr:
+            lines.extend(_web_selector_todo("Modern Use Browser", rendered.warnings, prefix))
+        else:
+            lines.extend(f"{prefix}# WARNING: {warning}" for warning in rendered.warnings)
+            page = rendered.expr
+            if mode == "Never":
+                # 知見363(実機 run 52): Never は Timeout(秒、既定 30)までページを探し直す。IfNotOpen は待たずに開く。
+                timeout = "30000"
+                if node.timeout is not None and not (isinstance(node.timeout, Literal) and node.timeout.value == ""):
+                    todo = []
+                    value = _render_value_or_todo(node.timeout, prefix, todo)
+                    if todo:
+                        lines.append(f"{prefix}# WARNING: Timeout could not be converted; using the default 30 seconds")
+                    else:
+                        timeout = f"{VB_NUM_HELPER_NAME}({value}) * 1000"
+                page = f"{page[:-1]}, timeout={timeout})"
+            if mode == "IfNotOpen":
+                attrs = parse_selector(node.selector)[0].attrs
+                if node.url is not None and not (attrs.get("title") or attrs.get("url")):
+                    lines.append(f"{prefix}# TODO: Modern Use Browser IfNotOpen requires a page selector condition")
+                    page = None
+                else:
+                    lines.extend([
+                        f"{prefix}# NOTE: Inferred, not confirmed: IfNotOpen matches only the page selector; UiPath also compares the launch URL.",
+                        f"{prefix}# NOTE: The dedicated profile is intended for this workflow's own tabs, limiting same-title collisions.",
+                        f"{prefix}# NOTE: PAD2PY_WEB_CDP_ENDPOINT can expose unrelated tabs; check that the selector uniquely identifies the intended page.",
+                    ])
+                    if node.url is not None:
+                        todo = []
+                        url = _render_value_or_todo(node.url, prefix, todo)
+                        lines.extend(todo)
+                        if todo:
+                            page = f"{page[:-1]}, open_url_unresolved=True)"
+                        else:
+                            can_open_on_miss = True
+                            page = f"{page[:-1]}, open_url=lambda: {VB_CSTR_HELPER_NAME}({url}))"
+    else:
+        lines.append(f"{prefix}# TODO: Modern Use Browser requires a supported OpenMode and page selector ({mode!r})")
+    scope_options = ""
+    if close_mode not in ("Never", "Always", "IfOpenedByAppBrowser"):
+        lines.append(f"{prefix}# TODO: Modern Use Browser CloseMode={node.close_mode!r}")
+    elif page is not None and close_mode != "Never":
+        if close_mode == "Always" or mode == "Always":
+            scope_options = ", close=True"
+        elif can_open_on_miss:
+            page = f"{page[:-1]}, track_open=True)"
+            scope_options = ", close_if_opened=True"
+    if scope_options:
+        lines.append(f"{prefix}# NOTE: CloseMode closes only the bound tab after successful completion.")
+    # 知見311: InteractionMode の無い Use Browser は HardwareEvents と同じ(trusted)入力だった。
+    token = _web_card_interaction_mode.set(node.web_interaction_mode or "(card default)")
+    # Classic の部分セレクタが Modern のカードのページに結び付くかは未確認。
+    scope_token = _in_classic_web_scope.set(False)
+    try:
+        children = _generate_body(node.body, indent, invoke_resolver, out_arg_resolver)
+    finally:
+        _in_classic_web_scope.reset(scope_token)
+        _web_card_interaction_mode.reset(token)
+    scope = get_active_scope()
+    web_functions = scope.web_workflow_functions if scope else None
+    called_functions = {
+        invoke_resolver[child.workflow_file] for child in _iter_invoke_nodes(node.body)
+        if invoke_resolver and child.workflow_file in invoke_resolver
+    }
+    may_invoke_web = called_functions if web_functions is None else called_functions & web_functions
+    if page is None and not (_uses_web_page(children) or may_invoke_web):
+        return [*lines, *children]
+    nested = [INDENT + line if line else line for line in children]
+    return [*lines, f"{prefix}with _web_scope({page or 'None'}{scope_options}):",
+            *_ensure_nonempty_suite(nested, indent + 1)]
+
+
+def _modern_card_mode(raw: str | None, kind: str) -> str | None:
+    """Studio の文字列と、確認済みの完全修飾列挙定数だけを同じ値として扱う。"""
+    choices = ("Always", "Never", "IfNotOpen" if kind == "Open" else "IfOpenedByAppBrowser")
+    for choice in choices:
+        if raw in (choice, f"[UiPath.UIAutomationNext.Enums.NApp{kind}Mode.{choice}]"):
+            return choice
+    return raw
+
+
+def _modern_card_window_filter(selector: str | None, executable: PureWindowsPath) -> str | None:
+    """IfNotOpen は単一のトップレベル wnd の完全一致だけを扱う。
+    title/cls は UIA で、実行ファイルのパスはプロセス一覧で照合する。
+    アプリ名を無視した部分一致や、Web タブ・ワイルドカードは使わない。
+    """
+    if not selector:
+        return None
+    try:
+        nodes = parse_selector(selector)
+    except XMLSyntaxError:
+        return None
+    if len(nodes) != 1 or nodes[0].tag != "wnd":
+        return None
+    attrs = nodes[0].attrs
+    if attrs.keys() - {"app", "cls", "title"}:
+        return None
+    title, cls = attrs.get("title"), attrs.get("cls")
+    if not title or not cls or any(char in title + cls for char in "*?"):
+        return None
+    if "app" in attrs and attrs["app"].casefold() != executable.name.casefold():
+        return None
+    return f"class_name={cls!r}, title={title!r}, visible_only=False"
+
+
+def _generate_modern_card_launch(node: ModernApplicationCardNode, indent: int) -> list[str]:
+    """起動だけを生成し、カードのスコープやウィンドウを束縛しない。"""
+    prefix = INDENT * indent
+    mode = _modern_card_mode(node.open_mode, "Open")
+    running = f"{prefix}# NOTE: target application must already be running"
+    if mode == "Never":
+        return [running]
+    if mode is None and node.file_path is None and node.url is None and not node.unsupported_launch_options:
+        return [running]
+
+    def todo(reason: str) -> list[str]:
+        return [running, f"{prefix}# TODO: Modern ApplicationCard requests application launch — {reason}"]
+
+    if mode not in ("Always", "IfNotOpen"):
+        return todo(f"explicit supported OpenMode required (got {node.open_mode!r})")
+    unsupported = list(node.unsupported_launch_options)
+    for name, value in (("Arguments", node.arguments), ("WorkingDirectory", node.working_directory)):
+        if value is not None and _literal_str(value) != "":
+            unsupported.append(name)
+    if unsupported:
+        return todo(f"unsupported options ({', '.join(unsupported)})")
+    wait_todo = f"{prefix}# TODO: Modern ApplicationCard does not wait for the launched window to appear"
+
+    if node.browser_type is not None or node.url is not None:
+        return todo("conflicting desktop and browser targets")
+    path = _literal_str(node.file_path)
+    executable = PureWindowsPath(path or "")
+    if not executable.is_absolute() or executable.suffix.lower() != ".exe" or not path or any(
+        char in path for char in '\x00\r\n*?%"'
+    ):
+        return todo("desktop launch requires a literal absolute executable FilePath")
+    launch = f"subprocess.Popen([{path!r}])"
+    if mode == "Always":
+        return [f"{prefix}{launch}", wait_todo]
+    window_filter = _modern_card_window_filter(node.selector, executable)
+    if window_filter is None:
+        return todo("desktop IfNotOpen requires an exact top-level window Selector")
+    child_prefix = prefix + INDENT
+    return [
+        f"{prefix}if not any(",
+        f'{child_prefix}Desktop(backend="uia").windows(process=proc.info["pid"], {window_filter})',
+        f'{child_prefix}for proc in psutil.process_iter(["pid", "exe"])',
+        f'{child_prefix}if proc.info["exe"] and ntpath.normcase(ntpath.normpath(proc.info["exe"]))',
+        f"{child_prefix}== ntpath.normcase(ntpath.normpath({path!r}))",
+        f"{prefix}):",
+        f"{child_prefix}{launch}",
+        wait_todo,
+    ]
 
 
 # 知見154: `ui:OpenApplication`。`AttachWindow`(知見153)と同じ理由
@@ -8239,7 +10246,7 @@ def _generate_attach_window_body(
 def _generate_open_application(
     node: OpenApplicationNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_open_application_body(node, indent, invoke_resolver, out_arg_resolver)
@@ -8249,7 +10256,7 @@ def _generate_open_application(
 def _generate_open_application_body(
     node: OpenApplicationNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     if node.file_name is None:
@@ -8279,11 +10286,7 @@ def _generate_open_application_body(
             "window-ready polling behavior not modeled, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: OpenApplication with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "OpenApplication", "ContinueOnError", node.continue_on_error)]
     try:
         file_name = render_expr(node.file_name)
     except NotImplementedError as e:
@@ -8319,11 +10322,7 @@ def _generate_start_process_body(node: StartProcessNode, indent: int) -> list[st
             "command-line splitting semantics not confirmed, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: StartProcess with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "StartProcess", "ContinueOnError", node.continue_on_error)]
     if node.execution_type not in (None, "Asynchronous"):
         return [
             f"{prefix}# TODO: StartProcess with ExecutionType "
@@ -8347,79 +10346,70 @@ def _generate_start_process_body(node: StartProcessNode, indent: int) -> list[st
     ]
 
 
-# 知見168: `ui:OpenBrowser`(GitHub code searchで2648件ヒット)。
-# `OpenApplication`(知見154)と違い`BrowserType`別の実行ファイルパスが
-# XAMLに明示されず推測が必要になるため、`subprocess.Popen([file_name])`
-# のような経路が使えない——代わりにPython標準ライブラリの
-# `webbrowser.open(url)`(特定のブラウザ実行ファイルパスを一切推測せず
-# OS既定の方法でURLを開く、確認済みの標準API)を使う。`BrowserType`で
-# 指定された特定のブラウザが実際に開かれることまでは主張しない。
 def _generate_open_browser(
     node: OpenBrowserNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
-    lines = _generate_open_browser_body(node, indent, invoke_resolver, out_arg_resolver)
+    lines, page = _generate_open_browser_page(node, indent)
+    lines = _web_scope_lines(node.body, indent, lines, page, invoke_resolver, out_arg_resolver)
     return _with_scope_child_display_name(node, lines, prefix)
 
 
-def _generate_open_browser_body(
-    node: OpenBrowserNode, indent: int,
-    invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
-) -> list[str]:
+def _generate_open_browser_page(node: OpenBrowserNode, indent: int) -> tuple[list[str], str | None]:
+    """知見168・297: OS の既定ブラウザー起動を Playwright へ置き換える。"""
     prefix = INDENT * indent
     if node.url is None:
-        return [f"{prefix}# TODO: OpenBrowser with no Url captured"]
+        return [f"{prefix}# TODO: OpenBrowser with no Url captured"], None
     if _literal_str(node.hidden) not in (None, "False"):
         return [
             f"{prefix}# TODO: OpenBrowser with Hidden set "
             f"({node.hidden!r}) — headless-mode reproduction not confirmed, "
             "refusing to guess"
-        ]
+        ], None
     if _literal_str(node.new_session) not in (None, "True"):
         return [
             f"{prefix}# TODO: OpenBrowser with non-default NewSession set "
             f"({node.new_session!r}) — session-reuse semantics not "
             "confirmed, refusing to guess"
-        ]
+        ], None
     if _literal_str(node.private) not in (None, "False"):
         return [
             f"{prefix}# TODO: OpenBrowser with Private set "
             f"({node.private!r}) — private/incognito mode reproduction not "
             "confirmed, refusing to guess"
-        ]
-    if node.ui_browser is not None:
-        return [
-            f"{prefix}# TODO: OpenBrowser with UiBrowser output binding set "
-            f"({_describe_expr_for_comment(node.ui_browser)}) — UiBrowser "
-            "output variable not modeled, refusing to guess"
-        ]
+        ], None
     if node.communication_method is not None:
         return [
             f"{prefix}# TODO: OpenBrowser with CommunicationMethod set "
             f"({_describe_expr_for_comment(node.communication_method)}) — "
             "semantics not confirmed, refusing to guess"
-        ]
+        ], None
     todo: list[str] = []
     url = _render_value_or_todo(node.url, prefix, todo)
+    target = _render_target_or_todo(node.ui_browser, prefix, todo) if node.ui_browser is not None else None
     if todo:
-        return todo
-    lines = [
-        f"{prefix}# WARNING: BrowserType={node.browser_type!r} requested — "
-        "webbrowser.open() uses the OS default browser, not necessarily "
-        "this one"
-    ]
-    lines.append(f"{prefix}webbrowser.open({VB_CSTR_HELPER_NAME}({url}))")
-    lines.extend(_generate_body(node.body, indent, invoke_resolver, out_arg_resolver))
-    return lines
+        return todo, None
+    page = f"_web_open({VB_CSTR_HELPER_NAME}({url}), {node.browser_type!r})"
+    if target is not None:
+        # 出力 UiBrowser: 開いたタブ(Page)を変数に入れる。
+        return [f"{prefix}{target} = {page}"], target
+    return [], page
+
+
+def _unwrap_scope_body(body: list[Node]) -> tuple[list[VariableDecl], list[Node]]:
+    """本体を包む Sequence が変数を持つとパーサーはその Sequence ごと残す(知見354)。子を直接見るスコープ用に
+    (変数, 子) にほどく。"""
+    if len(body) == 1 and type(body[0]) is SequenceNode and body[0].variables:
+        return body[0].variables, body[0].body
+    return [], body
 
 
 def _generate_excel_application_scope(
     node: ExcelApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見97: `ExcelApplicationScopeNode`は知見22以来常に`_generate_
     unresolved_activity`(知見84以降はその中で子を再帰生成するだけ)へ
@@ -8446,62 +10436,65 @@ def _generate_excel_application_scope(
     """
     prefix = INDENT * indent
     var = node.scope_var
-    lines = [f"{prefix}{var} = openpyxl.load_workbook({node.workbook_path!r})"]
-    for child in node.body:
-        if isinstance(child, ExcelWriteCellNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_write_cell_in_scope(child, indent, var), prefix
+    variables, children = _unwrap_scope_body(node.body)
+    lines = [f"{prefix}{var} = openpyxl.load_workbook({node.workbook_path!r})",
+             *_generate_variable_inits(variables, indent)]
+    with vars_in_scope(variables):  # 包みの Sequence の変数(知見354)
+        for child in children:
+            if isinstance(child, ExcelWriteCellNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_write_cell_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelReadCellNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_read_cell_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelReadCellNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_read_cell_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelReadRangeNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_read_range_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelReadRangeNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_read_range_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelWriteRangeNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_write_range_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelWriteRangeNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_write_range_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelAppendRangeNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_append_range_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelAppendRangeNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_append_range_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, ExcelGetWorkbookSheetsNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child,
-                    _generate_excel_get_workbook_sheets_in_scope(child, indent, var),
-                    prefix,
+            elif isinstance(child, ExcelGetWorkbookSheetsNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child,
+                        _generate_excel_get_workbook_sheets_in_scope(child, indent, var),
+                        prefix,
+                    )
                 )
-            )
-        elif isinstance(child, ExcelCopySheetNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_excel_copy_sheet_in_scope(child, indent, var), prefix
+            elif isinstance(child, ExcelCopySheetNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_excel_copy_sheet_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        else:
-            lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
-    lines.append(f"{prefix}{var}.save({node.workbook_path!r})")
-    return lines
+            else:
+                lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
+        lines.append(f"{prefix}{var}.save({node.workbook_path!r})")
+        return lines
 
 
 def _generate_power_point_application_scope(
     node: PowerPointApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     prefix = INDENT * indent
     lines = _generate_power_point_application_scope_body(
@@ -8513,7 +10506,7 @@ def _generate_power_point_application_scope(
 def _generate_power_point_application_scope_body(
     node: PowerPointApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見274: `python-pptx`(本体の既存`dependencies`)への実コード
     生成——`AutoSave="False"`確認済みのため、スコープ自身は末尾で
@@ -8758,15 +10751,7 @@ def _generate_insert_slide_body(node: InsertSlideNode, indent: int) -> list[str]
 # (知見263)と同じ「高レベルAPIに無い操作をOOXML直接操作で補う」設計
 # 判断クラス)を注入ヘルパー関数として実装する。
 _PPTX_DELETE_SLIDE_HELPER_NAME = "_pptx_delete_slide"
-_PPTX_DELETE_SLIDE_HELPER_SOURCE = '''\
-def _pptx_delete_slide(prs, index):
-    ns_r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    xml_slides = prs.slides._sldIdLst
-    slides = list(xml_slides)
-    rid = slides[index].get("{%s}id" % ns_r)
-    prs.part.drop_rel(rid)
-    xml_slides.remove(slides[index])
-'''
+_PPTX_DELETE_SLIDE_HELPER_SOURCE = runtime_block("vb", "_pptx_delete_slide")
 
 
 def _generate_delete_slide(node: DeleteSlideNode, indent: int) -> list[str]:
@@ -8795,7 +10780,7 @@ def _generate_delete_slide_body(node: DeleteSlideNode, indent: int) -> list[str]
 def _generate_word_application_scope(
     node: WordApplicationScopeNode, indent: int,
     invoke_resolver: dict[str, str] | None = None,
-    out_arg_resolver: dict[str, frozenset[str]] | None = None,
+    out_arg_resolver: dict[str, dict[str, str]] | None = None,
 ) -> list[str]:
     """知見121: `ExcelApplicationScopeNode`(知見97)と同じ設計を踏襲する
     ——`python-docx`(ファイルベース、Wordプロセス不要、既にプロジェクト
@@ -8803,58 +10788,60 @@ def _generate_word_application_scope(
     開き、スコープ末尾で`.save(file_name)`する。"""
     prefix = INDENT * indent
     var = node.scope_var
-    lines = [f"{prefix}{var} = docx.Document({node.file_name!r})"]
-    for child in node.body:
-        if isinstance(child, WordReplaceTextNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_replace_text_in_scope(child, indent, var), prefix
+    variables, children = _unwrap_scope_body(node.body)
+    lines = [f"{prefix}{var} = docx.Document({node.file_name!r})", *_generate_variable_inits(variables, indent)]
+    with vars_in_scope(variables):  # 包みの Sequence の変数(知見354)
+        for child in children:
+            if isinstance(child, WordReplaceTextNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_replace_text_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordAppendTextNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_append_text_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordAppendTextNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_append_text_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordSaveAsNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_save_as_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordSaveAsNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_save_as_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordReadTextNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_read_text_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordReadTextNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_read_text_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordAddImageNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child, _generate_word_add_image_in_scope(child, indent, var), prefix
+            elif isinstance(child, WordAddImageNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child, _generate_word_add_image_in_scope(child, indent, var), prefix
+                    )
                 )
-            )
-        elif isinstance(child, WordInsertDataTableNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child,
-                    _generate_word_insert_data_table_in_scope(child, indent, var),
-                    prefix,
+            elif isinstance(child, WordInsertDataTableNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child,
+                        _generate_word_insert_data_table_in_scope(child, indent, var),
+                        prefix,
+                    )
                 )
-            )
-        elif isinstance(child, WordReplacePictureNode):
-            lines.extend(
-                _with_scope_child_display_name(
-                    child,
-                    _generate_word_replace_picture_in_scope(child, indent, var),
-                    prefix,
+            elif isinstance(child, WordReplacePictureNode):
+                lines.extend(
+                    _with_scope_child_display_name(
+                        child,
+                        _generate_word_replace_picture_in_scope(child, indent, var),
+                        prefix,
+                    )
                 )
-            )
-        else:
-            lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
-    lines.append(f"{prefix}{var}.save({node.file_name!r})")
-    return lines
+            else:
+                lines.extend(_generate_node(child, indent, invoke_resolver, out_arg_resolver))
+        lines.append(f"{prefix}{var}.save({node.file_name!r})")
+        return lines
 
 
 # 知見121: `ui:ReplaceTextInDocument`/`ui:WordReplaceText`。`python-docx`
@@ -9062,28 +11049,7 @@ def _generate_word_insert_data_table_in_scope(
 # 属性)を注入ヘルパー関数として実装する。公式ドキュメント確認済みの
 # 「一致するすべての画像を置換する」(1件目限定ではない)を再現する。
 _WORD_REPLACE_PICTURE_HELPER_NAME = "_word_replace_picture"
-_WORD_REPLACE_PICTURE_HELPER_SOURCE = '''\
-def _word_replace_picture(doc, alt_text, picture_path):
-    ns_wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-    ns_a = "http://schemas.openxmlformats.org/drawingml/2006/main"
-    ns_pic = "http://schemas.openxmlformats.org/drawingml/2006/picture"
-    ns_r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    with open(picture_path, "rb") as f:
-        new_blob = f.read()
-    for shape in doc.inline_shapes:
-        docPr = shape._inline.find("{%s}docPr" % ns_wp)
-        if (docPr.get("descr") or "").lower() != alt_text.lower():
-            continue
-        blip = (
-            shape._inline.find("{%s}graphic" % ns_a)
-            .find("{%s}graphicData" % ns_a)
-            .find("{%s}pic" % ns_pic)
-            .find("{%s}blipFill" % ns_pic)
-            .find("{%s}blip" % ns_a)
-        )
-        rid = blip.get("{%s}embed" % ns_r)
-        doc.part.rels[rid].target_part._blob = new_blob
-'''
+_WORD_REPLACE_PICTURE_HELPER_SOURCE = runtime_block("vb", "_word_replace_picture")
 
 
 def _generate_word_replace_picture_in_scope(
@@ -9225,7 +11191,8 @@ def _generate_comment_out(node: CommentOutNode, indent: int) -> list[str]:
 # (`"HH:MM:SS"`/`"HH:MM:SS.fffffff"`)のみを秒数に変換する——それ以外の
 # 書式(日数プレフィックス等、未確認)は`None`を返し呼び出し側で`# TODO`
 # へ倒す。
-_TIMESPAN_LITERAL_RE = re.compile(r"^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$")
+# .NET の TimeSpan.Parse は時 0〜23・分秒 0〜59・小数 7 桁まで(それ以外は例外か、"24:00:00" のように日数になる)。
+_TIMESPAN_LITERAL_RE = re.compile(r"^([0-9]{1,2}):([0-9]{2}):([0-9]{2}(?:\.[0-9]{1,7})?)$")
 
 
 def _parse_timespan_literal_seconds(text: str) -> float | None:
@@ -9233,6 +11200,8 @@ def _parse_timespan_literal_seconds(text: str) -> float | None:
     if match is None:
         return None
     hours, minutes, seconds = match.groups()
+    if int(hours) > 23 or int(minutes) > 59 or float(seconds) >= 60:
+        return None
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
@@ -9358,21 +11327,19 @@ def _generate_terminate_workflow_body(
     return [f"{prefix}raise SystemExit({VB_CSTR_HELPER_NAME}({reason}))"]
 
 
-# 知見119: `ui:LogMessage`。実機確認済みの`Level`は`"Info"`/`"Error"`のみ
-# ——Python標準ライブラリ`logging`の対応メソッドへマッピングする。
-_LOG_LEVEL_METHODS = {"Info": "info", "Error": "error"}
+# 知見119・341: `ui:LogMessage`の`Level`を`logging`の対応メソッドへ。実機の実行ログには Warn が
+# Warning、Fatal が Fatal(最も重い)で記録され、Trace はロボットの既定の設定では記録されなかった。
+# そこで Fatal は最も重い critical、Trace は Info より下の debug にする。
+_LOG_LEVEL_METHODS = {
+    "Trace": "debug", "Info": "info", "Warn": "warning", "Error": "error", "Fatal": "critical",
+}
 
 # 知見240: `AddLogFields`/`RemoveLogFields`が同じワークフロー内に1件以上
 # ある場合だけ(`scope.has_log_fields`、既存の`LogMessage`出力を変えない
 # 後方互換ガード)、関数ローカル`_log_fields`辞書の現在の内容を` | k=v,
 # ...`形のサフィックスへ変換してメッセージに付加する。
 _LOG_FIELDS_SUFFIX_HELPER_NAME = "_log_fields_suffix"
-_LOG_FIELDS_SUFFIX_HELPER_SOURCE = '''\
-def _log_fields_suffix(fields):
-    if not fields:
-        return ""
-    return " | " + ", ".join(f"{k}={v}" for k, v in fields.items())
-'''
+_LOG_FIELDS_SUFFIX_HELPER_SOURCE = runtime_block("vb", "_log_fields_suffix")
 
 
 def _generate_log_message(node: LogMessageNode, indent: int) -> list[str]:
@@ -9389,8 +11356,8 @@ def _generate_log_message_body(node: LogMessageNode, indent: int) -> list[str]:
     if method is None:
         return [
             f"{prefix}# TODO: Log Message with unconfirmed Level "
-            f"({node.level!r}) — only Info/Error are confirmed, refusing "
-            "to guess"
+            f"({node.level!r}) — only Trace/Info/Warn/Error/Fatal are confirmed, "
+            "refusing to guess"
         ]
     todo: list[str] = []
     message = _render_value_or_todo(node.message, prefix, todo)
@@ -9399,10 +11366,11 @@ def _generate_log_message_body(node: LogMessageNode, indent: int) -> list[str]:
     scope = get_active_scope()
     if scope is not None and scope.has_log_fields:
         return [
-            f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}) + "
+            f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}, g=True) + "
             f"{_LOG_FIELDS_SUFFIX_HELPER_NAME}(_log_fields))"
         ]
-    return [f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}))"]
+    # 実機 run 43: Message は Object で、活動が ToString() する(0 時の日時も時刻付きの "G")
+    return [f"{prefix}logging.{method}({VB_CSTR_HELPER_NAME}({message}, g=True))"]
 
 
 # 知見115: `ui:ExcelReadRange`/`ui:ExcelWriteRange`。実機確認できた
@@ -9438,18 +11406,7 @@ def _generate_excel_read_range_in_scope(
     target = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
         return todo
-    lines = [
-        f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]",
-        f"{prefix}_rows = list(_ws.iter_rows(values_only=True))",
-    ]
-    if add_headers == "True":
-        lines.append(
-            f"{prefix}{target} = [dict(zip(_rows[0], _r)) for _r in _rows[1:]] "
-            "if _rows else []"
-        )
-    else:
-        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]")
-    return lines
+    return [f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]", *_read_rows_lines(prefix, target, add_headers)]
 
 
 def _generate_excel_write_range_in_scope(
@@ -9488,26 +11445,10 @@ def _generate_excel_write_range_in_scope(
     rows = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
         return todo
-    lines = [
+    return [
         f"{prefix}_ws = {scope_var}[{node.sheet_name!r}]",
-        f"{prefix}_rows = {rows}",
-        f"{prefix}if _rows:",
+        f"{prefix}{_WRITE_ROWS_HELPER_NAME}(_ws, {rows}, {start_row}, {start_col}, {add_headers})",
     ]
-    inner = INDENT * (indent + 1)
-    if add_headers == "True":
-        lines.append(f"{inner}for _j, _h in enumerate(list(_rows[0].keys())):")
-        lines.append(
-            f"{INDENT * (indent + 2)}_ws.cell(row={start_row}, column={start_col} + _j, value=_h)"
-        )
-        lines.append(f"{inner}_row0 = {start_row + 1}")
-    else:
-        lines.append(f"{inner}_row0 = {start_row}")
-    lines.append(f"{inner}for _i, _row in enumerate(_rows):")
-    lines.append(f"{INDENT * (indent + 2)}for _j, _v in enumerate(_row.values()):")
-    lines.append(
-        f"{INDENT * (indent + 3)}_ws.cell(row=_row0 + _i, column={start_col} + _j, value=_v)"
-    )
-    return lines
 
 
 # 知見117: `ui:ExcelAppendRange`。`AddHeaders`/`StartingCell`は無く
@@ -9577,16 +11518,9 @@ def _generate_read_range_body(node: ReadRangeNode, indent: int) -> list[str]:
     lines = [
         f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
         f"{prefix}_ws = _wb[{VB_CSTR_HELPER_NAME}({sheet_name})]",
-        f"{prefix}_rows = list(_ws.iter_rows(values_only=True))",
+        *_read_rows_lines(prefix, target, add_headers),
+        f"{prefix}_wb.close()",
     ]
-    if add_headers == "True":
-        lines.append(
-            f"{prefix}{target} = [dict(zip(_rows[0], _r)) for _r in _rows[1:]] "
-            "if _rows else []"
-        )
-    else:
-        lines.append(f"{prefix}{target} = [list(_r) for _r in _rows]")
-    lines.append(f"{prefix}_wb.close()")
     return lines
 
 
@@ -9638,29 +11572,11 @@ def _generate_write_range_body(node: WriteRangeNode, indent: int) -> list[str]:
     rows = _render_value_or_todo(node.data_table, prefix, todo)
     if todo:
         return todo
-    inner = INDENT * (indent + 1)
-    inner2 = INDENT * (indent + 2)
-    lines = [
-        f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
-        f"{prefix}_ws = _wb[{VB_CSTR_HELPER_NAME}({sheet_name})]",
-        f"{prefix}_rows = {rows}",
-        f"{prefix}if _rows:",
+    return [
+        f"{prefix}_wb, _ws = {_WORKBOOK_FOR_WRITE_HELPER_NAME}({workbook_path}, {VB_CSTR_HELPER_NAME}({sheet_name}))",
+        f"{prefix}{_WRITE_ROWS_HELPER_NAME}(_ws, {rows}, {start_row}, {start_col}, {add_headers})",
+        f"{prefix}_wb.save({workbook_path})",
     ]
-    if add_headers == "True":
-        lines.append(f"{inner}for _j, _h in enumerate(list(_rows[0].keys())):")
-        lines.append(
-            f"{inner2}_ws.cell(row={start_row}, column={start_col} + _j, value=_h)"
-        )
-        lines.append(f"{inner}_row0 = {start_row + 1}")
-    else:
-        lines.append(f"{inner}_row0 = {start_row}")
-    lines.append(f"{inner}for _i, _row in enumerate(_rows):")
-    lines.append(f"{inner2}for _j, _v in enumerate(_row.values()):")
-    lines.append(
-        f"{INDENT * (indent + 3)}_ws.cell(row=_row0 + _i, column={start_col} + _j, value=_v)"
-    )
-    lines.append(f"{prefix}_wb.save({workbook_path})")
-    return lines
 
 
 # 知見259: `ui:ReadCell`/`ui:WriteCell`——`ReadRangeNode`/`WriteRangeNode`
@@ -9720,9 +11636,8 @@ def _generate_write_cell_body(node: WriteCellNode, indent: int) -> list[str]:
     if todo:
         return todo
     return [
-        f"{prefix}_wb = openpyxl.load_workbook({workbook_path})",
-        f"{prefix}_wb[{VB_CSTR_HELPER_NAME}({sheet_name})][{cell}] = "
-        f"{VB_CSTR_HELPER_NAME}({value})",
+        f"{prefix}_wb, _ws = {_WORKBOOK_FOR_WRITE_HELPER_NAME}({workbook_path}, {VB_CSTR_HELPER_NAME}({sheet_name}))",
+        f"{prefix}_ws[{cell}] = {VB_CSTR_HELPER_NAME}({value})",
         f"{prefix}_wb.save({workbook_path})",
     ]
 
@@ -9848,11 +11763,7 @@ def _generate_send_mail_body(node: SendMailNode, indent: int) -> list[str]:
             "customization not confirmed via real capture, refusing to guess"
         ]
     if node.continue_on_error is not None:
-        return [
-            f"{prefix}# TODO: Send Mail with ContinueOnError set "
-            f"({_describe_expr_for_comment(node.continue_on_error)}) — "
-            "error-continuation mapping not confirmed, refusing to guess"
-        ]
+        return [_unconfirmed_attr_todo(prefix, "Send Mail", "ContinueOnError", node.continue_on_error)]
     if node.is_body_html not in (None, "True", "False"):
         return [
             f"{prefix}# TODO: Send Mail with unrecognized IsBodyHtml "
@@ -10053,47 +11964,7 @@ def _generate_get_outlook_mail_messages_body(
 # ことで両方の意味(新規/再起動)を1つのコードパスで満たす——`_Timer()`
 # の初期状態自体が「ゼロから計測開始中」のため。
 _TIMER_HELPER_NAME = "_Timer"
-_TIMER_HELPER_SOURCE = '''\
-class _TimeSpan:
-    def __init__(self, seconds):
-        self._seconds = seconds
-
-    @property
-    def TotalSeconds(self):
-        return self._seconds
-
-
-class _Timer:
-    def __init__(self):
-        self._elapsed = 0.0
-        self._start = time.monotonic()
-
-    def stop(self):
-        if self._start is not None:
-            self._elapsed += time.monotonic() - self._start
-            self._start = None
-
-    def reset(self):
-        self._elapsed = 0.0
-        self._start = None
-
-    def resume(self):
-        if self._start is None:
-            self._start = time.monotonic()
-
-    def _current_seconds(self):
-        if self._start is not None:
-            return self._elapsed + (time.monotonic() - self._start)
-        return self._elapsed
-
-    @property
-    def Elapsed(self):
-        return _TimeSpan(self._current_seconds())
-
-    @property
-    def ElapsedMilliseconds(self):
-        return self._current_seconds() * 1000.0
-'''
+_TIMER_HELPER_SOURCE = runtime_block("vb", "_TimeSpan", "_Timer")
 
 
 def _generate_start_timer(node: StartTimerNode, indent: int) -> list[str]:
@@ -10161,28 +12032,7 @@ def _generate_beep(node: BeepNode, indent: int) -> list[str]:
 # の`Mail.Attachments.Any`という別の下流利用(知見250で発見)にも
 # 対応する土台になる(`.Any`自体のレンダリング対応は対象外)。
 _IMAP_MAIL_MESSAGE_HELPER_NAME = "_ImapMailMessage"
-_IMAP_MAIL_MESSAGE_HELPER_SOURCE = '''\
-class _ImapMailMessage:
-    def __init__(self, msg):
-        self._msg = msg
-
-    @property
-    def Subject(self):
-        return self._msg.get("Subject", "")
-
-    @property
-    def Attachments(self):
-        result = []
-        for part in self._msg.walk():
-            disposition = part.get_content_disposition()
-            if disposition not in ("attachment", "inline"):
-                continue
-            filename = part.get_filename()
-            if not filename:
-                continue
-            result.append((filename, disposition, part))
-        return result
-'''
+_IMAP_MAIL_MESSAGE_HELPER_SOURCE = runtime_block("vb", "_ImapMailMessage")
 
 _IMAP_SECURE_CONNECTION_VALUES = (None, "Auto")
 _IMAP_ORDER_BY_DATE_VALUES = (None, "NewestFirst", "OldestFirst")
@@ -10551,17 +12401,7 @@ def _generate_delete_mail_x_body(node: DeleteMailXNode, indent: int) -> list[str
 
 
 _OUTLOOK_FIND_FOLDER_HELPER_NAME = "_outlook_find_folder"
-_OUTLOOK_FIND_FOLDER_HELPER_SOURCE = '''\
-def _outlook_find_folder(root, name):
-    for f in root.Folders:
-        if f.Name == name:
-            return f
-    for f in root.Folders:
-        found = _outlook_find_folder(f, name)
-        if found is not None:
-            return found
-    return None
-'''
+_OUTLOOK_FIND_FOLDER_HELPER_SOURCE = runtime_block("vb", "_outlook_find_folder")
 
 
 def _generate_move_mail_x(node: MoveMailXNode, indent: int) -> list[str]:
@@ -10674,18 +12514,18 @@ def _resolve_conflict_resolution(expr: Expr) -> str | None:
 # ヘルパー関数として実装する——Windows Explorer/UiPath共通の
 # `名前 (N).拡張子`という確認済みの連番命名規約。
 _AUTO_RENAME_PATH_HELPER_NAME = "_auto_rename_path"
-_AUTO_RENAME_PATH_HELPER_SOURCE = '''\
-def _auto_rename_path(path):
-    if not os.path.exists(path):
-        return path
-    base, ext = os.path.splitext(path)
-    n = 1
-    while True:
-        candidate = f"{base} ({n}){ext}"
-        if not os.path.exists(candidate):
-            return candidate
-        n += 1
-'''
+# 知見362(実機 run 50、UiPath.Excel.Activities 2.24.3): Workbook 系の Write Range・Write Cell は
+# 無いブックを指定のシートだけで作り(無いフォルダも作る)、無いシートは末尾に足す。
+# 拡張子が .xlsx・.xlsm・.xltx・.xltm 以外は ArgumentException。新しく作るのは .xlsx だけにする
+# (openpyxl は .xlsm などの形式で新しいブックを書けない)。大文字小文字だけ違うシート名は測っていない。
+# Windows 以外で \ を含むパスは、作らずに止める(別の名前のファイルを作ってしまうため)。
+_WORKBOOK_FOR_WRITE_HELPER_NAME = "_workbook_for_write"
+_WORKBOOK_FOR_WRITE_HELPER_SOURCE = runtime_block("excel", "_WorkbookUnconverted", "_workbook_for_write")
+_WRITE_ROWS_HELPER_NAME = "_write_rows"
+_WRITE_ROWS_HELPER_SOURCE = runtime_block("excel", "_write_rows")
+
+
+_AUTO_RENAME_PATH_HELPER_SOURCE = runtime_block("vb", "_auto_rename_path")
 
 
 def _generate_download_file_from_url(
@@ -10744,6 +12584,20 @@ def _generate_download_file_from_url_body(
         ]
     )
     return lines
+
+
+# どの活動にも付く属性のうち、活動ごとの意味を確かめていないもの（値を問わず TODO にする）。
+_UNCONFIRMED_ATTR_REASON = {
+    "ContinueOnError": "error-continuation mapping not confirmed, refusing to guess",
+    "DelayMS": "not documented by UiPath (unlike DelayBefore), semantics not confirmed, refusing to guess",
+}
+
+
+def _unconfirmed_attr_todo(prefix: str, activity: str, attr: str, value: Expr) -> str:
+    return (
+        f"{prefix}# TODO: {activity} with {attr} set ({_describe_expr_for_comment(value)}) — "
+        + _UNCONFIRMED_ATTR_REASON[attr]
+    )
 
 
 def _describe_expr_for_comment(expr: Expr) -> str:
@@ -10823,7 +12677,7 @@ def _generate_unresolved_activity(node, indent: int) -> list[str]:
         # だけを追記した際に見落としていた捕捉済みフィールド。
         # 知見98: `Cc`/`Bcc`/`Importance`等も専用フィールドへ昇格した
         # ため、このTODOフォールバックに分岐した理由が分かるよう表示する。
-        extra = {k: v for k, v in sorted(node.extra_attrs.items()) if k != "DisplayName"}
+        extra = _comment_attrs(node.extra_attrs)
         detail = (
             f" (To={_describe_expr_for_comment(node.to)}, "
             f"Subject={_describe_expr_for_comment(node.subject)}, "
@@ -10842,13 +12696,22 @@ def _generate_unresolved_activity(node, indent: int) -> list[str]:
         # 知見96: `Body`も`EndPoint`/`Method`と同じ専用フィールドへ昇格した
         # ため、このTODOフォールバックに分岐した理由(Body設定済み、または
         # Headers等のコレクションが空でない)が分かるよう表示する。
-        extra = {k: v for k, v in sorted(node.extra_attrs.items()) if k != "DisplayName"}
+        extra = _comment_attrs(node.extra_attrs)
         detail = (
             f" (EndPoint={_describe_expr_for_comment(node.endpoint)}, "
             f"Method={node.method!r}, Body={_describe_expr_for_comment(node.body)}"
             f"{f', ExtraAttrs={extra!r}' if extra else ''})"
         )
     return [f"{prefix}# TODO: unsupported in v1 codegen: {type(node).__name__}{detail}"]
+
+
+def _comment_attrs(attrs: dict[str, str]) -> dict[str, str]:
+    """TODO に出す属性。`DisplayName` は別に出すので、デザイナーの配置(HintSize・IdRef、実行に関係しない)は
+    読む人の邪魔なので外す。同じ名前空間の Annotation.AnnotationText は人が書いた注記なので残す。"""
+    return {
+        k: v for k, v in sorted(attrs.items())
+        if k != "DisplayName" and not k.endswith(("}VirtualizedContainerService.HintSize", "}WorkflowViewState.IdRef"))
+    }
 
 
 def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
@@ -10862,108 +12725,93 @@ def _generate_unknown(node: UnknownActivityNode, indent: int) -> list[str]:
     避け、捕捉済みの生データをそのまま表示する)。"""
     prefix = INDENT * indent
     display = f" ({node.display_name})" if node.display_name else ""
-    extra_attrs = {k: v for k, v in sorted(node.attrs.items()) if k != "DisplayName"}
+    extra_attrs = _comment_attrs(node.attrs)
     detail = f" attrs={extra_attrs!r}" if extra_attrs else ""
     return [f"{prefix}# TODO: unknown activity{display}: {node.tag}{detail}"]
 
 
 # --- 複数ファイル結線(generate_project_python) -----------------------------
 
-# 子ノードリストを持つ複合ノード種別 → それらのリストの一覧。
-# `Invoke Workflow File`参照の発見(`_iter_invoke_nodes`)専用の走査であり、
-# codegen本体の`_generate_node`ディスパッチとは別の関心事(静的な呼び出し
-# グラフ解析 vs コード生成)のため意図的に分離している。
-#
-# 知見88: `ExcelApplicationScopeNode`の分岐が長らく欠けていた——知見84
-# (スコープの子アクティビティを実際に再帰生成するよう修正)より前は、
-# スコープの子が丸ごと`# TODO`に潰されていたため「子の中の`Invoke
-# Workflow File`参照」自体が意味を持たず、この欠落は無害だった。知見84で
-# 子アクティビティが実際に生成されるようになった結果、スコープ内に
-# ネストした`Invoke Workflow File`の参照先ファイルが
-# `_discover_workflow_files`(複数ファイルのBFS発見)に一切見つけて
-# もらえず、実在するファイルでも常に`# TODO: unresolved Invoke Workflow
-# File`に倒れるという、知見84が新たに意味を持たせてしまった退行を発見・
-# 修正した(実際に`generate_project_python()`を実行して再現を確認)。
-def _child_node_lists(node: Node) -> list[list[Node]]:
-    if isinstance(node, SequenceNode):
-        return [node.body]
-    if isinstance(node, IfNode):
-        lists = [node.then_body]
-        if node.else_body:
-            lists.append(node.else_body)
-        return lists
-    if isinstance(node, (ForEachNode, WhileNode, DoWhileNode)):
-        return [node.body]
-    if isinstance(node, TryCatchNode):
-        lists = [node.try_body, *(c.body for c in node.catches)]
-        if node.finally_body:
-            lists.append(node.finally_body)
-        return lists
-    if isinstance(node, SwitchNode):
-        return [arm.body for arm in node.arms]
-    if isinstance(node, ParallelNode):
-        return [node.branches]
-    if isinstance(node, (ExcelApplicationScopeNode, WordApplicationScopeNode)):
-        return [node.body]
-    if isinstance(node, (AttachWindowNode, OpenApplicationNode, OpenBrowserNode)):
-        return [node.body]
-    return []
+def _contains_modern_excel_activity(nodes: list[Node]) -> bool:
+    """子孫に Modern Excel 活動(`UiPath.Excel.Activities` 系の名前空間の
+    未対応活動)があるかを調べる(知見296、`SequenceX` のスコープ判定用)。
+
+    入れ物の種類によらず見落とさないよう `_contains_node` でたどる(コードレビューの指摘、2026-12-01)。
+    """
+    return _contains_node(nodes, lambda obj: isinstance(obj, UnknownActivityNode)
+                          and "UiPath.Excel.Activities" in obj.tag)
+
+
+def _contains_node(nodes: list[Node], predicate) -> bool:
+    """子孫(dataclass のフィールドの総当たり。未知の活動の中はたどらない)に predicate を満たす物があるか。"""
+    return any(predicate(obj) for obj in _iter_descendants(nodes))
+
+
+def _iter_descendants(nodes: list[Node], opaque: tuple[type, ...] = (UnknownActivityNode,)):
+    """`nodes` とその子孫を、dataclass のフィールドを総当たりして文書の順に返す。入れ物の種類を
+    並べないので新しい入れ物も見落とさない。Flowchart は循環しうるので id で 1 回にする。"""
+    seen: set[int] = set()
+    stack: list[object] = list(reversed(nodes))
+    while stack:
+        obj = stack.pop()
+        if id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        yield obj
+        if isinstance(obj, opaque):
+            continue
+        if isinstance(obj, (list, tuple)):
+            stack.extend(reversed(obj))
+        elif isinstance(obj, dict):
+            stack.extend(reversed(list(obj.values())))
+        elif dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            stack.extend(reversed([getattr(obj, f.name) for f in dataclasses.fields(obj)]))
 
 
 def _iter_invoke_nodes(nodes: list[Node]):
-    """`nodes`配下(任意の深さにネストした分岐・ループ・try/catch内含む)の
-    `InvokeWorkflowFileNode`を全て列挙する。"""
-    for node in nodes:
-        if isinstance(node, InvokeWorkflowFileNode):
-            yield node
-        for child_list in _child_node_lists(node):
-            yield from _iter_invoke_nodes(child_list)
+    """`nodes`配下(入れ物の種類によらず、Flowchart の中も)の`InvokeWorkflowFileNode`を全て列挙する。
+    CommentOut の中は実行されず、コードも生成しないので含めない。"""
+    opaque = (UnknownActivityNode, CommentOutNode)
+    return (obj for obj in _iter_descendants(nodes, opaque) if isinstance(obj, InvokeWorkflowFileNode))
 
 
-def _iter_invoke_nodes_in_flow(flow_node, visited: set[int]):
-    """知見100: `_iter_invoke_nodes`のFlowchart版——`FlowNode`のグラフ
-    (循環しうる、`id()`ベースの`visited`集合で1回しか処理しない)を辿り、
-    各`FlowStepNode.body`内の`InvokeWorkflowFileNode`を列挙する。"""
-    if flow_node is None or id(flow_node) in visited:
-        return
-    visited.add(id(flow_node))
-    if isinstance(flow_node, FlowStepNode):
-        yield from _iter_invoke_nodes(flow_node.body)
-        yield from _iter_invoke_nodes_in_flow(flow_node.next, visited)
-    elif isinstance(flow_node, FlowDecisionNode):
-        yield from _iter_invoke_nodes_in_flow(flow_node.true_branch, visited)
-        yield from _iter_invoke_nodes_in_flow(flow_node.false_branch, visited)
-    elif isinstance(flow_node, FlowSwitchNode):
-        for arm in flow_node.arms:
-            yield from _iter_invoke_nodes_in_flow(arm.node, visited)
-
-
-def _iter_invoke_nodes_for_root(root):
-    """`WorkflowFile.root`(`SequenceNode`または`FlowchartNode`、知見100)
-    いずれでも`InvokeWorkflowFileNode`を列挙できるようにする入口。"""
-    if isinstance(root, FlowchartNode):
-        yield from _iter_invoke_nodes_in_flow(root.start, set())
-    else:
-        yield from _iter_invoke_nodes(root.body)
+def _invoke_target(project_dir: Path, workflow_file: str) -> Path | None:
+    """知見341: 呼び出し先は呼ぶ側に関係なくプロジェクトの直下から探す。`\\` と `/` は同じ、
+    大文字小文字は完全に一致、`.`・`..`・絶対パスは実行時に見つからない。`project.json` が
+    無ければ直下が分からないので解決しない。"""
+    if not (project_dir / "project.json").is_file():
+        return None
+    parts = workflow_file.replace("\\", "/").split("/")
+    if ":" in parts[0] or any(part in ("", ".", "..") for part in parts):
+        return None
+    target = project_dir
+    for part in parts:  # 大文字小文字を無視するファイルシステムでも完全一致だけを通す
+        if not target.is_dir() or part not in os.listdir(target):
+            return None
+        target = target / part
+    return target.resolve() if target.is_file() else None
 
 
 def _discover_workflow_files(
-    path: Path, cache: dict[Path, WorkflowFile], order: list[Path]
+    path: Path, cache: dict[Path, WorkflowFile], order: list[Path],
+    project_dir: Path, repository: ObjectRepository,
 ) -> None:
     """`path`から`Invoke Workflow File`で到達可能な`.xaml`をBFS的に発見し、
-    `cache`/`order`へ積む。参照先が実在しない(相対パス解決の誤り、または
-    単に未提供)場合はそこで探索を打ち切る——存在しないファイルをでっち上げて
+    `cache`/`order`へ積む。参照先が知見341 の規則で見つからない(未提供、
+    または実機で見つからない書き方)場合はそこで探索を打ち切る——存在しないファイルをでっち上げて
     解決済みと偽ることはしない(`generate_project_python`側で`# TODO`に
     倒れる)。"""
     if path in cache:
         return
-    wf = parse_workflow_file(path)
+    wf = parse_workflow_file(
+        path, object_repository=repository if path.is_relative_to(project_dir) else None
+    )
     cache[path] = wf
     order.append(path)
-    for inv in _iter_invoke_nodes_for_root(wf.root):
-        target = (path.parent / inv.workflow_file).resolve()
-        if target.is_file():
-            _discover_workflow_files(target, cache, order)
+    for inv in _iter_invoke_nodes([wf.root]):
+        target = _invoke_target(project_dir, inv.workflow_file)
+        if target is not None:
+            _discover_workflow_files(target, cache, order, project_dir, repository)
 
 
 def _unique_func_names(order: list[Path], cache: dict[Path, WorkflowFile]) -> dict[Path, str]:
@@ -10982,38 +12830,42 @@ def _unique_func_names(order: list[Path], cache: dict[Path, WorkflowFile]) -> di
 
 
 def _build_invoke_resolver(
-    path: Path,
     wf: WorkflowFile,
     func_names: dict[Path, str],
+    project_dir: Path,
 ) -> dict[str, str]:
     resolver: dict[str, str] = {}
-    for inv in _iter_invoke_nodes_for_root(wf.root):
-        target = (path.parent / inv.workflow_file).resolve()
+    for inv in _iter_invoke_nodes([wf.root]):
+        target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
             resolver[inv.workflow_file] = func_names[target]
     return resolver
 
 
 def _build_out_arg_resolver(
-    path: Path,
     wf: WorkflowFile,
     func_names: dict[Path, str],
+    project_dir: Path,
     cache: dict[Path, WorkflowFile],
-) -> dict[str, frozenset[str]]:
+) -> dict[str, dict[str, str]]:
     """知見86: `_build_invoke_resolver`と同じキー(`workflow_file`文字列)で、
     その呼び出し先(`cache[target]`、既に発見済みのため再パース不要)が
-    持つOut/InOutArgument方向の引数名集合を返す——`_generate_invoke_
-    workflow_file`が呼び出し元の呼び出し文自体にも警告を出せるようにする。
+    持つOut/InOutArgument方向の引数の名前→型文字列を返す——`_generate_invoke_
+    workflow_file`が呼び出し元で書き戻せるようにする(知見341・342)。
     """
-    resolver: dict[str, frozenset[str]] = {}
-    for inv in _iter_invoke_nodes_for_root(wf.root):
-        target = (path.parent / inv.workflow_file).resolve()
+    resolver: dict[str, dict[str, str]] = {}
+    for inv in _iter_invoke_nodes([wf.root]):
+        target = _invoke_target(project_dir, inv.workflow_file)
         if target in func_names:
-            resolver[inv.workflow_file] = _collect_out_arg_names(cache[target].arguments)
+            arguments = cache[target].arguments
+            # 引数すべて(Out・InOut の書き戻し、値型の In の空・Nothing、宣言されていない名前の検出に使う)
+            resolver[inv.workflow_file] = dict(arguments)
     return resolver
 
 
-def generate_project_python(entry_path: str | Path) -> str:
+def generate_project_python(
+    entry_path: str | Path, *, project_dir: str | Path | None = None
+) -> str:
     """`entry_path`から`Invoke Workflow File`で到達可能な全`.xaml`を
     1つのPythonモジュール(複数の`def`を並べたソース文字列)へ変換する。
 
@@ -11021,31 +12873,75 @@ def generate_project_python(entry_path: str | Path) -> str:
     呼び出しは対応する関数呼び出しへ変換される(到達できなかった参照は
     `generate_python()`単体呼び出しと同じく`# TODO`に倒れる)。
     """
-    entry = Path(entry_path).resolve()
-    cache: dict[Path, WorkflowFile] = {}
-    order: list[Path] = []
-    _discover_workflow_files(entry, cache, order)
-    func_names = _unique_func_names(order, cache)
-
+    entry_name, workflows = _render_project(entry_path, project_dir)
     parts = []
-    for p in order:
-        wf = cache[p]
-        resolver = _build_invoke_resolver(p, wf, func_names)
-        out_arg_resolver = _build_out_arg_resolver(p, wf, func_names, cache)
-        parts.append(
-            generate_python(
-                wf,
-                invoke_resolver=resolver,
-                func_name=func_names[p],
-                out_arg_resolver=out_arg_resolver,
-            ).rstrip("\n")
-        )
+    for _, imports, function in workflows:
+        own = [line for line in imports if line != WEB_HELPER_SOURCE]
+        parts.append("\n".join([*([*own, ""] if imports else []), *function]).rstrip("\n"))
+    if any(WEB_HELPER_SOURCE in imports for _, imports, _ in workflows):
+        parts.insert(0, WEB_HELPER_SOURCE)
+    # 知見362: 入口。ロボットの既定は Info 以上を記録する(知見341、Trace は記録されない)。
+    parts.append(
+        'if __name__ == "__main__":\n'
+        "    import logging\n"
+        '    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")\n'
+        f"    {entry_name}()"
+    )
     return "\n\n\n".join(parts) + "\n"
 
 
+def _render_project(
+    entry_path: str | Path, project_dir: str | Path | None = None, *, typed: bool = False
+) -> tuple[str, list[tuple[str, list[str], list[str]]]]:
+    """入口の関数名と、ワークフローごとの (関数名, import と部品の定義, 関数の行) を発見順に返す。
+    `typed` は型を付ける(`_workflow_parts`)。"""
+    entry = Path(entry_path).resolve()
+    root = Path(project_dir).resolve() if project_dir is not None else next(
+        (parent for parent in entry.parents if (parent / "project.json").is_file()),
+        entry.parent,
+    )
+    cache: dict[Path, WorkflowFile] = {}
+    order: list[Path] = []
+    _discover_workflow_files(entry, cache, order, root, ObjectRepository(root))
+    func_names = _unique_func_names(order, cache)
+
+    resolvers = {p: _build_invoke_resolver(cache[p], func_names, root) for p in order}
+
+    def render_file(p: Path, web_functions: frozenset[str]) -> tuple[list[str], list[str]]:
+        return _workflow_parts(
+            cache[p],
+            invoke_resolver=resolvers[p],
+            func_name=func_names[p],
+            out_arg_resolver=_build_out_arg_resolver(cache[p], func_names, root, cache),
+            web_workflow_functions=web_functions,
+            typed=typed,
+        )
+
+    rendered = {p: render_file(p, frozenset()) for p in order}
+    # 呼び出しだけを含むカードも、呼び出し先が Web を操作するならページが必要。
+    web_functions = {func_names[p] for p, (imports, _) in rendered.items() if WEB_HELPER_SOURCE in imports}
+    while True:
+        callers = {
+            func_names[p] for p, resolver in resolvers.items()
+            if web_functions.intersection(resolver.values())
+        }
+        if callers <= web_functions:
+            break
+        web_functions.update(callers)
+    for p in order:
+        if func_names[p] in callers:
+            rendered[p] = render_file(p, frozenset(web_functions))
+    return func_names[entry], [(func_names[p], *rendered[p]) for p in order]
+
+
 def generate_project_from_json(project_dir: str | Path) -> str:
+    """`project.json` の入口から `generate_project_python()` を呼ぶ便利関数(入口の読み方は `_project_entry`)。"""
+    return generate_project_python(_project_entry(project_dir), project_dir=project_dir)
+
+
+def _project_entry(project_dir: str | Path) -> Path:
     """`project.json`からエントリポイント(`"main"`フィールド、知見27)を
-    読み取り、`generate_project_python()`を呼ぶ便利関数。
+    読み取り、入口の `.xaml` のパスを返す。
 
     v1スコープ(design/uipath_transpiler_roadmap.md Phase 1)はProcess
     プロジェクトのみのため、`designOptions.outputType`が`"Process"`以外
@@ -11072,4 +12968,4 @@ def generate_project_from_json(project_dir: str | Path) -> str:
     entry = project_dir / main
     if not entry.is_file():
         raise FileNotFoundError(f"project.json 'main' entry file not found: {entry}")
-    return generate_project_python(entry)
+    return entry

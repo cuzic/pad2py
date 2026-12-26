@@ -87,8 +87,23 @@ Folder/File、Delete、File Exists、Compress/Zip)はAppend Line/Read Text File�
   実装済みで、この層の中核はカバーできている。Type Into/Get Text/Select Item等の
   **同系統の他の基本活動は未確認・未実装**——Clickで確立したGitHub検索手法
   (知見100)がそのまま転用できるはずで、投資対効果が最も高い。
+  **追記(2026-11-30)**: Modern の `uix:NApplicationCard`/`uix:NClick` は
+  design/adr-uipath-modern-ui.md 段階Aで対応済み(知見286)。`uix:NTypeInto`/
+  `uix:NGetText` は段階Bで対応済み(知見287)。`uix:NHover` と
+  `uix:NKeyboardShortcuts` も段階Bで対応済み(知見288)。
+  `uix:NSelectItem` と `uix:NCheckState` を追加し、単一ショートカットの
+  構文解析にも対応した(知見289)。`uix:NCheck` を実装し、
+  `uix:NGetAttribute` と `uix:NGoToUrl` は解析と TODO の生成に対応した(知見290)。
+  `uix:NMouseScroll` の固定距離と `uix:NSetText` のデスクトップ形に対応し、
+  要素待機は既存の `uix:NCheckState` で扱う(知見291)。
+  `NApplicationCard` の起動は、デスクトップ実行ファイルと既定ブラウザーの
+  リテラル URL に限定して対応した(知見292)。
+  その他の Modern 活動は活動ごとに実際のXAMLを2件以上確認してから追加する。
 - **Object Repository**: 知見31・39で構造は判明済みだが、Phase1でClassicのみに
-  スコープ限定した決定は維持(Phase8)。
+  スコープ限定した決定は維持(Phase8)。**追記(2026-11-30)**:
+  インラインの Modern ターゲット(`uix:NClick` の Scope/Full 連結)は
+  design/adr-uipath-modern-ui.md 段階Aで対応済みだが、`.objects/` の解決は
+  引き続き範囲外(知見286)。
 - **Computer Vision/OCR**: Citrix等で選択子が使えない環境向け。別エンジン
   (CVサーバー接続やOCRライブラリ)への依存があり実装コストが高く、一般的な
   移行対象としては優先度低(フォークの評価に同意)。
@@ -195,7 +210,10 @@ PDF/Persistence/System/Testing/UIAutomation/WebAPIの各パッケージを
   Service・Automation Hub・Communications Mining・Autopilot/Agent Builder):
   Part Aの通り、XAMLという翻訳元を持たない
 - **Coded Workflows**(C#、Phase8既存決定)
-- **Object Repository / Modern selector**(Phase8既存決定、Classicのみ継続)
+- **Object Repository / Modern selector**(Phase8既存決定。**追記(2026-11-30)**:
+  `uix:NApplicationCard`/`uix:NClick` の段階A対応は design/adr-uipath-modern-ui.md
+  で範囲内へ(知見286)。`.objects/` の解決・FuzzySelector の近似・アプリの起動は
+  引き続き対象外)
 - **Orchestratorのライブなキュー/アセット/トリガー連携のフル実装**(Phase8
   既存決定、スタブ+TODOのみ)
 - **Marketplaceのロングテールパッケージ**・**外部Library依存の完全解決**

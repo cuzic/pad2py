@@ -1,0 +1,33 @@
+<!-- 取得日 2026-11-30。ライセンス表示のない実例から属性構成を再構成。
+     以下の実例からコードは抜粋せず、セレクタ・値・画像データはテスト用。
+     https://github.com/Its-Nishant-10/Diet_Planner/blob/c3782fc66af9073fdd38ca36bffddf94fe8c8ec2/Main.xaml
+     https://github.com/keerthiga-max/220701125-RPA/blob/ccc52960f5f87daa812cda04327437ce6222a236/Ex-07/Main.xaml
+     https://github.com/Ashraaf7/TestAutomationProjectUIPath/blob/bd88f4abe4a3b9a72838c528bc5a770a76ee8859/LoginTestCase.xaml
+     https://github.com/amiteshvsth/Automation-Exercise-UIPath/blob/8699d06fbb83679f117edbcdceb064c3055f78f1/ContactUsTest.xaml -->
+<Activity x:Class="Demo" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence>
+    <uix:NMouseScroll InteractionMode="HardwareEvents" Direction="Down" MovementUnits="5" KeyModifiers="{x:Null}">
+      <uix:NMouseScroll.Target>
+        <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                              FullSelectorArgument="&lt;ctrl name='List' /&gt;"
+                              FuzzySelectorArgument="&lt;ctrl name='Lis*' /&gt;"
+                              SearchSteps="Selector, FuzzySelector, Image" Guid="test"
+                              ImageBase64="TEST_ONLY_BASE64" />
+      </uix:NMouseScroll.Target>
+    </uix:NMouseScroll>
+    <uix:NSetText Text="[replacement]">
+      <uix:NSetText.Target>
+        <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                              FullSelectorArgument="&lt;wnd cls='Edit' /&gt;" ElementType="InputBox" />
+      </uix:NSetText.Target>
+    </uix:NSetText>
+    <uix:NCheckState OutUiElement="[foundElement]">
+      <uix:NCheckState.IfExists><Sequence><WriteLine Text="success stays" /></Sequence></uix:NCheckState.IfExists>
+      <uix:NCheckState.IfNotExists><Sequence><WriteLine Text="timeout stays" /></Sequence></uix:NCheckState.IfNotExists>
+      <uix:NCheckState.Target>
+        <uix:TargetAnchorable ScopeSelectorArgument="&lt;wnd cls='DemoWindow' /&gt;"
+                              FullSelectorArgument="&lt;ctrl name='List' /&gt;" />
+      </uix:NCheckState.Target>
+    </uix:NCheckState>
+  </Sequence>
+</Activity>
