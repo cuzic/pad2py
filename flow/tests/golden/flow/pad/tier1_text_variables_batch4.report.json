@@ -1,0 +1,124 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "tier1_text_variables_batch4.txt"
+  },
+  "program": "tier1_text_variables_batch4",
+  "summary": {
+    "items": 11,
+    "converted": 9,
+    "approximated": 0,
+    "unsupported": 2,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 9,
+        "approximated": 0,
+        "unsupported": 2,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "Text.ParseText.ParseForFirstOccurrence",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "Text.Replace.ReplaceText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "Text.RecognizeEntitiesInText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "Text.CreateHTMLContent",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "Text.ConvertDateTimeToText.FromDateTime",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "Text.ConvertTextToDateTime.ToDateTime",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "Variables.TruncateNumber.GetIntegerPart",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "Variables.IncreaseVariable",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "parameter Value is not a variable; the action updates it in place"
+    },
+    {
+      "path": "main/8",
+      "action": "Variables.DecreaseVariable",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "parameter Value is not a variable; the action updates it in place"
+    },
+    {
+      "path": "main/9",
+      "action": "Variables.ConvertJsonToCustomObject",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/10",
+      "action": "Variables.ConvertCustomObjectToJson",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/7",
+      "action": "Variables.IncreaseVariable",
+      "reason": "parameter Value is not a variable; the action updates it in place"
+    },
+    {
+      "path": "main/8",
+      "action": "Variables.DecreaseVariable",
+      "reason": "parameter Value is not a variable; the action updates it in place"
+    }
+  ],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

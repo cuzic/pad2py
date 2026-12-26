@@ -1,17 +1,17 @@
-# flowir specification, v0 (draft)
+# flow specification, v0 (draft)
 
 Status: **draft 0.1**. Everything here may change until 1.0; breaking changes bump the
-`flowir` version of the documents (see "Versioning").
+`flow` version of the documents (see "Versioning").
 
-flowir is an intermediate representation (IR) for desktop automation flows. A converter turns a
-Power Automate Desktop (PAD) or UiPath flow into a flowir **program**. A **runner** executes the
+flow is an intermediate representation (IR) for desktop automation flows. A converter turns a
+Power Automate Desktop (PAD) or UiPath flow into a flow **program**. A **runner** executes the
 program: it evaluates the pure expressions itself and performs every side effect by calling a
 **capability**. A **binding** file maps each capability to a tool of an MCP server. A **catalog**
 lists the capabilities, their schemas, safety classes, error codes and verification.
 
 ```
 PAD / UiPath flow
-   | converter (pad2flowir, uipath2flowir) ---> conversion report
+   | converter (pad2flow, uipath2flow) ---> conversion report
    v
 program (structured statements + pure expressions + capability calls)     program.md, expressions.md
    | runner  <--- binding (capability -> server/tool, pinned versions,      catalog-and-binding.md
@@ -59,8 +59,8 @@ a server may be in any language; they are not normative.
 
 ## Versioning
 
-- Every document carries its format version: `"flowir": "0.1"` (program),
-  `"flowirBinding": "0.2"` (binding), `"flowirSecrets": "0.1"` (secret store),
+- Every document carries its format version: `"truestepFlow": "0.1"` (program),
+  `"flowBinding": "0.2"` (binding), `"flowSecrets": "0.1"` (secret store),
   `"schemaVersion": <int>` (catalog, see catalog-and-binding.md).
 - A runner MUST reject a document whose major version it does not implement, and SHOULD reject a
   minor version newer than it implements (`UnsupportedVersion`, load time). During 0.x every minor

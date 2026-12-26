@@ -75,7 +75,7 @@ class UiRepository:
         src: dict[str, Any] = {"tool": "pad"}
         if self.symbol:
             src["repository"] = self.symbol
-        return {"flowirSelectors": SELECTORS_VERSION, "source": src, "screens": self.screens}
+        return {"flowSelectors": SELECTORS_VERSION, "source": src, "screens": self.screens}
 
     def resolve(self, path: tuple[str, ...]) -> str:
         """The ``$ui`` text of a repository reference, or ``UiRefError`` (reason) when v0 cannot express it."""

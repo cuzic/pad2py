@@ -43,7 +43,7 @@ def doc():
 def test_lifecycle_adapters_validate_and_name_real_tools():
     d = doc()
     Draft202012Validator(load(SPEC / "schema" / "adapters.schema.json")).validate(d)
-    assert d["flowirAdapters"] == "0.1"
+    assert d["flowAdapters"] == "0.1"
     assert len(d["adapters"]) == 7
     assert {a["capability"]: a["tool"] for a in d["adapters"]} == CAPS
     assert {a["provenance"] for a in d["adapters"]} == {"guessed"}
@@ -73,7 +73,7 @@ def _binding_dir(d):
     (d / FILE.name).write_bytes(FILE.read_bytes())
     sel = (SPEC / "examples" / "ui" / "valid" / "gauntlet.selectors.json").read_bytes()
     (d / "g.selectors.json").write_bytes(sel)
-    raw = {"flowirBinding": "0.2", "name": "t",
+    raw = {"flowBinding": "0.2", "name": "t",
            "servers": {"ui": {"transport": "stdio", "command": ["x"]}},
            "catalogs": [{"path": "tools.json"}], "adapters": [{"path": FILE.name}],
            "capabilities": {c: {"server": "ui", "tool": t, "adapter": f"{c}/{t}"} for c, t in CAPS.items()},
@@ -85,7 +85,7 @@ def _binding_dir(d):
 
 def _prog(*calls, var=None):
     globs = {"w": {"type": "any"}} if var else {}
-    return {"flowir": "0.1", "entry": "main", "globals": globs, "inputs": {},
+    return {"truestepFlow": "0.1", "entry": "main", "globals": globs, "inputs": {},
             "flows": {"main": {"body": [{"kind": "call", "capability": c, "args": a} for c, a in calls]}}}
 
 

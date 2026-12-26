@@ -1,0 +1,74 @@
+{
+  "truestepFlow": "0.1",
+  "name": "expression_scope",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flow 0.1.0",
+    "file": "expression_scope"
+  },
+  "entry": "Main",
+  "flows": {
+    "Main": {
+      "locals": {
+        "who": {
+          "type": "string"
+        }
+      },
+      "body": [
+        {
+          "kind": "scope",
+          "resource": {
+            "name": "Main_ExcelWorkbookScope_1",
+            "kind": "uipath.excel_workbook"
+          },
+          "open": {
+            "capability": "uipath.excelApplicationScope.open",
+            "args": {
+              "workbookPath": {
+                "var": "who"
+              }
+            }
+          },
+          "close": {
+            "capability": "uipath.excelApplicationScope.close",
+            "args": {
+              "workbook": {
+                "$resource": "Main_ExcelWorkbookScope_1"
+              },
+              "save": true
+            }
+          },
+          "body": [
+            {
+              "kind": "call",
+              "capability": "uipath.excelWriteCell",
+              "args": {
+                "cell": "A1",
+                "sheetName": "Sheet1",
+                "text": {
+                  "var": "who"
+                },
+                "workbook": {
+                  "$resource": "Main_ExcelWorkbookScope_1"
+                }
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "expression_scope",
+                "path": "Main/root/body/0/body/0",
+                "action": "ExcelWriteCell"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "expression_scope",
+            "path": "Main/root/body/0",
+            "action": "ExcelApplicationScope"
+          }
+        }
+      ]
+    }
+  }
+}

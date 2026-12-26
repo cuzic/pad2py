@@ -1,0 +1,230 @@
+{
+  "truestepFlow": "0.1",
+  "name": "synth_action_error_modes",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "synth_action_error_modes.txt"
+  },
+  "globals": {
+    "Out1": {
+      "type": "any"
+    },
+    "Failed": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.scripting.runPythonScript.runPythonScript",
+              "args": {
+                "PythonCode": "print(1)"
+              },
+              "bind": {
+                "Out1": "ScriptOutput"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_action_error_modes.txt",
+                "path": "main/0",
+                "action": "Scripting.RunPythonScript.RunPythonScript"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "pad.scripting.RunPythonScriptError"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "Failed",
+                  "value": "script failed",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_action_error_modes.txt",
+                    "path": "main/0/onError/arm0/0",
+                    "action": "SET"
+                  }
+                }
+              ]
+            },
+            {
+              "codes": [
+                "*"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "Failed",
+                  "value": "other",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_action_error_modes.txt",
+                    "path": "main/0/onError/arm1/0",
+                    "action": "SET"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/0/onError",
+            "action": "ON ERROR"
+          }
+        },
+        {
+          "kind": "retry",
+          "max": 3,
+          "delayMs": 1000,
+          "on": [
+            "*"
+          ],
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "a.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_action_error_modes.txt",
+                "path": "main/1",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/1/onError",
+            "action": "REPEAT ACTION"
+          }
+        },
+        {
+          "kind": "retry",
+          "max": 3,
+          "delayMs": 1000,
+          "on": [
+            "pad.file.DeleteFileError"
+          ],
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "b.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_action_error_modes.txt",
+                "path": "main/2",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/2/onError",
+            "action": "REPEAT ACTION"
+          }
+        },
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "c.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_action_error_modes.txt",
+                "path": "main/3",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "body": []
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/3/onError",
+            "action": "ON ERROR"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.delete",
+          "args": {
+            "Files": "d.txt"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/4",
+            "action": "File.Delete"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "ON ERROR",
+          "reason": "a named case after the catch-all case is unreachable in the source order; not converted",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/4/onError",
+            "action": "ON ERROR"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.delete",
+          "args": {
+            "Files": "e.txt"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/5",
+            "action": "File.Delete"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "ON ERROR",
+          "reason": "the arms of the handler use different modes (default, repeat): a mixed handler is not expressed",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_action_error_modes.txt",
+            "path": "main/5/onError",
+            "action": "ON ERROR"
+          }
+        }
+      ]
+    }
+  }
+}

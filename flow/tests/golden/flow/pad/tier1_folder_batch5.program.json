@@ -1,0 +1,209 @@
+{
+  "truestepFlow": "0.1",
+  "name": "tier1_folder_batch5",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "tier1_folder_batch5.txt"
+  },
+  "globals": {
+    "CopiedFolder": {
+      "type": "any"
+    },
+    "NewFolder": {
+      "type": "any"
+    },
+    "MovedFolder": {
+      "type": "any"
+    },
+    "RenamedFolder": {
+      "type": "any"
+    },
+    "Folders": {
+      "type": "any"
+    },
+    "SpecialFolderPath": {
+      "type": "any"
+    },
+    "_cond1": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.folder.copy",
+          "args": {
+            "Folder": "sample",
+            "Destination": "sample",
+            "IfFolderExists": "DoNothing"
+          },
+          "bind": {
+            "CopiedFolder": "CopiedFolder"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/0",
+            "action": "Folder.Copy"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.create",
+          "args": {
+            "FolderPath": "sample",
+            "FolderName": "sample"
+          },
+          "bind": {
+            "NewFolder": "Folder"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/1",
+            "action": "Folder.Create"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.delete",
+          "args": {
+            "Folder": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/2",
+            "action": "Folder.Delete"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.empty",
+          "args": {
+            "Folder": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/3",
+            "action": "Folder.Empty"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.move",
+          "args": {
+            "Folder": "sample",
+            "Destination": "sample"
+          },
+          "bind": {
+            "MovedFolder": "MovedFolder"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/4",
+            "action": "Folder.Move"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.rename",
+          "args": {
+            "Folder": "sample",
+            "NewName": "sample"
+          },
+          "bind": {
+            "RenamedFolder": "RenamedFolder"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/5",
+            "action": "Folder.Rename"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.getSubfolders",
+          "args": {
+            "Folder": "sample",
+            "FolderFilter": "*",
+            "IncludeSubfolders": false,
+            "FailOnAccessDenied": true,
+            "SortBy1": "NoSort",
+            "SortDescending1": false,
+            "SortBy2": "NoSort",
+            "SortDescending2": false,
+            "SortBy3": "NoSort",
+            "SortDescending3": false
+          },
+          "bind": {
+            "Folders": "Subfolders"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/6",
+            "action": "Folder.GetSubfolders"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.getSpecialFolder",
+          "args": {
+            "SpecialFolder": "DesktopDirectory"
+          },
+          "bind": {
+            "SpecialFolderPath": "SpecialFolderPath"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/7",
+            "action": "Folder.GetSpecialFolder"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.folder.ifFolderExists.exists",
+          "args": {
+            "Path": "sample"
+          },
+          "into": "_cond1",
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/8/arm0",
+            "action": "Folder.IfFolderExists.Exists"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "record.get",
+            "args": [
+              {
+                "var": "_cond1"
+              },
+              "result"
+            ]
+          },
+          "then": [],
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_folder_batch5.txt",
+            "path": "main/8",
+            "action": "IF"
+          }
+        }
+      ]
+    }
+  }
+}

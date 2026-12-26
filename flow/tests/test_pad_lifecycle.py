@@ -1,4 +1,4 @@
-"""pad2flowir UI lifecycle output: launch resolution, synthetic screens, instance threading.
+"""pad2flow UI lifecycle output: launch resolution, synthetic screens, instance threading.
 
 Covers the converter rules for RunApplication / GetWindow / ByInstanceOrHandle / ByTitleClass /
 SimulatePopulateTextField over the hand-written ``synth-lifecycle-*.txt`` fixtures (no sample bodies):
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from truestep.flow import pad2flowir, pad_ui
+from truestep.flow import pad2flow, pad_ui
 from truestep.flow.convert_common import walk_statements
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +30,7 @@ BY_TITLE_CLOSE = "pad.uiAutomation.closeWindow.closeByTitleClass"
 
 
 def conv(name: str):
-    return pad2flowir.convert_file_with_selectors(FIXTURES / name)
+    return pad2flow.convert_file_with_selectors(FIXTURES / name)
 
 
 def body(program):
@@ -101,11 +101,11 @@ def test_launch_skips_nonliteral_unknown_and_empty_paths():
     ("C:\\tools\\", ""),
 ])
 def test_exe_name_normalization(path, exe):
-    assert pad2flowir._exe_name(path) == exe
+    assert pad2flow._exe_name(path) == exe
 
 
 def test_launch_uses_eq_only_all_steps_no_synthetics():
-    c = pad2flowir.PadConverter("t.txt")
+    c = pad2flow.PadConverter("t.txt")
     c.ui = pad_ui.UiRepository(screens={
         "HasEq": {"window": [{"match": {"Name": {"contains": "x"}}}, {"match": {"ProcessName": {"eq": "App"}}}]},
         "HasContainsOnly": {"window": [{"match": {"ProcessName": {"contains": "App"}}}]},
@@ -182,7 +182,7 @@ def test_titleclass_nonliteral_is_unsupported():
 
 
 def test_titleclass_synthetic_numbering_skips_taken_names():
-    c = pad2flowir.PadConverter("t.txt")
+    c = pad2flow.PadConverter("t.txt")
     c.ui = pad_ui.UiRepository(screens={'TitleClass Class="C" Title="T"': {"window": []},
                                         'TitleClass Class="C" Title="T" #2': {"window": []}})
     ref, name = c.synthetic_screen("C", "T", "main/0")
@@ -196,7 +196,7 @@ def test_titleclass_synthetic_numbering_skips_taken_names():
 ])
 def test_lifecycle_key_text_is_checked_statically(aid, head):
     text = f"{aid} {head} TextToSend: $'''{{Foo}}''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False\n"
-    program, report = pad2flowir.convert_text(text, "t.txt")
+    program, report = pad2flow.convert_text(text, "t.txt")
     (st,) = body(program)
     assert st["kind"] == "unsupported" and st["reason"].startswith("UnknownKeyName"), st
     assert report["summary"]["unsupported"] == 1
@@ -240,7 +240,7 @@ def test_unthreadable_uses_stay_targetless_calls():
 
 
 def _threaded(stmts, idx):
-    c = pad2flowir.PadConverter("t.txt")
+    c = pad2flow.PadConverter("t.txt")
     c.report.items.clear()
     path = stmts[idx]["origin"]["path"]
     c.report.item(path, "a", "action", "converted", "call")
@@ -252,13 +252,13 @@ def _threaded(stmts, idx):
 
 
 def _get(path, var, control=None, field="WindowInstance"):
-    return {"kind": "call", "capability": pad2flowir.UI_GET_WINDOW,
+    return {"kind": "call", "capability": pad2flow.UI_GET_WINDOW,
             "args": {"Control": {"$ui": control or "S"}}, "bind": {var: field},
             "origin": {"tool": "pad", "file": "t.txt", "path": path, "action": "GetWindow"}}
 
 
 def _use(path, var):
-    return {"kind": "call", "capability": next(iter(pad2flowir.UI_BY_INSTANCE)),
+    return {"kind": "call", "capability": next(iter(pad2flow.UI_BY_INSTANCE)),
             "args": {"WindowInstance": {"var": var}},
             "origin": {"tool": "pad", "file": "t.txt", "path": path, "action": "ByInstance"}}
 

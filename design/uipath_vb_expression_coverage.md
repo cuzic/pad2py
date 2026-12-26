@@ -57,7 +57,7 @@ Microsoft.VisualBasic の関数、UiPath で既定で使える .NET の型)を�
 | 未対応 | TODO になる(生成コードはその位置で止まる) |
 | 対象外 | UiPath の式では書けない・使い道がない(式ツリーにできない、画面への副作用のある関数など) |
 
-コーパスの列は、実コーパス(~/flowir-corpus/uipath、VB のプロジェクトの式 15,852 個)でその項目に当たる式の数
+コーパスの列は、実コーパス(<corpus>/uipath、VB のプロジェクトの式 15,852 個)でその項目に当たる式の数
 (正規表現で数えた目安。メンバー名だけで数える項目は、ほかの型の同じ名前も含む)。
 
 ## 3. 集計
@@ -126,7 +126,7 @@ Microsoft.VisualBasic の関数(Left・Mid・InStr・DateDiff など 58 項目)�
 
 ```bash
 cd ~/pad2py-web-integrated
-uv run python -W ignore -m tools.uipath_vb_coverage ~/flowir-corpus/uipath > design/uipath_vb_expression_coverage_table.md
+uv run python -W ignore -m tools.uipath_vb_coverage <corpus>/uipath > design/uipath_vb_expression_coverage_table.md
 ```
 
 項目を足すときは `tools/uipath_vb_coverage_items.py` に例の式とコーパスで数える正規表現を書く。状態は手で書かない

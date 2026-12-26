@@ -1,5 +1,5 @@
 {
-  "flowir": "0.1",
+  "truestepFlow": "0.1",
   "name": "update_prices",
   "culture": "invariant",
   "source": { "tool": "manual" },

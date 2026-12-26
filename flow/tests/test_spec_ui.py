@@ -121,8 +121,8 @@ def test_pad_keys_table() -> None:
 
 def test_pad_attribute_and_tag_tables() -> None:
     a = load(SPEC / "data" / "pad-selector-attributes.json")
-    assert {x["flowir"] for x in a["attributes"]} == {"Name", "AutomationId", "ClassName", "ProcessName"}
-    assert {x["flowir"] for x in a["operators"]} == {"eq", "ne", "contains", "startsWith", "endsWith"}
+    assert {x["flow"] for x in a["attributes"]} == {"Name", "AutomationId", "ClassName", "ProcessName"}
+    assert {x["flow"] for x in a["operators"]} == {"eq", "ne", "contains", "startsWith", "endsWith"}
     t = load(SPEC / "data" / "pad-element-tags.json")["tags"]
     assert {"button", "edit", "text", "window", "document"} <= set(t)
     assert set(t["document"]["controlTypes"]) == {"Document", "Edit"}

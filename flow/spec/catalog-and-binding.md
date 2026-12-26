@@ -34,7 +34,7 @@ into one document, and a binding names the catalog of each server it uses.
 |---|---|
 | `unverifiableReasonCodes` (top level) | the reason codes an `Unverifiable` result can carry (`Declared`, `ObserverFailed`, `NoValidatedExpect`, `EffectNotDurable`, `HumanAttested`), each with a `meaning` |
 | `verification.timeoutMs`, `settleMs`, `reasonCodes` | how long the verifier may take, how long it waits for the effect to settle, and the codes it can report (`ObserverFailed` when verifiable, `Declared` when not) |
-| value types of `inputSchema`/`outputSchema` | besides `string`/`boolean`/enum: `Int` (`integer`, Int64 bounds, `x-flowir-type: int64`), `Decimal` (canonical string, `decimal`), `DateTime` (`date-time` string, `datetime`), `ListOf` (`array`), `Nullable` (`anyOf` the inner schema and `null`), `Secret` (`{"$secret": {id, version}}`, `secret`) |
+| value types of `inputSchema`/`outputSchema` | besides `string`/`boolean`/enum: `Int` (`integer`, Int64 bounds, `x-flow-type: int64`), `Decimal` (canonical string, `decimal`), `DateTime` (`date-time` string, `datetime`), `ListOf` (`array`), `Nullable` (`anyOf` the inner schema and `null`), `Secret` (`{"$secret": {id, version}}`, `secret`) |
 | `safety.effect` | `ReadOnly` < `Additive` (only adds) < `Destructive` (may lose data). The **worst case** over all argument values |
 | `safety.idempotent` | repeating with the same arguments has no further effect. Worst case |
 | `requiresCallId` | true exactly when the worst case is not idempotent. Then `callId` is a required string parameter; otherwise passing one is `InvalidArgument`. Exception: a source catalog (§4a) declares `requiresCallId` but carries no `callId` parameter — it declares the shape only, and the entry is never called unbound |
@@ -47,7 +47,7 @@ into one document, and a binding names the catalog of each server it uses.
 including `verification: {status: "Verified", evidence}` or
 `{status: "Unverifiable", reasonCode, reason}` (`reasonCode`: `Declared`, `ObserverFailed`,
 `NoValidatedExpect`, `EffectNotDurable`, `HumanAttested`). A failure has `isError: true`, no `structuredContent`, and
-`{code, message}` in `_meta["flowir/error"]` and in the text content. An `OutcomeUnknown` adds, at the top level of the same object, `callId`, `tool`, `startedAt`, `cause`, `reason` and
+`{code, message}` in `_meta["truestep/error"]` and in the text content. An `OutcomeUnknown` adds, at the top level of the same object, `callId`, `tool`, `startedAt`, `cause`, `reason` and
 (when a pre-state was recorded) `preSummary`; `evidence` holds only observed facts.
 
 **Reason codes** (`reasonCode` of an `Unverifiable` result; the closed list):
@@ -82,7 +82,7 @@ caller is the gate.
 1. No server identity: the catalog does not say which server/version produced it. Add
    `server: {name, version}` at top level so a binding can check that a catalog belongs to the
    pinned server.
-2. `x-flowir-type` is the only link to flowir types and only `path` exists. Add `secret`,
+2. `x-flow-type` is the only link to flow types and only `path` exists. Add `secret`,
    `datetime`, `table`, `bytes`, `connection`, `handle:<kind>` (§3).
 3. No per-action `version` / `preVersion`: needed to detect that a recorded call was made by an
    incompatible implementation.
@@ -99,13 +99,13 @@ fields as optional, so adding them is not a breaking change.
 ## 2. Binding
 
 ```json
-{ "flowirBinding": "0.2",
+{ "flowBinding": "0.2",
   "name": "office-pc-07",
   "catalogs": [ { "path": "catalogs/pad.catalog.json", "sha256": "..." },
                 { "path": "catalogs/fs.catalog.json", "sha256": "..." } ],
   "adapters": [ { "path": "adapters/pad-fs.adapters.json", "sha256": "..." } ],
   "servers": {
-    "fs": { "transport": "stdio", "command": ["flowir-fs"], "version": "0.1.0", "sha256": "...",
+    "fs": { "transport": "stdio", "command": ["truestep-fs"], "version": "0.1.0", "sha256": "...",
             "secretStore": false } },
   "capabilities": {
     "fs.copy_file": { "server": "fs", "tool": "fs.copy_file" },
@@ -153,7 +153,7 @@ unused source declarations never affect a run.
 ### 2.2 Adapters
 
 An **adapter** maps one source capability to one tool, declaratively: a fixed vocabulary plus the
-existing flowir expressions (expressions.md; pure). An adapter carries no code, and no path or
+existing flow expressions (expressions.md; pure). An adapter carries no code, and no path or
 character-encoding meaning (paths are the server's: the runner may drive a server on another
 machine). One adapter holds `capability`, `tool`, `args`, `ignore`, `result`, `errors`, `fanOut`
 and `provenance`. Adapter files are shared per source–server pair (`adapters/<source>-<server>.adapters.json`),
@@ -166,7 +166,7 @@ pinned by SHA-256 from the binding; a binding holds no inline adapter.
 | 〃 | `from` with `"ifAbsent": <literal>` | the value when the program did not pass that argument (the source default; knowledge, so covered by `provenance`) |
 | 〃 | `from` with `"asList": true` | a list passes as is, a scalar is wrapped in a one-element list. `null` is `AdapterUnmapped` |
 | 〃 | `{"const": <literal>}` | a constant |
-| 〃 | `{"expr": <expression>}` | a flowir expression. `{"var": "X"}` reads **source argument X** (program variables are not visible). Pure, OS-independent computation only |
+| 〃 | `{"expr": <expression>}` | a flow expression. `{"var": "X"}` reads **source argument X** (program variables are not visible). Pure, OS-independent computation only |
 | 〃 | `{"selector": "<source argument>"}` | the resolved selector of a `$ui` argument (ui.md §3.2) |
 | `ignore.<source arg>` | `{"when": [values, ...]}` | a source argument the tool has not. Dropped only when the value is one of the listed values (or the argument is absent). Any other value is `AdapterUnmapped` (never silently change the meaning) |
 | 〃 | `{"always": true, "reason": "..."}` | an argument that does not affect the meaning (display formatting and the like). Reported as an approximation at load time |
@@ -229,7 +229,7 @@ directly). The proxy is an ordinary server in `servers`.
 ### 2.3 UI launch allowlist and close scope
 
 Starting applications and closing windows are permitted by the environment, in the binding's
-`ui` section. Both are additive optional keys; the binding stays `flowirBinding: "0.2"`:
+`ui` section. Both are additive optional keys; the binding stays `flowBinding: "0.2"`:
 
 ```json
 "ui": { "selectors": {"path": "...", "sha256": "..."},
@@ -257,24 +257,24 @@ Starting applications and closing windows are permitted by the environment, in t
 
 ## 3. Types on the wire
 
-MCP arguments and results are plain JSON. The runner converts between flowir values and the
-JSON the tool's schema expects, guided by the JSON Schema `type` and `x-flowir-type`:
+MCP arguments and results are plain JSON. The runner converts between flow values and the
+JSON the tool's schema expects, guided by the JSON Schema `type` and `x-flow-type`:
 
-| Schema | flowir type | Wire |
+| Schema | flow type | Wire |
 |---|---|---|
 | `string` | `string` | JSON string; a string with an unpaired surrogate is `InvalidArgument` (BeforeEffect) before the call (expressions.md §1) |
-| `string`, `x-flowir-type: path` | `string` | JSON string (native separators; the server normalises) |
+| `string`, `x-flow-type: path` | `string` | JSON string (native separators; the server normalises) |
 | `integer` | `int` | JSON number; \|v\| > 2^53 − 1 is `InvalidArgument` before the call |
-| `number` | `decimal` | JSON number written as the canonical decimal string (receivers using binary doubles may lose digits; a server that needs exact decimals declares `string` + `x-flowir-type: decimal`) |
+| `number` | `decimal` | JSON number written as the canonical decimal string (receivers using binary doubles may lose digits; a server that needs exact decimals declares `string` + `x-flow-type: decimal`) |
 | `boolean` | `bool` | JSON boolean |
-| `string`, `x-flowir-type: decimal` | `decimal` | the canonical string of the value: no trailing fractional zeros, an integral value without a point (`"3"`, `"1.5"`; never `"3.0"`), because a runner's value has no observable scale (expressions.md §2) |
-| `string`, `x-flowir-type: datetime` | `datetime` | ISO 8601 with offset as in the `$datetime` literal (`Z` or `±HH:MM`) |
+| `string`, `x-flow-type: decimal` | `decimal` | the canonical string of the value: no trailing fractional zeros, an integral value without a point (`"3"`, `"1.5"`; never `"3.0"`), because a runner's value has no observable scale (expressions.md §2) |
+| `string`, `x-flow-type: datetime` | `datetime` | ISO 8601 with offset as in the `$datetime` literal (`Z` or `±HH:MM`) |
 | `string`, `contentEncoding: base64` | `bytes` | base64 |
-| `object`, `x-flowir-type: table` | `table` | `{"columns": [...], "rows": [[...]]}`, cells as plain JSON |
-| `object`, `x-flowir-type: secret` | `secret` | `{"$secret": {"id", "version"}}` (secrets.md §4) |
-| `object`, `x-flowir-type: resource:<kind>` | `resource:<kind>` | `{"resource": {"run", "kind", "name"}}` (§5) |
-| `string`, `x-flowir-type: connection` | `string` | the connection name (§4) |
-| `string`, `x-flowir-type: handle:<kind>` | `handle:<kind>` | the opaque handle string (§5) |
+| `object`, `x-flow-type: table` | `table` | `{"columns": [...], "rows": [[...]]}`, cells as plain JSON |
+| `object`, `x-flow-type: secret` | `secret` | `{"$secret": {"id", "version"}}` (secrets.md §4) |
+| `object`, `x-flow-type: resource:<kind>` | `resource:<kind>` | `{"resource": {"run", "kind", "name"}}` (§5) |
+| `string`, `x-flow-type: connection` | `string` | the connection name (§4) |
+| `string`, `x-flow-type: handle:<kind>` | `handle:<kind>` | the opaque handle string (§5) |
 | `object` | `record` | JSON object |
 | `array` | `list<…>` | JSON array |
 
@@ -287,7 +287,7 @@ A program names a connection (`"connection": "crm"`); the binding says what it i
 addresses, account names and credentials therefore never appear in a program. The runner passes
 the connection to the server as the connection name; the server receives the connection
 definitions (including `$secret` references, never plaintext) at start-up from the runner, in the
-`flowir/connections` field of the `initialize` request's `_meta`. A connection whose credentials
+`truestep/connections` field of the `initialize` request's `_meta`. A connection whose credentials
 change destination (another tenant, another database) gets a **new connection name and new secret
 ids** (secrets.md §3).
 
@@ -295,7 +295,7 @@ ids** (secrets.md §3).
 
 Converted programs call capabilities in the source namespaces. Until a server implements an
 action, `catalogs/pad.catalog.json` and `catalogs/uipath.catalog.json` list every capability the
-converters can emit (`python -m flowir.source_catalog` generates them from the converters' action
+converters can emit (`python -m truestep.flow.source_catalog` generates them from the converters' action
 tables and their corpus; `--check` fails when they are stale). A runner checks capability names
 and argument names against them at load time (program.md §9, 3). They are valid catalogs and
 declare everything the converter does not know **strictly**: `Destructive`, not idempotent,
@@ -364,7 +364,7 @@ Some resources live across calls: an opened workbook, a mail session, a long que
     §5.1. An `acquires` action MUST be `safety.idempotent: true` with `requiresCallId: false`
     (checked at load time, program.md §9, 9);
   - an action that closes it has `"resource": {"releases": "<kind>"}`;
-  - an action that uses it has a parameter with `x-flowir-type: resource:<kind>`.
+  - an action that uses it has a parameter with `x-flow-type: resource:<kind>`.
   A server MUST NOT save or commit anything when it discards a session because the run ended
   without a `close` (a halted run, which freezes without unwinding, program.md §4.3, or a `stop`). After a restart of the **server** its sessions are
   gone and the next call using one fails with `ResourceLost` (BeforeEffect, halting); a resume

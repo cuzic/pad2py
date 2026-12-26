@@ -17,7 +17,7 @@ import pytest
 
 pytest.importorskip("mcp")
 import expect_synth as syn  # noqa: E402
-from truestep.flow import pad2flowir  # noqa: E402
+from truestep.flow import pad2flow  # noqa: E402
 from truestep.flow.expect import cli as expect_cli  # noqa: E402
 from truestep.flow.expect import review  # noqa: E402
 from truestep_pywinauto.runner.binding import load_binding  # noqa: E402
@@ -35,7 +35,7 @@ ROOT = HERE.parent
 FOCUS, SEND, WAIT, PRESS = ("pad.uiAutomation.focusTextField", "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
                             "pad.uiAutomation.waitForWindowContent.windowToContainElement", "pad.uiAutomation.pressButton")
 ERR = {"otherwise": "pad.uiAutomation.ActionFailed"}
-ADAPTERS = {"flowirAdapters": "0.1", "adapters": [
+ADAPTERS = {"flowAdapters": "0.1", "adapters": [
     {"capability": FOCUS, "tool": "ui.focus_element", "args": {"target": {"selector": "TextField"}}, "result": {}, "errors": ERR},
     {"capability": SEND, "tool": "ui.send_keys", "args": {
         "text": {"from": "TextToSend"}, "delayMs": {"from": "DelayBetweenKeystrokes"}, "context": {"selector": "uiContext"}},
@@ -96,7 +96,7 @@ class Pipeline:
     def __init__(self, tmp):
         self.dir = tmp
         d = tmp
-        assert pad2flowir.main([str(HERE / "fixtures" / "gauntlet_designer.txt"), "-o", str(d / "g.program.json"),
+        assert pad2flow.main([str(HERE / "fixtures" / "gauntlet_designer.txt"), "-o", str(d / "g.program.json"),
                                 "--report", str(d / "g.report.json"), "--selectors", str(d / "g.selectors.json")]) == 0
         self.program = json.loads((d / "g.program.json").read_text(encoding="utf-8"))
         (d / "pad.catalog.json").write_bytes((ROOT / "catalogs" / "pad.catalog.json").read_bytes())
@@ -104,7 +104,7 @@ class Pipeline:
         (d / "ui.adapters.json").write_text(json.dumps(ADAPTERS), encoding="utf-8")
         self.binding_path = d / "binding.json"
         sel_bytes = (d / "g.selectors.json").read_bytes()
-        b = {"flowirBinding": "0.1", "name": "gauntlet", "catalogs": [{"path": "pad.catalog.json"}, {"path": "ui.catalog.json"}],
+        b = {"flowBinding": "0.1", "name": "gauntlet", "catalogs": [{"path": "pad.catalog.json"}, {"path": "ui.catalog.json"}],
              "adapters": [{"path": "ui.adapters.json"}],
              "servers": {"ui": {"transport": "stdio", "command": [sys.executable, "-c", "pass"], "version": "test"}},
              "capabilities": {c: {"server": "ui", "tool": t, "adapter": f"{c}/{t}"} for c, t in TOOL_OF.items()},

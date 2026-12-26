@@ -1,4 +1,4 @@
-"""The read-only journal tool (`flowir-journal list` / `show`) on hand-made journals in the documented line format."""
+"""The read-only journal tool (`truestep-journal list` / `show`) on hand-made journals in the documented line format."""
 
 from __future__ import annotations
 

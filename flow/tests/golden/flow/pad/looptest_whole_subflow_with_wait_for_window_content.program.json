@@ -1,0 +1,32 @@
+{
+  "truestepFlow": "0.1",
+  "name": "looptest_whole_subflow_with_wait_for_window_content",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "looptest_whole_subflow_with_wait_for_window_content.txt"
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.waitForWindowContent.windowToContainElement",
+          "args": {
+            "Element": {
+              "$ui": "Window 'Untitled - Notepad'/Document 'Text Editor'"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "looptest_whole_subflow_with_wait_for_window_content.txt",
+            "path": "main/0",
+            "action": "UIAutomation.WaitForWindowContent.WindowToContainElement"
+          }
+        }
+      ]
+    }
+  }
+}

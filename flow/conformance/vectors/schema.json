@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "flowir golden vector file",
+  "title": "flow golden vector file",
   "description": "A vector file: {formatVersion, environment, vectors[]} for one action. Values use the typed model of README.md; a bare JSON number is never valid.",
   "type": "object",
   "required": [

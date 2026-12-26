@@ -1,0 +1,118 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth_block_error_repeat.txt"
+  },
+  "program": "synth_block_error_repeat",
+  "summary": {
+    "items": 5,
+    "converted": 3,
+    "approximated": 2,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "block": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "keyword": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "on-error": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0/body/0",
+      "action": "File.Copy",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/0/body/1",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/0",
+      "action": "BLOCK",
+      "kind": "block",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "BLOCK has no flow equivalent: its statements are inlined"
+      ]
+    },
+    {
+      "path": "main/0/onError/arm0/0",
+      "action": "REPEAT ACTION",
+      "kind": "keyword",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "PAD's retry count and interval are not in the DSL: configured defaults used",
+        "every action of the block is repeated on its own",
+        "after the attempts are used up the error propagates",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "main/0/onError",
+      "action": "ON BLOCK ERROR",
+      "kind": "on-error",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors",
+        "PAD's retry count and interval are not in the DSL: configured defaults used"
+      ]
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "catch-before-effect-only",
+      "path": "main/0/onError",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "*"
+      ]
+    },
+    {
+      "code": "repeat-action-defaults",
+      "path": "main/0/onError",
+      "detail": "REPEAT ACTION has no count/interval in the DSL",
+      "value": {
+        "max": 3,
+        "delayMs": 1000
+      }
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

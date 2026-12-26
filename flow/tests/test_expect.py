@@ -1,4 +1,4 @@
-"""flowir-expect: derive and review (spec/ui.md sections 7, 10, 12, 13) on synthetic recordings."""
+"""truestep-expect: derive and review (spec/ui.md sections 7, 10, 12, 13) on synthetic recordings."""
 
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def test_gauntlet_matches_the_golden_file(tmp_path):
 def test_derivation_block_records_ids_and_hashes_not_values(tmp_path):
     doc, _ = run_derive(tmp_path, gauntlet(latency=20))
     runs = doc["derivation"]["runs"]
-    assert [r["input"] for r in runs] == ["A", "B"] and doc["derivation"]["floorMs"] == 5000 and doc["derivation"]["tool"].startswith("flowir-expect")
+    assert [r["input"] for r in runs] == ["A", "B"] and doc["derivation"]["floorMs"] == 5000 and doc["derivation"]["tool"].startswith("truestep-expect")
     assert runs[0]["events"] == {"format": "wintrail-export-jsonl", "sha256": __import__("hashlib").sha256((tmp_path / "r1.jsonl").read_bytes()).hexdigest()}
     raw = (tmp_path / "out.json").read_text(encoding="utf-8")
     assert "Alpha" not in raw and "Beta" not in raw
@@ -315,7 +315,7 @@ def test_review_approve_reject_and_pin(tmp_path, capsys):
     doc, _ = run_derive(tmp_path, gauntlet(latency=20))
     out = tmp_path / "out.json"
     binding = tmp_path / "gauntlet.binding.json"
-    binding.write_text(json.dumps({"flowirBinding": "0.3", "ui": {"selectors": {"path": "s.json", "sha256": "0" * 64}}}), encoding="utf-8")
+    binding.write_text(json.dumps({"flowBinding": "0.3", "ui": {"selectors": {"path": "s.json", "sha256": "0" * 64}}}), encoding="utf-8")
     assert cli.main(["review", str(out)]) == 0                                      # list only: file unchanged
     listing = capsys.readouterr().out
     assert "main.3" in listing and "elementAppears" in listing and "4 not reviewed" in listing
@@ -457,7 +457,7 @@ def test_runs_from_the_neutral_format_derive_the_same(tmp_path):
     out = tmp_path / "n.out.json"
     assert cli.main(["derive", "--program", str(FIX / "gauntlet.program.json"), "--selectors", str(GAUNTLET_SEL), "--out", str(out)] + [x for r in runs for x in ("--run", r)]) == 0
     assert load(out)["positions"]["main.3"]["expect"]["match"] == {"name": "保存しました"}
-    assert load(out)["derivation"]["runs"][0]["events"]["format"] == "flowir-neutral-jsonl"
+    assert load(out)["derivation"]["runs"][0]["events"]["format"] == "truestep-neutral-jsonl"
 
 
 def test_bad_inputs_exit_with_a_message(tmp_path, capsys):

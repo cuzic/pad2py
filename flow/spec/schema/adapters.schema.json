@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowir.invalid/spec/0.1/adapters.schema.json",
-  "title": "flowir binding adapters",
+  "$id": "https://flow.invalid/spec/0.1/adapters.schema.json",
+  "title": "flow binding adapters",
   "description": "One file of declarative adapters: each maps one source capability to one tool (catalog-and-binding.md section 2). The file holds a LIST of adapters (each entry carries its own capability and tool, so it is self-describing); the runner reads this list form. Rules that need the catalogs or the program (coverage of source arguments, mapped values inside the tool's enums, unmapped literals, error coverage) are load-time checks (program.md section 9), not part of this schema.",
   "type": "object",
-  "required": ["flowirAdapters", "adapters"],
+  "required": ["flowAdapters", "adapters"],
   "properties": {
-    "flowirAdapters": { "const": "0.1" },
+    "flowAdapters": { "const": "0.1" },
     "sourceCatalog": {
       "description": "The source catalog whose capability shapes the adapters were written against.",
       "type": "object",

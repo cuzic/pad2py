@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowir.invalid/spec/0.1/binding.schema.json",
-  "title": "flowir binding",
+  "$id": "https://flow.invalid/spec/0.1/binding.schema.json",
+  "title": "flow binding",
   "description": "Maps capabilities to MCP server tools for one environment (catalog-and-binding.md section 2). The rule 'safety only stricter than the catalog' needs the catalog and is a load-time check.",
   "type": "object",
-  "required": ["flowirBinding", "name", "catalogs", "servers", "capabilities"],
+  "required": ["flowBinding", "name", "catalogs", "servers", "capabilities"],
   "properties": {
-    "flowirBinding": { "const": "0.2" },
+    "flowBinding": { "const": "0.2" },
     "name": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
     "catalogs": {

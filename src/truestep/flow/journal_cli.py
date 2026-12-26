@@ -1,4 +1,4 @@
-"""Read-only command line view of a call journal: `flowir-journal list` and `flowir-journal show`.
+"""Read-only command line view of a call journal: `truestep-journal list` and `truestep-journal show`.
 
 The journal is the durable record of calls that carry a `callId` (see the servers' README). This tool only reads: it
 never writes a row, never takes a lock for longer than a probe and never deletes a file. Standard library only, so it
@@ -8,7 +8,7 @@ Commands that change a journal (`resolve`, `release`, `gc`, `quarantine`, `rotat
 yet. They are listed in the usage so nobody mistakes the tool for a complete one; running one exits with status 2.
 TODO: implement them on top of `scan` below, writing rows under the directory lock like the servers do.
 
-Journal directory: `<state>/flowir/journal/<server>/` with `<state>` = `$XDG_STATE_HOME` or `~/.local/state`.
+Journal directory: `<state>/truestep/journal/<server>/` with `<state>` = `$XDG_STATE_HOME` or `~/.local/state`.
 Segment line: `<JSON> TAB <CRC-32 of the JSON bytes as 8 hex digits> LF`.
 """
 
@@ -140,7 +140,7 @@ def journal_dir(args: argparse.Namespace) -> Path:
     if args.dir:
         return Path(args.dir)
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
-    return Path(base) / "flowir" / "journal" / (args.server or "fs")
+    return Path(base) / "truestep" / "journal" / (args.server or "fs")
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -193,7 +193,7 @@ def cmd_show(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="truestep-journal", description="Look at a flowir call journal (read-only for now).")
+    p = argparse.ArgumentParser(prog="truestep-journal", description="Look at a flow call journal (read-only for now).")
     p.add_argument("--dir", help="journal directory (default: the state directory of --server)")
     p.add_argument("--server", help="server name, e.g. fs or zip (default fs)")
     sub = p.add_subparsers(dest="command", required=True)
@@ -214,7 +214,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _not_implemented(name: str) -> int:
-    print(f"flowir-journal {name}: not implemented yet (this tool only lists and shows)", file=sys.stderr)
+    print(f"truestep-journal {name}: not implemented yet (this tool only lists and shows)", file=sys.stderr)
     return 2
 
 

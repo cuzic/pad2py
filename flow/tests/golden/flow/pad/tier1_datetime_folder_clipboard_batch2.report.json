@@ -1,0 +1,108 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "tier1_datetime_folder_clipboard_batch2.txt"
+  },
+  "program": "tier1_datetime_folder_clipboard_batch2",
+  "summary": {
+    "items": 8,
+    "converted": 7,
+    "approximated": 1,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 7,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "DateTime.GetCurrentDateTime.Local",
+      "kind": "action",
+      "status": "approximated",
+      "emits": "call",
+      "notes": [
+        "DateTimeFormat ignored: flow datetimes carry no display format"
+      ]
+    },
+    {
+      "path": "main/1",
+      "action": "DateTime.Add",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "DateTime.Subtract",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "Folder.GetFiles",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "Compression.ZipFiles",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "Clipboard.GetText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "Clipboard.SetText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "Clipboard.Clear",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "local-time-zone",
+      "path": "main/0",
+      "detail": "PAD local time has no zone in flow; flow.now is called with this zone",
+      "value": "UTC"
+    },
+    {
+      "code": "secret-to-provision",
+      "path": "main/4.Password",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_datetime_folder_clipboard_batch2.main-4.password.1`",
+      "value": "tier1_datetime_folder_clipboard_batch2.main-4.password.1"
+    }
+  ],
+  "secrets": [
+    "tier1_datetime_folder_clipboard_batch2.main-4.password.1"
+  ],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

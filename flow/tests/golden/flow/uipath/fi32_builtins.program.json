@@ -1,0 +1,94 @@
+{
+  "truestepFlow": "0.1",
+  "name": "fi32_builtins",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flow 0.1.0",
+    "file": "fi32_builtins"
+  },
+  "entry": "Main",
+  "flows": {
+    "Main": {
+      "locals": {
+        "msg": {
+          "type": "string"
+        }
+      },
+      "body": [
+        {
+          "kind": "unsupported",
+          "tool": "uipath",
+          "action": "Assign",
+          "reason": "VB/.NET built-in 'Now' is not supported: 'Now.ToString'",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_builtins",
+            "path": "Main/root/body/0",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "uipath",
+          "action": "Assign",
+          "reason": "VB/.NET built-in 'Environment' is not supported: 'Environment.CurrentDirectory'",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_builtins",
+            "path": "Main/root/body/1",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "uipath",
+          "action": "Assign",
+          "reason": "VB/.NET built-in 'DateTime' is not supported: 'DateTime.Now'",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_builtins",
+            "path": "Main/root/body/2",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "uipath",
+          "action": "Assign",
+          "reason": "VB/.NET built-in 'StringSplitOptions' is not supported: 'StringSplitOptions.None'",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_builtins",
+            "path": "Main/root/body/3",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "uipath",
+          "action": "Assign",
+          "reason": "VB/.NET built-in 'System' is not supported: 'System.Guid.NewGuid.ToString'",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_builtins",
+            "path": "Main/root/body/4",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "uipath",
+          "action": "Assign",
+          "reason": "name 'typoVar123' is not a declared variable or argument",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_builtins",
+            "path": "Main/root/body/5",
+            "action": "Assign"
+          }
+        }
+      ]
+    }
+  }
+}

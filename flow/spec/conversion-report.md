@@ -2,15 +2,15 @@
 
 Schema: [`schema/conversion-report.schema.json`](schema/conversion-report.schema.json).
 
-A converter (`pad2flowir`, `uipath2flowir`) writes a report next to every program it produces
+A converter (`pad2flow`, `uipath2flow`) writes a report next to every program it produces
 (program.md section 8). The report is JSON, **deterministic** (the same source and options give
 the same bytes) and contains no absolute paths and no secret values. A converter MUST NOT drop a
 source construct without an item: **every source construct it visits has exactly one item**.
 
 ```json
 {
-  "flowirReport": "0.1",
-  "converter": "pad2flowir 0.1.0",
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
   "source": { "tool": "pad", "file": "daily.txt" },
   "program": "daily",
   "summary": { "items": 12, "converted": 9, "approximated": 1, "unsupported": 2, "ignored": 0,
@@ -18,8 +18,8 @@ source construct without an item: **every source construct it visits has exactly
   "items": [
     { "path": "main/3", "action": "Folder.Copy", "kind": "action", "status": "converted", "emits": "call" },
     { "path": "main/4", "action": "GOTO MyLabel", "kind": "keyword", "status": "unsupported", "emits": "unsupported",
-      "reason": "GOTO: labels and goto are not in flowir v0" } ],
-  "unsupported": [ { "path": "main/4", "action": "GOTO MyLabel", "reason": "GOTO: labels and goto are not in flowir v0" } ],
+      "reason": "GOTO: labels and goto are not in flow v0" } ],
+  "unsupported": [ { "path": "main/4", "action": "GOTO MyLabel", "reason": "GOTO: labels and goto are not in flow v0" } ],
   "assumptions": [ { "code": "loop-max-default", "path": "main/5", "detail": "...", "value": 100000 } ],
   "secrets": [],
   "notes": [ "Convention: ..." ]
@@ -28,11 +28,11 @@ source construct without an item: **every source construct it visits has exactly
 
 | Member | Meaning |
 |---|---|
-| `items` | one per source construct, in source order. `path` is the converter's position of the construct in the source (PAD: `main/<i>/...`; UiPath: `<flow>/<activity path>`; the same text is in the `origin.path` of the statement it produced). `action` is the source action or activity (`Text.Trim`, `If`), `kind` the source construct class, `emits` the flowir statement kind it became (`call`, `if`, `try`, ..., `inline` when it only groups statements, `note` for a comment kept as a statement `note`, `none` when it needs no statement) |
+| `items` | one per source construct, in source order. `path` is the converter's position of the construct in the source (PAD: `main/<i>/...`; UiPath: `<flow>/<activity path>`; the same text is in the `origin.path` of the statement it produced). `action` is the source action or activity (`Text.Trim`, `If`), `kind` the source construct class, `emits` the flow statement kind it became (`call`, `if`, `try`, ..., `inline` when it only groups statements, `note` for a comment kept as a statement `note`, `none` when it needs no statement) |
 | `status` | `converted`: exact. `approximated`: converted with a stated difference (`notes`: a coercion that had to be assumed, a capability name that no catalog defines yet, ...). `unsupported`: not converted, an `unsupported` statement stands in its place and a runner rejects the program (`reason` is required). `ignored`: a construct without effect (comment, disabled activity) |
 | `unsupported` | the unsupported items again (path, action, reason), for readers that only want the gaps |
 | `assumptions` | every choice the converter made that the source does not state: an inferred loop limit (`loop-max-default`) or a clamped one (`loop-max-clamped`), retry defaults, a time zone, a renamed variable, a secret to provision. `value` is the value chosen |
-| `secrets` | secret ids the program references; provision each (`flowir secret set <id>`) |
+| `secrets` | secret ids the program references; provision each (`truestep secret set <id>`) |
 | `notes` | conventions that apply to the whole program (naming of capabilities and arguments, typing) |
 
 A converted `catch` or `retry` is always `approximated`: the source handled all errors, the

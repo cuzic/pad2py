@@ -1,0 +1,360 @@
+{
+  "truestepFlow": "0.1",
+  "name": "tier1_web_xml_batch8",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "tier1_web_xml_batch8.txt"
+  },
+  "inputs": {
+    "SQLConnection": {
+      "type": "any"
+    }
+  },
+  "globals": {
+    "WebPageText": {
+      "type": "any"
+    },
+    "WebServiceResponseHeaders": {
+      "type": "any"
+    },
+    "WebServiceResponse": {
+      "type": "any"
+    },
+    "StatusCode": {
+      "type": "any"
+    },
+    "SoapServiceResponseHeaders": {
+      "type": "any"
+    },
+    "SoapServiceResponse": {
+      "type": "any"
+    },
+    "StatusCode2": {
+      "type": "any"
+    },
+    "XmlDocument": {
+      "type": "any"
+    },
+    "XmlElementValue": {
+      "type": "any"
+    },
+    "XmlAttributeValue": {
+      "type": "any"
+    },
+    "XPathResults": {
+      "type": "any"
+    }
+  },
+  "secrets": [
+    "tier1_web_xml_batch8.main-1.password.1"
+  ],
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.database.close",
+          "args": {
+            "Connection": {
+              "var": "SQLConnection"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/0",
+            "action": "Database.Close"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.compression.unzipFiles",
+          "args": {
+            "ArchivePath": "sample",
+            "DestinationFolder": "sample",
+            "Password": {
+              "$secret": {
+                "id": "tier1_web_xml_batch8.main-1.password.1"
+              }
+            },
+            "IncludeMask": "sample",
+            "ExcludeMask": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/1",
+            "action": "Compression.UnzipFiles"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.web.downloadFromWeb.download",
+          "args": {
+            "Url": "sample",
+            "ConnectionTimeout": {
+              "$int": "30"
+            },
+            "FollowRedirection": true,
+            "ClearCookies": false,
+            "UserAgent": "Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1.21) Gecko/20100312 Firefox/3.6",
+            "Encoding": "AutoDetect",
+            "AcceptUntrustedCertificates": false
+          },
+          "bind": {
+            "WebPageText": "WebPageText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/2",
+            "action": "Web.DownloadFromWeb.Download"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.web.invokeWebService.invokeWebService",
+          "args": {
+            "Url": "sample",
+            "Method": "Get",
+            "Accept": "application/xml",
+            "ContentType": "application/xml",
+            "CustomHeaders": "sample",
+            "RequestBody": "sample",
+            "ConnectionTimeout": {
+              "$int": "30"
+            },
+            "FollowRedirection": true,
+            "ClearCookies": false,
+            "FailOnErrorStatus": false,
+            "EncodeRequestBody": true,
+            "UserAgent": "Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1.21) Gecko/20100312 Firefox/3.6",
+            "Encoding": "AutoDetect",
+            "AcceptUntrustedCertificates": false,
+            "TrimRequestBody": true
+          },
+          "bind": {
+            "WebServiceResponseHeaders": "ResponseHeaders",
+            "WebServiceResponse": "Response",
+            "StatusCode": "StatusCode"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/3",
+            "action": "Web.InvokeWebService.InvokeWebService"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.web.invokeSoapService.invokeSoapService",
+          "args": {
+            "Endpoint": "sample",
+            "CustomHeaders": "sample",
+            "RequestBody": "sample",
+            "ConnectionTimeout": {
+              "$int": "30"
+            },
+            "FollowRedirection": true,
+            "ClearCookies": false,
+            "FailOnErrorStatus": false,
+            "UserAgent": "Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1.21) Gecko/20100312 Firefox/3.6",
+            "Encoding": "AutoDetect",
+            "AcceptUntrustedCertificates": false,
+            "TrimRequestBody": true
+          },
+          "bind": {
+            "SoapServiceResponseHeaders": "ResponseHeaders",
+            "SoapServiceResponse": "Response",
+            "StatusCode2": "StatusCode"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/4",
+            "action": "Web.InvokeSoapService.InvokeSoapService"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.readFromFile",
+          "args": {
+            "File": "sample",
+            "Encoding": "DefaultEncoding"
+          },
+          "bind": {
+            "XmlDocument": "XmlDocument"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/5",
+            "action": "XML.ReadFromFile"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.writeXmlToFile.writeToFileFormatted",
+          "args": {
+            "File": "sample",
+            "Xml": "",
+            "Encoding": "DefaultEncoding",
+            "Indentation": {
+              "$int": "2"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/6",
+            "action": "XML.WriteXmlToFile.WriteToFileFormatted"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.getXmlElementValue.getElementValue",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample"
+          },
+          "bind": {
+            "XmlElementValue": "TextValue"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/7",
+            "action": "XML.GetXmlElementValue.GetElementValue"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.setElementValue",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample",
+            "ElementValue": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/8",
+            "action": "XML.SetElementValue"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.getXmlElementAttribute.getElementAttribute",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample",
+            "AttributeName": "sample"
+          },
+          "bind": {
+            "XmlAttributeValue": "TextValue"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/9",
+            "action": "XML.GetXmlElementAttribute.GetElementAttribute"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.setElementAttribute",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample",
+            "AttributeName": "sample",
+            "AttributeValue": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/10",
+            "action": "XML.SetElementAttribute"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.removeElementAttribute",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample",
+            "AttributeName": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/11",
+            "action": "XML.RemoveElementAttribute"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.insertElement",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample",
+            "Element": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/12",
+            "action": "XML.InsertElement"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.removeElement",
+          "args": {
+            "Document": {
+              "var": "XmlDocument"
+            },
+            "XPathQuery": "sample"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/13",
+            "action": "XML.RemoveElement"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.xml.executeXPathQuery.executeXPath",
+          "args": {
+            "XmlDocument": "sample",
+            "XPathQuery": "sample"
+          },
+          "bind": {
+            "XPathResults": "XPathResults"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_web_xml_batch8.txt",
+            "path": "main/14",
+            "action": "XML.ExecuteXPathQuery.ExecuteXPath"
+          }
+        }
+      ]
+    }
+  }
+}

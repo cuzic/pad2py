@@ -1,0 +1,118 @@
+{
+  "truestepFlow": "0.1",
+  "name": "fi32_loopvars",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flow 0.1.0",
+    "file": "fi32_loopvars"
+  },
+  "entry": "Main",
+  "flows": {
+    "Main": {
+      "locals": {
+        "names": {
+          "type": "list<string>"
+        },
+        "item": {
+          "type": "string"
+        },
+        "loopTmp": {
+          "type": "string"
+        },
+        "item_2": {
+          "type": "string"
+        }
+      },
+      "body": [
+        {
+          "kind": "forEach",
+          "var": "item",
+          "in": {
+            "var": "names"
+          },
+          "max": 100000,
+          "body": [
+            {
+              "kind": "assign",
+              "var": "loopTmp",
+              "value": null,
+              "origin": {
+                "tool": "uipath",
+                "file": "fi32_loopvars",
+                "path": "Main/root/body/0/body/0",
+                "action": "Variable"
+              }
+            },
+            {
+              "kind": "assign",
+              "var": "loopTmp",
+              "value": {
+                "op": "text.upper",
+                "args": [
+                  {
+                    "var": "item"
+                  }
+                ]
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "fi32_loopvars",
+                "path": "Main/root/body/0/body/0/body/0",
+                "action": "Assign"
+              }
+            },
+            {
+              "kind": "log",
+              "level": "info",
+              "message": {
+                "var": "loopTmp"
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "fi32_loopvars",
+                "path": "Main/root/body/0/body/0/body/1",
+                "action": "LogMessage"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_loopvars",
+            "path": "Main/root/body/0",
+            "action": "ForEach"
+          }
+        },
+        {
+          "kind": "forEach",
+          "var": "item_2",
+          "in": {
+            "var": "names"
+          },
+          "max": 100000,
+          "body": [
+            {
+              "kind": "log",
+              "level": "info",
+              "message": {
+                "var": "item_2"
+              },
+              "origin": {
+                "tool": "uipath",
+                "file": "fi32_loopvars",
+                "path": "Main/root/body/1/body/0",
+                "action": "LogMessage"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_loopvars",
+            "path": "Main/root/body/1",
+            "action": "ForEach"
+          }
+        }
+      ]
+    }
+  }
+}

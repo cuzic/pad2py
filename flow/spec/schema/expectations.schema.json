@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowir.invalid/spec/0.1/expectations.schema.json",
-  "title": "flowir UI expectations file",
+  "$id": "https://flow.invalid/spec/0.1/expectations.schema.json",
+  "title": "flow UI expectations file",
   "description": "Per call position, the Expect that confirms the call and its approval state (ui.md section 7). The file holds no hash of the program or the selectors file: the binding pins the file, and the load-time check U3 compares positions, capability, target and targetSelector.",
   "type": "object",
-  "required": ["flowirUiExpectations", "positions"],
+  "required": ["flowUiExpectations", "positions"],
   "properties": {
-    "flowirUiExpectations": { "const": "0.1" },
+    "flowUiExpectations": { "const": "0.1" },
     "program": {
       "type": "object",
       "required": ["name"],

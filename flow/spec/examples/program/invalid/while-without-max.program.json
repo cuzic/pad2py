@@ -1,4 +1,4 @@
-{ "flowir": "0.1", "entry": "main",
+{ "truestepFlow": "0.1", "entry": "main",
   "globals": { "n": { "type": "int" } },
   "flows": { "main": { "body": [
     { "kind": "while", "cond": { "op": "lt", "args": [ { "var": "n" }, { "$int": "10" } ] }, "body": [] } ] } } }

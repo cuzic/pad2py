@@ -1,0 +1,107 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-fi32-subflows.txt"
+  },
+  "program": "synth-fi32-subflows",
+  "summary": {
+    "items": 7,
+    "converted": 6,
+    "approximated": 0,
+    "unsupported": 1,
+    "ignored": 0,
+    "byKind": {
+      "call": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 1,
+        "ignored": 0
+      },
+      "set": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "subflow": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "CALL Build Report",
+      "kind": "call",
+      "status": "converted",
+      "emits": "callFlow"
+    },
+    {
+      "path": "main/1",
+      "action": "CALL SendMail",
+      "kind": "call",
+      "status": "converted",
+      "emits": "callFlow",
+      "notes": [
+        "input arguments assigned to the shared variables before the call (PAD variables are globals, so the callee reads them as its inputs)",
+        "output arguments read back from the shared variables after the call"
+      ]
+    },
+    {
+      "path": "main/2",
+      "action": "CALL Missing",
+      "kind": "call",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "CALL to unknown subflow 'Missing' (no FUNCTION of this name in the file)"
+    },
+    {
+      "path": "Build_Report/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Build_Report",
+      "action": "FUNCTION Build Report",
+      "kind": "subflow",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "SendMail/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "SendMail",
+      "action": "FUNCTION SendMail",
+      "kind": "subflow",
+      "status": "converted",
+      "emits": "flow"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/2",
+      "action": "CALL Missing",
+      "reason": "CALL to unknown subflow 'Missing' (no FUNCTION of this name in the file)"
+    }
+  ],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: FUNCTION subflows become flows; CALL becomes callFlow (PAD variables are shared globals, so call arguments are plain assignments around a bare callFlow).",
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

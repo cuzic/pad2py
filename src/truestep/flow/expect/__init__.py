@@ -1,4 +1,4 @@
-"""flowir-expect: derive and review UI expectations files (spec/ui.md sections 7, 12, 13).
+"""truestep-expect: derive and review UI expectations files (spec/ui.md sections 7, 12, 13).
 
 `derive` reads two or more reference runs of the original flow (event logs plus a start mark) and writes an
 expectations file in which every position is `proposed`. `review` is the human step: it lists the positions, shows the
@@ -21,4 +21,4 @@ Verbs used: focus, key, click, invoke (anchors); name_change, title_change, dial
 (effects); mark (start mark by label).
 """
 
-TOOL = "flowir-expect 0.1"
+TOOL = "truestep-expect 0.1"

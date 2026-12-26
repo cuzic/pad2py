@@ -1425,7 +1425,7 @@
       "expr": {
         "op": "text.substring",
         "args": [
-          "flowir",
+          "flow",
           {
             "$int": "1"
           },

@@ -1,10 +1,10 @@
-// Generates the expression golden vectors of the flowir spec (spec/expressions.md section 7).
+// Generates the expression golden vectors of the flow spec (spec/expressions.md section 7).
 //
-// The only input of a vector is the flowir expression (JSON). The expected value comes from a small
+// The only input of a vector is the flow expression (JSON). The expected value comes from a small
 // reference evaluator in this file whose every operator calls the .NET BCL member that the spec
 // names (and checks the argument rules the spec states on top of it). Nothing is written by hand.
 //
-//   dotnet fsi flowir/conformance/expr-net/gen.fsx > flowir/conformance/expr-net/vectors.json
+//   dotnet fsi truestep/conformance/expr-net/gen.fsx > truestep/conformance/expr-net/vectors.json
 //
 // Keep the output deterministic: no clock, no current culture, invariant formatting of the encoding.
 // An unmapped .NET exception fails the generation; it is never silently turned into an error code.
@@ -18,7 +18,7 @@ open System.Text.Json.Nodes
 
 let inv = CultureInfo.InvariantCulture
 
-// ---- flowir error codes (spec/expressions.md section 5) ----
+// ---- flow error codes (spec/expressions.md section 5) ----
 exception FlowErr of string
 let err (code: string) : 'a = raise (FlowErr code)
 
@@ -27,7 +27,7 @@ type Tbl = { Cols: string list; Rows: obj list list }
 
 let canonicalDecimal (d: decimal) = d.ToString("0.############################", inv)
 
-// ---- flowir literal encoding (spec/expressions.md section 2) ----
+// ---- flow literal encoding (spec/expressions.md section 2) ----
 let dtText (dt: DateTimeOffset) =
     let f = dt.ToString("yyyy-MM-ddTHH:mm:ss.fffffff", inv).TrimEnd('0').TrimEnd('.')
     let off =
@@ -77,7 +77,7 @@ let asInt32 (code: string) (o: obj) =
     let i = asInt o
     if i < int64 Int32.MinValue || i > int64 Int32.MaxValue then err code else int i
 
-/// Maps the .NET exceptions an operator can raise. `aoor` is the flowir code of ArgumentOutOfRangeException,
+/// Maps the .NET exceptions an operator can raise. `aoor` is the flow code of ArgumentOutOfRangeException,
 /// chosen per operator (there is no default).
 let guard (aoor: string) (f: unit -> obj) : obj =
     try f ()
@@ -487,7 +487,7 @@ and parseDateTimeOp (s: obj) (f: obj) (tz: obj list) : obj =
         if zone.IsInvalidTime local || zone.IsAmbiguousTime local then err "InvalidArgument"
         box (DateTimeOffset(local, zone.GetUtcOffset local))
 
-// ---- cases: an id, a flowir expression, an optional culture ----
+// ---- cases: an id, a flow expression, an optional culture ----
 let op name (args: JsonNode list) : JsonNode =
     JsonObject(dict [ "op", (JsonValue.Create(name: string) :> JsonNode); "args", (JsonArray(Array.ofList args) :> JsonNode) ]) :> JsonNode
 let L (v: obj) : JsonNode = lit v
@@ -597,7 +597,7 @@ let cases = [
     case "max.ints" (op "math.max" [ I 2L; I 3L ])
     // ---- text
     case "text.length.surrogatePair" (op "text.length" [ S "a\U0001F600" ])
-    case "text.substring.ok" (op "text.substring" [ S "flowir"; I 1L; I 3L ])
+    case "text.substring.ok" (op "text.substring" [ S "flow"; I 1L; I 3L ])
     case "text.substring.outOfRange" (op "text.substring" [ S "abc"; I 2L; I 5L ])
     case "text.substring.negative" (op "text.substring" [ S "abc"; I -1L; I 1L ])
     case "text.substring.splitsPair" (op "text.length" [ op "text.substring" [ S "a\U0001F600"; I 1L; I 1L ] ])

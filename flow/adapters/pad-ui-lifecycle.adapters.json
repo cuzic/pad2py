@@ -1,4 +1,4 @@
-{"flowirAdapters": "0.1",
+{"flowAdapters": "0.1",
   "adapters": [
     {"capability": "pad.system.runApplication.runApplication", "tool": "ui.run_application", "provenance": "guessed",
      "args": {

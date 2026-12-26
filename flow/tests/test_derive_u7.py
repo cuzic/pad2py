@@ -52,7 +52,7 @@ def call(cap, args=None, ui_context=None):
 
 
 def program(*stmts):
-    return {"flowir": "0.1", "name": "life", "entry": "main", "flows": {"main": {"body": list(stmts)}}}
+    return {"truestepFlow": "0.1", "name": "life", "entry": "main", "flows": {"main": {"body": list(stmts)}}}
 
 
 def screen(window_match, controls=True):
@@ -67,7 +67,7 @@ def selectors(note_win, extra_screens=None):
     screens = {"NoteWin": screen(note_win)}
     for name, match in (extra_screens or {}).items():
         screens[name] = screen(match)
-    return {"flowirSelectors": "0.1", "screens": screens}
+    return {"flowSelectors": "0.1", "screens": screens}
 
 
 NOTE_WIN = {"Name": {"eq": "Untitled - Notepad"}, "ClassName": {"eq": "Notepad"}, "ProcessName": {"eq": "Notepad"}}
@@ -183,7 +183,7 @@ def test_rule1_skips_a_non_literal_launch(tmp_path):
 
 
 def test_launch_in_another_block_is_not_used():
-    prog = {"flowir": "0.1", "name": "life", "entry": "main", "flows": {"main": {"body": [
+    prog = {"truestepFlow": "0.1", "name": "life", "entry": "main", "flows": {"main": {"body": [
         call(RUNAPP, {"ApplicationPath": NOTEPAD_PATH}),
         {"kind": "if", "cond": True, "then": [call(SEND, {"TextToSend": "Hi"}, "NoteWin")]},
     ]}}}
@@ -215,7 +215,7 @@ def test_rule2_anchors_without_a_launch(tmp_path):
 
 
 def test_two_process_names_fall_back_to_rule3(tmp_path):
-    sel = {"flowirSelectors": "0.1", "screens": {"NoteWin": {
+    sel = {"flowSelectors": "0.1", "screens": {"NoteWin": {
         "window": [{"controlType": "Window", "match": {"Name": {"eq": "W"}, "ProcessName": {"eq": "Notepad"}}},
                    {"controlType": "Window", "match": {"ProcessName": {"eq": "calc"}}}],
         "controls": {"Doc": {"controlType": "Document",

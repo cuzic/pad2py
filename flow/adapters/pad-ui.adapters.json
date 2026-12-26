@@ -1,5 +1,5 @@
-{"flowirAdapters": "0.1",
-  "sourceCatalog": {"name": "flowir-pad-source", "sha256": "8883a35416beb570df40eb967325725f6a51a67cfaeb1064d66b1f99997e03b0"},
+{"flowAdapters": "0.1",
+  "sourceCatalog": {"name": "truestep-pad-source", "sha256": "5c2a76005a0db6f8416f3428850fe04c6fa6b7cbcb1f900f724db45aa4bde387"},
   "adapters": [
     {"capability": "pad.uiAutomation.focusTextField", "tool": "ui.focus_element", "provenance": "guessed",
      "args": {"target": {"selector": "TextField"}},

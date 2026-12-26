@@ -1,14 +1,14 @@
 {
-  "flowir": "0.1",
+  "truestepFlow": "0.1",
   "name": "update_workbook",
-  "source": { "tool": "pad", "converter": "pad2flowir 0.0.0" },
+  "source": { "tool": "pad", "converter": "pad2flow 0.0.0" },
   "inputs": { "path": { "type": "string" } },
   "globals": { "err": { "type": "record" }, "n": { "type": "int", "init": { "$int": "0" } }, "now": { "type": "datetime" } },
   "entry": "main",
   "flows": {
     "main": {
       "body": [
-        { "kind": "call", "capability": "flowir.now", "args": { "timeZone": "Asia/Tokyo" }, "bind": { "now": "now" } },
+        { "kind": "call", "capability": "flow.now", "args": { "timeZone": "Asia/Tokyo" }, "bind": { "now": "now" } },
         { "kind": "try",
           "body": [
             { "kind": "scope",

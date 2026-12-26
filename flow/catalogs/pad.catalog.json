@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "server": {
-    "name": "flowir-pad-source",
+    "name": "truestep-pad-source",
     "version": "0.1.0"
   },
   "actions": [

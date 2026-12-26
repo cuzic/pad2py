@@ -341,7 +341,7 @@ class Servers:
             raise FlowError("InternalError", f"transport failure calling {tool}: {e}", BEFORE, cap, pos)
         dt = time.time() - t0
         d = res.model_dump(by_alias=True, exclude_none=True)
-        meta_err = (d.get("_meta") or {}).get("flowir/error")
+        meta_err = (d.get("_meta") or {}).get("truestep/error")
         if d.get("isError"):
             self.records.append({"capability": cap, "tool": tool, "position": pos, "status": "ERROR",
                                  "reason": (meta_err or {}).get("code"), "seconds": dt})

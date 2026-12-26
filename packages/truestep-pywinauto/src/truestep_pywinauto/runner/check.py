@@ -1,7 +1,7 @@
 """Load-time checks (program.md section 9 and the binding-adapter coverage rules), the cheap subset.
 
 Done: program schema, versions, `unsupported` statements, unsupported statements/operators of THIS
-runner (scope, flowir.* capabilities, datetime...), declared/shadowed/assigned-input variables,
+runner (scope, flow.* capabilities, datetime...), declared/shadowed/assigned-input variables,
 break/continue outside loops, rethrow outside catch, jumps directly in finally, callFlow targets
 and cycles, names of uncatchable codes in handlers, every capability bound, tool present in the
 tool catalogs, adapter coverage of every source argument (per call site), required tool arguments
@@ -93,8 +93,8 @@ def _is_literal(e):
 def check(prog, binding, require_verified=False, inputs=None):
     P, W = [], []
     P += _schema_problems(prog)
-    if prog.get("flowir") != SUPPORTED_VERSION:
-        P.append(f"unsupported program version {prog.get('flowir')!r}")
+    if prog.get("truestepFlow") != SUPPORTED_VERSION:
+        P.append(f"unsupported program version {prog.get('flow')!r}")
     flows = prog.get("flows", {})
     if prog.get("entry") not in flows:
         P.append("entry flow does not exist")
@@ -209,7 +209,7 @@ def check(prog, binding, require_verified=False, inputs=None):
 def _check_call(s, binding, where, P):
     cap = s["capability"]
     entry = binding.entry(cap)
-    if cap.startswith("flowir."):
+    if cap.startswith("flow."):
         P.append(f"{where}: native capability {cap} is not implemented in this runner")
         return 0
     if entry is None:

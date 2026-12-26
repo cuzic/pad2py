@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowir.invalid/spec/0.1/conversion-report.schema.json",
-  "title": "flowir conversion report",
+  "$id": "https://flow.invalid/spec/0.1/conversion-report.schema.json",
+  "title": "flow conversion report",
   "description": "The report a converter writes next to a program (spec/conversion-report.md, program.md section 8).",
   "type": "object",
-  "required": ["flowirReport", "converter", "source", "program", "summary", "items", "unsupported", "assumptions", "secrets", "notes"],
+  "required": ["flowReport", "converter", "source", "program", "summary", "items", "unsupported", "assumptions", "secrets", "notes"],
   "properties": {
-    "flowirReport": { "const": "0.1" },
+    "flowReport": { "const": "0.1" },
     "converter": { "type": "string" },
     "source": {
       "type": "object",

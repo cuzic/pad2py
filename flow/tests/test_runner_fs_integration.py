@@ -1,4 +1,4 @@
-"""Integration: a small converted-PAD-style file flow against the real Flowir.Fs server (skipped without dotnet)."""
+"""Integration: a small converted-PAD-style file flow against the real Truestep.Flow.Fs server (skipped without dotnet)."""
 import asyncio
 import json
 import pathlib
@@ -12,7 +12,7 @@ from truestep_pywinauto.runner.__main__ import run_file  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "runner"
-FS_PROJ = ROOT / "servers" / "Flowir.Fs"
+FS_PROJ = ROOT / "servers" / "Truestep.Flow.Fs"
 
 pytestmark = pytest.mark.skipif(shutil.which("dotnet") is None, reason="dotnet is not available")
 
@@ -28,7 +28,7 @@ def fs_server():
 def make_binding(tmp_path, proj, caps):
     cmd = ["dotnet", "run", "--project", str(proj), "-c", "Release", "--no-build", "--",
            "--journal-dir", "$JOURNAL", "--journal-allow-volatile"]
-    b = {"flowirBinding": "0.2", "name": "test",
+    b = {"flowBinding": "0.2", "name": "test",
          "catalogs": [{"path": str(ROOT / "servers" / "catalog.json")}],
          "adapters": [{"path": str(FIX / "pad-fs.adapters.json")}],
          "servers": {"fs": {"transport": "stdio", "command": cmd, "version": "test"}},

@@ -18,8 +18,8 @@ images = ["pillow>=10.0.0"]
 [project.scripts]
 truestep = "truestep.cli:truestep_main"
 pad2py = "truestep.cli:main"
-pad2flowir = "truestep.flow.pad2flowir:main"
-uipath2flowir = "truestep.flow.uipath2flowir:main"
+pad2flow = "truestep.flow.pad2flow:main"
+uipath2flow = "truestep.flow.uipath2flow:main"
 truestep-journal = "truestep.flow.journal_cli:main"
 truestep-expect = "truestep.flow.expect.cli:main"
 

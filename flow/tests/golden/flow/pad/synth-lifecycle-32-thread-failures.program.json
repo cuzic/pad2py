@@ -1,0 +1,564 @@
+{
+  "truestepFlow": "0.1",
+  "name": "synth-lifecycle-32-thread-failures",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "synth-lifecycle-32-thread-failures.txt"
+  },
+  "inputs": {
+    "U1": {
+      "type": "any"
+    },
+    "W": {
+      "type": "any"
+    }
+  },
+  "globals": {
+    "G1": {
+      "type": "any"
+    },
+    "D1": {
+      "type": "any"
+    },
+    "A1": {
+      "type": "any"
+    },
+    "B1": {
+      "type": "any"
+    },
+    "E1": {
+      "type": "any"
+    },
+    "C1": {
+      "type": "any"
+    },
+    "C2": {
+      "type": "any"
+    },
+    "V1": {
+      "type": "any"
+    },
+    "N1": {
+      "type": "any"
+    },
+    "M1": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "G1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/0",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "G1"
+            },
+            "TextToSend": "a",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/1",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          },
+          "uiContext": {
+            "$ui": "Npad"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "U1"
+            },
+            "TextToSend": "b",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/2",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "D1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/3",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "D1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/4",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "D1"
+            },
+            "TextToSend": "c",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/5",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "A1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/6",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "A1",
+          "value": "x",
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/7",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "A1"
+            },
+            "TextToSend": "d",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/8",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "B1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/9",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.system.runApplication.runApplication",
+          "args": {
+            "ApplicationPath": "C:\\tools\\app.exe"
+          },
+          "bind": {
+            "B1": "ProcessId"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/10",
+            "action": "System.RunApplication.RunApplication"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "B1"
+            },
+            "TextToSend": "e",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/11",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "E1"
+            },
+            "TextToSend": "f",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/12",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "E1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/13",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "C1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/14",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "C2",
+          "value": {
+            "var": "C1"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/15",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "C2"
+            },
+            "TextToSend": "g",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/16",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "var": "W"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "V1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/17",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "V1"
+            },
+            "TextToSend": "h",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/18",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "eq",
+            "args": [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          "then": [
+            {
+              "kind": "call",
+              "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+              "args": {
+                "Control": {
+                  "$ui": "Npad"
+                },
+                "BringWindowToFront": false,
+                "Timeout": {
+                  "$int": "5"
+                }
+              },
+              "bind": {
+                "N1": "WindowInstance"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth-lifecycle-32-thread-failures.txt",
+                "path": "main/19/arm0/0",
+                "action": "UIAutomation.GetWindow.GetUseTimeout"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/19",
+            "action": "IF"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "N1"
+            },
+            "TextToSend": "i",
+            "DelayBetweenKeystrokes": {
+              "$int": "10"
+            },
+            "SendTextAsHardwareKeys": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/20",
+            "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.getWindow.getUseTimeout",
+          "args": {
+            "Control": {
+              "$ui": "Npad"
+            },
+            "BringWindowToFront": false,
+            "Timeout": {
+              "$int": "5"
+            }
+          },
+          "bind": {
+            "M1": "WindowInstance"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/21",
+            "action": "UIAutomation.GetWindow.GetUseTimeout"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "eq",
+            "args": [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          },
+          "then": [
+            {
+              "kind": "call",
+              "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle",
+              "args": {
+                "WindowInstance": {
+                  "var": "M1"
+                },
+                "TextToSend": "j",
+                "DelayBetweenKeystrokes": {
+                  "$int": "10"
+                },
+                "SendTextAsHardwareKeys": false
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth-lifecycle-32-thread-failures.txt",
+                "path": "main/22/arm0/0",
+                "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth-lifecycle-32-thread-failures.txt",
+            "path": "main/22",
+            "action": "IF"
+          }
+        }
+      ]
+    }
+  }
+}

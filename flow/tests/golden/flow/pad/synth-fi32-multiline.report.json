@@ -1,0 +1,80 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-fi32-multiline.txt"
+  },
+  "program": "synth-fi32-multiline",
+  "summary": {
+    "items": 4,
+    "converted": 4,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "comment": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "set": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "#",
+      "kind": "comment",
+      "status": "converted",
+      "emits": "note",
+      "notes": [
+        "kept as the note of a neighbouring statement"
+      ]
+    },
+    {
+      "path": "main/1",
+      "action": "#",
+      "kind": "comment",
+      "status": "converted",
+      "emits": "note",
+      "notes": [
+        "kept as the note of a neighbouring statement"
+      ]
+    },
+    {
+      "path": "main/2",
+      "action": "Text.Trim",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

@@ -38,7 +38,7 @@ async def run_file(program, binding_path, inputs=None, state=None, run_id=None, 
     if binding.ui is not None or uiside.uses_ui(prog):
         for line in uiside.format_report(uiside.report(prog, binding)):
             out(line)
-    state = pathlib.Path(state) if state else pathlib.Path(tempfile.mkdtemp(prefix="flowir-run-"))
+    state = pathlib.Path(state) if state else pathlib.Path(tempfile.mkdtemp(prefix="truestep-run-"))
     srv = Servers(binding, state)
     runner = Runner(prog, binding, srv, run_id, log_sink=lambda lvl, m: out(f"[{lvl}] {m}"), max_already_true=max_already_true)
     try:

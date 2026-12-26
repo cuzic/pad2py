@@ -1,8 +1,8 @@
 {
-  "flowir": "0.1",
+  "truestepFlow": "0.1",
   "name": "daily_report",
   "culture": "ja-JP",
-  "source": { "tool": "pad", "converter": "pad2flowir 0.0.0" },
+  "source": { "tool": "pad", "converter": "pad2flow 0.0.0" },
   "inputs": { "folder": { "type": "string" } },
   "globals": { "text": { "type": "string" }, "err": { "type": "record" }, "i": { "type": "int" }, "ok": { "type": "bool" } },
   "secrets": ["portal.password"],

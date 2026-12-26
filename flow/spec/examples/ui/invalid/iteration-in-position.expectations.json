@@ -1,10 +1,10 @@
 {
- "flowirUiExpectations": "0.1",
+ "flowUiExpectations": "0.1",
  "program": {
   "name": "gauntlet"
  },
  "derivation": {
-  "tool": "flowir-expect 0.1",
+  "tool": "truestep-expect 0.1",
   "floorMs": 5000,
   "runs": [
    {

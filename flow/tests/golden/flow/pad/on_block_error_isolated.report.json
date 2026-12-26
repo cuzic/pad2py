@@ -1,0 +1,90 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "on_block_error_isolated.txt"
+  },
+  "program": "on_block_error_isolated",
+  "summary": {
+    "items": 3,
+    "converted": 1,
+    "approximated": 1,
+    "unsupported": 1,
+    "ignored": 0,
+    "byKind": {
+      "block": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "keyword": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 1,
+        "ignored": 0
+      },
+      "on-error": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "BLOCK",
+      "kind": "block",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "BLOCK has no flow equivalent: its statements are inlined"
+      ]
+    },
+    {
+      "path": "main/0/onError/arm0/0",
+      "action": "GOTO MyLabel",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "GOTO: labels and goto are not in flow v0 (program.md section 3)"
+    },
+    {
+      "path": "main/0/onError",
+      "action": "ON BLOCK ERROR",
+      "kind": "on-error",
+      "status": "approximated",
+      "emits": "try",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors",
+        "go to end of block: the block is left after the handler body"
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/0/onError/arm0/0",
+      "action": "GOTO MyLabel",
+      "reason": "GOTO: labels and goto are not in flow v0 (program.md section 3)"
+    }
+  ],
+  "assumptions": [
+    {
+      "code": "catch-before-effect-only",
+      "path": "main/0/onError",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "*"
+      ]
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

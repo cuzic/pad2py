@@ -1,7 +1,7 @@
-"""MCP stdio server ``ui`` (level L0): ``flowir-ui-server --journal-dir DIR``.
+"""MCP stdio server ``ui`` (level L0): ``truestep-ui-server --journal-dir DIR``.
 
 The MCP library and pywinauto are imported only here and in ``uia_backend``; the tools themselves are in ``tools``.
-Failure: ``isError`` with ``{code, message, timing, ...}`` in the text and in ``_meta["flowir/error"]``.
+Failure: ``isError`` with ``{code, message, timing, ...}`` in the text and in ``_meta["truestep/error"]``.
 """
 from __future__ import annotations
 
@@ -30,16 +30,16 @@ def handle(tools: UiTools, name: str, args: dict) -> tuple[bool, dict]:
 
 
 def to_result(is_error: bool, payload: dict):
-    """The MCP reply of one call: the payload as text, structured on success, in ``_meta["flowir/error"]`` on failure."""
+    """The MCP reply of one call: the payload as text, structured on success, in ``_meta["truestep/error"]`` on failure."""
     import mcp_types as types
     content = [types.TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))]
     if is_error:
-        return types.CallToolResult(content=content, is_error=True, meta={"flowir/error": payload})
+        return types.CallToolResult(content=content, is_error=True, meta={"truestep/error": payload})
     return types.CallToolResult(content=content, structured_content=payload, is_error=False)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="truestep-ui-server", description="flowir generic UI tools (L0), MCP over stdio")
+    ap = argparse.ArgumentParser(prog="truestep-ui-server", description="flow generic UI tools (L0), MCP over stdio")
     ap.add_argument("--journal-dir", required=True)
     ap.add_argument("--catalog", action="store_true", help="print the catalog and exit")
     a = ap.parse_args(argv)
@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         from mcp.server.lowlevel.server import Server
         from mcp.server.stdio import stdio_server
     except ImportError:
-        print("the MCP server needs the 'ui' extra: pip install flowir[ui]", file=sys.stderr)
+        print("the MCP server needs the 'ui' extra: pip install truestep-pywinauto[ui]", file=sys.stderr)
         return 2
     from .uia_backend import UiaBackend
     tools = UiTools(UiaBackend(), Journal(a.journal_dir))
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     async def call_tool(ctx, params):
         return to_result(*handle(tools, params.name, dict(params.arguments or {})))
 
-    server = Server("flowir-ui", on_list_tools=list_tools, on_call_tool=call_tool)
+    server = Server("truestep-ui", on_list_tools=list_tools, on_call_tool=call_tool)
 
     async def run():
         async with stdio_server() as (r, w):

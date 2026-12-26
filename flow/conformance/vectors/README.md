@@ -1,7 +1,7 @@
 # Golden vectors
 
 Language-independent test vectors for the PAD actions implemented by the Python
-reference (`src/flowir/hostlib/pad_action_lib`). Layout: `<area>/<action>.json`.
+reference (`src/truestep/hostlib/pad_action_lib`). Layout: `<area>/<action>.json`.
 Format: `schema.json`. Each file is
 `{"formatVersion": 1, "environment": {...}, "vectors": [...]}`.
 
@@ -11,7 +11,7 @@ pure: they will become IR expressions, not MCP tools; their vectors are the
 expression golden vectors. `http` and `proc` have no vectors yet (network and
 process tests are not deterministic).
 
-## Relation to `flowir/servers/tests/golden`
+## Relation to `truestep/servers/tests/golden`
 
 Two golden formats exist on purpose and are not merged:
 

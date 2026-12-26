@@ -1,5 +1,5 @@
 {
   "name": "expression_scope",
-  "description": "synthetic Excel scope with a path expression for uipath2flowir",
+  "description": "synthetic Excel scope with a path expression for uipath2flow",
   "main": "Main.xaml"
 }

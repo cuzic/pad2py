@@ -17,7 +17,7 @@ def binding(caps=None):
     ads = {f"{a['capability']}/{a['tool']}": a for a in json.loads((FIX / "pad-fs.adapters.json").read_text())["adapters"]}
     caps = caps or {"pad.file.copy": "fs.copy_file", "pad.file.writeText": "fs.write_text", "pad.file.delete": "fs.delete_file",
                     "fs.read_text": "fs.read_text"}
-    raw = {"flowirBinding": "0.2", "name": "t", "servers": {"fs": {"transport": "stdio", "command": ["x"]}},
+    raw = {"flowBinding": "0.2", "name": "t", "servers": {"fs": {"transport": "stdio", "command": ["x"]}},
            "capabilities": {c: ({"server": "fs", "tool": t, "adapter": f"{c}/{t}"} if f"{c}/{t}" in ads else {"server": "fs", "tool": t})
                             for c, t in caps.items()}}
     b = Binding(raw, ".")
@@ -26,7 +26,7 @@ def binding(caps=None):
 
 
 def prog(body, **kw):
-    return {"flowir": "0.1", "entry": "main", "globals": kw.get("globals", {"v": {"type": "any"}}), "inputs": kw.get("inputs", {}),
+    return {"truestepFlow": "0.1", "entry": "main", "globals": kw.get("globals", {"v": {"type": "any"}}), "inputs": kw.get("inputs", {}),
             "flows": {"main": {"body": body}, **kw.get("flows", {})}}
 
 
@@ -55,10 +55,10 @@ def test_unsupported_statement_and_unbound_capability():
     assert has(ps, "unsupported source action 'Foo.Bar'") and has(ps, "not bound")
 
 
-def test_flowir_native_capability_and_unimplemented_operator_are_refused():
-    ps = probs([{"kind": "call", "capability": "flowir.now", "args": {}},
+def test_flow_native_capability_and_unimplemented_operator_are_refused():
+    ps = probs([{"kind": "call", "capability": "flow.now", "args": {}},
                 {"kind": "assign", "var": "v", "value": {"op": "date.make", "args": []}}])
-    assert has(ps, "flowir.now") and has(ps, "date.make")
+    assert has(ps, "flow.now") and has(ps, "date.make")
 
 
 def test_adapter_coverage_per_call_site():
@@ -91,8 +91,8 @@ def test_uncatchable_codes_in_handlers_and_callflow_graph():
 
 
 def test_schema_and_version_and_missing_input():
-    assert has(check({"flowir": "0.1", "entry": "main", "flows": {"main": {"body": [{"kind": "nonsense"}]}}}, binding())[0], "schema")
-    p = prog([]); p["flowir"] = "9.9"
+    assert has(check({"truestepFlow": "0.1", "entry": "main", "flows": {"main": {"body": [{"kind": "nonsense"}]}}}, binding())[0], "schema")
+    p = prog([]); p["truestepFlow"] = "9.9"
     assert has(check(p, binding())[0], "version")
     assert has(check(prog([], inputs={"n": {"type": "string"}}), binding(), inputs={})[0], "input n is required")
 
@@ -101,7 +101,7 @@ def test_cli_refuses_with_exit_2_and_prints_problems(tmp_path, capsys):
     p = tmp_path / "p.json"
     p.write_text(json.dumps(prog([{"kind": "call", "capability": "pad.nothing.here", "args": {}}])))
     b = tmp_path / "b.json"
-    b.write_text(json.dumps({"flowirBinding": "0.2", "name": "x", "servers": {"fs": {"transport": "stdio", "command": ["x"]}}, "capabilities": {}}))
+    b.write_text(json.dumps({"flowBinding": "0.2", "name": "x", "servers": {"fs": {"transport": "stdio", "command": ["x"]}}, "capabilities": {}}))
     assert main([str(p), "--binding", str(b)]) == 2
     assert "not bound" in capsys.readouterr().out
     assert main([str(p), "--binding", str(tmp_path / "missing.json")]) == 2
@@ -109,7 +109,7 @@ def test_cli_refuses_with_exit_2_and_prints_problems(tmp_path, capsys):
 
 def test_binding_pins_are_verified(tmp_path):
     (tmp_path / "c.json").write_text('{"actions": []}')
-    raw = {"flowirBinding": "0.2", "servers": {}, "capabilities": {}, "catalogs": [{"path": "c.json", "sha256": "0" * 64}]}
+    raw = {"flowBinding": "0.2", "servers": {}, "capabilities": {}, "catalogs": [{"path": "c.json", "sha256": "0" * 64}]}
     try:
         Binding(raw, tmp_path)
         raise AssertionError("expected LoadError")

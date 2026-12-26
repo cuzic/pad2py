@@ -1,5 +1,5 @@
 {
   "name": "control",
-  "description": "synthetic control-flow fixture for uipath2flowir",
+  "description": "synthetic control-flow fixture for uipath2flow",
   "main": "Main.xaml"
 }

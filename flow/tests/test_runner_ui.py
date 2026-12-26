@@ -72,7 +72,7 @@ def gauntlet_body():
 
 
 def program(body=None):
-    return {"flowir": "0.1", "entry": "main", "flows": {"main": {"body": body or gauntlet_body()}}}
+    return {"truestepFlow": "0.1", "entry": "main", "flows": {"main": {"body": body or gauntlet_body()}}}
 
 
 class Env:
@@ -104,7 +104,7 @@ class Env:
             ui["expectFloorMs"] = self.floor
         if tamper:
             tamper(ui)
-        b = {"flowirBinding": "0.1", "name": "t", "catalogs": [{"path": "ui.catalog.json"}], "adapters": [{"path": "ui.adapters.json"}],
+        b = {"flowBinding": "0.1", "name": "t", "catalogs": [{"path": "ui.catalog.json"}], "adapters": [{"path": "ui.adapters.json"}],
              "servers": {"ui": {"transport": "stdio", "command": [sys.executable, str(FAKE)], "version": "test"}},
              "capabilities": {c: {"server": "ui", "tool": t, "adapter": f"{c}/{t}"} for c, t in TOOL_OF.items()}, "ui": ui}
         (d / "binding.json").write_text(json.dumps(b))

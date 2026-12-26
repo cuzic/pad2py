@@ -1,12 +1,12 @@
 {
-  "flowirBinding": "0.2",
+  "flowBinding": "0.2",
   "name": "office-pc-07",
   "description": "example environment",
   "catalogs": [ { "path": "catalogs/fs.catalog.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } ],
   "adapters": [ { "path": "adapters/pad-fs.adapters.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } ],
   "servers": {
-    "fs": { "transport": "stdio", "command": ["flowir-fs"], "version": "0.1.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
-    "sql": { "transport": "stdio", "command": ["flowir-sql-proxy", "--journal"], "version": "0.1.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "secretStore": true },
+    "fs": { "transport": "stdio", "command": ["truestep-fs"], "version": "0.1.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    "sql": { "transport": "stdio", "command": ["truestep-sql-proxy", "--journal"], "version": "0.1.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "secretStore": true },
     "office": { "transport": "http", "url": "http://127.0.0.1:8765/mcp", "version": "0.2.0" }
   },
   "capabilities": {

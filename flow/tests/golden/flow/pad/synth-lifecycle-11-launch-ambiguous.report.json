@@ -1,0 +1,72 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-lifecycle-11-launch-ambiguous.txt"
+  },
+  "program": "synth-lifecycle-11-launch-ambiguous",
+  "summary": {
+    "items": 3,
+    "converted": 2,
+    "approximated": 1,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 2,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "UIAutomation.GetWindow.GetUseTimeout",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "System.RunApplication.RunApplication",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys",
+      "kind": "action",
+      "status": "approximated",
+      "emits": "call",
+      "notes": [
+        "PAD sends to whatever has the focus; flow sends only while the foreground window is screen 'Solo' (which element has the focus is not known)"
+      ]
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "ui-context",
+      "path": "main/2",
+      "detail": "PAD sends to whatever has the focus; flow sends only while the foreground window is screen 'Solo' (which element has the focus is not known)",
+      "value": "screen"
+    },
+    {
+      "code": "VolatileTitle",
+      "path": "main/2",
+      "detail": "the title of screen 'Solo' is compared with eq and the flow edits or sends keys into it; the title can change with the state (an editor shows a changed marker) and later calls then time out. Not rewritten: another window could match",
+      "value": "Solo"
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "The control repository section is converted to a selectors file (screens and controls as UIA selectors; UI elements in calls are {\"$ui\": \"Screen/Control\"} references); screenshots and images are not converted.",
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

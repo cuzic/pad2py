@@ -1,5 +1,5 @@
 {
- "flowirAdapters": "0.1",
+ "flowAdapters": "0.1",
  "note": "Test adapters for the runner (source names and error names are guesses, provenance guessed).",
  "adapters": [
   {"capability": "pad.folder.create", "tool": "fs.create_folder", "provenance": "guessed",

@@ -1,4 +1,4 @@
-"""`flowir-expect derive` and `flowir-expect review`."""
+"""`truestep-expect derive` and `truestep-expect review`."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def _derive(a) -> int:
         if a.previous:
             report = carry_over(doc, fileio.load(a.previous))
     except (DeriveError, OSError, ValueError) as e:
-        print(f"flowir-expect derive: {e}", file=sys.stderr)
+        print(f"truestep-expect derive: {e}", file=sys.stderr)
         return 2
     sha = fileio.write(a.out, doc)
     print("\n".join(summary_lines(doc)))
@@ -37,7 +37,7 @@ def _review(a) -> int:
     try:
         doc = fileio.load(path)
     except (OSError, ValueError) as e:
-        print(f"flowir-expect review: {e}", file=sys.stderr)
+        print(f"truestep-expect review: {e}", file=sys.stderr)
         return 2
     values = list(a.input_value or [])
     runs: list[RunSpec] = []
@@ -86,7 +86,7 @@ def _review(a) -> int:
         print(f"sha256 {sha}" + ("" if changed else "  (file unchanged)"))
         return status
     except (review.ReviewError, DeriveError, OSError, ValueError) as e:
-        print(f"flowir-expect review: {e}", file=sys.stderr)
+        print(f"truestep-expect review: {e}", file=sys.stderr)
         return 2
 
 

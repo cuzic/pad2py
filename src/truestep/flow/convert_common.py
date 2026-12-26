@@ -1,9 +1,9 @@
-"""Shared pieces of the converters ``pad2flowir`` and ``uipath2flowir``.
+"""Shared pieces of the converters ``pad2flow`` and ``uipath2flow``.
 
 * ``Report``: the conversion report (spec/conversion-report.md). Every source construct visited by a
   converter gets exactly one *item*; nothing is dropped without an item.
-* small constructors for flowir expressions and literals (spec/expressions.md section 2 and 3).
-* name helpers: flowir names, capability names (spec/schema/program.schema.json).
+* small constructors for flow expressions and literals (spec/expressions.md section 2 and 3).
+* name helpers: flow names, capability names (spec/schema/program.schema.json).
 
 The module has no dependency on the parsers; it only builds JSON-compatible values.
 """
@@ -250,16 +250,16 @@ def finish_redaction(report: "Report", program: Any) -> tuple[Any, dict[str, Any
 
 
 PLAINTEXT_SECRET_DETAIL = ("plaintext password in source; provision as secret: the value of '{field}' is replaced by a "
-                           "secret reference; provision it with `flowir secret set {sid}`")
+                           "secret reference; provision it with `truestep secret set {sid}`")
 CREDENTIAL_OUTPUT_DETAIL = ("credential output: the variable bound to '{field}' is assigned from a secret reference; "
-                            "provision it with `flowir secret set {sid}`")
+                            "provision it with `truestep secret set {sid}`")
 SECRET_EXPR_NOTE = ("argument '{field}' is a password/credential parameter computed from variables or an expression; "
                     "the expression is kept as is: the variable carries a secret and should be bound to a `$secret` "
                     "at its source")
 
 
 class Unsupported(Exception):
-    """Raised inside a converter when a construct cannot be expressed in flowir v0."""
+    """Raised inside a converter when a construct cannot be expressed in flow v0."""
 
     def __init__(self, reason: str, taint: list[str] | None = None):
         taint = [t for t in (taint or []) if t]
@@ -349,7 +349,7 @@ class Report:
             by_kind.setdefault(it["kind"], zero())[it["status"]] += 1
         summary = {"items": len(self.items), **total, "byKind": {k: by_kind[k] for k in sorted(by_kind)}}
         return {
-            "flowirReport": REPORT_VERSION,
+            "flowReport": REPORT_VERSION,
             "converter": self.converter,
             "source": {"tool": self.tool, "file": self.file},
             "program": self.program,
@@ -377,7 +377,7 @@ def valid_name(name: str) -> bool:
 
 
 def safe_name(name: str, fallback: str = "v") -> str:
-    """A flowir name derived from ``name`` (forbidden characters become ``_``, 64 code points max)."""
+    """A flow name derived from ``name`` (forbidden characters become ``_``, 64 code points max)."""
     s = _NAME_BAD.sub("_", name)[:64]
     return s or fallback
 

@@ -1,4 +1,4 @@
-{"flowir": "0.1", "name": "f1_file_text", "entry": "main",
+{"truestepFlow": "0.1", "name": "f1_file_text", "entry": "main",
  "inputs": {"Base": {"type": "string"}},
  "globals": {"OutDir": {"type": "any"}, "Name": {"type": "any"}, "Cond": {"type": "any"}, "Copied": {"type": "any"}, "Body": {"type": "any"}, "Upper": {"type": "any"}, "Listed": {"type": "any"}, "Err": {"type": "any"}},
  "flows": {"main": {"body": [

@@ -1,1 +1,1 @@
-{ "flowir": "0.1", "entry": "main", "globals": { "t": { "type": "datetime", "init": { "$datetime": "2024-01-02T03:04:05" } } }, "flows": { "main": { "body": [] } } }
+{ "truestepFlow": "0.1", "entry": "main", "globals": { "t": { "type": "datetime", "init": { "$datetime": "2024-01-02T03:04:05" } } }, "flows": { "main": { "body": [] } } }

@@ -1,0 +1,257 @@
+{
+  "truestepFlow": "0.1",
+  "name": "errors",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flow 0.1.0",
+    "file": "errors"
+  },
+  "entry": "Main",
+  "flows": {
+    "Main": {
+      "locals": {
+        "o": {
+          "type": "any"
+        },
+        "label": {
+          "type": "string"
+        },
+        "count": {
+          "type": "int",
+          "init": {
+            "$int": "0"
+          }
+        },
+        "ex": {
+          "type": "record"
+        },
+        "ioex": {
+          "type": "record"
+        },
+        "any": {
+          "type": "record"
+        }
+      },
+      "body": [
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "throw",
+              "code": "uipath.BusinessRuleException",
+              "message": "rule broken",
+              "origin": {
+                "tool": "uipath",
+                "file": "errors",
+                "path": "Main/root/body/0/try_body/0",
+                "action": "Throw"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "errors",
+            "path": "Main/root/body/0",
+            "action": "TryCatch"
+          },
+          "catch": [
+            {
+              "codes": [
+                "uipath.BusinessRuleException"
+              ],
+              "as": "ex",
+              "body": [
+                {
+                  "kind": "log",
+                  "level": "warn",
+                  "message": {
+                    "op": "record.get",
+                    "args": [
+                      {
+                        "var": "ex"
+                      },
+                      "message"
+                    ]
+                  },
+                  "origin": {
+                    "tool": "uipath",
+                    "file": "errors",
+                    "path": "Main/root/body/0/catches/0/0",
+                    "action": "LogMessage"
+                  }
+                }
+              ]
+            },
+            {
+              "codes": [
+                "uipath.IOException"
+              ],
+              "as": "ioex",
+              "body": [
+                {
+                  "kind": "log",
+                  "level": "warn",
+                  "message": "io failure",
+                  "origin": {
+                    "tool": "uipath",
+                    "file": "errors",
+                    "path": "Main/root/body/0/catches/1/0",
+                    "action": "LogMessage"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "throw",
+              "code": "uipath.IOException",
+              "message": "disk",
+              "origin": {
+                "tool": "uipath",
+                "file": "errors",
+                "path": "Main/root/body/1/try_body/0",
+                "action": "Throw"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "errors",
+            "path": "Main/root/body/1",
+            "action": "TryCatch"
+          },
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "as": "any",
+              "body": [
+                {
+                  "kind": "log",
+                  "level": "info",
+                  "message": "caught",
+                  "origin": {
+                    "tool": "uipath",
+                    "file": "errors",
+                    "path": "Main/root/body/1/catches/0/0",
+                    "action": "LogMessage"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "retry",
+          "max": 3,
+          "delayMs": 2000,
+          "on": [
+            "*"
+          ],
+          "body": [
+            {
+              "kind": "log",
+              "level": "info",
+              "message": "attempt",
+              "origin": {
+                "tool": "uipath",
+                "file": "errors",
+                "path": "Main/root/body/2/body/0",
+                "action": "LogMessage"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "errors",
+            "path": "Main/root/body/2",
+            "action": "RetryScope"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "label",
+          "value": {
+            "op": "concat",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      "value: ",
+                      {
+                        "op": "text",
+                        "args": [
+                          {
+                            "var": "o"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  " / "
+                ]
+              },
+              {
+                "op": "toString",
+                "args": [
+                  {
+                    "var": "count"
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "errors",
+            "path": "Main/root/body/3",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "while",
+          "cond": {
+            "op": "lt",
+            "args": [
+              {
+                "var": "o"
+              },
+              {
+                "$int": "10"
+              }
+            ]
+          },
+          "max": 100000,
+          "body": [
+            {
+              "kind": "log",
+              "level": "info",
+              "message": "tick",
+              "origin": {
+                "tool": "uipath",
+                "file": "errors",
+                "path": "Main/root/body/4/body/0",
+                "action": "LogMessage"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "uipath",
+            "file": "errors",
+            "path": "Main/root/body/4",
+            "action": "While"
+          }
+        }
+      ]
+    }
+  }
+}

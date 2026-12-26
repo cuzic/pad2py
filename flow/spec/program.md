@@ -10,10 +10,10 @@ time spent in capability calls and `wait`).
 
 ```json
 {
-  "flowir": "0.1",
+  "truestepFlow": "0.1",
   "name": "update_prices",
   "culture": "invariant",
-  "source": { "tool": "pad", "converter": "pad2flowir 0.1.0" },
+  "source": { "tool": "pad", "converter": "pad2flow 0.1.0" },
   "inputs":  { "input": { "type": "string" } },
   "globals": { "rows": { "type": "table" } },
   "entry": "main",
@@ -25,7 +25,7 @@ time spent in capability calls and `wait`).
 
 | Field | Meaning |
 |---|---|
-| `flowir` | format version, `"0.1"` |
+| `truestepFlow` | format version, `"0.1"` |
 | `name` | program name (informational; not part of any identity) |
 | `culture` | default culture of the expressions: `"invariant"` (default) or `"ja-JP"` (expressions.md §6) |
 | `source` | where the program came from (informational) |
@@ -361,15 +361,15 @@ registry.
   source namespace (§2.2 of catalog-and-binding.md).
 - `verification.status = Unverifiable` does not stop the run; the run log records the
   `reasonCode`. A runner MAY offer a policy to halt on `ObserverFailed`. `VerificationFailed` halts.
-- Capabilities in the reserved namespace `flowir.*` are implemented by the runner itself and need
+- Capabilities in the reserved namespace `flow.*` are implemented by the runner itself and need
   no binding. They are ReadOnly and need no `callId`. v0 defines two. Both are
   non-deterministic, so their results are **recorded in the run history** (§10) and a resumed run
   returns the recorded value:
-  - `flowir.now`: arguments `{ "timeZone"?: string }` (an IANA time zone id; default `"UTC"`);
+  - `flow.now`: arguments `{ "timeZone"?: string }` (an IANA time zone id; default `"UTC"`);
     result `{ "now": datetime }`, the current instant with the UTC offset the zone has at that
     instant (offset `Z` for UTC). There is no "machine local time": a converter that needs local
     time passes the zone explicitly.
-  - `flowir.random`: arguments `{ "min": int, "max": int }`, result `{ "value": int }`, uniformly
+  - `flow.random`: arguments `{ "min": int, "max": int }`, result `{ "value": int }`, uniformly
     distributed over the inclusive range; `min > max` is `InvalidArgument`. The generator is not
     specified (a value is never reproduced from a seed; it is replayed from the history).
   Time and randomness are capabilities, not expression functions, because expressions are pure.
@@ -558,7 +558,7 @@ flow-name written with the escaping below
 - The conversion report (`<program>.report.json`; conversion-report.md) lists per source
   action: position, status (`converted` / `approximated` / `unsupported`), and notes such as an
   inferred loop limit, a numeric type change, or a secret that must be provisioned
-  (`flowir secret set <id>`).
+  (`truestep secret set <id>`).
 
 ## 9. Load-time checks
 
@@ -567,7 +567,7 @@ the first:
 
 1. The program, the binding and the catalogs validate against their schemas; versions supported.
 2. No `unsupported` statement.
-3. Every capability is in a catalog and bound in the binding (except `flowir.*`); the binding's
+3. Every capability is in a catalog and bound in the binding (except `flow.*`); the binding's
    safety class is not weaker than the bound tool catalog's (catalog-and-binding.md §2.1); every
    bound server is pinned.
 4. Arguments: names, required parameters, no `callId`, static types (catalog-and-binding.md §3).
@@ -629,8 +629,8 @@ Resume is a **deterministic replay**: the runner executes the program again from
 every capability call that has a history entry gets its outcome from the history, without calling
 the server. From the first call that has no entry (the **frontier**) calls are live again.
 
-The non-deterministic inputs are exactly the capability calls (servers, and `flowir.now` and
-`flowir.random`). Expressions are pure and the inputs are fixed by the identity check (§7), so the
+The non-deterministic inputs are exactly the capability calls (servers, and `flow.now` and
+`flow.random`). Expressions are pure and the inputs are fixed by the identity check (§7), so the
 history is sufficient. It includes the results of **ReadOnly** calls: a branch that depended on
 what a read saw earlier takes the same branch on resume.
 
@@ -652,17 +652,17 @@ or LF. The file is readable only by the user that runs the runner. Records have 
 from 0:
 
 ```json
-{ "t": "header", "seq": 0, "format": "flowir-history/1", "runId": "r-01JD..." }
+{ "t": "header", "seq": 0, "format": "truestep-history/1", "runId": "r-01JD..." }
 { "t": "call", "seq": 1, "pos": "main.3[0].0", "cap": "mail.send", "fp": "<hex>", "keyId": "01JD...",
   "error": { "code": "ConnectionRefused", "timing": "BeforeEffect", "enc": "<base64>" } }
 { "t": "call", "seq": 2, "pos": "main.3[1].0", "cap": "mail.send", "fp": "<hex>",
   "keyId": "01JD...", "ok": { "resultHmac": "<hex>", "enc": "<base64>" } }
-{ "t": "call", "seq": 3, "pos": "main.4", "cap": "flowir.now", "fp": "<hex>",
+{ "t": "call", "seq": 3, "pos": "main.4", "cap": "flow.now", "fp": "<hex>",
   "keyId": "01JD...", "ok": { "resultHmac": "<hex>", "enc": "<base64>" } }
 ```
 
 The attempts of a `retry` have their own positions (`[0]` before `[1]`, §7), so seq 1 is attempt 0
-and seq 2 is attempt 1. `flowir.now` and `flowir.random` are recorded like any call, with their
+and seq 2 is attempt 1. `flow.now` and `flow.random` are recorded like any call, with their
 position.
 
 - `pos` is the encoded position (§7). `fp` is the call fingerprint: HMAC-SHA-256, with the history
@@ -672,7 +672,7 @@ position.
 - `enc` is the result (or, for an error, `{message, ...}` of the error beyond `code` and
   `timing`), as the JCS form in UTF-8, **encrypted**: AES-256-GCM with a random 96-bit nonce,
   stored as base64 of `nonce ‖ ciphertext ‖ tag`. The associated data is the UTF-8 of
-  `flowir-history/v1` NUL `runId` NUL `pos` NUL `cap` NUL `fp` NUL `keyId`, so a record cannot be
+  `truestep-history/v1` NUL `runId` NUL `pos` NUL `cap` NUL `fp` NUL `keyId`, so a record cannot be
   moved to another position or run. `result` is the decoded result the program sees (without
   `verification`).
 - **Adapted calls.** Each fan-out element (§5.2) is one `call` record at its `…#k` position (the
@@ -685,13 +685,13 @@ position.
 - **Every record that has `enc`, `fp` or `resultHmac` carries `keyId`** (an error record too).
   On resume `fp` and `resultHmac` are recomputed with the key of the **record's** `keyId`, not the
   current key, so a key rotation between the run and its resume never makes a replay `Diverged`.
-  `inputsHmac` (§7) is the HMAC under the `flowir-history/v1 hmac` subkey of the key named by
+  `inputsHmac` (§7) is the HMAC under the `truestep-history/v1 hmac` subkey of the key named by
   `inputsKeyId`.
 - **Keys.** The runner has a key bundle: one 256-bit random master key per (machine, user) with a
   `keyId` (ULID), protected like the secret-store key (secrets.md §5; own file `runner-keys.json`,
-  DPAPI entropy `flowir-runner-key/v1`). The HMAC key is derived from it with HKDF-SHA-256 (empty salt, `info` =
-  `flowir-history/v1 hmac`, 32 bytes). The AEAD key is derived **per run**: `info` =
-  `flowir-history/v1 aead` NUL `runId`. With a random 96-bit nonce this keeps the number of
+  DPAPI entropy `truestep-runner-key/v1`). The HMAC key is derived from it with HKDF-SHA-256 (empty salt, `info` =
+  `truestep-history/v1 hmac`, 32 bytes). The AEAD key is derived **per run**: `info` =
+  `truestep-history/v1 aead` NUL `runId`. With a random 96-bit nonce this keeps the number of
   encryptions under one AEAD key far below the 2^32 bound of NIST SP 800-38D; a runner MUST NOT
   write more than 2^32 records for one run. Keys may be rotated; every record names its `keyId`, and old keys stay readable while a
   run needs them. A key that is lost or unreadable makes the history `HistoryUnreadable`.
@@ -752,7 +752,7 @@ After the checks of §10.7 the runner executes the program from the start in **r
   recorded result (after decrypting it and checking `resultHmac`) is returned, or the recorded
   error is raised, so `retry` and `try` take the same path as in the original run. A replayed
   `retry` attempt does not wait `delayMs`; `wait` does not wait; `log` writes nothing;
-  `flowir.now` and `flowir.random` return the recorded values.
+  `flow.now` and `flow.random` return the recorded values.
 - the **frontier** ends replay. Scopes whose body contains the frontier are re-acquired first,
   outermost first (§5.1); a scope whose `close` is the frontier is not. Calls from then on are executed live and recorded.
 - a history that continues after the frontier, or records that are not all used when the program
@@ -768,7 +768,7 @@ minRetentionDays / 7)`: the time until which the servers still keep the journal 
 (the runner lowers `minRetentionDays` if a later `initialize` reports less). The time used is the
 runner's **wall clock plus `max(0, largest skew seen)`**, where `skew = server now − runner wall
 clock` is observed at every `initialize` and result and kept in the run file as `maxSkewMs`.
-Replayed `flowir.now` values are never used for it.
+Replayed `flow.now` values are never used for it.
 
 It is checked at the start of a resume **and before every live call that has a `callId` (a
 non-idempotent call) in a resumed run**; if it has passed, the call is not sent and the run stops

@@ -1,0 +1,307 @@
+{
+  "truestepFlow": "0.1",
+  "name": "tier1_crypto_database_batch7",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "tier1_crypto_database_batch7.txt"
+  },
+  "globals": {
+    "TempFile": {
+      "type": "any"
+    },
+    "EncryptedText": {
+      "type": "any"
+    },
+    "EncryptedText2": {
+      "type": "any"
+    },
+    "DecryptedText": {
+      "type": "any"
+    },
+    "DecryptedFile": {
+      "type": "any"
+    },
+    "HashedText": {
+      "type": "any"
+    },
+    "HashedText2": {
+      "type": "any"
+    },
+    "HashedText3": {
+      "type": "any"
+    },
+    "HashedText4": {
+      "type": "any"
+    },
+    "SQLConnection": {
+      "type": "any"
+    },
+    "QueryResult": {
+      "type": "any"
+    }
+  },
+  "secrets": [
+    "tier1_crypto_database_batch7.main-2.encryptionkey.1",
+    "tier1_crypto_database_batch7.main-3.encryptionkey.2",
+    "tier1_crypto_database_batch7.main-4.decryptionkey.3",
+    "tier1_crypto_database_batch7.main-5.decryptionkey.4",
+    "tier1_crypto_database_batch7.main-8.hashkey.5",
+    "tier1_crypto_database_batch7.main-9.hashkey.6"
+  ],
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.file.convertFromBinary",
+          "args": {
+            "BinaryData": "sample",
+            "File": "sample",
+            "IfFileExists": "DoNothing"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/0",
+            "action": "File.ConvertFromBinary"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.file.getTempPath",
+          "args": {},
+          "bind": {
+            "TempFile": "TempFile"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/1",
+            "action": "File.GetTempPath"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.encryptText.encryptTextWithAES",
+          "args": {
+            "Encoding": "Unicode",
+            "TextToEncrypt": "sample",
+            "EncryptionKey": {
+              "$secret": {
+                "id": "tier1_crypto_database_batch7.main-2.encryptionkey.1"
+              }
+            },
+            "PaddingMode": "PKCS7",
+            "KeySize": "Bits256"
+          },
+          "bind": {
+            "EncryptedText": "EncryptedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/2",
+            "action": "Cryptography.EncryptText.EncryptTextWithAES"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.encryptFromFile.encryptFromFileWithAES",
+          "args": {
+            "Encoding": "Unicode",
+            "FileToEncrypt": "sample",
+            "EncryptionKey": {
+              "$secret": {
+                "id": "tier1_crypto_database_batch7.main-3.encryptionkey.2"
+              }
+            },
+            "PaddingMode": "PKCS7",
+            "KeySize": "Bits256"
+          },
+          "bind": {
+            "EncryptedText2": "EncryptedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/3",
+            "action": "Cryptography.EncryptFromFile.EncryptFromFileWithAES"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.decryptText.decryptTextWithAES",
+          "args": {
+            "Encoding": "Unicode",
+            "TextToDecrypt": "sample",
+            "DecryptionKey": {
+              "$secret": {
+                "id": "tier1_crypto_database_batch7.main-4.decryptionkey.3"
+              }
+            },
+            "Padding": "PKCS7",
+            "KeySize": "Bits256"
+          },
+          "bind": {
+            "DecryptedText": "DecryptedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/4",
+            "action": "Cryptography.DecryptText.DecryptTextWithAES"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.decryptToFile.decryptToFileWithAES",
+          "args": {
+            "Encoding": "Unicode",
+            "TextToDecrypt": "sample",
+            "DecryptionKey": {
+              "$secret": {
+                "id": "tier1_crypto_database_batch7.main-5.decryptionkey.4"
+              }
+            },
+            "DecryptToFile": "sample",
+            "IfFileExists": "AddSequentialSuffix",
+            "Padding": "PKCS7",
+            "KeySize": "Bits256"
+          },
+          "bind": {
+            "DecryptedFile": "DecryptedFile"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/5",
+            "action": "Cryptography.DecryptToFile.DecryptToFileWithAES"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.hashText",
+          "args": {
+            "HashAlgorithm": "SHA256",
+            "Encoding": "Unicode",
+            "TextToHash": "sample"
+          },
+          "bind": {
+            "HashedText": "HashedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/6",
+            "action": "Cryptography.HashText"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.hashFromFile",
+          "args": {
+            "HashAlgorithm": "SHA256",
+            "Encoding": "Unicode",
+            "File": "sample"
+          },
+          "bind": {
+            "HashedText2": "HashedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/7",
+            "action": "Cryptography.HashFromFile"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.hashTextWithKey",
+          "args": {
+            "HashAlgorithm": "HMACSHA256",
+            "Encoding": "Unicode",
+            "TextToHash": "sample",
+            "HashKey": {
+              "$secret": {
+                "id": "tier1_crypto_database_batch7.main-8.hashkey.5"
+              }
+            }
+          },
+          "bind": {
+            "HashedText3": "HashedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/8",
+            "action": "Cryptography.HashTextWithKey"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cryptography.hashFromFileWithKey",
+          "args": {
+            "KeyedHashAlgorithm": "HMACSHA256",
+            "Encoding": "Unicode",
+            "FileToHash": "sample",
+            "HashKey": {
+              "$secret": {
+                "id": "tier1_crypto_database_batch7.main-9.hashkey.6"
+              }
+            }
+          },
+          "bind": {
+            "HashedText4": "HashedText"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/9",
+            "action": "Cryptography.HashFromFileWithKey"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.database.connect.connect",
+          "args": {
+            "ConnectionString": "sample"
+          },
+          "bind": {
+            "SQLConnection": "Connection"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/10",
+            "action": "Database.Connect.Connect"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.database.executeSqlStatement.execute",
+          "args": {
+            "Connection": {
+              "var": "SQLConnection"
+            },
+            "Statement": "",
+            "Timeout": {
+              "$int": "30"
+            }
+          },
+          "bind": {
+            "QueryResult": "Result"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_crypto_database_batch7.txt",
+            "path": "main/11",
+            "action": "Database.ExecuteSqlStatement.Execute"
+          }
+        }
+      ]
+    }
+  }
+}

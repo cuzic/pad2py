@@ -271,7 +271,7 @@ formats are `FormatError`); `s` must match it completely (no leading or trailing
   have no history before about 2007 and differ from IANA). For example NodaTime with its bundled
   tzdb on .NET, `zoneinfo` with a pinned `tzdata` package in Python. The run file records the tzdb
   version, and a resume under a different version is refused (program.md §10.7, §10.1,
-  `ResumeRefused(reason: TzdbMismatch)`). The same applies to `flowir.now(timeZone)`. The vectors
+  `ResumeRefused(reason: TzdbMismatch)`). The same applies to `flow.now(timeZone)`. The vectors
   use only zones whose rules are stable over the tested dates (`UTC`, `Asia/Tokyo`, and
   `America/New_York` for 2024); outside that range runners on different tzdb versions may differ
   and the result is not conformance-tested.
@@ -299,7 +299,7 @@ A `datetime` carries its own offset; operations never look at the machine's time
 | `date.toOffset` | datetime, int offsetMinutes → datetime | the same instant expressed with another offset (`ToOffset`); offset outside ±840: `InvalidArgument` |
 
 There is no zone-aware conversion in v0 (no `date.inZone`): offsets are explicit. The current time
-is the capability `flowir.now` (program.md §5).
+is the capability `flow.now` (program.md §5).
 
 ### 4.7 Lists, records, tables
 
@@ -379,7 +379,7 @@ operators call the BCL members this document names (and enforce the rules the te
 and writes the vector.
 
 - Generator: `conformance/expr-net/gen.fsx` (F# script, `dotnet fsi`). A case is an id and the
-  flowir expression (as JSON); there is no second, hand-written copy of the meaning. The
+  flow expression (as JSON); there is no second, hand-written copy of the meaning. The
   evaluator encodes the result, or the error code, in the literal model of §2 and writes
   `conformance/expr-net/vectors.json`. An exception it does not map to a code fails the
   generation (`ArgumentOutOfRangeException` is mapped per operator, never by default). The file
@@ -387,7 +387,7 @@ and writes the vector.
   invariant-globalization mode, the `G` samples of both cultures and the Unicode tables of §4.3.
 - Format: [`schema/expr-vectors.schema.json`](schema/expr-vectors.schema.json):
   `{formatVersion, generator: {runtime, script, globalization, unicode}, vectors: [{id, expr, culture?, bcl?, expect: {result} | {error: {code}}}]}`.
-  `expr` is a flowir expression. Results of list, record and table type are checked through
+  `expr` is a flow expression. Results of list, record and table type are checked through
   scalar wrappers (`list.count`, `text.join`, `record.get`).
 - The generator is the only writer; a pull request that changes `vectors.json` without changing
   the script (or the .NET version) is wrong. CI regenerates and diffs on Linux; culture-sensitive

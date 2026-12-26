@@ -37,7 +37,7 @@ Not decided in this draft. Each item says what v0 does meanwhile.
     engines (escape rules, lookbehind, Unicode classes). Probably a capability rather than an
     expression function.
 12. **Time zones.** `datetime` always carries an offset; zones appear only in `parseDateTime` and
-    `flowir.now` (IANA ids, a bundled tzdb of a declared version recorded per run; resume refuses on a
+    `flow.now` (IANA ids, a bundled tzdb of a declared version recorded per run; resume refuses on a
     version mismatch). A zone-aware `date.inZone` is open.
 13. **PAD-compatible functions.** `pad.add`, `pad.eq` exist because PAD coerces. Which other PAD
     behaviours need a `pad.*` function (text to number conversion, date display) is open, and
@@ -53,7 +53,7 @@ Not decided in this draft. Each item says what v0 does meanwhile.
 
 ## Capabilities and bindings
 
-14. **Catalog gaps** (catalog-and-binding.md §1): server identity, more `x-flowir-type`s,
+14. **Catalog gaps** (catalog-and-binding.md §1): server identity, more `x-flow-type`s,
     per-action version. Source-namespaced names need no `aliases`: a source capability binds to a
     tool through an adapter (catalog-and-binding.md §2.2), and the source catalog declares the
     shape only (§4a).

@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowir.invalid/spec/0.1/program.schema.json",
-  "title": "flowir program",
-  "description": "A flowir program (spec/program.md, spec/expressions.md). The schema checks shapes; types, scopes and references are load-time checks of the runner (program.md section 9).",
+  "$id": "https://flow.invalid/spec/0.1/program.schema.json",
+  "title": "flow program",
+  "description": "A flow program (spec/program.md, spec/expressions.md). The schema checks shapes; types, scopes and references are load-time checks of the runner (program.md section 9).",
   "type": "object",
-  "required": ["flowir", "entry", "flows"],
+  "required": ["truestepFlow", "entry", "flows"],
   "properties": {
-    "flowir": { "const": "0.1" },
+    "truestepFlow": { "const": "0.1" },
     "name": { "type": "string" },
     "culture": { "enum": ["invariant", "ja-JP"], "default": "invariant" },
     "source": {

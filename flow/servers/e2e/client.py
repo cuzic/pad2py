@@ -1,12 +1,12 @@
-"""End-to-end check: official MCP Python SDK against the Flowir.Fs and Flowir.Zip stdio servers.
+"""End-to-end check: official MCP Python SDK against the Truestep.Flow.Fs and Truestep.Flow.Zip stdio servers.
 
-Run:  uv run --with mcp python flowir/servers/e2e/client.py
+Run:  uv run --with mcp python truestep/servers/e2e/client.py
 """
 import asyncio, json, os, pathlib, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-PROJ = HERE.parent / "Flowir.Fs"
-ZIP_PROJ = HERE.parent / "Flowir.Zip"
+PROJ = HERE.parent / "Truestep.Flow.Fs"
+ZIP_PROJ = HERE.parent / "Truestep.Flow.Zip"
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -22,8 +22,8 @@ def server_params(proj, tmp):
 
 
 def check_journal_facts(init):
-    """initialize carries the journal facts in _meta[flowir/journal]."""
-    facts = dump(init)["_meta"]["flowir/journal"]
+    """initialize carries the journal facts in _meta[truestep/journal]."""
+    facts = dump(init)["_meta"]["truestep/journal"]
     assert len(facts["journalId"]) == 26 and facts["retentionDays"] >= 1 and facts["level"] == "io", facts
     print("journal facts:", json.dumps(facts))
 
@@ -34,8 +34,8 @@ def dump(m):
 
 
 def err(d):
-    """Error shape: {code, message} in _meta["flowir/error"]; no structuredContent."""
-    return d["_meta"]["flowir/error"]
+    """Error shape: {code, message} in _meta["truestep/error"]; no structuredContent."""
+    return d["_meta"]["truestep/error"]
 
 
 def show(label, res):
@@ -74,7 +74,7 @@ async def zip_main(tmp):
 
 async def main():
     subprocess.run(["dotnet", "build", str(PROJ), "-c", "Release", "-v", "q", "--nologo"], check=True, stdout=subprocess.DEVNULL)
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="flowir-e2e-"))
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="truestep-e2e-"))
     params = server_params(PROJ, tmp)
     (tmp / "a.txt").write_text("hello", encoding="utf-8")
     (tmp / "sj.txt").write_bytes("日本語テキスト".encode("shift_jis"))

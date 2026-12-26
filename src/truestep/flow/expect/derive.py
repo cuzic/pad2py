@@ -181,7 +181,7 @@ def _derive(program: dict, selectors: dict, runs: list[RunSpec], floor_ms: int, 
         info.append({"id": r.id, "input": r.input_id, "valuesWindow": r.values_window,
                      "events": {"format": FORMAT_NAMES[r.fmt], "sha256": sha256(r.events_path.read_bytes())}})
     positions = {s.position: _position(s, selectors, [rows[s.position] for rows in per_run_rows], floor_ms) for s in sites}
-    return {"flowirUiExpectations": "0.1", "program": {"name": program["name"]},
+    return {"flowUiExpectations": "0.1", "program": {"name": program["name"]},
             "derivation": {"tool": TOOL, "floorMs": floor_ms, "runs": info}, "positions": positions}
 
 

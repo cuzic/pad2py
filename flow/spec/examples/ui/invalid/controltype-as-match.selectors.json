@@ -1,5 +1,5 @@
 {
- "flowirSelectors": "0.1",
+ "flowSelectors": "0.1",
  "source": {
   "tool": "pad",
   "repository": "appmask"

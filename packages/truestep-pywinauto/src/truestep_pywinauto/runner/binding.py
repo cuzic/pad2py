@@ -2,7 +2,7 @@
 
 Binding shape accepted (a superset of the 0.1 schema; the 0.2 schema with adapters is not final):
 
-  {"flowirBinding": "0.1" | "0.2", "name": ...,
+  {"flowBinding": "0.1" | "0.2", "name": ...,
    "catalogs": [{"path": ..., "sha256": ...?}],            # tool catalogs (actions with inputSchema, requiresCallId)
    "adapters": [{"path": ..., "sha256": ...?}],            # {"adapters": [adapter, ...]} files
    "servers":  {name: {"transport": "stdio", "command": [...], "cwd"?, "env"?}},
@@ -46,8 +46,8 @@ class Binding:
     def __init__(self, raw, base_dir):
         problems = []
         self.raw, self.base_dir = raw, pathlib.Path(base_dir)
-        if raw.get("flowirBinding") not in SUPPORTED_VERSIONS:
-            problems.append(f"unsupported binding version {raw.get('flowirBinding')!r}")
+        if raw.get("flowBinding") not in SUPPORTED_VERSIONS:
+            problems.append(f"unsupported binding version {raw.get('flowBinding')!r}")
         self.servers = raw.get("servers") or {}
         self.capabilities = raw.get("capabilities") or {}
         for n, s in self.servers.items():

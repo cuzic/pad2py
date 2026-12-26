@@ -1,6 +1,6 @@
-"""pad2flowir UI output (spec/ui.md): selectors file, $ui references, uiContext, key checks.
+"""pad2flow UI output (spec/ui.md): selectors file, $ui references, uiContext, key checks.
 
-Selectors goldens: tests/golden/flowir/pad/<fixture>.selectors.json (regenerate with ``pytest --update``).
+Selectors goldens: tests/golden/truestep/pad/<fixture>.selectors.json (regenerate with ``pytest --update``).
 """
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ import pytest
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-from truestep.flow import pad2flowir, pad_ui
+from truestep.flow import pad2flow, pad_ui
 from truestep.flow.convert_common import dumps, walk_statements
 from truestep.pad.control_repository import _split_control_repository
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-GOLDEN = ROOT / "tests" / "golden" / "flowir" / "pad"
+GOLDEN = ROOT / "tests" / "golden" / "flow" / "pad"
 SPEC = ROOT / "spec"
 
 _schemas = {p.name: json.loads(p.read_text(encoding="utf-8")) for p in (SPEC / "schema").glob("*.schema.json")}
@@ -38,9 +38,9 @@ def data(name: str):
 
 def test_tables_match_spec_data():
     attrs = data("pad-selector-attributes.json")
-    assert {a["pad"]: a["flowir"] for a in attrs["attributes"]} == pad_ui.ATTRIBUTES
+    assert {a["pad"]: a["flow"] for a in attrs["attributes"]} == pad_ui.ATTRIBUTES
     assert tuple(attrs["ignoredWhenMarkedIgnored"]) == pad_ui.IGNORED_WHEN_MARKED
-    assert {o["pad"]: o["flowir"] for o in attrs["operators"]} == pad_ui.OPERATORS
+    assert {o["pad"]: o["flow"] for o in attrs["operators"]} == pad_ui.OPERATORS
     assert tuple(attrs["unsupportedOperators"]) == pad_ui.UNSUPPORTED_OPERATORS
     tags = data("pad-element-tags.json")["tags"]
     assert {t: v["controlTypes"][0] for t, v in tags.items()} == pad_ui.TAG_CONTROL_TYPE
@@ -54,7 +54,7 @@ def test_tables_match_spec_data():
 # ---------------------------------------------------------------- selectors files
 
 def convert(path: Path):
-    return pad2flowir.convert_file_with_selectors(path)
+    return pad2flow.convert_file_with_selectors(path)
 
 
 @pytest.mark.parametrize("src", UI_FIXTURES, ids=lambda p: p.stem)
@@ -217,7 +217,7 @@ def send(text: str) -> str:
 
 
 def conv(*lines: str):
-    program, report, _ = pad2flowir.convert_text_with_selectors(flow(*lines), "t.txt")
+    program, report, _ = pad2flow.convert_text_with_selectors(flow(*lines), "t.txt")
     return program, report
 
 
@@ -290,7 +290,7 @@ def test_unknown_key_name_is_unsupported():
 
 def test_no_repository_reference_is_unsupported():
     text = "UIAutomation.PressButton Button: appmask['A']['B'] Simulate: False\n"
-    program, report, sel = pad2flowir.convert_text_with_selectors(text, "t.txt")
+    program, report, sel = pad2flow.convert_text_with_selectors(text, "t.txt")
     assert sel is None and report["unsupported"][0]["reason"].startswith("NoSelector")
 
 
@@ -311,12 +311,12 @@ def test_catalog_flags():
 
 def test_cli_writes_selectors_next_to_program(tmp_path):
     out = tmp_path / "g.json"
-    r = subprocess.run([sys.executable, "-m", "truestep.flow.pad2flowir", str(FIXTURES / "gauntlet_designer.txt"), "-o", str(out),
+    r = subprocess.run([sys.executable, "-m", "truestep.flow.pad2flow", str(FIXTURES / "gauntlet_designer.txt"), "-o", str(out),
                         "--report", str(tmp_path / "r.json")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     sel = json.loads((tmp_path / "g.selectors.json").read_text(encoding="utf-8"))
     assert not list(SELECTORS_V.iter_errors(sel))
     out2 = tmp_path / "x.selectors.json"
-    subprocess.run([sys.executable, "-m", "truestep.flow.pad2flowir", str(FIXTURES / "gauntlet_designer.txt"), "-o", str(tmp_path / "h.json"),
+    subprocess.run([sys.executable, "-m", "truestep.flow.pad2flow", str(FIXTURES / "gauntlet_designer.txt"), "-o", str(tmp_path / "h.json"),
                     "--report", str(tmp_path / "r2.json"), "--selectors", str(out2)], check=True, capture_output=True)
     assert out2.is_file() and not (tmp_path / "h.selectors.json").exists()

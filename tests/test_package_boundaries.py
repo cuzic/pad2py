@@ -6,7 +6,7 @@
 - truestep.flow は pywinauto・comtypes・win32 を import しない(本体と同じ規則。上の2つが SRC 全体を調べる)
 - truestep_pywinauto の runner は pywinauto・comtypes・win32 を import しない(動かす先が Windows でなくても読める)
 - flow/ と、flow の ソース(truestep.flow・truestep_pywinauto)は、その外(旧 dotrec など)を参照しない
-  (旧 flowir の scripts/flowir-boundary-check.sh にあたる。公開してよい範囲に閉じる)
+  (旧境界チェックにあたる。公開してよい範囲に閉じる)
 """
 import ast
 import re
@@ -104,7 +104,7 @@ def test_import_scanner_sees_relative_and_absolute_imports(tmp_path, monkeypatch
     assert _violations(tmp_path / "truestep", ("win32*",)) == ["truestep/codegen/m.py:3: win32gui"]
 
 
-# ---- flow/ の外を参照しない(旧 scripts/flowir-boundary-check.sh) ----
+# ---- flow/ の外を参照しない(旧境界チェック) ----
 
 _FLOW_TREES = (ROOT / "flow", SRC / "flow", PYWINAUTO_SRC / "truestep_pywinauto")
 # 出どころを書く場所だけは、旧リポジトリの名前を書いてよい

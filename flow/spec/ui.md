@@ -68,7 +68,7 @@ again.
 ## 2. The selectors file
 
 ```json
-{ "flowirSelectors": "0.1", "source": {"tool": "pad", "repository": "appmask"},
+{ "flowSelectors": "0.1", "source": {"tool": "pad", "repository": "appmask"},
   "screens": { "Gauntlet": {
       "window": [ {"controlType": "Window", "match": {"Name": {"eq": "Gauntlet"}}} ],
       "controls": {
@@ -107,7 +107,7 @@ written `%25`; the keys of the file hold the raw names.
 [`data/pad-selector-attributes.json`](data/pad-selector-attributes.json) is the normative
 mapping. In short:
 
-| PAD | flowir | Remark |
+| PAD | flow | Remark |
 |---|---|---|
 | `Name` | `Name` | |
 | `Id` | `AutomationId` | |
@@ -148,7 +148,7 @@ the same entry are JCS-equal. The tool finds the element at run time.
 
 - **Ambiguity is an error.** If the `window` steps match more than one window, or the whole
   `path` leads to more than one distinct element and no step has an `index`, the call fails with
-  `ElementAmbiguous` (§8). There is no "first match" fallback: PAD takes the first match, flowir
+  `ElementAmbiguous` (§8). There is no "first match" fallback: PAD takes the first match, flow
   does not, because a wrong target is worse than a stop.
 - **A step may match several elements while the path stays unambiguous.** The steps are followed
   from every element the previous step matched, and only the number of distinct elements at the
@@ -204,7 +204,7 @@ The **target** of a call is what U3 and the expectations use to identify what th
 
 Some source actions act on "whatever has the keyboard focus" (send keys, press a key). The
 focus is process-external state set by an earlier call, which an argument mapping cannot
-express, and when the application has died the keys would go to another window. flowir
+express, and when the application has died the keys would go to another window. flow
 therefore has the **converter** determine the target statically and the **tool** verify it
 immediately before sending.
 
@@ -223,7 +223,7 @@ immediately before sending.
 - `setsFocus` is a source-catalog flag on calls that move the **text** focus (focus a text
   field). It is not set on `Click`: clicking a button does not move the text focus.
 - A converter reports the strength it chose as `approximated` in the conversion report: "PAD
-  sends to whatever has the focus; flowir sends only while the focus is on X (the foreground
+  sends to whatever has the focus; flow sends only while the focus is on X (the foreground
   window is screen S)".
 - If a check fails the tool sends nothing and raises `FocusLost` (§8). A **real mouse click**
   (a call that is not a UIA invoke) checks the target and the foreground process the same way;
@@ -538,9 +538,9 @@ derivation tool in v0 handles only positions that ran exactly once in every refe
 ## 7. The expectations file
 
 ```json
-{ "flowirUiExpectations": "0.1",
+{ "flowUiExpectations": "0.1",
   "program": {"name": "gauntlet"},
-  "derivation": { "tool": "flowir-expect 0.1", "floorMs": 5000,
+  "derivation": { "tool": "truestep-expect 0.1", "floorMs": 5000,
                   "runs": [ {"id": "r1", "input": "A", "valuesWindow": true,
                              "events": {"format": "wintrail-export-jsonl", "sha256": "..."}} ] },
   "positions": {
@@ -625,7 +625,7 @@ changed: a person reviews it.
 | Code | Timing | Catchable |
 |---|---|---|
 | `ElementNotFound`, `ElementWaitTimeout`, `ElementDisabled` | `BeforeEffect` | yes. They are domain codes; the adapter maps them to the source's error names (the names are marked `guessed` where the source documentation does not pin them). `ElementDisabled`: the element to press or click is not enabled; nothing was done |
-| `FocusLost`, `ElementAmbiguous` | `BeforeEffect` | **no: terminal and uncatchable** (program.md §4.1; listed in `uncatchableTerminal` of `data/halting-codes.json`). No `catch` arm, not even `*`, matches them, `retry` never retries them, the run ends `failed`. They are flowir's own safety refusals, not errors of the source: a converted "on error continue" that skipped the input and then saved would turn a missing value into a `Verified` save |
+| `FocusLost`, `ElementAmbiguous` | `BeforeEffect` | **no: terminal and uncatchable** (program.md §4.1; listed in `uncatchableTerminal` of `data/halting-codes.json`). No `catch` arm, not even `*`, matches them, `retry` never retries them, the run ends `failed`. They are flow's own safety refusals, not errors of the source: a converted "on error continue" that skipped the input and then saved would turn a missing value into a `Verified` save |
 | `AppNotFound`, `LaunchFailed` | `BeforeEffect` | yes. Domain codes of the launch (§5.6): the path resolves to nothing, the launch failed |
 | `LaunchDenied`, `CloseDenied` | `BeforeEffect` | **no: terminal and uncatchable** (program.md §4.1, §4.4). The environment permits no such launch or close (§5.6, §5.8): a fact about the environment, not a failure of the source program, so a converted handler must not skip past it |
 | `CloseTimeout`, `ProcessExitedEarly` | `MaybeAfterEffect` | only with a `maybeAfterEffect` arm (program.md §4.1). The close was requested and the window is still there; the launched process died during the settle wait (§5.6, §5.8) |
@@ -809,7 +809,7 @@ position (`expect: null`, `none: "VerifiedByTool"`, §7). `set_text` seeks no an
 (`none: "NotDerivable"`, §7).
 
 For the last call of a flow there is no next anchor, so the derivation looks for effects only in
-a **tail window** after it (default 3000 ms; `flowir-expect derive` and `review` take
+a **tail window** after it (default 3000 ms; `truestep-expect derive` and `review` take
 `--tail-ms`). For every other call the window ends at the next anchor; an event whose `causedBy`
 names the anchor counts wherever it falls.
 
@@ -827,7 +827,7 @@ A label that carries a count or a counter (`状態: 保存済み (1 件)`) is th
 fresh reference runs both show `(1 件)`, so no derivation can see that the number varies, and the expectation then halts a correct
 save from the third save on (and is `ExpectAlreadyTrue` on the second). The Expect vocabulary has no prefix or pattern match
 (a name is compared for equality; adding one would widen what `Verified` means), so v0 keeps `Verified` strict and puts the decision with a person:
-`flowir-expect derive` marks such a position `[FLAG digits ...]` in its summary, and `review --approve-all` **skips** it (exit 1) until it is
+`truestep-expect derive` marks such a position `[FLAG digits ...]` in its summary, and `review --approve-all` **skips** it (exit 1) until it is
 approved by name with `--approve POS --allow-flagged` or rejected. The file format is unchanged (flags are computed, never stored).
 A flagged label is right only when the number is a constant of the flow (a step number, a fixed unit); otherwise reject it, and the call is
 `Unverifiable` / `NoValidatedExpect`, which is honest.

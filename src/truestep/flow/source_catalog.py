@@ -2,7 +2,7 @@
 
     python -m truestep.flow.source_catalog [--check]
 
-A program converted by ``pad2flowir`` or ``uipath2flowir`` calls capabilities that no server
+A program converted by ``pad2flow`` or ``uipath2flow`` calls capabilities that no server
 defines yet. A runner checks capability names at load time against catalogs (program.md section 9,
 3), so these catalogs list every capability the converters can emit, **generated from the
 converters' own knowledge**:
@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import pad2flowir, uipath2flowir
+from . import pad2flow, uipath2flow
 from .convert_common import dumps, lower_camel, walk_statements
 
 ROOT = Path(__file__).resolve().parents[3] / "flow"
@@ -103,7 +103,7 @@ class Collector:
                 c.arg(k, _type_of(v))
         c.outs.update(call.get("bind", {}).values())
         if "into" in call:
-            c.into = True   # only a condition action is called with into (pad2flowir.condition_call)
+            c.into = True   # only a condition action is called with into (pad2flow.condition_call)
 
     def add_program(self, program: dict[str, Any]) -> None:
         for flow in program["flows"].values():
@@ -157,7 +157,7 @@ def build_catalog(ns: str, col: Collector) -> dict[str, Any]:
             t = c.args[a]
             p: dict[str, Any] = {}
             if a in c.resource_args and c.resource_args[a]:
-                p = {"type": "string", "x-flowir-type": f"resource:{c.resource_args[a]}"}
+                p = {"type": "string", "x-flow-type": f"resource:{c.resource_args[a]}"}
             elif a == "Files":
                 pass   # any: a binding may fan this argument out to one tool call per element
             elif t:
@@ -193,16 +193,16 @@ def build_catalog(ns: str, col: Collector) -> dict[str, Any]:
                              if code == generic else {})} for code in codes]],
         }
         if ns == "pad":   # UI flags (spec/ui.md section 4): the converter decides uiContext from them
-            if name in pad2flowir.UI_SETS_FOCUS:
+            if name in pad2flow.UI_SETS_FOCUS:
                 action["setsFocus"] = True
-            if name in pad2flowir.UI_IMPLICIT_TARGET:
+            if name in pad2flow.UI_IMPLICIT_TARGET:
                 action["implicitTarget"] = True
         if acquires:
             action["resource"] = {"acquires": c.acquires, "reacquirable": False}
         elif c.releases is not None:
             action["resource"] = {"releases": c.releases}
         actions.append(action)
-    return {"schemaVersion": 6, "server": {"name": f"flowir-{ns}-source", "version": VERSION}, "actions": actions}
+    return {"schemaVersion": 6, "server": {"name": f"truestep-{ns}-source", "version": VERSION}, "actions": actions}
 
 
 # ---------------------------------------------------------------- the converters' tables
@@ -210,7 +210,7 @@ def build_catalog(ns: str, col: Collector) -> dict[str, Any]:
 def pad_collector(files: list[Path]) -> Collector:
     col = Collector("pad")
     for f in files:
-        program, _ = pad2flowir.convert_file(f)
+        program, _ = pad2flow.convert_file(f)
         col.add_program(program)
     return col
 
@@ -222,22 +222,22 @@ def uipath_collector(paths: list[Path]) -> Collector:
     for cname, cls in sorted(vars(T).items()):
         if not (isinstance(cls, type) and dataclasses.is_dataclass(cls) and cname.endswith("Node")):
             continue
-        if cname == "UnknownActivityNode" or hasattr(uipath2flowir.UiPathConverter, "n_" + cname) or cname in uipath2flowir._SCOPES:
+        if cname == "UnknownActivityNode" or hasattr(uipath2flow.UiPathConverter, "n_" + cname) or cname in uipath2flow._SCOPES:
             continue
         if any("Node" in str(f.type) for f in dataclasses.fields(cls)):
             continue   # a container: the converter reports it as unsupported
         act = cname[:-4]
         c = col.cap("uipath." + lower_camel(act), act)
-        reader = cname.startswith(uipath2flowir._READER_PREFIXES)
+        reader = cname.startswith(uipath2flow._READER_PREFIXES)
         for f in dataclasses.fields(cls):
             if f.name in ("display_name", "extra_attrs", "has_populated_collections", "has_populated_files"):
                 continue
-            arg = uipath2flowir.snake_to_camel(f.name)
+            arg = uipath2flow.snake_to_camel(f.name)
             c.arg(arg, None)
-            if f.name in uipath2flowir._NODE_OUT_NAMES or (reader and f.name in uipath2flowir._READER_OUT_NAMES):
+            if f.name in uipath2flow._NODE_OUT_NAMES or (reader and f.name in uipath2flow._READER_OUT_NAMES):
                 c.outs.add(arg)
     for p in paths:
-        program, _ = uipath2flowir.convert_path(p)
+        program, _ = uipath2flow.convert_path(p)
         col.add_program(program)
     return col
 

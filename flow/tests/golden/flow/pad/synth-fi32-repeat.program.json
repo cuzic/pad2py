@@ -1,0 +1,111 @@
+{
+  "truestepFlow": "0.1",
+  "name": "synth-fi32-repeat",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "synth-fi32-repeat.txt"
+  },
+  "globals": {
+    "Other": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "retry",
+          "max": 3,
+          "delayMs": 5000,
+          "on": [
+            "*"
+          ],
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.folder.create",
+              "args": {
+                "FolderPath": "a"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth-fi32-repeat.txt",
+                "path": "main/0",
+                "action": "Folder.Create"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-repeat.txt",
+            "path": "main/0/onError",
+            "action": "ON ERROR REPEAT"
+          }
+        },
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "retry",
+              "max": 2,
+              "delayMs": 1000,
+              "on": [
+                "*"
+              ],
+              "body": [
+                {
+                  "kind": "call",
+                  "capability": "pad.folder.create",
+                  "args": {
+                    "FolderPath": "b"
+                  },
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth-fi32-repeat.txt",
+                    "path": "main/1",
+                    "action": "Folder.Create"
+                  }
+                }
+              ],
+              "origin": {
+                "tool": "pad",
+                "file": "synth-fi32-repeat.txt",
+                "path": "main/1/onError",
+                "action": "ON ERROR REPEAT"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "Other",
+                  "value": "fallback",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth-fi32-repeat.txt",
+                    "path": "main/1/onError/arm1/0",
+                    "action": "SET"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-repeat.txt",
+            "path": "main/1/onError",
+            "action": "ON ERROR REPEAT"
+          }
+        }
+      ]
+    }
+  }
+}

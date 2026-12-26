@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from truestep.flow import pad2flowir, source_catalog, uipath2flowir
+from truestep.flow import pad2flow, source_catalog, uipath2flow
 from truestep.flow.convert_common import SECRET_EXPR_NOTE, walk_statements
 from test_spec_schemas import catalog_rule_violations, validator
 
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def pad(name):
-    return pad2flowir.convert_file(FIX / name)
+    return pad2flow.convert_file(FIX / name)
 
 
 def kinds(stmts):
@@ -79,7 +79,7 @@ def test_failed_container_leaves_one_item_per_construct_and_its_own_notes():
 
 
 def test_uipath_codes_scope_path_and_container_notes():
-    p, r = uipath2flowir.convert_path(FIX / "uipath_conv" / "errors")
+    p, r = uipath2flow.convert_path(FIX / "uipath_conv" / "errors")
     body = p["flows"]["Main"]["body"]
     assert body[0]["body"][0]["code"] == "uipath.BusinessRuleException"
     assert [c["codes"] for c in body[0]["catch"]] == [["uipath.BusinessRuleException"], ["uipath.IOException"]]
@@ -87,7 +87,7 @@ def test_uipath_codes_scope_path_and_container_notes():
     st = {i["action"]: i for i in r["items"]}
     assert st["TryCatch"]["status"] == st["RetryScope"]["status"] == st["While"]["status"] == "approximated"
     assert any("MaybeAfterEffect" in n for n in st["RetryScope"]["notes"])
-    p, _ = uipath2flowir.convert_path(FIX / "uipath_conv" / "expression_scope")
+    p, _ = uipath2flow.convert_path(FIX / "uipath_conv" / "expression_scope")
     assert p["flows"]["Main"]["body"][0]["open"]["args"]["workbookPath"] == {"var": "who"}
 
 
@@ -101,7 +101,7 @@ def test_source_catalogs_are_current_valid_and_cover_the_goldens():
     for ns in ("pad", "uipath"):
         for a in json.loads((ROOT / "catalogs" / f"{ns}.catalog.json").read_text(encoding="utf-8"))["actions"]:
             caps[a["id"]] = a
-    for g in (ROOT / "tests" / "golden" / "flowir").rglob("*.program.json"):
+    for g in (ROOT / "tests" / "golden" / "flow").rglob("*.program.json"):
         prog = json.loads(g.read_text(encoding="utf-8"))
         for flow in prog["flows"].values():
             for st in walk_statements(flow["body"]):
@@ -134,14 +134,14 @@ _SECRET_MARKERS = ("AQAAANCMnd8SYNTHETICCIPHERTEXT", "hunter2-synthetic")
 
 def test_secrets_never_reach_programs_or_reports():
     import glob
-    for f in glob.glob(str(ROOT / "tests" / "golden" / "flowir" / "*" / "*.json")):
+    for f in glob.glob(str(ROOT / "tests" / "golden" / "flow" / "*" / "*.json")):
         text = Path(f).read_text(encoding="utf-8")
         for m in _SECRET_MARKERS:
             assert m not in text, (f, m)
     p, r = pad("synth_secret.txt")
     assert p["secrets"] == ["synth_secret.main-0.1"]
     assert p["flows"]["main"]["body"][0]["value"] == {"$secret": {"id": "synth_secret.main-0.1"}}
-    assert any(a["code"] == "secret-to-provision" and "flowir secret set" in a["detail"] for a in r["assumptions"])
+    assert any(a["code"] == "secret-to-provision" and "truestep secret set" in a["detail"] for a in r["assumptions"])
     blob = json.dumps(p) + json.dumps(r)
     assert all(m not in blob for m in _SECRET_MARKERS)
     assert "\\u0000" not in blob and "\x00" not in blob
@@ -167,7 +167,7 @@ _KEYWORD_LINES = [
 @pytest.mark.parametrize("line", _KEYWORD_LINES)
 def test_dpapi_ciphertext_never_reaches_output_in_any_keyword_line(line):
     for text in (line + "\n", f"IF A = 1 THEN\n    {line}\nEND\n"):
-        p, r = pad2flowir.convert_text(text, "t.txt")
+        p, r = pad2flow.convert_text(text, "t.txt")
         blob = json.dumps(p, ensure_ascii=False) + json.dumps(r, ensure_ascii=False)
         assert _DP not in blob and "\\u0000" not in blob and "\x00" not in blob, blob
 
@@ -189,7 +189,7 @@ def test_padtext_is_copy_and_pickle_safe():
 
 
 def test_pad_plaintext_password_becomes_secret_reference():
-    p, r = pad2flowir.convert_text("Compression.ZipFiles ArchivePath: $'''a''' FilesOrFoldersToZip: $'''b''' CompressionLevel: Compression.CompressionLevel.BestBalanceOfSpeedAndCompression Password: $'''hunter2-plain''' ArchiveComment: $'''c''' ZipFile=> ZipFile\n", "t.txt")
+    p, r = pad2flow.convert_text("Compression.ZipFiles ArchivePath: $'''a''' FilesOrFoldersToZip: $'''b''' CompressionLevel: Compression.CompressionLevel.BestBalanceOfSpeedAndCompression Password: $'''hunter2-plain''' ArchiveComment: $'''c''' ZipFile=> ZipFile\n", "t.txt")
     blob = json.dumps(p) + json.dumps(r)
     assert "hunter2-plain" not in blob and p["secrets"]
     assert any(a["code"] == "secret-to-provision" and "plaintext password in source; provision as secret" in a["detail"]
@@ -209,7 +209,7 @@ def test_uipath_credential_outputs_are_assigned_from_secret_reference(tmp_path):
         '<ui:GetSecureCredential CredentialType="Generic" Password="[pw]" PersistanceType="Enterprise" '
         'Result="[found]" Target="[&quot;tgt&quot;]" Username="[user]" />'
         '</Sequence></Activity>', encoding="utf-8")
-    p, r = uipath2flowir.convert_path(tmp_path)
+    p, r = uipath2flow.convert_path(tmp_path)
     body = next(iter(p["flows"].values()))["body"]
     assigns = [s for s in body if s["kind"] == "assign" and s["var"] == "pw"]
     assert assigns and "$secret" in assigns[0]["value"] and p["secrets"]
@@ -221,7 +221,7 @@ def test_uipath_credential_outputs_are_assigned_from_secret_reference(tmp_path):
 def test_literals_with_key_colon_and_apostrophe_text_are_preserved():
     text = ("SET A TO $'''Hotkey: Ctrl+S'''\nSET B TO $'''Token: none'''\nSET C TO $'''It's P's turn, isn't it'''\n"
             "SET D TO $'''Enter key: value'''\nDisplay.ShowMessageDialog.ShowMessage Title: $'''Primary key: ID''' Message: $'''m''' Icon: Display.Icon.None Buttons: Display.Buttons.OK DefaultButton: Display.DefaultButton.Button1 IsTopMost: False ButtonPressed=> B\n")
-    p, r = pad2flowir.convert_text(text, "t.txt")
+    p, r = pad2flow.convert_text(text, "t.txt")
     vals = [s["value"] for s in p["flows"]["main"]["body"] if s["kind"] == "assign"]
     assert vals == ["Hotkey: Ctrl+S", "Token: none", "It's P's turn, isn't it", "Enter key: value"]
     assert "Primary key: ID" in json.dumps(p) and "<redacted>" not in json.dumps(p) and "<secret>" not in json.dumps(p)
@@ -230,7 +230,7 @@ def test_literals_with_key_colon_and_apostrophe_text_are_preserved():
 
 
 def test_report_messages_survive_the_safety_net():
-    _, r = pad2flowir.convert_text("Compression.ZipFiles ArchivePath: $'''a''' FilesOrFoldersToZip: $'''b''' CompressionLevel: Compression.CompressionLevel.BestBalanceOfSpeedAndCompression Password: $'''hunter2-plain''' ArchiveComment: $'''c''' ZipFile=> ZipFile\n", "t.txt")
+    _, r = pad2flow.convert_text("Compression.ZipFiles ArchivePath: $'''a''' FilesOrFoldersToZip: $'''b''' CompressionLevel: Compression.CompressionLevel.BestBalanceOfSpeedAndCompression Password: $'''hunter2-plain''' ArchiveComment: $'''c''' ZipFile=> ZipFile\n", "t.txt")
     from truestep.flow.convert_common import PLAINTEXT_SECRET_DETAIL
     a = next(a for a in r["assumptions"] if a["code"] == "secret-to-provision")
     assert a["detail"] == PLAINTEXT_SECRET_DETAIL.format(field="Password", sid=a["value"])
@@ -253,7 +253,7 @@ def test_pad_password_param_with_variable_read_keeps_the_read():
             "Database.Connect ConnectionString: $'''Server=s;Pwd=%Pw%''' Connection=> C\n"
             "SET Key TO Other\n"
             "Cryptography.EncryptTextWithAES Text: $'''x''' EncryptionKey: $'''%Key%''' EncodingType: Cryptography.EncodingType.Base64 Encrypted=> E\n")
-    p, r = pad2flowir.convert_text(text, "t.txt")
+    p, r = pad2flow.convert_text(text, "t.txt")
     body = p["flows"]["main"]["body"]
     conn = next(s for s in body if s["kind"] == "call" and "ConnectionString" in s["args"])
     blob = json.dumps(conn["args"])
@@ -272,7 +272,7 @@ def test_uipath_password_expression_is_kept_literal_becomes_secret(tmp_path):
             f'<Activity x:Class="Main" {_UI_NS}><Sequence DisplayName="Main"><Sequence.Variables>'
             '<Variable x:TypeArguments="x:String" Name="pw" /></Sequence.Variables>'
             f'<ui:AddCredential Password="{expr}" Username="[&quot;u&quot;]" Target="[&quot;t&quot;]" /></Sequence></Activity>', encoding="utf-8")
-        p, r = uipath2flowir.convert_path(tmp_path)
+        p, r = uipath2flow.convert_path(tmp_path)
         return next(iter(p["flows"].values()))["body"], p, r
     body, p, r = conv("[pw]")
     call = next(s for s in body if s["kind"] == "call")
@@ -298,7 +298,7 @@ def _no_leak(p, r, *needles):
 
 
 def _pad_unsupported(text, needle="hunter2"):
-    p, r = pad2flowir.convert_text(text, "t.txt")
+    p, r = pad2flow.convert_text(text, "t.txt")
     its = [i for i in r["items"] if i["status"] == "unsupported"]
     assert its and all(_INLINE in i["reason"] for i in its)
     assert not p.get("secrets")
@@ -321,10 +321,10 @@ def test_pad_connection_string_inline_password_is_unsupported_and_redacted():
 
 
 def test_pad_connection_string_variable_password_and_plain_text_stay():
-    p, r = pad2flowir.convert_text(f"Database.Connect ConnectionString: {_q('Server=%D%;Password=%P%')} Connection=> C\n", "t.txt")
+    p, r = pad2flow.convert_text(f"Database.Connect ConnectionString: {_q('Server=%D%;Password=%P%')} Connection=> C\n", "t.txt")
     it = r["items"][0]
     assert it["status"] == "approximated" and any("bound to a `$secret`" in n for n in it["notes"])
-    p, r = pad2flowir.convert_text(f"Database.Connect ConnectionString: {_q('Server=s;Trusted=yes')} Connection=> C\n", "t.txt")
+    p, r = pad2flow.convert_text(f"Database.Connect ConnectionString: {_q('Server=s;Trusted=yes')} Connection=> C\n", "t.txt")
     assert r["items"][0]["status"] == "converted"
 
 
@@ -333,7 +333,7 @@ def _ui(tmp_path, activity):
         f'<Activity x:Class="Main" {_UI_NS}><Sequence DisplayName="Main"><Sequence.Variables>'
         '<Variable x:TypeArguments="x:String" Name="srv" /><Variable x:TypeArguments="x:String" Name="pw" />'
         f'</Sequence.Variables>{activity}</Sequence></Activity>', encoding="utf-8")
-    return uipath2flowir.convert_path(tmp_path)
+    return uipath2flow.convert_path(tmp_path)
 
 
 def test_uipath_password_concat_of_literals_is_a_secret(tmp_path):
@@ -379,7 +379,7 @@ def test_uipath_get_password_dpapi_becomes_secret_reference(tmp_path):
 def test_safety_net_matches_bare_dpapi_blob():
     from truestep.flow.convert_common import redact
     assert _BLOB not in redact(f"x {_BLOB} y") and redact("x AQAAAB y") == "x AQAAAB y"
-    p, r = pad2flowir.convert_text(f"SET V TO {_q('a ' + _BLOB + ' b')}\n", "t.txt")
+    p, r = pad2flow.convert_text(f"SET V TO {_q('a ' + _BLOB + ' b')}\n", "t.txt")
     _no_leak(p, r, _BLOB)
     assert any(a["code"] == "secret-redacted" for a in r["assumptions"])
 
@@ -427,12 +427,12 @@ def test_pad_credential_other_shapes_are_unsupported_and_fully_redacted(text):
     f"@@@ {_q('Server=s;Password=%P% hunter2')}",
 ])
 def test_pad_unrecognised_line_with_credential_key_is_redacted_whole(line):
-    p, r = pad2flowir.convert_text(line + "\n", "t.txt")
+    p, r = pad2flow.convert_text(line + "\n", "t.txt")
     _no_leak(p, r, "hun", "ter2", "Server=s")
 
 
 def test_pad_unrecognised_line_without_credential_keeps_raw():
-    p, r = pad2flowir.convert_text("@@@ plain line\n", "t.txt")
+    p, r = pad2flow.convert_text("@@@ plain line\n", "t.txt")
     assert "plain line" in json.dumps(p)
 
 
@@ -445,14 +445,14 @@ def test_credential_secret_never_in_any_output_property(tmp_path):
     pad_templates = ["Ftp.OpenFTPConnection Host: {q} Password: {v} Connection=> C\n"]
     for val, tpl in itertools.product(pad_values, pad_templates):
         text = tpl.format(q=_q("h"), v=_q(val))
-        p, r = pad2flowir.convert_text(text, "t.txt")
+        p, r = pad2flow.convert_text(text, "t.txt")
         blob = json.dumps(p) + json.dumps(r)
         assert sec not in blob and sec[:3] + ";" not in blob, text
     for key in ("Password", "pwd", "User Password", "PASSWORD "):
         for val in pad_values:
             for pre, post in (("", ""), ("Server=s;", ";X=1"), ("Server=%D%;", "")):
                 cs = f"{pre}{key}={val}{post}"
-                p, r = pad2flowir.convert_text(f"Database.Connect ConnectionString: {_q(cs)} Connection=> C\n", "t.txt")
+                p, r = pad2flow.convert_text(f"Database.Connect ConnectionString: {_q(cs)} Connection=> C\n", "t.txt")
                 blob = json.dumps(p) + json.dumps(r)
                 assert sec not in blob and sec[:3] + ";" not in blob, cs
     ui_values = [f"{_Q}{sec}{_Q}", f"pw + {_Q}{sec}{_Q}", f"If(pw Is Nothing, {_Q}{sec}{_Q}, pw)", f"{_Q}{sec}{_Q}.ToUpper()",
@@ -462,13 +462,13 @@ def test_credential_secret_never_in_any_output_property(tmp_path):
         d = sub / f"f{i}"
         d.mkdir()
         _ui(d, _UI_FIELD.format(e=f"[{val}]"))
-        p, r = uipath2flowir.convert_path(d)
+        p, r = uipath2flow.convert_path(d)
         assert sec not in json.dumps(p) + json.dumps(r) and sec[:3] + _Q not in json.dumps(p), val
         d2 = sub / f"c{i}"
         d2.mkdir()
         cs = f"[{_Q}Server=s;Password={_Q} + ({val})]"
         _ui(d2, _UI_CONN.format(e=cs))
-        p, r = uipath2flowir.convert_path(d2)
+        p, r = uipath2flow.convert_path(d2)
         assert sec not in json.dumps(p) + json.dumps(r), val
 
 
@@ -487,7 +487,7 @@ _DBC = "Database.Connect ConnectionString: {v} Connection=> C\n"
     _DBC.format(v=_q("Server=s;User Password=hunter2")),
 ])
 def test_pad_round7_credential_bearing_is_template_only(text):
-    p, r = pad2flowir.convert_text(text, "t.txt")
+    p, r = pad2flow.convert_text(text, "t.txt")
     its = [i for i in r["items"] if i["status"] == "unsupported"]
     assert its and all(i["reason"] == _INLINE for i in its)
     assert not p.get("secrets")
@@ -495,12 +495,12 @@ def test_pad_round7_credential_bearing_is_template_only(text):
 
 
 def test_pad_number_and_variable_in_credential_position():
-    p, r = pad2flowir.convert_text(_FTP.format(q=_q("h"), v="739215"), "t.txt")
+    p, r = pad2flow.convert_text(_FTP.format(q=_q("h"), v="739215"), "t.txt")
     assert p["secrets"]
     _no_leak(p, r, "739215")
-    p, r = pad2flowir.convert_text(_FTP.format(q=_q("h"), v="P"), "t.txt")   # a bare variable read
+    p, r = pad2flow.convert_text(_FTP.format(q=_q("h"), v="P"), "t.txt")   # a bare variable read
     assert any(SECRET_EXPR_NOTE.format(field="Password") in (i.get("notes") or []) for i in r["items"])
-    p, r = pad2flowir.convert_text(_DBC.format(v=_q("Provider=x;Jet OLEDB:Database Password=%P%")), "t.txt")
+    p, r = pad2flow.convert_text(_DBC.format(v=_q("Provider=x;Jet OLEDB:Database Password=%P%")), "t.txt")
     assert not [i for i in r["items"] if i["status"] == "unsupported"]
 
 
@@ -517,7 +517,7 @@ def test_uipath_round7_hidden_password_in_conditional_and_jet_key(tmp_path):
 
 def test_pad_raw_key_list_includes_token_and_credential():
     for key in ("AccessToken", "Credential"):
-        p, r = pad2flowir.convert_text(f"@@@ Foo.Bar {key}: {_q('hunter2')}\n", "t.txt")
+        p, r = pad2flow.convert_text(f"@@@ Foo.Bar {key}: {_q('hunter2')}\n", "t.txt")
         _no_leak(p, r, "hunter2")
 
 
@@ -529,17 +529,17 @@ def test_credential_leak_property_round7(tmp_path):
                f"%If(c, '{sec};Password=1', CS)%", f"Jet OLEDB:Database Password={sec}", f"%CS + ';User Password={sec}'%",
                f"Server=%If(c, 'a;Pwd={sec}', b)%"]
     for v in cs_vals:
-        p, r = pad2flowir.convert_text(_DBC.format(v=_q(v)), "t.txt")
+        p, r = pad2flow.convert_text(_DBC.format(v=_q(v)), "t.txt")
         assert sec not in json.dumps(p) + json.dumps(r), v
     pw_vals = [sec, f"%'{sec}'%", f"%If(c, '{sec}', Q)%", "739215", "0.5", f"%P + {sec}%", f"{sec}%P%"]
     for v in pw_vals:
         text = _FTP.format(q=_q("h"), v=v if v[0].isdigit() else _q(v))
-        p, r = pad2flowir.convert_text(text, "t.txt")
+        p, r = pad2flow.convert_text(text, "t.txt")
         blob = json.dumps(p) + json.dumps(r)
         assert sec not in blob and "739215" not in blob, v
     # a bare quoted token and a number as the password
     for v in (f"'{sec}'", "739215"):
-        p, r = pad2flowir.convert_text(_FTP.format(q=_q("h"), v=v), "t.txt")
+        p, r = pad2flow.convert_text(_FTP.format(q=_q("h"), v=v), "t.txt")
         blob = json.dumps(p) + json.dumps(r)
         assert sec not in blob and "739215" not in blob, v
     ui_vals = [f"If(c, {_Q}Server=s;Password={sec}{_Q}, srv)", f"If(c, If(d, {_Q}x;Pwd={sec}{_Q}, srv), srv)",
@@ -581,7 +581,7 @@ def test_uipath_round8_variable_default_is_checked(tmp_path):
         f'<Activity x:Class="Main" {_UI_NS}><Sequence DisplayName="Main"><Sequence.Variables>'
         f'<Variable x:TypeArguments="x:String" Name="srv" Default="{_CS}" />'
         '</Sequence.Variables></Sequence></Activity>', encoding="utf-8")
-    p, r = uipath2flowir.convert_path(tmp_path)
+    p, r = uipath2flow.convert_path(tmp_path)
     assert [x for x in r["items"] if x["status"] == "unsupported"]
     _no_leak(p, r, "hunter2", "Server=s")
 
@@ -609,14 +609,14 @@ _PAD_NODES = [
 
 @pytest.mark.parametrize("text", _PAD_NODES)
 def test_pad_round8_every_node_kind_is_checked(text):
-    p, r = pad2flowir.convert_text(text, "t.txt")
+    p, r = pad2flow.convert_text(text, "t.txt")
     its = [x for x in r["items"] if x["status"] == "unsupported"]
     assert its, text
     _no_leak(p, r, "hunter2", "Server=s", "Password=")
 
 
 def test_pad_round8_set_with_percent_reason_is_template_only():
-    p, r = pad2flowir.convert_text(f"SET CS TO %'{_CS}'%\n", "t.txt")
+    p, r = pad2flow.convert_text(f"SET CS TO %'{_CS}'%\n", "t.txt")
     its = [x for x in r["items"] if x["status"] == "unsupported"]
     assert its and all(x["reason"] == _INLINE for x in its)
     _no_leak(p, r, "hunter2")
@@ -639,7 +639,7 @@ def test_key_with_whitespace_before_equals_or_pass_substring(text):
                                  "/# Server=s;Password=hunter2 #/\nSET A TO 1\n",
                                  "IF 1 = 1\n    # Server=s;Password=hunter2\n    SET A TO 1\nEND\n"])
 def test_credential_comment_is_omitted(src):
-    p, r = pad2flowir.convert_text(src, "t.txt")
+    p, r = pad2flow.convert_text(src, "t.txt")
     dump = json.dumps([p, r], ensure_ascii=False)
     assert "hunter2" not in dump and "Password" not in dump
     assert "comment omitted: contained a credential-like key" in dump
@@ -661,7 +661,7 @@ def test_credential_leak_property_round8_every_kind(tmp_path):
                "IF Contains({q}, 'a', False) THEN\nEND\n", "Foo.Bar Whatever: {q}\n", "WAIT {q}\n"]
     for t in pad_tpl:
         for v in vals:
-            p, r = pad2flowir.convert_text(t.format(q=_q(v), v=v), "t.txt")
+            p, r = pad2flow.convert_text(t.format(q=_q(v), v=v), "t.txt")
             assert sec not in json.dumps(p) + json.dumps(r), (t, v)
     ui_tpl = ['<ui:LogMessage Message="[&quot;{v}&quot;]" Level="Info" />', '<WriteLine Text="[&quot;{v}&quot;]" />',
               '<Throw Exception="[New Exception(&quot;{v}&quot;)]" />',
@@ -685,13 +685,13 @@ def test_uipath_round8_unknown_password_attribute_never_leaks(tmp_path):
 
 
 def test_uipath_literal_boolean_attributes_are_json_booleans(tmp_path):
-    p, _ = uipath2flowir.convert_path(FIX / "uipath_conv" / "literal_args")
+    p, _ = uipath2flow.convert_path(FIX / "uipath_conv" / "literal_args")
     copies = [s for s in walk_statements(p["flows"][p["entry"]]["body"]) if s.get("capability") == "uipath.copyFile"]
     assert [c["args"]["overwrite"] for c in copies] == [False, True]
 
 
 def test_uipath_typed_literal_only_for_known_argument_types():
-    f = uipath2flowir.UiPathConverter.typed_literal
+    f = uipath2flow.UiPathConverter.typed_literal
     assert f("overwrite", "False") is False and f("is_draft", " tRUE ") is True
     assert f("timeout_ms", "42") == {"$int": "42"}
     assert f("text", "true") == "true"        # not in the type table: stays a string
@@ -700,7 +700,7 @@ def test_uipath_typed_literal_only_for_known_argument_types():
 
 
 def test_pad_single_variable_template_is_wrapped_in_text():
-    p, r = pad2flowir.convert_text("SET Count TO 3\n"
+    p, r = pad2flow.convert_text("SET Count TO 3\n"
                                    "File.WriteText File: $'''/x/a.txt''' TextToWrite: $'''%Count%''' IfFileExists: File.IfFileExists.Overwrite\n"
                                    "File.WriteText File: $'''/x/b.txt''' TextToWrite: $'''n=%Count%''' IfFileExists: File.IfFileExists.Overwrite\n",
                                    "t.txt")
@@ -710,5 +710,5 @@ def test_pad_single_variable_template_is_wrapped_in_text():
 
 
 def test_pad_template_of_a_string_valued_expression_is_not_double_wrapped():
-    assert pad2flowir._is_string_valued({"op": "text", "args": [{"var": "A"}]})
-    assert not pad2flowir._is_string_valued({"var": "A"})
+    assert pad2flow._is_string_valued({"op": "text", "args": [{"var": "A"}]})
+    assert not pad2flow._is_string_valued({"var": "A"})

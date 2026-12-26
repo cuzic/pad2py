@@ -1,4 +1,4 @@
-"""Interpreter of flowir programs (spec/program.md).
+"""Interpreter of flow programs (spec/program.md).
 
 Implemented: assign, call (through the binding/adapters), callFlow, if, forEach (lists), forRange,
 while (testAfter), break, continue, try/catch/finally, retry, rethrow, throw, return, stop, log, wait.

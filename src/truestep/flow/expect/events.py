@@ -107,4 +107,4 @@ def read_events(path: Path, fmt: str) -> list[Event]:
     raise EventFormatError(f"unknown event format {fmt!r} (neutral, wintrail)")
 
 
-FORMAT_NAMES = {"neutral": "flowir-neutral-jsonl", "wintrail": "wintrail-export-jsonl"}
+FORMAT_NAMES = {"neutral": "truestep-neutral-jsonl", "wintrail": "wintrail-export-jsonl"}

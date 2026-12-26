@@ -35,10 +35,10 @@ def test_adapters_schema_is_valid():
 def test_shipped_pad_ui_adapters_validate_and_pin_the_current_source_catalog():
     doc = load(ROOT / "adapters" / "pad-ui.adapters.json")
     validator("adapters.schema.json").validate(doc)
-    assert doc["flowirAdapters"] == "0.1"
+    assert doc["flowAdapters"] == "0.1"
     assert len(doc["adapters"]) == 6
     assert {a["provenance"] for a in doc["adapters"]} == {"guessed"}
-    assert doc["sourceCatalog"]["name"] == "flowir-pad-source"
+    assert doc["sourceCatalog"]["name"] == "truestep-pad-source"
     fresh = hashlib.sha256((ROOT / "catalogs" / "pad.catalog.json").read_bytes()).hexdigest()
     assert doc["sourceCatalog"]["sha256"] == fresh
 
@@ -50,14 +50,14 @@ def test_runner_fixture_adapters_validate():
 
 def test_adapters_schema_rejects_mixed_forms():
     v = validator("adapters.schema.json")
-    bad = {"flowirAdapters": "0.1",
+    bad = {"flowAdapters": "0.1",
            "adapters": [{"capability": "pad.file.copy", "tool": "fs.copy_file", "provenance": "guessed",
                          "args": {"source": {"from": "Files", "const": "/x"}}}]}
     assert list(v.iter_errors(bad))
 
 
 def _binding_doc(**kw):
-    doc = {"flowirBinding": "0.2", "name": "t",
+    doc = {"flowBinding": "0.2", "name": "t",
            "catalogs": [{"path": "c.json", "sha256": "a" * 64}],
            "servers": {"fs": {"transport": "stdio", "command": ["x"], "version": "1", "sha256": "a" * 64}},
            "capabilities": {"pad.file.copy": {"server": "fs", "tool": "fs.copy_file",
@@ -122,12 +122,12 @@ ADAPTER = {"capability": "pad.file.copy", "tool": "fs.copy_file", "provenance": 
 
 def _binding_dir(d, adapter_sha=None):
     (d / "tools.json").write_text(json.dumps({"actions": [TOOL]}), encoding="utf-8")
-    ad = {"flowirAdapters": "0.1", "adapters": [ADAPTER]}
+    ad = {"flowAdapters": "0.1", "adapters": [ADAPTER]}
     (d / "a.json").write_text(json.dumps(ad), encoding="utf-8")
     ref = {"path": "a.json"}
     if adapter_sha is not None:
         ref["sha256"] = adapter_sha
-    raw = {"flowirBinding": "0.2", "name": "t",
+    raw = {"flowBinding": "0.2", "name": "t",
            "servers": {"fs": {"transport": "stdio", "command": ["x"]}},
            "catalogs": [{"path": "tools.json"}], "adapters": [ref],
            "capabilities": {"pad.file.copy": {"server": "fs", "tool": "fs.copy_file",
@@ -137,7 +137,7 @@ def _binding_dir(d, adapter_sha=None):
 
 
 def _prog(args):
-    return {"flowir": "0.1", "entry": "main", "globals": {"v": {"type": "any"}}, "inputs": {},
+    return {"truestepFlow": "0.1", "entry": "main", "globals": {"v": {"type": "any"}}, "inputs": {},
             "flows": {"main": {"body": [{"kind": "call", "capability": "pad.file.copy", "args": args}]}}}
 
 

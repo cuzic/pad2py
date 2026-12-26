@@ -3,7 +3,7 @@
 中で一度も呼ばれないものを出す。空でも、各ヘルパーが一度は比べた範囲で動いたというだけで、
 引数の組み合わせや、そのラベルで効果を読んだかまでは見ない。
 
-    uv run python -W ignore -m tools.uipath_web_probe_coverage ~/flowir-corpus/uipath
+    uv run python -W ignore -m tools.uipath_web_probe_coverage <corpus>/uipath
 """
 from __future__ import annotations
 

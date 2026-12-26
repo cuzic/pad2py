@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowir.invalid/spec/0.1/selectors.schema.json",
-  "title": "flowir UI selectors file",
+  "$id": "https://flow.invalid/spec/0.1/selectors.schema.json",
+  "title": "flow UI selectors file",
   "description": "Screens and controls of one application version and language, as UIA selectors (ui.md section 2). Keys of 'screens' and 'controls' are the raw names the program refers to with {\"$ui\": \"Screen/Control\"} (a '/' or '%' in a name is written %2F or %25 in the reference only).",
   "type": "object",
-  "required": ["flowirSelectors", "screens"],
+  "required": ["flowSelectors", "screens"],
   "properties": {
-    "flowirSelectors": { "const": "0.1" },
+    "flowSelectors": { "const": "0.1" },
     "source": {
       "type": "object",
       "properties": { "tool": { "enum": ["pad", "uipath", "manual"] }, "repository": { "type": "string" } },

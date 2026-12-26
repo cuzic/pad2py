@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "server": {
-    "name": "flowir-uipath-source",
+    "name": "truestep-uipath-source",
     "version": "0.1.0"
   },
   "actions": [
@@ -2300,7 +2300,7 @@
           },
           "workbook": {
             "type": "string",
-            "x-flowir-type": "resource:uipath.excel_workbook"
+            "x-flow-type": "resource:uipath.excel_workbook"
           }
         },
         "additionalProperties": false
@@ -2682,7 +2682,7 @@
           "text": {},
           "workbook": {
             "type": "string",
-            "x-flowir-type": "resource:uipath.excel_workbook"
+            "x-flow-type": "resource:uipath.excel_workbook"
           }
         },
         "additionalProperties": false

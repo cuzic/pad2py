@@ -26,7 +26,7 @@ class Fake:
 
 
 def binding(caps=None, adapters=None, tools=None):
-    raw = {"flowirBinding": "0.1", "name": "t", "servers": {"s": {"transport": "stdio", "command": ["x"]}},
+    raw = {"flowBinding": "0.1", "name": "t", "servers": {"s": {"transport": "stdio", "command": ["x"]}},
            "capabilities": caps or {"fs.read": {"server": "s", "tool": "fs.read"}}}
     b = Binding(raw, ".")
     b.adapter_files = adapters or {}
@@ -35,7 +35,7 @@ def binding(caps=None, adapters=None, tools=None):
 
 
 def run(body, fake=None, b=None, flows=None, inputs=None, globals_=None, **kw):
-    prog = {"flowir": "0.1", "entry": "main", "globals": globals_ or {}, "inputs": kw.pop("inp", {}),
+    prog = {"truestepFlow": "0.1", "entry": "main", "globals": globals_ or {}, "inputs": kw.pop("inp", {}),
             "flows": {"main": {"body": body}, **(flows or {})}}
     sleeps = []
 

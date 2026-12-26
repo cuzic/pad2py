@@ -1,7 +1,7 @@
 """UiPath の VB の式で書ける項目ごとに、変換器が変換するか(render_expr で試す)と、実コーパスで何個の式に
 出るかを数え、design/uipath_vb_expression_coverage.md の表を作る。
 
-    uv run python -W ignore -m tools.uipath_vb_coverage ~/flowir-corpus/uipath > design/uipath_vb_expression_coverage_table.md
+    uv run python -W ignore -m tools.uipath_vb_coverage <corpus>/uipath > design/uipath_vb_expression_coverage_table.md
 
 項目の一覧は tools/uipath_vb_coverage_items.py(言語仕様・Microsoft.VisualBasic・.NET の型ごと)。
 状態は機械的に決める: 例の式がすべて変換できれば done、一部なら partial、どれもできなければ todo。

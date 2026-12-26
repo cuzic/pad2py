@@ -4,7 +4,7 @@
 (ValueError / NotImplementedError)」で終わることを確かめる。想定外の例外と
 生成コードの構文エラーがあれば一覧を出して終了コード 1。
 
-    uv run python -m tools.uipath_corpus_check ~/flowir-corpus/uipath
+    uv run python -m tools.uipath_corpus_check <corpus>/uipath
 """
 from __future__ import annotations
 

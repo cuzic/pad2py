@@ -1,6 +1,6 @@
 # UiPath 変換の指標: 変換し終えた単位の数
 
-道具: `uv run python -W ignore -m tools.uipath_todo_rank ~/flowir-corpus/uipath`（約 3 秒）。
+道具: `uv run python -W ignore -m tools.uipath_todo_rank <corpus>/uipath`（約 3 秒）。
 
 - **単位**: `project.json` があり `main` のファイルが実在するディレクトリは、プロジェクト 1 つ
   （`generate_project_from_json`。Invoke Workflow File を結線するので、1 ファイル変換で出る

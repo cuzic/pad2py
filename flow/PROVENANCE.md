@@ -1,8 +1,8 @@
 # Provenance
 
-## truestep.flow (旧 flowir) の出どころ
+## truestep.flow の出どころ
 
-- 取り込み元:dotrec(`cuzic/dotrec`)のコミット `f929b11` の `flowir/`(git で管理しているファイルだけ)
+- 取り込み元:非公開の実行役のリポジトリ(旧名 dotrec)のコミット `f929b11` の `flowir/`(git で管理しているファイルだけ)
 - 取り込み日:2026-12-26。履歴なしでコピーした。
 - 置き場所:
   - `flowir/{spec,adapters,catalogs,conformance,servers,tests}` と README → `flow/`
@@ -11,10 +11,13 @@
   - `flowir/src/flowir/{converters,hostlib}` は pad2py 側のコピーなので取り込んでいない(下の「構文解析のズレ」)
 - 機械的な変更:import を `flowir.X` → `truestep.flow.X`(runner・ui_server は `truestep_pywinauto.X`)、
   `flowir.converters.*` → `truestep.pad.*` / `truestep.uipath.*`、`hostlib.pad_action_lib` → `truestep_actions` に書き換えた。
-  `spec/` を探すパスを新しい配置に合わせた。IR の形式名 `flowir`(`"flowir": "0.1"`、`flowir.now` などの capability 名、
-  `pad2flowir`・`uipath2flowir` のモジュール名)はそのまま。
+  `spec/` を探すパスを新しい配置に合わせた。名前は truestep 側に改めた(非公開のうちに互換なしで):
+  形式の版のキー `"flowir": "0.1"` → `"truestepFlow": "0.1"`、`flowirX` のキー → `flowX`、`x-flowir-type` → `x-flow-type`、
+  capability 名 `flowir.*` → `flow.*`、`pad2flowir`・`uipath2flowir` → `pad2flow`・`uipath2flow`、`flowir-…` → `truestep-…`、
+  F# の `Flowir.*` → `Truestep.Flow.*`。golden・カタログ・ベクトルは生成スクリプトで作り直した。
+  旧 `scripts/flowir-boundary-check.sh` の検査は `tests/test_package_boundaries.py` が引き継いでいる。
 - 取り込まなかったもの:`tests/test_trial_lib_direct.py` と `tests/test_binding_adapters.py` の bind テスト3件
-  (dotrec の `scripts/flowir-vm/` を動かすので、この範囲の外)、`uv.lock`、`pyproject.toml`
+  (非公開の実行役のリポジトリの `scripts/flowir-vm/` を動かすので、この範囲の外)、`uv.lock`、`pyproject.toml`
   (必要な依存は `packages/truestep-pywinauto/pyproject.toml` に移した)。
 - テストの置き換え:コピー元と重なるテスト(`test_pad_dsl_parser`・`test_pad_expr_parser`・`test_pad_action_lib_*`・
   `test_rpa_ir_values`・`test_uipath_*`)は持ってこなかった。flowir 側だけで増えたテスト(FI32)は

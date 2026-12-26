@@ -32,9 +32,9 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-FLOWIR = HERE.parents[1]
+FLOW = HERE.parents[1]
 REPO = HERE.parents[2]  # test_pad_action_lib_*.py はリポジトリ直下の tests/ にある
-VECTORS = FLOWIR / "conformance" / "vectors"
+VECTORS = FLOW / "conformance" / "vectors"
 sys.path.insert(0, str(HERE))
 import vector_runner as vr  # noqa: E402
 
@@ -561,7 +561,7 @@ def vm_guard(vectors: list[dict[str, Any]], prov: dict[str, Any]) -> list[str]:
     return bad
 
 
-def commit_exists(commit: str, repo: Path = FLOWIR) -> tuple[bool | None, str]:
+def commit_exists(commit: str, repo: Path = FLOW) -> tuple[bool | None, str]:
     """(True|False, "") when git can tell; (None, reason) when it genuinely cannot (no git, not a
     repository, or a shallow clone that may lack the commit). A well-formed hash that is not in
     a usable repository is False: a fabricated commit must not pass."""

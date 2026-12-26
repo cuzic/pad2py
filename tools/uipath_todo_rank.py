@@ -8,7 +8,7 @@ main から呼ばれない部品）は、ファイル 1 つ（`generate_project_
 呼び出し先は結線されるので、部品の TODO は呼ぶ側の単位にも数えられる）。
 拒否（例外）も 1 つの TODO の種類として数える。
 
-    uv run python -W ignore -m tools.uipath_todo_rank ~/flowir-corpus/uipath
+    uv run python -W ignore -m tools.uipath_todo_rank <corpus>/uipath
 """
 from __future__ import annotations
 

@@ -1,0 +1,162 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "tier1_crypto_database_batch7.txt"
+  },
+  "program": "tier1_crypto_database_batch7",
+  "summary": {
+    "items": 12,
+    "converted": 12,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 12,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "File.ConvertFromBinary",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "File.GetTempPath",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "Cryptography.EncryptText.EncryptTextWithAES",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "Cryptography.EncryptFromFile.EncryptFromFileWithAES",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "Cryptography.DecryptText.DecryptTextWithAES",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "Cryptography.DecryptToFile.DecryptToFileWithAES",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "Cryptography.HashText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "Cryptography.HashFromFile",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/8",
+      "action": "Cryptography.HashTextWithKey",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/9",
+      "action": "Cryptography.HashFromFileWithKey",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/10",
+      "action": "Database.Connect.Connect",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/11",
+      "action": "Database.ExecuteSqlStatement.Execute",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "secret-to-provision",
+      "path": "main/2.EncryptionKey",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_crypto_database_batch7.main-2.encryptionkey.1`",
+      "value": "tier1_crypto_database_batch7.main-2.encryptionkey.1"
+    },
+    {
+      "code": "secret-to-provision",
+      "path": "main/3.EncryptionKey",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_crypto_database_batch7.main-3.encryptionkey.2`",
+      "value": "tier1_crypto_database_batch7.main-3.encryptionkey.2"
+    },
+    {
+      "code": "secret-to-provision",
+      "path": "main/4.DecryptionKey",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_crypto_database_batch7.main-4.decryptionkey.3`",
+      "value": "tier1_crypto_database_batch7.main-4.decryptionkey.3"
+    },
+    {
+      "code": "secret-to-provision",
+      "path": "main/5.DecryptionKey",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_crypto_database_batch7.main-5.decryptionkey.4`",
+      "value": "tier1_crypto_database_batch7.main-5.decryptionkey.4"
+    },
+    {
+      "code": "secret-to-provision",
+      "path": "main/8.HashKey",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_crypto_database_batch7.main-8.hashkey.5`",
+      "value": "tier1_crypto_database_batch7.main-8.hashkey.5"
+    },
+    {
+      "code": "secret-to-provision",
+      "path": "main/9.HashKey",
+      "detail": "DPAPI-protected PAD value replaced by a secret reference; provision it with `truestep secret set tier1_crypto_database_batch7.main-9.hashkey.6`",
+      "value": "tier1_crypto_database_batch7.main-9.hashkey.6"
+    }
+  ],
+  "secrets": [
+    "tier1_crypto_database_batch7.main-2.encryptionkey.1",
+    "tier1_crypto_database_batch7.main-3.encryptionkey.2",
+    "tier1_crypto_database_batch7.main-4.decryptionkey.3",
+    "tier1_crypto_database_batch7.main-5.decryptionkey.4",
+    "tier1_crypto_database_batch7.main-8.hashkey.5",
+    "tier1_crypto_database_batch7.main-9.hashkey.6"
+  ],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}
