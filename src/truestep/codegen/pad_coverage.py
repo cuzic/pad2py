@@ -35,11 +35,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .control_repository import parse_control_repository
-from .control_repository.types import ControlRepositoryEntry
-from .pad_codegen import generate_python
-from .pad_codegen.render import iter_conversion_todos
-from .pad_dsl import (
+from truestep.pad.control_repository import parse_control_repository
+from truestep.pad.control_repository.types import ControlRepositoryEntry
+from truestep.codegen.pad import generate_python
+from truestep.codegen.pad.render import iter_conversion_todos
+from truestep.pad.dsl import (
     ActionRecord,
     BlockNode,
     CaseDefaultRecord,
@@ -64,7 +64,7 @@ from .pad_dsl import (
     parse_dsl,
 )
 
-FIXTURES_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
+FIXTURES_DIR = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 # `_leaf_unit()`でKeywordRecordの識別名を組み立てる際、第1引数がこの集合に含まれる場合のみ
 # `"EXIT LOOP"`のように2語で束ねる(`pad_codegen`の`_generate_keyword()`がこの2語の

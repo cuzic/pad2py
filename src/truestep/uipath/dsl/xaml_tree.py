@@ -4,7 +4,7 @@
 `pad_dsl`のような「テキスト→トークン列→indentベースでブロック木」という
 2段階パースは不要——XMLなので`lxml`で直接パースし、XML要素の親子関係を
 そのままIRの親子関係に写す1段階変換になっている
-(`dump_daemon/uipath_dsl/types.py`のモジュールdocstring参照)。
+(`src/truestep/uipath/dsl/types.py`のモジュールdocstring参照)。
 
 対話的セッション内の実行は前提にしない——ローカルの`.xaml`ファイルを直接
 読むだけで完結する(PAD側の`clipwire`越しの実機操作が不要という、
@@ -21,9 +21,9 @@ from pathlib import Path
 
 from lxml import etree
 
-from ..uipath_expr import StringLiteral, parse_vb_expr
-from ..uipath_selector import is_full_web_selector, is_web_selector, is_window_selector
-from ..uipath_selector.dynamic import web_selector_template
+from truestep.uipath.expr import StringLiteral, parse_vb_expr
+from truestep.uipath.selector import is_full_web_selector, is_web_selector, is_window_selector
+from truestep.uipath.selector.dynamic import web_selector_template
 from .object_repository import ObjectRepository, UIX_NS
 from .types import (
     ActivateNode,

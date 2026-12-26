@@ -15,8 +15,8 @@ from typing import Any
 from fastapi import BackgroundTasks, FastAPI
 from pydantic import BaseModel
 
-from dump_daemon.screenshot import capture_region
-from dump_daemon.uia_capture import dump_uia_tree
+from tools.capture.screenshot import capture_region
+from tools.capture.uia_capture import dump_uia_tree
 
 app = FastAPI()
 

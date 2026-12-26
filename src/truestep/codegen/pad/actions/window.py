@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord, EnumRef
+from truestep.pad.dsl import ActionRecord, EnumRef
 from ..context import CodegenContext
 from ..render import INDENT
 from ..selectors import _window_expr_by_instance_or_title_class

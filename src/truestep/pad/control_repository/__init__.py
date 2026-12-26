@@ -15,7 +15,7 @@ import re
 from struct import error as StructError
 from typing import Any
 
-from ..pad_clipboard_syntax import _CLIPBOARD_TOKEN_RE
+from truestep.pad.clipboard_syntax import _CLIPBOARD_TOKEN_RE
 from .types import (
     ControlRepositoryEntries,
     ControlRepositoryEntry,

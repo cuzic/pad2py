@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from ...pad_dsl import ElseIfActionRecord, IfActionRecord, ImageRepositoryRefList, UiElementRef, VarRef
+from truestep.pad.dsl import ElseIfActionRecord, IfActionRecord, ImageRepositoryRefList, UiElementRef, VarRef
 from ..context import CodegenContext
 from ..render import render_simple_var_ref
 from ..selectors import _build_pywinauto_selector_expr, _window_expr_by_instance_or_title_class

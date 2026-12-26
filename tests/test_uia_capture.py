@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from dump_daemon.uia_capture import (
+from tools.capture.uia_capture import (
     dump_uia_tree,
     flatten_control_types,
     flatten_element_ids,

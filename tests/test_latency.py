@@ -24,7 +24,7 @@ def test_capture_latency_statistics(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     import httpx
     import uvicorn
 
-    from dump_daemon import daemon
+    from tools.capture import daemon
 
     output_dir = tmp_path / "capture_output"
     monkeypatch.setattr(daemon, "OUTPUT_DIR", output_dir)

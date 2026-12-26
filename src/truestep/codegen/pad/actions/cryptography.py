@@ -28,7 +28,7 @@
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord
+from truestep.pad.dsl import ActionRecord
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import enum_last, safe_render

@@ -4,8 +4,8 @@ pyautoguiへのマッピングのみで完結し、UI要素リポジトリ(`Code
 """
 from __future__ import annotations
 
-from ...pad_action_lib.keyboard_actions import keystroke_interval, parse_send_keys
-from ...pad_dsl import ActionRecord, EnumRef, VarRef
+from truestep.pad.action_rules import keystroke_interval, parse_send_keys
+from truestep.pad.dsl import ActionRecord, EnumRef, VarRef
 from ..context import CodegenContext
 from ..render import INDENT, render_simple_var_ref, render_value
 

@@ -5,7 +5,7 @@ import base64
 
 import pytest
 
-from dump_daemon.clipwire_client import ExecResult
+from tools.capture.clipwire_client import ExecResult
 
 TINY_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="

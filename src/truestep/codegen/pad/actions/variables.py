@@ -40,7 +40,7 @@ tier1_variables_list_datatable_batch3.txt`ãƒ»`tier1_text_variables_batch1.txt`ãƒ
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord, VarRef
+from truestep.pad.dsl import ActionRecord, VarRef
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import CSV_PREDEFINED_SEPARATOR_TO_DELIMITER, enum_last, safe_render

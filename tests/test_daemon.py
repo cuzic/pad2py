@@ -18,7 +18,7 @@ PORT = 8765
 def running_daemon(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     import uvicorn
 
-    from dump_daemon import daemon
+    from tools.capture import daemon
 
     monkeypatch.setattr(daemon, "OUTPUT_DIR", tmp_path / "capture_output")
 

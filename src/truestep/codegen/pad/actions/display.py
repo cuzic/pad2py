@@ -13,7 +13,7 @@ design/dsl_format_findings.md 知見184/185: `ShowMessage`(`CloseAutomatically=F
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord
+from truestep.pad.dsl import ActionRecord
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import enum_last, safe_render

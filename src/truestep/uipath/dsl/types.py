@@ -1,6 +1,6 @@
 """UiPath `.xaml`(Windows Workflow Foundationアクティビティ木)のIRノード型定義。
 
-`dump_daemon.pad_dsl.types`と同じ設計方針(純粋なデータ構造のみ、パース処理
+`truestep.pad.dsl.types`と同じ設計方針(純粋なデータ構造のみ、パース処理
 (`xaml_tree.py`)には依存しない、他の全core——将来の`uipath_codegen`等——が
 ここに定義された型を「共有語彙」として参照する)を踏襲する。
 
@@ -2777,7 +2777,7 @@ class GetProcessesNode:
     代わりに個々の`Process`オブジェクトを直接終了するケース、知見169
     で「常に`{x:Null}`」としていたが実際には非null例が存在した)の
     2つのみ——いずれもこの実行環境で既に確認済みのコア依存
-    `psutil`(`dump_daemon/uia_capture.py`で既に`psutil.Process(pid).
+    `psutil`(`tools/capture/uia_capture.py`で既に`psutil.Process(pid).
     name()`という同じAPIを使用済み)の`psutil.process_iter()`
     (`psutil.Process`オブジェクトのイテレータを返す)で正確に対応
     できる——新規依存は不要。`.ProcessName`は`psutil.Process.
@@ -2962,7 +2962,7 @@ class TypeIntoNode:
     `text`はタイプする文字列(`InArgument<String>`相当)。コード生成側
     (`_generate_type_into`)がpywinautoの`type_keys()`へ変換する際、
     `~^%+(){}`はpywinauto独自の特殊キー構文として解釈されてしまうため
-    (`dump_daemon/pad_ui_helpers.py`の`set_vb_expression_field`docstringが
+    (`packages/truestep-actions/src/truestep_actions/pad_ui_helpers.py`の`set_vb_expression_field`docstringが
     PAD調査時に発見した同じ罠)、生成コード側でエスケープヘルパーを
     必ず経由させる。
 

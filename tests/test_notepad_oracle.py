@@ -1,7 +1,7 @@
 import io
 
-from dump_daemon.pad2py_cli import convert
-from dump_daemon.pad_action_lib.fcis_runtime import Expectation, Flow, Live, Replay, WindowsBackend, run
+from truestep.cli import convert
+from truestep_actions.fcis_runtime import Expectation, Flow, Live, Replay, WindowsBackend, run
 from experiments.notepad_oracle.trial import attribution, file_state, source
 
 

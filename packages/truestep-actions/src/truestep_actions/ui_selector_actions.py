@@ -3,13 +3,16 @@ from __future__ import annotations
 
 from ctypes import c_void_p, sizeof
 from dataclasses import dataclass
-from math import isfinite
 import re
-from sys import float_info
 from time import monotonic, sleep
 from unicodedata import category
 
 import psutil
+
+# 値の決まりは生成側と共有する(生成コードは ui_selector_actions.window_geometry_value などとして呼ぶ)
+from truestep.pad.action_rules import validate_wait_timeout as validate_wait_timeout
+from truestep.pad.action_rules import window_geometry_value as window_geometry_value
+from truestep.pad.action_rules import window_title_pattern as window_title_pattern
 
 
 # COM exposes UIA_E_ELEMENTNOTAVAILABLE as a signed HRESULT.
@@ -33,11 +36,6 @@ class ProcessPredicate:
             == self.expected_name.casefold().removesuffix(".exe")
         )
 
-def window_title_pattern(title: str) -> str:
-    """Convert PAD's window-title wildcards into a whole-title regex."""
-    return r"\A" + re.escape(title).replace(r"\*", ".*").replace(r"\?", ".") + r"\Z"
-
-
 def window_by_title_class(title: str, class_name: str):
     """Build criteria from runtime values using PAD's empty-field behavior."""
     if not isinstance(title, str) or not isinstance(class_name, str):
@@ -56,25 +54,6 @@ def window_by_title_class(title: str, class_name: str):
     if class_name:
         criteria["class_name"] = class_name
     return Desktop(backend="uia").window(**criteria)
-
-
-def validate_wait_timeout(value: object) -> int | float:
-    """A supplied wait duration must be a finite, nonnegative number."""
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or value < 0
-        or value > float_info.max
-        or (isinstance(value, float) and not isfinite(value))
-    ):
-        raise ValueError("PAD UI wait timeout must be a finite, nonnegative number of seconds")
-    return value
-
-
-def window_geometry_value(value: object) -> int:
-    if type(value) not in (int, float) or not -(2**31) <= value < 2**31 or value != int(value):
-        raise ValueError("PAD window geometry requires a 32-bit integer")
-    return int(value)
 
 
 def move_or_resize_window(

@@ -5,7 +5,7 @@ Windows Server 2022 の検証 VM で、ShareX 17.1.0 公式ポータブル版を
 新規フローを PAD Designer に作成し、Designer のアクション一覧からコピーしたテキストを保存した。そのファイルを既存の厳格変換モードに渡して Python を生成した。
 
 ```sh
-python -m dump_daemon.pad2py_cli --strict experiments/sharex_oracle/flow-from-designer.txt \
+python -m truestep.cli --strict experiments/sharex_oracle/flow-from-designer.txt \
   -o experiments/sharex_oracle/generated.py
 ```
 

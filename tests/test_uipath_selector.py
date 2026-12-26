@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from dump_daemon.uipath_selector import (
+from truestep.uipath.selector import (
     MappedNode,
     SelectorNode,
     map_selector_nodes,

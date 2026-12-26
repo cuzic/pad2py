@@ -1,12 +1,12 @@
 """UiPath `.xaml`パーサーの公開API。
 
 ```python
-from dump_daemon.uipath_dsl import parse_workflow_file
+from truestep.uipath.dsl import parse_workflow_file
 
 wf = parse_workflow_file("xaml_probe/Main.xaml")
 ```
 
-設計方針・スコープは`dump_daemon.uipath_dsl.types`のモジュールdocstring、
+設計方針・スコープは`truestep.uipath.dsl.types`のモジュールdocstring、
 および[design/uipath_transpiler_roadmap.md](../../design/uipath_transpiler_roadmap.md)
 Phase 1〜3を参照。
 """

@@ -21,7 +21,7 @@ from contextvars import ContextVar
 from .runtime_source import runtime_block
 from dataclasses import dataclass, field
 
-from dump_daemon.uipath_expr import (
+from truestep.uipath.expr import (
     ArrayLiteral,
     BinOp,
     BoolLiteral,
@@ -41,7 +41,7 @@ from dump_daemon.uipath_expr import (
     parse_vb_expr,
 )
 
-from ..uipath_dsl.types import Expr, Literal, VbExpr
+from truestep.uipath.dsl.types import Expr, Literal, VbExpr
 
 # 知見130: VB.NETの識別子は大文字小文字を区別しないが、`render_expr`/
 # `_render_node`は式単体を文脈無しに文字列化する純粋関数のため、同じ変数が
@@ -750,7 +750,7 @@ _CHAINED_PROPERTY_TRANSLATIONS = {
     "tolowerinvariant": "lower",
     # 知見255: `System.Diagnostics.Process.ProcessName`(`GetProcesses`の
     # `psutil.Process`出力への実機確認済みドット記法アクセス)→
-    # `psutil.Process.name()`(`dump_daemon/uia_capture.py`で既に同じ
+    # `psutil.Process.name()`(`tools/capture/uia_capture.py`で既に同じ
     # APIを使用済み、1:1対応)。
     "processname": "name",
 }

@@ -1,4 +1,4 @@
-"""`dump_daemon.rpa_ir.values`の単体テスト。
+"""`truestep.pad.rpa_ir.values`の単体テスト。
 
 design/common_rpa_framework_roadmap.md 層1(共通IR)の第一歩。純粋なデータ構造のみ
 (FCISのFunctional Core)なので、I/O・VM・ファイルシステムに一切依存せず瞬時に
@@ -6,7 +6,7 @@ design/common_rpa_framework_roadmap.md 層1(共通IR)の第一歩。純粋なデ
 """
 from __future__ import annotations
 
-from dump_daemon.rpa_ir import EnumRef, Literal, RawExpr, Value, VarRef
+from truestep.pad.rpa_ir import EnumRef, Literal, RawExpr, Value, VarRef
 
 
 def test_all_value_types_are_frozen_and_hashable() -> None:

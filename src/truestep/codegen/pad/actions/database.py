@@ -25,7 +25,7 @@ connect_and_execute()`は既に実装済み(おそらく当初から用意され
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord
+from truestep.pad.dsl import ActionRecord
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import safe_render

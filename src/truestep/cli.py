@@ -27,10 +27,10 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from .control_repository import decode_screenshot_png, parse_control_repository, parse_image_repository
-from .pad_codegen import generate_python
-from .pad_codegen.render import iter_conversion_todos
-from .pad_dsl import build_block_tree, parse_dsl
+from truestep.pad.control_repository import decode_screenshot_png, parse_control_repository, parse_image_repository
+from truestep.codegen.pad import generate_python
+from truestep.codegen.pad.render import iter_conversion_todos
+from truestep.pad.dsl import build_block_tree, parse_dsl
 
 
 def convert(
@@ -312,6 +312,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pad2py: 出力を書き込めません: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def truestep_main(argv: list[str] | None = None) -> int:
+    """`truestep codegen ...` は `pad2py ...` と同じ(pad2py は別名として残す)。"""
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["codegen"]:
+        return main(args[1:])
+    print("usage: truestep codegen [pad2py と同じ引数]  (詳しくは truestep codegen --help)", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

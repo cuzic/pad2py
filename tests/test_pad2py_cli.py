@@ -2,7 +2,7 @@
 
 design/dsl_format_findings.md 知見43を踏まえて作った、`parse_dsl()`→
 `build_block_tree()`→`generate_python()`を1コマンドで結ぶCLIエントリポイント
-(`dump_daemon/pad2py_cli.py`)の入出力経路を検証する。パーサー/codegen自体は
+(`src/truestep/cli.py`)の入出力経路を検証する。パーサー/codegen自体は
 `test_pad_dsl_parser.py`/`test_pad_codegen.py`で検証済みのため、ここではCLI固有の
 I/O配線(ファイル/標準入出力の切り替え、空入力のエラーハンドリング、
 `pad2py`コンソールスクリプトとしての疎通)だけを対象にする。
@@ -21,7 +21,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from dump_daemon.pad2py_cli import build_arg_parser, convert, main
+from truestep.cli import build_arg_parser, convert, main
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -113,7 +113,7 @@ def test_console_script_reads_unicode_from_pipe(encoding) -> None:
     dsl = "SET TestVar TO $'''保存'''\r\n"
     # Force UTF-8 output independently of the Windows runner's console code page.
     result = subprocess.run(
-        [sys.executable, "-X", "utf8", "-m", "dump_daemon.pad2py_cli", "--strict", "-"],
+        [sys.executable, "-X", "utf8", "-m", "truestep.cli", "--strict", "-"],
         input=dsl.encode(encoding),
         capture_output=True,
         timeout=10,
@@ -215,7 +215,7 @@ def test_main_preserves_existing_outputs_if_image_decoding_fails(tmp_path, capsy
 
 def test_embedded_png_allows_base64_line_wrapping():
     from dataclasses import replace
-    from dump_daemon.control_repository import decode_screenshot_png, parse_image_repository
+    from truestep.pad.control_repository import decode_screenshot_png, parse_image_repository
 
     fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
     entry = parse_image_repository(fixture.read_text(encoding="utf-8"))["Image"]
@@ -264,7 +264,7 @@ def test_main_preserves_existing_image_if_publish_fails(tmp_path, capsys, monkey
 
 
 def test_main_checks_all_image_destinations_before_replacing_any(tmp_path, capsys, monkeypatch):
-    from dump_daemon import pad2py_cli
+    from truestep import cli as pad2py_cli
 
     fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
     image_dir = tmp_path / "images"
@@ -287,7 +287,7 @@ def test_main_checks_all_image_destinations_before_replacing_any(tmp_path, capsy
 
 
 def test_main_restores_published_images_if_script_publish_fails(tmp_path, capsys, monkeypatch) -> None:
-    from dump_daemon import pad2py_cli
+    from truestep import cli as pad2py_cli
 
     fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
     script = tmp_path / "out.py"
@@ -323,11 +323,11 @@ def test_main_restores_published_images_if_script_publish_fails(tmp_path, capsys
 
 
 def test_cli_rejects_concurrent_image_publish_and_allows_retry(tmp_path) -> None:
-    from dump_daemon.pad2py_cli import _image_output_lock
+    from truestep.cli import _image_output_lock
 
     fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
     script = tmp_path / "out.py"
-    args = [sys.executable, "-m", "dump_daemon.pad2py_cli", str(fixture), "-o", str(script)]
+    args = [sys.executable, "-m", "truestep.cli", str(fixture), "-o", str(script)]
     with _image_output_lock(tmp_path):
         blocked = subprocess.run(args, capture_output=True, text=True, timeout=10)
     assert blocked.returncode == 1
@@ -342,7 +342,7 @@ def test_cli_rejects_concurrent_image_publish_and_allows_retry(tmp_path) -> None
 
 
 def test_image_output_lock_follows_shared_directory_link(tmp_path):
-    from dump_daemon.pad2py_cli import _image_output_lock
+    from truestep.cli import _image_output_lock
 
     fixture = FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt"
     shared = tmp_path / "shared" / "images"
@@ -355,7 +355,7 @@ def test_image_output_lock_follows_shared_directory_link(tmp_path):
         pytest.skip(f"symbolic links unavailable: {error}")
 
     script = alias_dir / "out.py"
-    args = [sys.executable, "-m", "dump_daemon.pad2py_cli", str(fixture), "-o", str(script)]
+    args = [sys.executable, "-m", "truestep.cli", str(fixture), "-o", str(script)]
     with _image_output_lock(shared.parent):
         blocked = subprocess.run(args, capture_output=True, text=True, timeout=10)
     assert blocked.returncode == 1
@@ -544,7 +544,7 @@ def test_generated_script_finds_exported_image_from_another_directory(
 
 def test_zero_image_tolerance_requires_equal_rgb_pixels(tmp_path, monkeypatch):
     image = pytest.importorskip("PIL.Image")
-    from dump_daemon.pad_action_lib.ui_image_actions import image_exists_on_screen
+    from truestep_actions.ui_image_actions import image_exists_on_screen
 
     screen = image.new("RGB", (30, 24), "blue")
     target = image.new("RGB", (8, 9), "red")
@@ -567,7 +567,7 @@ def test_zero_image_tolerance_requires_equal_rgb_pixels(tmp_path, monkeypatch):
 
 def test_positive_image_tolerance_for_solid_color_checks_every_pixel(tmp_path, monkeypatch):
     image = pytest.importorskip("PIL.Image")
-    from dump_daemon.pad_action_lib.ui_image_actions import image_exists_on_screen
+    from truestep_actions.ui_image_actions import image_exists_on_screen
 
     screen = image.new("RGB", (12, 12), "blue")
     target = tmp_path / "target.png"
@@ -739,7 +739,7 @@ def test_arg_parser_accepts_input_and_output_options() -> None:
 def test_console_script_end_to_end_via_subprocess() -> None:
     # design/dsl_format_findings.md 知見40の`BLOCK`/`ON BLOCK ERROR`・知見38の
     # `appmask[...]`UI要素参照を含む、実機キャプチャ由来の複合的なDSLで、
-    # サブプロセス経由の実際のコマンド呼び出し(`python -m dump_daemon.pad2py_cli`)が
+    # サブプロセス経由の実際のコマンド呼び出し(`python -m truestep.cli`)が
     # 最初から最後まで通ることを確認する——importパスの配線ミス等はこの形でしか
     # 検出できないため、ユニットテストとは別に意図的にsubprocessで実行する。
     dsl = (
@@ -754,7 +754,7 @@ def test_console_script_end_to_end_via_subprocess() -> None:
         "OffsetX: 0 OffsetY: 0"
     )
     result = subprocess.run(
-        [sys.executable, "-m", "dump_daemon.pad2py_cli"],
+        [sys.executable, "-m", "truestep.cli"],
         input=dsl,
         capture_output=True,
         text=True,
@@ -868,7 +868,7 @@ def test_if_window_is_open_preserves_instant_check(tmp_path, capsys, flags, inst
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
 def test_new_output_uses_umask_mode(tmp_path) -> None:
-    from dump_daemon.pad2py_cli import _write_file
+    from truestep.cli import _write_file
 
     previous = os.umask(0o022)
     try:

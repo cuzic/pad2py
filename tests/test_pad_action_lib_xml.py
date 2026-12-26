@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.pad_action_lib import xml_actions as xa
+from truestep_actions import xml_actions as xa
 
 SAMPLE = "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>"
 

@@ -37,7 +37,7 @@ def test_ocr_extracts_typed_text_from_screenshot(notepad_window, tmp_path: Path)
     notepad_window.type_keys("HELLO PAD2PY", with_spaces=True)
     time.sleep(0.5)
 
-    from dump_daemon.screenshot import capture_region
+    from tools.capture.screenshot import capture_region
 
     rect = notepad_window.rectangle()
     shot_path = capture_region(

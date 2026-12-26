@@ -50,7 +50,7 @@ def test_eventpipe_fixture_conversion_uses_stable_ids_and_new_value():
 ])
 def test_operation_oracle_uses_ids_and_closes_before_counting(primary_commits, ends, verdict, reason):
     import json
-    from dump_daemon.pad_action_lib.fcis_runtime import judge
+    from truestep_actions.fcis_runtime import judge
     from experiments.gauntlet.eventpipe.check_correlation import plan
 
     _, (expectation,) = plan()

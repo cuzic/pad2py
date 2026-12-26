@@ -3,7 +3,7 @@
 design/uipath_transpiler_roadmap.md Phase 4が「PAD側の`codegen_coverage.py`
 のようなカバレッジ測定ツールを作り、優先度順に埋めていく」と明記していたが、
 UiPath側ではこのツール自体がまだ作られていなかった(知見70で着手)。
-`dump_daemon.codegen_coverage`(PAD版)と同じ設計方針を踏襲する:
+`truestep.codegen.pad_coverage`(PAD版)と同じ設計方針を踏襲する:
 
 **測定方法**: `uipath_codegen`の内部関数を直接呼ばず、公開関数
 `generate_python()`だけを使う(内部実装のリファクタに対して測定ロジックが
@@ -30,8 +30,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .uipath_codegen import generate_python
-from .uipath_dsl import (
+from truestep.codegen.uipath import generate_python
+from truestep.uipath.dsl import (
     CatchArm,
     DoWhileNode,
     ExcelApplicationScopeNode,
@@ -50,7 +50,7 @@ from .uipath_dsl import (
     parse_workflow_file,
 )
 
-FIXTURE_DIR = Path(__file__).resolve().parent.parent / "design" / "evidence" / "uipath_xaml_probe"
+FIXTURE_DIR = Path(__file__).resolve().parents[3] / "design" / "evidence" / "uipath_xaml_probe"
 FIXTURE_FILES = ["Main.xaml", "Sub1.xaml"]
 # `NewActivity.xaml`(`uipath_xaml_probe_lib`)はLibraryプロジェクト
 # (`ActivityBuilder`形、知見26)で`parse_workflow_file()`がv1スコープ外

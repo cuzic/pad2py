@@ -41,7 +41,7 @@ def pad_window(title):
 
 
 def open_trial(source, expected, output, *, action_prefixes=ACTIONS, name_prefix="pad2py_eventpipe"):
-    from dump_daemon import pad_ui_helpers as ui
+    from truestep_actions import pad_ui_helpers as ui
 
     console = pad_window("Power Automate")
     if console is None:
@@ -102,7 +102,7 @@ def run_designer(start, stop, *, completed=None, activate=None):
 
 def capture(args):
     from pywinauto import Desktop
-    from dump_daemon import pad_ui_helpers as ui
+    from truestep_actions import pad_ui_helpers as ui
 
     args.output.mkdir(parents=True, exist_ok=False)
     name, designer = open_trial(args.source.read_text(encoding="utf-8-sig"), args.value, args.output)

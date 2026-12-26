@@ -7,13 +7,13 @@ import runpy
 import subprocess
 import sys
 
-from dump_daemon.uipath_codegen import (
+from truestep.codegen.uipath import (
     _python_type,
     _split_workflow,
     _render_project,
     generate_project_from_json,
 )
-from dump_daemon.uipath_codegen.package import (
+from truestep.codegen.uipath.package import (
     RUNTIME_MODULES,
     _dsl_calls,
     _mark_unused,
@@ -22,7 +22,7 @@ from dump_daemon.uipath_codegen.package import (
     generate_project_package,
     write_project_package,
 )
-from dump_daemon.uipath_codegen.runtime_source import (
+from truestep.codegen.uipath.runtime_source import (
     PUBLIC_MARKER,
     RUNTIME_DIR,
     module_body,
@@ -304,7 +304,7 @@ def test_package_layout_is_tidied_by_ruff(tmp_path):
 
 
 def test_comment_wrapping_counts_wide_characters_like_ruff():
-    from dump_daemon.uipath_codegen.package import _width, _wrap_comments
+    from truestep.codegen.uipath.package import _width, _wrap_comments
 
     lines = _wrap_comments(["    # " + "日本語のコメント" * 10 + " https://example.com/" + "a" * 150])
     assert len(lines) > 1 and all(_width(line) <= 120 for line in lines)
@@ -316,7 +316,7 @@ def test_comment_wrapping_counts_wide_characters_like_ruff():
 def test_ruff_failure_keeps_the_untidied_source():
     import pytest
 
-    from dump_daemon.uipath_codegen.package import _ruff_tidy
+    from truestep.codegen.uipath.package import _ruff_tidy
 
     broken = {"pkg/A.py": "def A():\n    x = (\n"}
     with pytest.warns(UserWarning, match="ruff"):
@@ -329,7 +329,7 @@ def test_runtime_package_mode_does_not_vendor_and_records_the_version(tmp_path):
     import tomllib
     from pathlib import Path
 
-    from dump_daemon.uipath_codegen.runtime_source import RUNTIME_DIR, runtime_version
+    from truestep.codegen.uipath.runtime_source import RUNTIME_DIR, runtime_version
 
     project = _project(tmp_path / "Demo-Proj")
     files = generate_project_package(project, "pkg", runtime="package")
@@ -359,8 +359,8 @@ def test_each_runtime_helper_brings_what_it_reads_into_the_single_file():
     import builtins
     import symtable
 
-    from dump_daemon.uipath_codegen import _collect_imports
-    from dump_daemon.uipath_codegen.runtime_source import _nodes
+    from truestep.codegen.uipath import _collect_imports
+    from truestep.codegen.uipath.runtime_source import _nodes
 
     def reads(table):
         names = {s.get_name() for s in table.get_symbols() if s.is_global() and s.is_referenced()}

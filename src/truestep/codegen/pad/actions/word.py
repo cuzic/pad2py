@@ -25,7 +25,7 @@ pad_action_lib側に未実装のため今回は対象外。
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord
+from truestep.pad.dsl import ActionRecord
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import safe_render

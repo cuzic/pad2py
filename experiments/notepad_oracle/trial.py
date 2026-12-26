@@ -12,8 +12,8 @@ import sys
 from time import monotonic, sleep
 from threading import Thread
 
-from dump_daemon.pad_action_lib import keyboard_actions
-from dump_daemon.pad_action_lib.fcis_runtime import Expectation, Flow, Live, Observed, Replay, WindowsBackend, run
+from truestep_actions import keyboard_actions
+from truestep_actions.fcis_runtime import Expectation, Flow, Live, Observed, Replay, WindowsBackend, run
 from experiments.gauntlet.eventpipe.capture_pad import error_items, open_trial, run_designer, wait_for
 
 REFERENCE_VALUE = "Mori"
@@ -91,7 +91,7 @@ def observe_journal(path, before, after, journal, expected):
 
 
 def fresh_pad(path, output, desktop):
-    from dump_daemon import pad_ui_helpers as pad
+    from truestep_actions import pad_ui_helpers as pad
 
     output.mkdir()
     path.write_text("baseline", encoding="utf-8")

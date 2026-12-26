@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows専用")
 
 
 def test_raw_view_walker_can_enumerate_children(notepad_window) -> None:
-    raw_fallback = pytest.importorskip("dump_daemon.raw_fallback")
+    raw_fallback = pytest.importorskip("tools.capture.raw_fallback")
 
     try:
         count = raw_fallback.get_raw_view_children_count(notepad_window.handle)
@@ -29,7 +29,7 @@ def test_raw_view_walker_can_enumerate_children(notepad_window) -> None:
 
 
 def test_focus_changed_handler_registers_and_unregisters_cleanly(notepad_window) -> None:
-    raw_fallback = pytest.importorskip("dump_daemon.raw_fallback")
+    raw_fallback = pytest.importorskip("tools.capture.raw_fallback")
 
     events: list[object] = []
     try:

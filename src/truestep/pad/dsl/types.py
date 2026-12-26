@@ -5,7 +5,7 @@
 `pad_codegen`を含む他の全coreがここに定義された型を「共有語彙」として参照する。
 
 `VarRef`/`RawExpr`/`EnumRef`は design/common_rpa_framework_roadmap.md 層1の方針に基づき
-`dump_daemon.rpa_ir.values`(PAD/UiPath共有のIR核)へ移管済み——ここでは後方互換のため
+`truestep.pad.rpa_ir.values`(PAD/UiPath共有のIR核)へ移管済み——ここでは後方互換のため
 同一のクラスを再公開している(`isinstance`チェックの対象が同一のクラスオブジェクトに
 なるよう、別々に再定義するのではなく再公開する点に注意)。PAD固有の値型
 (`DpapiSensitiveLiteral`/`UiElementRef`)はこのモジュールに残す。
@@ -15,9 +15,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..rpa_ir.values import EnumRef as EnumRef
-from ..rpa_ir.values import RawExpr as RawExpr
-from ..rpa_ir.values import VarRef as VarRef
+from truestep.pad.rpa_ir.values import EnumRef as EnumRef
+from truestep.pad.rpa_ir.values import RawExpr as RawExpr
+from truestep.pad.rpa_ir.values import VarRef as VarRef
 
 
 @dataclass(frozen=True)

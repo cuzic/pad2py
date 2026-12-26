@@ -30,8 +30,8 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.uipath_codegen import generate_python
-from dump_daemon.uipath_dsl import parse_workflow_file
+from truestep.codegen.uipath import generate_python
+from truestep.uipath.dsl import parse_workflow_file
 
 PROBE = Path(__file__).resolve().parents[1] / "design/evidence/uipath_web_selector_probe"
 # 他の run N は pN.html(知見の各 run の記述)。run 26 は p26.html が無いが、最初の活動で p24.html へ移る。

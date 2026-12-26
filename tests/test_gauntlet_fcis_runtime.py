@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from dump_daemon.pad_action_lib.fcis_runtime import JournalError, Live, Replay, WindowsBackend, gauntlet, run
+from truestep_actions.fcis_runtime import JournalError, Live, Replay, WindowsBackend, gauntlet, run
 
 
 class Gauntlet:
@@ -119,7 +119,7 @@ def test_failed_send_intent_write_stops_before_save():
 
 @pytest.mark.parametrize("scenario", ["normal", "late", "duplicate", "deadline", "lost_reply"])
 def test_behavior_matches_existing_dispatch(monkeypatch, scenario):
-    from dump_daemon.pad_action_lib import ui_dispatch
+    from truestep_actions import ui_dispatch
 
     flow = gauntlet("Yamada", timeout=0.2)
     old_fixture = Gauntlet(scenario)
@@ -141,7 +141,7 @@ def test_convert_designer_plan_and_replay(tmp_path):
     import runpy
     from pathlib import Path
 
-    from dump_daemon.pad2py_cli import main
+    from truestep.cli import main
 
     source = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
     output = tmp_path / "plan.py"
@@ -162,7 +162,7 @@ def test_convert_designer_plan_and_replay(tmp_path):
 def test_fcis_refuses_a_different_wait_target(tmp_path, capsys):
     from pathlib import Path
 
-    from dump_daemon.pad2py_cli import main
+    from truestep.cli import main
 
     source = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
     modified = tmp_path / "unsupported.txt"
@@ -179,7 +179,7 @@ def test_archived_designer_wait_plan_keeps_marker_writes_outside_replay(tmp_path
     from pathlib import Path
     from zipfile import ZipFile
 
-    from dump_daemon.pad2py_cli import convert
+    from truestep.cli import convert
 
     evidence = Path(__file__).resolve().parents[1] / "experiments/gauntlet/evidence"
     with ZipFile(evidence / "pad2py-element-wait-visibility-9cCWrf-inputs.zip") as archive:
@@ -196,7 +196,7 @@ def test_archived_designer_wait_plan_keeps_marker_writes_outside_replay(tmp_path
         assert run(flow, Live(fixture.backend(), stream)).status == "complete"
     assert not fixture.saves
     assert '"kind":"send"' not in journal.read_text(encoding="utf-8")
-    from dump_daemon.pad_action_lib import file_actions
+    from truestep_actions import file_actions
 
     def forbid_write(*args, **kwargs):
         pytest.fail("Strict replay must not write a marker")
@@ -210,7 +210,7 @@ def test_archived_designer_wait_plan_keeps_marker_writes_outside_replay(tmp_path
 
 @pytest.mark.parametrize(("timeout", "status"), [(None, "complete"), (0, "not_sent"), (0.2, "complete")])
 def test_standalone_wait_deadline_modes(timeout, status):
-    from dump_daemon.pad_action_lib.fcis_runtime import Flow, ui
+    from truestep_actions.fcis_runtime import Flow, ui
 
     target = gauntlet("Yamada").actions[-1].target
     fixture = Gauntlet("late")
@@ -226,7 +226,7 @@ def test_convert_standalone_invoke(tmp_path):
     import runpy
     from pathlib import Path
 
-    from dump_daemon.pad2py_cli import convert
+    from truestep.cli import convert
 
     fixture = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
     source = fixture.read_text(encoding="utf-8")
@@ -251,7 +251,7 @@ def test_generated_instant_observation_drives_branch(tmp_path, scenario, expecte
     import runpy
     from pathlib import Path
 
-    from dump_daemon.pad2py_cli import convert
+    from truestep.cli import convert
 
     fixture = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
     source = fixture.read_text(encoding="utf-8")
@@ -275,7 +275,7 @@ def test_generated_instant_observation_drives_branch(tmp_path, scenario, expecte
 
 @pytest.mark.parametrize("missing_stage", [1, 3])
 def test_presence_branch_skips_press_when_parent_or_button_is_missing(missing_stage):
-    from dump_daemon.pad_action_lib.fcis_runtime import Flow, ui
+    from truestep_actions.fcis_runtime import Flow, ui
 
     target = gauntlet("Yamada").actions[-1].target
     flow = Flow(ui.if_present(target, then=ui.press_button(target, timeout=0, step_id="1.1"), step_id="1"))
@@ -304,7 +304,7 @@ def test_presence_branch_skips_press_when_parent_or_button_is_missing(missing_st
     ("deadline", None, "Yamada", "not_sent", None),
 ])
 def test_fcis_observers_replay_without_ui_or_resend(scenario, observed, wanted, dispatch, judgment):
-    from dump_daemon.pad_action_lib.fcis_runtime import Expectation, Observed
+    from truestep_actions.fcis_runtime import Expectation, Observed
 
     fixture = Gauntlet(scenario)
     flow = gauntlet(wanted, timeout=0.2)
@@ -333,7 +333,7 @@ def test_marker_text_that_looks_like_todo_is_still_convertible():
     from pathlib import Path
     from zipfile import ZipFile
 
-    from dump_daemon.pad2py_cli import convert
+    from truestep.cli import convert
 
     evidence = Path(__file__).resolve().parents[1] / "experiments/gauntlet/evidence"
     with ZipFile(evidence / "pad2py-element-wait-visibility-9cCWrf-inputs.zip") as archive:

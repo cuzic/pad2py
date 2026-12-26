@@ -22,7 +22,7 @@ from .actions.wait import generate as generate_wait_action
 from .context import CodegenContext
 from .error_tags import resolve_error_tag
 from .render import INDENT, render_condition, render_expr_as_python, render_text_template, render_value
-from ..pad_dsl import (
+from truestep.pad.dsl import (
     ActionRecord,
     BlockNode,
     BlockRecord,
@@ -47,8 +47,8 @@ from ..pad_dsl import (
     SwitchNode,
     WaitActionRecord,
 )
-from ..pad_dsl.types import OnErrorArmHeader
-from ..control_repository.types import ControlRepositoryEntry, ImageRepositoryEntry
+from truestep.pad.dsl.types import OnErrorArmHeader
+from truestep.pad.control_repository.types import ControlRepositoryEntry, ImageRepositoryEntry
 
 __all__ = [
     "CodegenContext",
@@ -149,7 +149,7 @@ def generate_python(
         "outlook_actions",
     ):
         if any(f"{module_name}." in line for line in body):
-            imports.append(f"from dump_daemon.pad_action_lib import {module_name}")
+            imports.append(f"from truestep_actions import {module_name}")
     imports.sort()
     header = [*imports, ""] if imports else []
     return "\n".join(header + body) + "\n"

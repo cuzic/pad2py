@@ -1,7 +1,7 @@
 """UiPath のプロジェクトを Python にする。
 
-    python -m dump_daemon.uipath_codegen PROJECT_DIR                      # 1 ファイル(標準出力)
-    python -m dump_daemon.uipath_codegen PROJECT_DIR --layout package -o OUT_DIR [--package NAME] [--runtime vendor|package]
+    python -m truestep.codegen.uipath PROJECT_DIR                      # 1 ファイル(標準出力)
+    python -m truestep.codegen.uipath PROJECT_DIR --layout package -o OUT_DIR [--package NAME] [--runtime vendor|package]
 """
 
 import argparse
@@ -9,7 +9,7 @@ import argparse
 from . import generate_project_from_json
 from .package import write_project_package
 
-parser = argparse.ArgumentParser(prog="python -m dump_daemon.uipath_codegen")
+parser = argparse.ArgumentParser(prog="python -m truestep.codegen.uipath")
 parser.add_argument("project_dir")
 parser.add_argument("--layout", choices=["file", "package"], default="file")
 parser.add_argument("-o", "--out", help="package では出力先のフォルダ(必須)、file では出力先のファイル")

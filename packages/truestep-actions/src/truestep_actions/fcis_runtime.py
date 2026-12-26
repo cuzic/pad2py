@@ -10,8 +10,8 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from time import monotonic, sleep
 
-from dump_daemon.pad_action_lib.ui_dispatch import _find, _prepare_invoke
-from dump_daemon.pad_action_lib.ui_selector_actions import (
+from truestep_actions.ui_dispatch import _find, _prepare_invoke
+from truestep_actions.ui_selector_actions import (
     _UIA_E_ELEMENTNOTAVAILABLE,
     validate_wait_timeout,
 )

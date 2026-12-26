@@ -31,7 +31,7 @@ Excel/Word/PowerPoint(`Microsoft.Office.Interop.*`、ライブCOM専用機能だ
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord
+from truestep.pad.dsl import ActionRecord
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import safe_render

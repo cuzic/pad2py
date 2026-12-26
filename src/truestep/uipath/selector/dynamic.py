@@ -4,7 +4,7 @@ import re
 
 from lxml.etree import XMLSyntaxError
 
-from ..uipath_expr import BinOp, FuncCall, Ident, Paren, StringLiteral, parse_vb_expr
+from truestep.uipath.expr import BinOp, FuncCall, Ident, Paren, StringLiteral, parse_vb_expr
 from . import is_full_web_selector, is_web_selector, parse_selector
 
 _MARKER = "__pad2py_selector_value_"

@@ -19,8 +19,8 @@
 """
 from __future__ import annotations
 
-from ...pad_action_lib.ui_selector_actions import validate_wait_timeout
-from ...pad_dsl import EnumRef, VarRef
+from truestep.pad.action_rules import validate_wait_timeout
+from truestep.pad.dsl import EnumRef, VarRef
 from ..render import render_simple_var_ref, render_value
 
 

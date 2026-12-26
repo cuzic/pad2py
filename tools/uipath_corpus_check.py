@@ -12,8 +12,8 @@ import collections
 import sys
 from pathlib import Path
 
-from dump_daemon.uipath_codegen import generate_python
-from dump_daemon.uipath_dsl import parse_workflow_file
+from truestep.codegen.uipath import generate_python
+from truestep.uipath.dsl import parse_workflow_file
 
 
 def main(corpus: str) -> int:

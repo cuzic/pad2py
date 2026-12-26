@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipFile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("gauntlet", type=Path)
 parser.add_argument("converted", type=Path)
-parser.add_argument("runtime", type=Path, help="runtime ZIP, or the installed wheel with --installed-wheel")
+parser.add_argument("runtime", type=Path, help="runtime ZIP, or the installed truestep-actions wheel with --installed-wheel")
 parser.add_argument("count", type=Path, help="new count file for the trial")
 parser.add_argument("--mode", choices=("deadline", "plain", "late"), default="deadline")
 parser.add_argument("--site-dir", action="append", default=[])
@@ -41,13 +41,13 @@ if not args.installed_wheel:
     sys.path.insert(0, str(args.runtime.resolve()))
 from pywinauto import Desktop
 from pywinauto.timings import TimeoutError
-from dump_daemon.pad_action_lib import ui_selector_actions as ui
+from truestep_actions import ui_selector_actions as ui
 
 if args.installed_wheel:
     installed = Path(ui.__file__).resolve()
     if not installed.is_relative_to(Path(sys.prefix).resolve()):
         parser.error("the wait runtime must be installed in this Python environment")
-    package = installed.parents[1]
+    package = installed.parent  # truestep_actions(生成コードが実行のときに使う部品の wheel)
     try:
         with ZipFile(args.runtime) as wheel:
             installed_files = {
@@ -56,7 +56,7 @@ if args.installed_wheel:
                 if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
             }
             wheel_files = [name for name in wheel.namelist()
-                           if name.startswith("dump_daemon/") and not name.endswith("/")]
+                           if name.startswith("truestep_actions/") and not name.endswith("/")]
             if len(wheel_files) != len(installed_files) or set(installed_files) != set(wheel_files):
                 parser.error("the installed package file list differs from the supplied wheel")
             for name, path in sorted(installed_files.items()):
@@ -67,7 +67,7 @@ if args.installed_wheel:
     print("runtime_from_installed_wheel=true", flush=True)
 
 if args.designer_source is not None:
-    from dump_daemon.pad2py_cli import main as convert_main
+    from truestep.cli import main as convert_main
 
     with TemporaryDirectory() as directory:
         expected = Path(directory) / "converted.py"
@@ -92,7 +92,7 @@ original_element_wait = getattr(ui, "wait_for_window_element", None)
 timings = {}
 wait_errors = (TimeoutError,)
 if args.dispatch_report is not None:
-    from dump_daemon.pad_action_lib import ui_dispatch
+    from truestep_actions import ui_dispatch
 
     original_invoke = ui_dispatch.invoke_button
     wait_errors += (ui_dispatch.ButtonDispatchError,)

@@ -6,9 +6,9 @@
 """
 from __future__ import annotations
 
-from ..control_repository.types import ControlRepositoryEntries, ControlRepositoryEntry
-from ..pad_action_lib.ui_selector_actions import window_title_pattern
-from ..pad_dsl import ActionRecord, UiElementRef, VarRef, WaitActionRecord
+from truestep.pad.control_repository.types import ControlRepositoryEntries, ControlRepositoryEntry
+from truestep.pad.action_rules import window_title_pattern
+from truestep.pad.dsl import ActionRecord, UiElementRef, VarRef, WaitActionRecord
 from .context import CodegenContext
 from .render import render_selector_value, render_simple_var_ref
 

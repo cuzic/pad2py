@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from dump_daemon.pad_action_lib import ui_dispatch as dispatch
+from truestep_actions import ui_dispatch as dispatch
 
 
 PATH = ({"title": "Gauntlet"}, {"auto_id": "savePanel"}, {"title": "保存"})
@@ -71,7 +71,7 @@ def test_invoke_button_uses_single_deadline_and_never_resends(
 @pytest.mark.parametrize("change", [None, "different-target", "physical-press", "text-wait"])
 def test_experimental_conversion_only_pairs_the_same_uia_button(tmp_path, change):
     from pathlib import Path
-    from dump_daemon.pad2py_cli import main
+    from truestep.cli import main
 
     fixture = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
     source = fixture.read_text(encoding="utf-8")
@@ -103,7 +103,7 @@ def test_experimental_conversion_only_pairs_the_same_uia_button(tmp_path, change
 
 def test_experimental_conversion_pairs_inside_nested_blocks(tmp_path):
     from pathlib import Path
-    from dump_daemon.pad2py_cli import main
+    from truestep.cli import main
 
     fixture = Path(__file__).resolve().parents[1] / "experiments/gauntlet/flow-from-designer.txt"
     wait = "WAIT (UIAutomation.WaitForWindowContent.WindowToContainElement"

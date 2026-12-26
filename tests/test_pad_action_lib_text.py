@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pytest
 
-from dump_daemon.pad_action_lib import text_actions as ta
+from truestep_actions import text_actions as ta
 
 
 def test_append_line_uses_windows_newline() -> None:

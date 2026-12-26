@@ -116,7 +116,7 @@ def test_real_excel_dump_flags_only_known_out_of_scope_selectors() -> None:
     # 許容する)。
     repo_root = Path(__file__).resolve().parent.parent
     dump = repo_root / "tools" / "selector_dumps" / "Excel.txt"
-    actions_py = repo_root / "dump_daemon" / "pad_codegen" / "actions" / "excel.py"
+    actions_py = repo_root / "src" / "truestep" / "codegen" / "pad" / "actions" / "excel.py"
     missing = audit("Excel", actions_py, dump)
 
     fixed_groups = (

@@ -1,7 +1,7 @@
 """`WaitActionRecord`(`WAIT (...)`構文、`[WaitAction]`カテゴリ)のcodegen。"""
 from __future__ import annotations
 
-from ...pad_dsl import UiElementRef, VarRef, WaitActionRecord
+from truestep.pad.dsl import UiElementRef, VarRef, WaitActionRecord
 from ..context import CodegenContext
 from ..render import INDENT, render_value
 from ..selectors import (

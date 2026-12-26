@@ -8,8 +8,8 @@ design/dsl_format_findings.md 知見53で実機確認した3つのDSLキャプ�
 """
 from __future__ import annotations
 
-from dump_daemon.pad_dsl import EnumRef, UiElementRef, VarRef
-from dump_daemon.pad_expr import (
+from truestep.pad.dsl import EnumRef, UiElementRef, VarRef
+from truestep.pad.expr import (
     Atom,
     BinOp,
     FuncCall,

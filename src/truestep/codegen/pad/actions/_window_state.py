@@ -5,8 +5,8 @@
 """
 from __future__ import annotations
 
-from ...pad_action_lib.ui_selector_actions import window_geometry_value
-from ...pad_dsl import VarRef
+from truestep.pad.action_rules import window_geometry_value
+from truestep.pad.dsl import VarRef
 from ..render import render_simple_var_ref
 
 # UIAutomation.WindowState.* の列挙値 → pywinautoの`WindowSpecification`メソッド名

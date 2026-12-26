@@ -1,9 +1,9 @@
 """Render the Gauntlet-shaped PAD flow as a declarative, replayable Python plan."""
 from ast import literal_eval
 
-from ...pad_action_lib.keyboard_actions import keystroke_interval, parse_send_keys
-from ...pad_action_lib.ui_selector_actions import validate_wait_timeout
-from ...pad_dsl import ActionRecord, ConditionalNode, EnumRef, IfActionRecord, SetVariableRecord, UiElementRef, WaitActionRecord
+from truestep.pad.action_rules import keystroke_interval, parse_send_keys
+from truestep.pad.action_rules import validate_wait_timeout
+from truestep.pad.dsl import ActionRecord, ConditionalNode, EnumRef, IfActionRecord, SetVariableRecord, UiElementRef, WaitActionRecord
 from ..context import CodegenContext
 from ..render import iter_conversion_todos
 from ..selectors import _repository_selector_steps
@@ -74,7 +74,7 @@ def generate_ui_segment(nodes, ctx: CodegenContext, render_python) -> str | None
         return None
     selector = f"window({_kwargs(stages[0])})" + "".join(f".child({_kwargs(stage)})" for stage in stages[1:])
     parts = [
-        "from dump_daemon.pad_action_lib.fcis_runtime import Flow, run_plan, ui, window",
+        "from truestep_actions.fcis_runtime import Flow, run_plan, ui, window",
         "",
         f"target = {selector}",
         f"flow = Flow(ui.{operation}(target, timeout={timeout!r}, step_id={str(index + 1)!r}))",
@@ -113,7 +113,7 @@ def generate_invoke_branch(nodes, ctx: CodegenContext) -> str | None:
     if len(stages) < 2 or stages[-1].get("control_type") != "Button":
         return None
     selector = f"window({_kwargs(stages[0])})" + "".join(f".child({_kwargs(stage)})" for stage in stages[1:])
-    return f"""from dump_daemon.pad_action_lib.fcis_runtime import Flow, run_plan, ui, window
+    return f"""from truestep_actions.fcis_runtime import Flow, run_plan, ui, window
 
 target = {selector}
 
@@ -160,7 +160,7 @@ def generate_plan(nodes, ctx: CodegenContext) -> str:
         raise ValueError("FCIS needs an edit and button in the same statically selected window")
     field_expr = "main_window" + "".join(f".child({_kwargs(stage)})" for stage in field[1:])
     button_expr = "main_window" + "".join(f".child({_kwargs(stage)})" for stage in button[1:])
-    return f"""from dump_daemon.pad_action_lib.fcis_runtime import Flow, run_plan, ui, window
+    return f"""from truestep_actions.fcis_runtime import Flow, run_plan, ui, window
 
 main_window = window({_kwargs(field[0])})
 name_field = {field_expr}

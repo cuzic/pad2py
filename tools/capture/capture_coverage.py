@@ -18,11 +18,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from .pad_dsl import ActionRecord, IfActionRecord, WaitActionRecord, parse_dsl
+from truestep.pad.dsl import ActionRecord, IfActionRecord, WaitActionRecord, parse_dsl
 
 _ACTION_ID_RECORD_TYPES = (ActionRecord, IfActionRecord, WaitActionRecord)
 
-FIXTURES_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
+FIXTURES_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
 
 
 @dataclass(frozen=True)

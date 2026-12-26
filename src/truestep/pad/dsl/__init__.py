@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import re
 
-from ..control_repository import _split_control_repository
-from ..pad_clipboard_syntax import _CLIPBOARD_TOKEN_RE
+from truestep.pad.control_repository import _split_control_repository
+from truestep.pad.clipboard_syntax import _CLIPBOARD_TOKEN_RE
 from .block_tree import build_block_tree
 from .line_parser import _parse_line
 from .tokens import (

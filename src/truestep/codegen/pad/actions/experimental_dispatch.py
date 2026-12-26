@@ -1,5 +1,5 @@
 """Opt-in conversion of adjacent presence wait and UIA PressButton."""
-from ...pad_dsl import ActionRecord, UiElementRef, WaitActionRecord
+from truestep.pad.dsl import ActionRecord, UiElementRef, WaitActionRecord
 from ..context import CodegenContext
 from ..selectors import _repository_selector_steps
 from ._support import render_ui_wait_timeout

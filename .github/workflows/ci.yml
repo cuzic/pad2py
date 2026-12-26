@@ -1,4 +1,4 @@
-name: Windows CI - control dump script feasibility
+name: CI
 
 on:
   push:
@@ -18,10 +18,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --locked --all-groups --extra desktop-input
+        run: uv sync --locked --all-groups
 
       - name: Check desktop input imports
-        run: uv run --no-sync python -c "import pyautogui; from dump_daemon.pad_action_lib import keyboard_actions, ui_selector_actions"
+        run: uv run --no-sync python -c "import pyautogui; from truestep_actions import keyboard_actions, ui_selector_actions"
 
       - name: Check Gauntlet conversion
         env:
@@ -61,3 +61,31 @@ jobs:
           name: capture-evidence
           path: "**/capture_output/**"
           if-no-files-found: ignore
+
+  linux:
+    # 本体(truestep)は Linux でも入って動くこと。境界のテストもここで走る
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Core installs alone (lark and lxml only) and converts
+        run: |
+          uv build --wheel -o dist .
+          uv venv core
+          VIRTUAL_ENV=core uv pip install dist/truestep-*.whl
+          core/bin/truestep codegen --check experiments/gauntlet/flow-from-designer.txt
+          core/bin/python -m truestep.codegen.uipath design/evidence/uipath_invoke_probe/proj36 > /dev/null
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Run pad2py_runtime tests
+        run: uv run --no-sync python -m pytest -v -p no:cacheprovider runtime/tests
+
+      - name: Run tests
+        run: uv run --no-sync pytest -q -rA -p no:cacheprovider

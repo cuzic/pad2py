@@ -29,15 +29,15 @@ import pytest
 
 import math
 
-from dump_daemon.uipath_codegen import (
+from truestep.codegen.uipath import (
     _TYPE_KEYS_ESCAPE_HELPER_SOURCE,
     generate_project_from_json,
     generate_project_python,
     generate_python,
     render_expr,
 )
-from dump_daemon.uipath_codegen.render import VB_CMP_HELPER_NAME, VB_NUM_HELPER_SOURCE
-from dump_daemon.uipath_dsl import (
+from truestep.codegen.uipath.render import VB_CMP_HELPER_NAME, VB_NUM_HELPER_SOURCE
+from truestep.uipath.dsl import (
     ActivateNode,
     AddDataColumnNode,
     AddDataRowNode,
@@ -2940,7 +2940,7 @@ def test_process_name_chained_property_maps_to_psutil_name_exec():
     """知見255: `System.Diagnostics.Process.ProcessName`(`GetProcesses`
     経由の`psutil.Process`への実機確認済みドット記法アクセス)が
     `.name()`に正しく変換されることを`exec()`経由で確認する。"""
-    from dump_daemon.uipath_codegen.render import render_expr
+    from truestep.codegen.uipath.render import render_expr
 
     expr = VbExpr(text="CType(currentProcess, System.Diagnostics.Process).ProcessName")
     rendered = render_expr(expr)
@@ -8237,7 +8237,7 @@ def test_type_into_with_non_literal_activate_before_is_todo_not_guessed():
 
 def test_type_into_escapes_pywinauto_special_characters_in_literal_text():
     """`pywinauto`の`type_keys()`は`~^%+(){}`を独自の特殊キー構文として
-    解釈するため(`dump_daemon/pad_ui_helpers.py`が発見した同じ罠)、
+    解釈するため(`packages/truestep-actions/src/truestep_actions/pad_ui_helpers.py`が発見した同じ罠)、
     生成コードは常にエスケープヘルパーを経由する——実際に実行して
     `send_keys`相当のキー列ではなく元の文字列が復元されることまでは
     このテストの範囲外(pywinauto自体の単体テストの領域)だが、
@@ -9764,7 +9764,7 @@ def test_get_last_downloaded_file_name_and_fullname_attribute_access():
     (`ForEachFileX`/`ForEachFolderX`知見190)により、`.Name`
     (`render.py`に新規追加)と`.FullName`(既存の`fullname`ハンドラ)
     の両方がダウンストリームで正しく解決されることを確認する。"""
-    from dump_daemon.uipath_codegen.render import render_expr
+    from truestep.codegen.uipath.render import render_expr
 
     assert render_expr(VbExpr(text="file_Studio.Name")) == "os.path.basename(file_Studio)"
     assert render_expr(VbExpr(text="file_Studio.FullName")) == "file_Studio"
@@ -10052,7 +10052,7 @@ def test_download_file_from_url_default_conflict_resolution_auto_renames_exec():
 def test_download_file_from_url_replace_conflict_resolution_literal_overwrites_exec():
     """知見282: `ConflictResolution="Replace"`(プレーン文字列リテラル形)は
     既存ファイルを上書きする。"""
-    from dump_daemon.uipath_codegen import _AUTO_RENAME_PATH_HELPER_NAME
+    from truestep.codegen.uipath import _AUTO_RENAME_PATH_HELPER_NAME
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         target = os.path.join(tmp_dir, "report.pdf")
@@ -10086,7 +10086,7 @@ def test_download_file_from_url_conflict_resolution_vb_enum_expression_resolves(
     (`[UiPath.Activities.System.FileOperations.FileConflictBehavior.
     Replace]`、実機`RajdipDuttaa/ACME_Data_Extraction`で確認)の場合も
     コード生成時に静的解決される——`# TODO`に倒れない。"""
-    from dump_daemon.uipath_codegen import _AUTO_RENAME_PATH_HELPER_NAME
+    from truestep.codegen.uipath import _AUTO_RENAME_PATH_HELPER_NAME
 
     wf = _wrap(
         [
@@ -10396,7 +10396,7 @@ def test_convert_dotnet_date_pattern_helper():
     時刻系)が文字単位でリテラルとして誤って素通しされないことの
     両方を確認する(実装中に`HH:mm:ss`がリテラルとして素通しされる
     バグを`exec()`確認前に発見・修正した)。"""
-    from dump_daemon.uipath_codegen import _convert_dotnet_date_pattern
+    from truestep.codegen.uipath import _convert_dotnet_date_pattern
 
     assert _convert_dotnet_date_pattern("dddd, dd MMMM yyyy") == "%A, %d %B %Y"
     assert _convert_dotnet_date_pattern("yyyy-MM-dd") == "%Y-%m-%d"
@@ -13296,7 +13296,7 @@ def test_write_rows_writes_from_the_starting_cell_over_what_is_there():
 
     import openpyxl
 
-    from dump_daemon.uipath_codegen.runtime_source import RUNTIME_DIR
+    from truestep.codegen.uipath.runtime_source import RUNTIME_DIR
 
     write_rows = runpy.run_path(str(RUNTIME_DIR / "excel.py"))["write_rows"]
     ws = openpyxl.Workbook().active
@@ -18187,8 +18187,8 @@ def test_modern_select_check_mit_excerpt_compiles():
 def test_modern_check_state_todo_keeps_both_branch_bodies():
     """条件を変換できない Check App State でも分岐本体を捨てず、
     どちらも実行されない `if False:` の下に残す。"""
-    from dump_daemon.uipath_dsl import MessageBoxNode, ModernCheckStateNode, ModernTargetInfo
-    from dump_daemon.uipath_dsl.types import Literal
+    from truestep.uipath.dsl import MessageBoxNode, ModernCheckStateNode, ModernTargetInfo
+    from truestep.uipath.dsl.types import Literal
 
     node = ModernCheckStateNode(
         selector=None,
@@ -18196,7 +18196,7 @@ def test_modern_check_state_todo_keeps_both_branch_bodies():
         then_body=[MessageBoxNode(text=Literal("found"))],
         else_body=[MessageBoxNode(text=Literal("missing"))],
     )
-    from dump_daemon.uipath_codegen import _generate_modern_check_state
+    from truestep.codegen.uipath import _generate_modern_check_state
 
     code = "\n".join(_generate_modern_check_state(node, 0))
     assert "# TODO: Check App State with no selector captured" in code
@@ -18372,7 +18372,7 @@ def test_modern_card_if_not_open_checks_executable_and_keeps_children(
     import ntpath
     from types import SimpleNamespace
 
-    from dump_daemon.uipath_codegen import _generate_modern_application_card_body
+    from truestep.codegen.uipath import _generate_modern_application_card_body
 
     path = r"C:\Apps\Demo.exe"
     card = ModernApplicationCardNode(
@@ -18415,7 +18415,7 @@ def test_vb_math_floor_helper_preserves_overload_type_and_special_values():
     from decimal import Decimal, localcontext
     from math import copysign, isnan
 
-    from dump_daemon.uipath_codegen.render import VB_FLOOR_HELPER_SOURCE, render_expr
+    from truestep.codegen.uipath.render import VB_FLOOR_HELPER_SOURCE, render_expr
 
     assert render_expr(VbExpr("SYSTEM.Math.FLOOR(value)")) == "_vb_math_floor(value)"
     with pytest.raises(NotImplementedError, match="exactly 1 argument"):
@@ -18569,8 +18569,8 @@ def test_ship_review_fixes_modern_web_delay_seconds_become_todo():
     待機が約 1000 分の 1 になる。値があれば TODO にする（コードレビュー、2026-12-01）。"""
     from lxml import etree
 
-    from dump_daemon.uipath_dsl import ModernTargetInfo
-    from dump_daemon.uipath_dsl.xaml_tree import _modern_web_timings
+    from truestep.uipath.dsl import ModernTargetInfo
+    from truestep.uipath.dsl.xaml_tree import _modern_web_timings
 
     elem = etree.fromstring('<NClick DelayAfter="2" TimeoutMS="5000"/>')
     modern = ModernTargetInfo(unknown_attributes=["DelayAfter", "TimeoutMS"])
@@ -18583,7 +18583,7 @@ def test_ship_review_fixes_modern_web_delay_seconds_become_todo():
 
 def test_ship_review_fixes_existence_check_does_not_ignore_attributes():
     """存在確認は strict mode の歯止めが無いので、属性を無視して一致を広げない。"""
-    from dump_daemon.uipath_selector import selector_text_to_playwright
+    from truestep.uipath.selector import selector_text_to_playwright
 
     selector = "<html title='T'/><webctrl tag='SPAN' autocapitalize='off'/>"
     assert selector_text_to_playwright(selector, probe=True).expr == ""
@@ -18591,7 +18591,7 @@ def test_ship_review_fixes_existence_check_does_not_ignore_attributes():
 
 
 def test_ship_review_fixes_url_wildcard_pattern_is_normalized_like_page_url():
-    from dump_daemon.uipath_selector import _normalize_url_pattern
+    from truestep.uipath.selector import _normalize_url_pattern
 
     assert _normalize_url_pattern("https://Example.com/*") == "https://example.com/*"
     assert _normalize_url_pattern("https://example.com?x=1") == "https://example.com/?x=1"
@@ -18599,8 +18599,8 @@ def test_ship_review_fixes_url_wildcard_pattern_is_normalized_like_page_url():
 
 
 def test_ship_review_fixes_sequence_x_detects_excel_inside_any_container():
-    from dump_daemon.uipath_codegen import _contains_modern_excel_activity
-    from dump_daemon.uipath_dsl import RetryScopeNode, UnknownActivityNode
+    from truestep.codegen.uipath import _contains_modern_excel_activity
+    from truestep.uipath.dsl import RetryScopeNode, UnknownActivityNode
 
     excel = UnknownActivityNode(
         tag="{clr-namespace:UiPath.Excel.Activities.Business;assembly=UiPath.Excel.Activities}WriteCellX"
@@ -18610,8 +18610,8 @@ def test_ship_review_fixes_sequence_x_detects_excel_inside_any_container():
 
 
 def test_ship_review_fixes_html_window_scope_keeps_window_guard():
-    from dump_daemon.uipath_codegen import _generate_attach_window
-    from dump_daemon.uipath_dsl import AttachWindowNode
+    from truestep.codegen.uipath import _generate_attach_window
+    from truestep.uipath.dsl import AttachWindowNode
 
     node = AttachWindowNode(selector="<html title='X'/>", window=VbExpr(text="w"))
     code = "\n".join(_generate_attach_window(node, 0))
@@ -18737,7 +18737,7 @@ def test_vb_cstr_of_datetime_follows_ja_jp_and_vb_conversion_rules():
     `.ToString`・補間(g=True)はいつも "G"。期待値は VM の実機 run 40(ja-JP のパターンを当てはめたもの)。"""
     import datetime
 
-    from dump_daemon.uipath_codegen.render import VB_CSTR_HELPER_SOURCE
+    from truestep.codegen.uipath.render import VB_CSTR_HELPER_SOURCE
 
     ns: dict = {}
     exec(VB_CSTR_HELPER_SOURCE, ns)  # noqa: S102
@@ -18760,7 +18760,7 @@ def test_vb_cstr_of_datetime_follows_ja_jp_and_vb_conversion_rules():
 
 def test_declared_variable_named_now_is_not_the_builtin():
     """`Now`・`Today` は予約語ではない(Microsoft Learn「Keywords (Visual Basic)」)。宣言された変数ならその変数。"""
-    from dump_daemon.uipath_codegen.render import ScopeInfo, use_scope
+    from truestep.codegen.uipath.render import ScopeInfo, use_scope
 
     with use_scope(ScopeInfo(canonical_names={"now": "now"}, argument_names=frozenset({"now"}))):
         assert render_expr(VbExpr(text="now.ToString()")) == "_vb_cstr(now, g=True)"
@@ -18842,7 +18842,7 @@ def test_literal_defaults_follow_the_type_and_csharp_variable_default_is_todo():
 
 
 def test_send_hotkey_space_is_sent_as_space_key():
-    from dump_daemon.uipath_codegen import _send_hotkey_key_token
+    from truestep.codegen.uipath import _send_hotkey_key_token
     assert _send_hotkey_key_token(" ") == "{SPACE}"
 
 
@@ -18876,7 +18876,7 @@ def test_timespan_and_today_follow_dotnet_in_cstr_and_compare():
     """レビュー: TimeSpan.ToString() は "c" 形式、TimeSpan と Nothing は Zero と比べる、Today は 0 時の DateTime。"""
     import datetime
     namespace: dict = {}
-    from dump_daemon.uipath_codegen import _collect_imports
+    from truestep.codegen.uipath import _collect_imports
     exec("\n\n".join(_collect_imports(["_vb_cstr(x)", f"{VB_CMP_HELPER_NAME}(x)"])), namespace)  # noqa: S102
     cstr, cmp = namespace["_vb_cstr"], namespace[VB_CMP_HELPER_NAME]
     td = datetime.timedelta
@@ -18937,7 +18937,7 @@ def test_vb_cmp_date_with_string_uses_cdate_forms():
     TimeSpan と数値は UserDefined で演算子が無く例外(Python も TypeError)。"""
     import datetime
     namespace: dict = {}
-    from dump_daemon.uipath_codegen import _collect_imports
+    from truestep.codegen.uipath import _collect_imports
     exec("\n\n".join(_collect_imports([f"{VB_CMP_HELPER_NAME}(x)"])), namespace)  # noqa: S102
     cmp = namespace[VB_CMP_HELPER_NAME]
     d = datetime.datetime(2026, 12, 20, 13, 5, 6)
@@ -18954,7 +18954,7 @@ def test_vb_cmp_date_with_string_uses_cdate_forms():
 def test_review_0533fa6_followups(tmp_path):
     """レビュー: 補間の穴の中の引用符、ForEach の項目 now は TODO、Catch の変数・ループの変数の表記をそろえる、
     要素形の <Literal>文字</Literal> は文字列、整数・Single・Decimal の範囲。"""
-    from dump_daemon.uipath_codegen import _strip_vb_string_literals
+    from truestep.codegen.uipath import _strip_vb_string_literals
     assert "vb" in _strip_vb_string_literals('$"{Now.ToString("yyyy")}-{vb}"')
     assert "x" not in _strip_vb_string_literals('"x" & $"a{{x}}"')
     wf = WorkflowFile(class_name="T", root=SequenceNode(variables=[
@@ -19124,7 +19124,7 @@ def test_string_variable_index_like_corpus(tmp_path):
 def test_typed_element_literal_is_read_by_type():
     """知見370: `<InArgument x:TypeArguments="x:Boolean">False</InArgument>` は文字列 'False'(真)ではなく False。"""
     from lxml import etree as _et
-    from dump_daemon.uipath_dsl.xaml_tree import parse_activity
+    from truestep.uipath.dsl.xaml_tree import parse_activity
 
     ns = ('xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '
           'xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.uipath.com/workflow/activities" '
@@ -19163,3 +19163,23 @@ def test_typed_element_literal_is_read_by_type():
            '</ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>')
     code = generate_python(_wrap([parse_activity(_et.fromstring(xml))]), invoke_resolver={"Sub.xaml": "Sub"})
     assert "Sub(n=5, s='5')" in code, code
+
+
+def test_cell_coordinate_reads_cells_like_openpyxl():
+    from openpyxl.utils import column_index_from_string
+    from openpyxl.utils.cell import coordinate_from_string
+    from openpyxl.utils.exceptions import CellCoordinatesException
+
+    from truestep.codegen.uipath import _cell_coordinate
+
+    for text in ["A1", "b12", "$C$3", "ZZZ9", "XFD1048576", "A0", "A", "1", "AAAA1", "A-1", " A1", "A1 ", "A1\n", "A١", "$$A1", ""]:
+        try:
+            letters, row = coordinate_from_string(text)
+            expected = (column_index_from_string(letters), row)
+        except (ValueError, CellCoordinatesException):
+            expected = None
+        try:
+            actual = _cell_coordinate(text)
+        except ValueError:
+            actual = None
+        assert actual == expected, text

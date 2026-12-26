@@ -1,7 +1,7 @@
 from hashlib import sha256
 from pathlib import Path
 
-from dump_daemon.pad2py_cli import convert
+from truestep.cli import convert
 from experiments.sharex_oracle.trial import match_hash, pad_source
 
 

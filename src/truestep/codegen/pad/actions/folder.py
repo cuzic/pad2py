@@ -18,7 +18,7 @@ tier1_folder_batch5.txt`・知見66の`tier1_datetime_folder_clipboard_batch2.tx
 """
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord
+from truestep.pad.dsl import ActionRecord
 from ..context import CodegenContext
 from ..render import INDENT
 from ._support import enum_last, safe_render

@@ -203,7 +203,7 @@ def _stringify_resolved_expr_token(value: Any) -> str:
 def _render_raw_expr(tokens: list[str], placeholders: dict[str, str | tuple[str, ...]]) -> RawExpr:
     # pad_exprコアがpad_dsl.line_parser側のヘルパー(_resolve_value等)を参照する向きの
     # 依存があるため、モジュール読み込み順の循環を避けて呼び出し時に遅延importする。
-    from ..pad_expr import parse_expr
+    from truestep.pad.expr import parse_expr
 
     tree, text = parse_expr(tokens, placeholders)
     return RawExpr(text=text, tree=tree)

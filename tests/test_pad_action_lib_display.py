@@ -14,7 +14,7 @@ import ctypes
 
 import pytest
 
-from dump_daemon.pad_action_lib import display_actions as da
+from truestep_actions import display_actions as da
 
 
 def test_compute_message_box_flags_ok_none_button1() -> None:

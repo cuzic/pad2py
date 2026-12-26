@@ -268,18 +268,21 @@ Windows の対話セッション1で、Gauntlet の実在する入力欄と存�
 
 ```bash
 out=$(mktemp -d)
-python -m dump_daemon.pad2py_cli --strict experiments/gauntlet/flow-from-designer.txt -o "$out/converted.py"
+python -m truestep.cli --strict experiments/gauntlet/flow-from-designer.txt -o "$out/converted.py"
 python - "$out/runtime.zip" <<'PYTHON'
 from pathlib import Path
 import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 with ZipFile(sys.argv[1], "w", compression=ZIP_DEFLATED) as archive:
-    # The generated flow imports only this runtime module from pad2py.
-    archive.writestr("dump_daemon/__init__.py", b"")
-    archive.writestr("dump_daemon/pad_action_lib/__init__.py", b"")
-    module = Path("dump_daemon/pad_action_lib/ui_selector_actions.py")
-    archive.writestr(module.as_posix(), module.read_bytes())
+    # The generated flow imports only this runtime module, which shares truestep.pad.action_rules.
+    for package in ("truestep", "truestep/pad", "truestep_actions"):
+        archive.writestr(f"{package}/__init__.py", b"")
+    for path, name in (
+        ("src/truestep/pad/action_rules.py", "truestep/pad/action_rules.py"),
+        ("packages/truestep-actions/src/truestep_actions/ui_selector_actions.py", "truestep_actions/ui_selector_actions.py"),
+    ):
+        archive.writestr(name, Path(path).read_bytes())
 PYTHON
 sha256sum "$out/converted.py" "$out/runtime.zip"
 ```
@@ -292,7 +295,7 @@ python check_generated_deadline.py C:\path\Gauntlet.exe converted.py runtime.zip
 python check_generated_deadline.py C:\path\Gauntlet.exe converted.py runtime.zip late-count.tsv --mode late
 ```
 
-wheel をインストールした環境では、ランタイム ZIP の引数にインストール元の wheel を渡し、`--installed-wheel` を追加する。検証スクリプトは待機モジュールがその Python 環境内にあることを確認し、`dump_daemon` のファイル一覧と内容を wheel と照合してから Gauntlet を起動する。`$wheel` にインストール元のパスを指定する。
+wheel をインストールした環境では、ランタイム ZIP の引数にインストール元の wheel を渡し、`--installed-wheel` を追加する。検証スクリプトは待機モジュールがその Python 環境内にあることを確認し、`truestep_actions` のファイル一覧と内容を truestep-actions の wheel と照合してから Gauntlet を起動する。`$wheel` にインストール元のパスを指定する。
 
 ```powershell
 python check_generated_deadline.py C:\path\Gauntlet.exe converted.py $wheel wheel-count.tsv --installed-wheel --mode plain

@@ -12,8 +12,8 @@ from io import StringIO
 from keyword import iskeyword
 import tokenize
 
-from ..pad_dsl import DpapiSensitiveLiteral, EnumRef, VarRef
-from ..pad_expr import Atom, BinOp, ExprNode, FuncCall, Paren, UnaryOp
+from truestep.pad.dsl import DpapiSensitiveLiteral, EnumRef, VarRef
+from truestep.pad.expr import Atom, BinOp, ExprNode, FuncCall, Paren, UnaryOp
 
 # インデント1段あたりの文字列。`pad_codegen`パッケージ全体がここから参照する
 # (循環import回避のため、エントリポイントの`pad_codegen/__init__.py`ではなく

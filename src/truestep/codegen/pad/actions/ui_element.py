@@ -1,7 +1,7 @@
 """`UIAutomation.Click.Click`(UI要素クリック)のcodegen。"""
 from __future__ import annotations
 
-from ...pad_dsl import ActionRecord, EnumRef, UiElementRef, VarRef
+from truestep.pad.dsl import ActionRecord, EnumRef, UiElementRef, VarRef
 from ..context import CodegenContext
 from ..render import INDENT, render_value
 from ..selectors import _build_pywinauto_selector_expr, _get_repository_entry, _is_start_button_element

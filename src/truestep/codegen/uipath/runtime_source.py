@@ -12,7 +12,7 @@ from pathlib import Path
 
 # wheel では hatch の force-include で隣に写す(pyproject.toml)。リポジトリでは runtime/ を読む
 _PACKAGED = Path(__file__).resolve().with_name("pad2py_runtime")
-RUNTIME_DIR = _PACKAGED if _PACKAGED.is_dir() else Path(__file__).resolve().parents[2] / "runtime/src/pad2py_runtime"
+RUNTIME_DIR = _PACKAGED if _PACKAGED.is_dir() else Path(__file__).resolve().parents[4] / "runtime/src/pad2py_runtime"
 
 
 @functools.cache

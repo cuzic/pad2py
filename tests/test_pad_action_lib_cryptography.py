@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.pad_action_lib import cryptography_actions as ca
+from truestep_actions import cryptography_actions as ca
 
 
 def test_encrypt_decrypt_round_trip_no_salt_no_iv() -> None:

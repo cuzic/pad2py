@@ -18,8 +18,8 @@ import re
 import sys
 from pathlib import Path
 
-from dump_daemon.uipath_codegen.render import VB_SOURCE_MARK
-from dump_daemon.uipath_codegen import (
+from truestep.codegen.uipath.render import VB_SOURCE_MARK
+from truestep.codegen.uipath import (
     ObjectRepository,
     _discover_workflow_files,
     generate_project_from_json,

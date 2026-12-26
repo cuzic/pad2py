@@ -65,11 +65,7 @@ import re
 from contextvars import ContextVar
 from pathlib import Path, PureWindowsPath
 
-from openpyxl.utils import column_index_from_string
-from openpyxl.utils.cell import coordinate_from_string
-from openpyxl.utils.exceptions import CellCoordinatesException
-
-from ..uipath_dsl.types import (
+from truestep.uipath.dsl.types import (
     ActivateNode,
     AddDataColumnNode,
     AddDataRowNode,
@@ -291,12 +287,12 @@ from ..uipath_dsl.types import (
     GetXMLNodeAttributesNode,
     WriteLineNode,
 )
-from ..uipath_dsl.object_repository import ObjectRepository
-from ..uipath_dsl.xaml_tree import _parse_expr, parse_workflow_file
+from truestep.uipath.dsl.object_repository import ObjectRepository
+from truestep.uipath.dsl.xaml_tree import _parse_expr, parse_workflow_file
 import lxml.etree
 from lxml.etree import XMLSyntaxError
 
-from ..uipath_selector import (
+from truestep.uipath.selector import (
     _WEB_ENGINE_ATTRIBUTES,
     RenderedSelector,
     is_full_web_selector,
@@ -308,7 +304,7 @@ from ..uipath_selector import (
     selector_text_to_playwright,
     selector_text_to_pywinauto,
 )
-from ..uipath_selector.dynamic import web_selector_template
+from truestep.uipath.selector.dynamic import web_selector_template
 from .render import (
     _var_annotations,
     FILE_INFO_TARGET,
@@ -372,6 +368,22 @@ def _load_web_special_key_parts():
 
 
 _web_special_key_parts = _load_web_special_key_parts()
+
+
+# openpyxl の coordinate_from_string と column_index_from_string と同じ読み方(生成側は openpyxl に依存しない)。
+# tests/test_uipath_codegen.py が openpyxl と同じ結果になることを確かめる。
+_CELL_COORDINATE = re.compile(r"^[$]?([A-Za-z]{1,3})[$]?(\d+)$")
+
+
+def _cell_coordinate(text: str) -> tuple[int, int]:
+    """`"B12"` → (列 2, 行 12)。読めない・行 0・列が A〜ZZZ の外なら ValueError。"""
+    match = _CELL_COORDINATE.match(text)
+    if not match or not int(match[2]):
+        raise ValueError(f"Invalid cell coordinates ({text})")
+    column = 0
+    for letter in match[1].upper():
+        column = column * 26 + ord(letter) - ord("A") + 1
+    return column, int(match[2])
 
 INDENT = "    "
 
@@ -1108,7 +1120,7 @@ def _collect_imports(body: list[str]) -> list[str]:
         # トリガーと共有するため追加トリガー不要。
         (("poplib.POP3_SSL(",), "import poplib"),
         # `psutil`(`GetProcesses`→`psutil.process_iter(...)`変換先、
-        # 知見255、既存のコア依存——`dump_daemon/uia_capture.py`で既に
+        # 知見255、既存のコア依存——`tools/capture/uia_capture.py`で既に
         # 使用済み)。
         (("psutil.process_iter(",), "import psutil"),
         # `win32cred`/`pywintypes`(`GetSecureCredential`→`win32cred.
@@ -6892,7 +6904,7 @@ def _generate_retry_scope_body(
 # 知見169: `ui:KillProcess`(GitHub code searchで1514件ヒット——
 # 知見255: `ui:GetProcesses`——出力の`Processes`(`IEnumerable<System.
 # Diagnostics.Process>`)は既存の確認済みコア依存`psutil`
-# (`dump_daemon/uia_capture.py`で既に同じAPIを使用済み)の
+# (`tools/capture/uia_capture.py`で既に同じAPIを使用済み)の
 # `psutil.process_iter()`がそのまま正確に対応する。
 def _generate_get_processes(node: GetProcessesNode, indent: int) -> list[str]:
     prefix = INDENT * indent
@@ -7049,7 +7061,7 @@ def _generate_navigate_to(node: NavigateToNode, indent: int) -> list[str]:
 
 # `pywinauto`の`type_keys()`は`~^%+(){}`を独自の特殊キー構文として解釈する
 # (インストール済み`.venv`の`pywinauto/keyboard.py`で確認済み、
-# `dump_daemon/pad_ui_helpers.py`の`set_vb_expression_field`docstringが
+# `packages/truestep-actions/src/truestep_actions/pad_ui_helpers.py`の`set_vb_expression_field`docstringが
 # PAD調査時に発見した同じ罠と同種)。生成コードが`Text`の実際の値を
 # 保証できない(リテラルでもVB式でも、実行時の文字列に上記の文字が
 # 含まれる可能性を否定できない)ため、コード生成側で常にこのヘルパーを
@@ -11428,9 +11440,8 @@ def _generate_excel_write_range_in_scope(
     if not node.sheet_name:
         return [f"{prefix}# TODO: Excel Write Range with no SheetName captured"]
     try:
-        start_col_letter, start_row = coordinate_from_string(node.starting_cell or "A1")
-        start_col = column_index_from_string(start_col_letter)
-    except (ValueError, CellCoordinatesException):
+        start_col, start_row = _cell_coordinate(node.starting_cell or "A1")
+    except ValueError:
         return [
             f"{prefix}# TODO: Excel Write Range with unparseable StartingCell "
             f"({node.starting_cell!r}) — refusing to guess"
@@ -11553,9 +11564,8 @@ def _generate_write_range_body(node: WriteRangeNode, indent: int) -> list[str]:
         node.starting_cell.value if isinstance(node.starting_cell, Literal) else ""
     )
     try:
-        start_col_letter, start_row = coordinate_from_string(starting_cell_literal or "A1")
-        start_col = column_index_from_string(start_col_letter)
-    except (ValueError, CellCoordinatesException):
+        start_col, start_row = _cell_coordinate(starting_cell_literal or "A1")
+    except ValueError:
         return [
             f"{prefix}# TODO: Write Range with unparseable StartingCell "
             f"({starting_cell_literal!r}) — refusing to guess"

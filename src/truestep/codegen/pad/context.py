@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..control_repository.types import ControlRepositoryEntry, ImageRepositoryEntry
+from truestep.pad.control_repository.types import ControlRepositoryEntry, ImageRepositoryEntry
 
 
 @dataclass(frozen=True)

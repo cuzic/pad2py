@@ -7,7 +7,7 @@ import openpyxl
 import pytest
 from openpyxl.utils import column_index_from_string
 
-from dump_daemon.pad_action_lib import excel_actions as xl
+from truestep_actions import excel_actions as xl
 
 
 def test_launch_new_document_write_save_reload_round_trip(tmp_path: Path) -> None:

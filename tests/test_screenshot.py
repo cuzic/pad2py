@@ -11,7 +11,7 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows専用")
 
 
 def test_full_screen_capture_is_not_blank(tmp_path: Path) -> None:
-    from dump_daemon.screenshot import capture_region
+    from tools.capture.screenshot import capture_region
 
     out = capture_region(tmp_path / "full.png")
     assert out.exists()
@@ -27,7 +27,7 @@ def test_full_screen_capture_is_not_blank(tmp_path: Path) -> None:
 
 
 def test_region_capture_matches_requested_size(tmp_path: Path) -> None:
-    from dump_daemon.screenshot import capture_region
+    from tools.capture.screenshot import capture_region
 
     region = (0, 0, 200, 150)
     out = capture_region(tmp_path / "region.png", region=region)
