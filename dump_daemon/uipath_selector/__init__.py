@@ -63,19 +63,25 @@ class MappedNode:
     source_tag: str
 
 
+_OMIT_NS = "urn:uipath-selector-omit"
+
+
 def parse_selector(selector_text: str) -> list[SelectorNode]:
     """セレクタ文字列(`<wnd .../><ctrl .../>`の連鎖)をノード列に分解する。
 
     この形式は複数のルート要素を持つため単体では妥当なXMLではなく、
     一時的なラッパー要素で包んでからパースする。
     """
-    wrapped = f"<_root>{selector_text}</_root>"
+    # `omit:name='...'`はUiPathが記録だけして照合には使わない属性。接頭辞が
+    # 未宣言だとXMLとして読めないため宣言してから捨てる。
+    wrapped = f'<_root xmlns:omit="{_OMIT_NS}">{selector_text}</_root>'
     root = etree.fromstring(wrapped.encode("utf-8"))
     nodes = []
     for child in root:
         if not isinstance(child.tag, str):
             continue
-        nodes.append(SelectorNode(tag=child.tag, attrs=dict(child.attrib)))
+        attrs = {k: v for k, v in child.attrib.items() if not k.startswith(f"{{{_OMIT_NS}}}")}
+        nodes.append(SelectorNode(tag=child.tag, attrs=attrs))
     return nodes
 
 

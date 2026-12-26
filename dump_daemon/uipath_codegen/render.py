@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -79,6 +80,10 @@ class ScopeInfo:
     data_table_columns: dict[str, list[str] | None] = field(default_factory=dict)
     has_log_fields: bool = False
     json_object_vars: frozenset[str] = frozenset()
+    # 宣言型が Dictionary / List / 配列の変数・引数(小文字)。`name(key)` を添字として読む。
+    indexable_vars: frozenset[str] = frozenset()
+    # 例外型と分かっている変数(Catch の例外変数・Exception 型の引数/変数、小文字)。
+    exception_vars: frozenset[str] = frozenset()
 
 
 _ACTIVE_SCOPE: ContextVar[ScopeInfo | None] = ContextVar("uipath_codegen_scope", default=None)
@@ -159,6 +164,41 @@ def _vb_cdbl(x):
             return float(int(s[2:], 16 if s[1].lower() == "h" else 8))
         return float(x.strip().replace(",", ""))
     return float(x)
+"""
+
+# `Convert.ToInt32` / `Convert.ToBoolean`。CInt / CBool とは規則が違う
+# (文字列は Int32.Parse / Boolean.Parse で、小数文字列や "1" は例外。True は 1)。
+NET_TO_INT32_HELPER_NAME = "_net_to_int32"
+NET_TO_INT32_HELPER_SOURCE = """\
+def _net_to_int32(x):
+    if x is None:
+        return 0
+    if isinstance(x, bool):
+        return int(x)
+    if isinstance(x, float):
+        x = round(x)
+    elif isinstance(x, str):
+        # Int32.Parse は ASCII 数字だけ(全角数字・`_` は FormatException)。
+        if not re.fullmatch(r"\\s*[+-]?[0-9]+\\s*", x):
+            raise ValueError(f"Input string was not in a correct format: {x!r}")
+        x = int(x)
+    else:
+        x = int(x)
+    if not -2**31 <= x < 2**31:
+        raise OverflowError("Value was either too large or too small for an Int32.")
+    return x
+"""
+NET_TO_BOOLEAN_HELPER_NAME = "_net_to_boolean"
+NET_TO_BOOLEAN_HELPER_SOURCE = """\
+def _net_to_boolean(x):
+    if x is None:
+        return False
+    if isinstance(x, str):
+        s = x.strip().lower()
+        if s in ("true", "false"):
+            return s == "true"
+        raise ValueError(f"String was not recognized as a valid Boolean: {x!r}")
+    return bool(x)
 """
 
 # `CStr(Double)`はVBの既定フォーマット("G"、丸め桁数15——mscorlib/Legacy
@@ -574,7 +614,15 @@ def _render_node(node: ExprNode) -> str:
             # 一覧に加える(`_SAFE_BARE_MEMBERS`、本モジュール後方で定義)。
             # 知見146: VB.NETの大文字小文字不区別のため比較前に`.lower()`。
             last_lower = last.lower()
-            if last_lower in _SAFE_BARE_MEMBERS or last_lower in _CHAINED_PROPERTY_TRANSLATIONS:
+            scope = _ACTIVE_SCOPE.get()
+            is_exception_message = (
+                last_lower == "message" and scope is not None and prefix.lower() in scope.exception_vars
+            )
+            if (
+                last_lower in _SAFE_BARE_MEMBERS
+                or last_lower in _CHAINED_PROPERTY_TRANSLATIONS
+                or is_exception_message
+            ):
                 # 知見244: `prefix`を`_canonical_name()`(大文字小文字正規化
                 # のみ)でそのまま使うと、`prefix`自身がさらに翻訳が必要な
                 # 末尾セグメントを持つ3段以上の連鎖(`formattedJson.Count.
@@ -866,7 +914,22 @@ def _apply_chained_call(base: str, last: str, args: list[str]) -> str:
         # の全置換、正規表現ではない——`Regex.Replace`は知見144で別途
         # 対応済み)。
         return f"({base}).replace({args[0]}, {args[1]})"
+    if last_lower == "containskey" and len(args) == 1:
+        # `Dictionary.ContainsKey(key)` はキーの有無だけを返す。Python の `in` と同じ。
+        return f"({args[0]}) in ({base})"
+    if last_lower == "split" and len(args) == 1 and _is_single_char_literal(args[0]):
+        # `String.Split(c)` は空要素も残す。`str.split(c)` と同じ。複数文字の文字列を
+        # 渡すと VB は先頭1文字に暗黙変換するなど意味が変わるため、1文字リテラルだけ対応する。
+        return f"({base}).split({args[0]})"
     raise NotImplementedError(f"unsupported chained method call: .{last}(...)")
+
+
+def _is_single_char_literal(rendered: str) -> bool:
+    try:
+        value = ast.literal_eval(rendered)
+    except (ValueError, SyntaxError):
+        return False
+    return isinstance(value, str) and len(value) == 1
 
 
 def _apply_chained_property(base: str, member: str) -> str:
@@ -922,6 +985,16 @@ def _apply_chained_property(base: str, member: str) -> str:
         # コレクションという.NET側の呼び分けの違いはあるが、いずれも
         # Pythonの`len()`が持つ単一の「要素数」概念に集約される。
         return f"len({base})"
+    if member_lower == "message":
+        # `.Message` は例外型と分かっている変数だけ。Python の例外は `str(e)` がメッセージ。
+        scope = _ACTIVE_SCOPE.get()
+        if scope is not None and base.lower() in scope.exception_vars:
+            return f"str({base})"
+    if member_lower in ("first", "last"):
+        # LINQ `.First` / `.Last`(引数無し)。空なら .NET も Python も例外になる。
+        # shortcut: 呼び出し結果への連鎖(`x.Split(...).Last`)だけで使う。Dictionary へ
+        # 適用すると KeyValuePair でなく KeyError になるため、裸の変数には広げない。
+        return f"({base})[{0 if member_lower == 'first' else -1}]"
     if member_lower in _CHAINED_PROPERTY_TRANSLATIONS:
         return f"{base}.{_CHAINED_PROPERTY_TRANSLATIONS[member_lower]}()"
     raise NotImplementedError(f"unsupported chained member access: .{member}")
@@ -1113,8 +1186,32 @@ _NEW_OBJECT_CLASSES = {
 }
 
 
+# 引数無しの総称コレクション構築。空の dict / list と同じ意味。
+_NEW_EMPTY_COLLECTIONS = {
+    "dictionary": "{}",
+    "system.collections.generic.dictionary": "{}",
+    "list": "[]",
+    "system.collections.generic.list": "[]",
+}
+
+
+# UiPath の BusinessRuleException(業務例外)。REFramework は Catch でこれと
+# System.Exception を分けて扱うため、Exception に潰さず専用クラスとして生成する。
+BUSINESS_RULE_EXCEPTION_NAME = "BusinessRuleException"
+BUSINESS_RULE_EXCEPTION_SOURCE = """\
+class BusinessRuleException(Exception):
+    pass
+"""
+
+
 def _render_new_object(node: NewObject) -> str:
     key = node.class_name.lower()
+    if key in ("businessruleexception", "uipath.core.activities.businessruleexception") and len(node.args) == 1:
+        return f"{BUSINESS_RULE_EXCEPTION_NAME}({_render_node(node.args[0])})"
+    if node.type_args:
+        if key in _NEW_EMPTY_COLLECTIONS:
+            return _NEW_EMPTY_COLLECTIONS[key]
+        raise NotImplementedError(f"New {node.class_name}(Of ...) is not a confirmed collection type")
     if key in _NEW_OBJECT_CLASSES and len(node.args) == 1:
         # Pythonの組込み`Exception`も.NETの`Exception`/`ApplicationException`
         # と同じ「1引数=メッセージ文字列」のコンストラクタ形を持つため、
@@ -1128,7 +1225,21 @@ def _render_new_object(node: NewObject) -> str:
 
 def _render_func_call(node: FuncCall) -> str:
     key = node.name.lower()
+    # `System.IO.File.Exists` / `System.Convert.ToInt32` を短縮形と同じ表で引く。
+    for qualifier in ("system.io.", "system."):
+        if key.startswith(qualifier) and key[len(qualifier):].split(".")[0] in (
+            "file", "directory", "path", "convert"
+        ):
+            key = key[len(qualifier):]
+            break
     args = [_render_node(a) for a in node.args]
+    if key == "convert.toint32" and len(args) == 1:
+        return f"{NET_TO_INT32_HELPER_NAME}({args[0]})"
+    if key == "convert.toboolean" and len(args) == 1:
+        return f"{NET_TO_BOOLEAN_HELPER_NAME}({args[0]})"
+    if key == "file.exists" and len(args) == 1:
+        # .NET は null / 空文字 / ディレクトリで False。`or ""` で None を TypeError にしない。
+        return f'os.path.isfile({args[0]} or "")'
     if key == "cstr":
         if len(args) != 1:
             raise NotImplementedError("CStr expects exactly 1 argument")
@@ -1387,6 +1498,7 @@ def _render_func_call(node: FuncCall) -> str:
         and (
             node.name.lower() in scope.data_row_vars
             or node.name.lower() in scope.json_object_vars
+            or node.name.lower() in scope.indexable_vars
         )
     ):
         return f"{_canonical_name(node.name)}[{args[0]}]"

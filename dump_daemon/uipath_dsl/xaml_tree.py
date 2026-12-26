@@ -12,6 +12,7 @@ design/uipath_xaml_findings.md 知見1の利点をそのまま活かす設計)�
 """
 from __future__ import annotations
 
+import keyword
 import re
 from pathlib import Path
 
@@ -835,8 +836,10 @@ def _parse_try_catch(elem: etree._Element) -> TryCatchNode:
                 if arg_elem is not None:
                     for d in _direct_children(arg_elem):
                         var_name = _attr(d, "Name")
+                # Handler は ActivityAction の Content Property。実コーパスの Catch(508 件)は
+                # すべて `<ActivityAction.Handler>` を書かず本体を直接の子に置く形だった。
                 handler = _find_property_element(action, "Handler")
-                body = _single_body(handler)
+                body = _single_body(handler if handler is not None else action)
             catches.append(CatchArm(exception_type=exc_type, var_name=var_name, body=body))
     finally_elem = _find_property_element(elem, "Finally")
     return TryCatchNode(
@@ -3952,6 +3955,10 @@ def _collect_declared_identifier_names(root: etree._Element) -> dict[str, str]:
     `Name`属性自体や`[...]`で囲まれていない生リテラル値は対象外)。"""
     canonical: dict[str, str] = {}
     for name in _find_members(root):
+        if keyword.iskeyword(name):
+            # 変数と違い、引数名は呼び出し元の Invoke Workflow File の引数キーでも
+            # あるため、片側だけ改名できない。誤変換せず拒否する。
+            raise ValueError(f"workflow argument named after a Python keyword is unsupported: {name!r}")
         canonical.setdefault(name.lower(), name)
     for elem in root.iter():
         _, local = _split_tag(elem.tag)
@@ -3959,7 +3966,11 @@ def _collect_declared_identifier_names(root: etree._Element) -> dict[str, str]:
             continue
         name = _attr(elem, "Name")
         if name:
-            canonical.setdefault(name.lower(), name)
+            # VBでは合法でもPythonの予約語(`pass`等)と同じ変数名は生成コードが
+            # 構文エラーになるため、`_`を付けた名前へ宣言ごと改名する。
+            if keyword.iskeyword(name):
+                elem.set("Name", f"{name}_")
+            canonical.setdefault(name.lower(), f"{name}_" if keyword.iskeyword(name) else name)
     return canonical
 
 
@@ -4013,7 +4024,9 @@ def parse_workflow_file(path: str | Path) -> WorkflowFile:
     このパーサーも未対応(遭遇すると`ValueError`)。
     """
     try:
-        tree = etree.parse(str(path))
+        # 実機XAML(`<!-- -->`コメント入り)ではコメントノードの`tag`が文字列で
+        # なく、`_split_tag`等の全走査がAttributeErrorで落ちるため読込時に捨てる。
+        tree = etree.parse(str(path), etree.XMLParser(remove_comments=True, remove_pis=True))
     except etree.XMLSyntaxError as exc:
         # 知見132: `xmlns:mv="clr-namespace:Microsoft.VisualBasic;assembly=
         # Microsoft.VisualBasic, Version=10.0.0.0, Culture=neutral,
@@ -4031,7 +4044,9 @@ def parse_workflow_file(path: str | Path) -> WorkflowFile:
         # 例外を伝播させ、本物の壊れたファイルを誤って黒塗りしない。
         if "is not a valid URI" not in str(exc):
             raise
-        tree = etree.parse(str(path), etree.XMLParser(recover=True))
+        tree = etree.parse(
+            str(path), etree.XMLParser(recover=True, remove_comments=True, remove_pis=True)
+        )
     root = tree.getroot()
     ns, local = _split_tag(root.tag)
     if local != "Activity":
