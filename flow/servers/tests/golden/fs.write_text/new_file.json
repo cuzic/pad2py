@@ -1,0 +1,16 @@
+{
+  "input": {
+    "path": "${ROOT}/a.txt",
+    "text": "hi",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/a.txt",
+      "bytes": 2
+    }
+  },
+  "files": {
+    "a.txt": "hi"
+  }
+}

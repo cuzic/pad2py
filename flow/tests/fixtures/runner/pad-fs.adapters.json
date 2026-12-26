@@ -1,0 +1,38 @@
+{
+ "flowAdapters": "0.1",
+ "note": "Test adapters for the runner (source names and error names are guesses, provenance guessed).",
+ "adapters": [
+  {"capability": "pad.folder.create", "tool": "fs.create_folder", "provenance": "guessed",
+   "args": {"path": {"from": "FolderPath"}, "name": {"from": "FolderName"}},
+   "result": {"Folder": {"from": "path"}}},
+  {"capability": "pad.file.writeText", "tool": "fs.write_text", "provenance": "guessed",
+   "args": {
+    "path": {"from": "File"}, "text": {"from": "TextToWrite"},
+    "appendNewLine": {"from": "AppendNewLine", "ifAbsent": false},
+    "encoding": {"from": "Encoding", "ifAbsent": "UTF8", "map": [["UTF8", "utf-8"], ["UTF8BOM", "utf-8-bom"], ["Unicode", "utf-16le"]]},
+    "mode": {"from": "IfFileExists", "ifAbsent": "Overwrite", "map": [["Overwrite", "Overwrite"], ["Append", "Append"]]}},
+   "result": {}},
+  {"capability": "pad.file.ifFile.exists", "tool": "fs.file_exists", "provenance": "guessed",
+   "args": {"path": {"from": "File"}}, "result": {"result": {"from": "exists"}}},
+  {"capability": "pad.file.copy", "tool": "fs.copy_file", "provenance": "guessed", "fanOut": "Files",
+   "args": {
+    "source": {"from": "Files"}, "destination": {"from": "Destination"},
+    "ifExists": {"from": "IfFileExists", "ifAbsent": "DoNothing",
+                 "map": [["DoNothing", "DoNothing"], ["Overwrite", "Overwrite"], ["AddSequentialSuffix", "AddSequentialSuffix"]]}},
+   "result": {"CopiedFiles": {"from": "destination"}},
+   "errors": {"map": {"SourceNotFound": "pad.file.CopyFileError"}, "otherwise": "pad.file.ActionFailed"}},
+  {"capability": "pad.file.delete", "tool": "fs.delete_file", "provenance": "guessed", "fanOut": "Files",
+   "args": {"path": {"from": "Files"}}, "result": {},
+   "errors": {"map": {"FileNotFound": "pad.file.DeleteFileError"}, "otherwise": "pad.file.ActionFailed"}},
+  {"capability": "pad.file.readText", "tool": "fs.read_text", "provenance": "guessed",
+   "args": {"path": {"from": "File"},
+            "encoding": {"from": "Encoding", "ifAbsent": "UTF8", "map": [["UTF8", "utf-8"], ["UTF8BOM", "utf-8-bom"], ["Unicode", "utf-16le"]]}},
+   "result": {"Content": {"from": "text"}},
+   "errors": {"map": {"FileNotFound": "pad.file.ReadTextError"}, "otherwise": "pad.file.ActionFailed"}},
+  {"capability": "pad.folder.getFiles", "tool": "fs.list_files", "provenance": "guessed",
+   "args": {"folder": {"from": "Folder"}, "filter": {"from": "FileFilter", "ifAbsent": "*"}},
+   "ignore": {"IncludeSubfolders": {"when": [false]}, "FailOnAccessDenied": {"when": [true]},
+              "SortBy1": {"when": ["NoSort"]}, "SortDescending1": {"always": true, "reason": "irrelevant without a sort key"}},
+   "result": {"Files": {"from": "files"}}}
+ ]
+}

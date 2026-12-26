@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.FromNumber.number_to_text_thousands",
+      "action": "Text.FromNumber",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Number": {
+          "$number": "1234.5"
+        },
+        "DecimalPlaces": {
+          "$int": "2"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "1,234.50"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_number_to_text_with_thousands_separator"
+    },
+    {
+      "id": "Text.FromNumber.number_to_text_no_thousands",
+      "action": "Text.FromNumber",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Number": {
+          "$number": "1234.5"
+        },
+        "DecimalPlaces": {
+          "$int": "1"
+        },
+        "UseThousandsSeparator": false
+      },
+      "setup": [],
+      "expect": {
+        "result": "1234.5"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_number_to_text_without_thousands_separator"
+    }
+  ]
+}

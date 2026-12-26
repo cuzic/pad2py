@@ -1,0 +1,20 @@
+{"truestepFlow": "0.1", "name": "f1_file_text", "entry": "main",
+ "inputs": {"Base": {"type": "string"}},
+ "globals": {"OutDir": {"type": "any"}, "Name": {"type": "any"}, "Cond": {"type": "any"}, "Copied": {"type": "any"}, "Body": {"type": "any"}, "Upper": {"type": "any"}, "Listed": {"type": "any"}, "Err": {"type": "any"}},
+ "flows": {"main": {"body": [
+  {"kind": "assign", "var": "Name", "value": "report"},
+  {"kind": "call", "capability": "pad.folder.create", "args": {"FolderPath": {"var": "Base"}, "FolderName": "out"}, "bind": {"OutDir": "Folder"}},
+  {"kind": "call", "capability": "pad.file.writeText",
+   "args": {"File": {"op": "concat", "args": [{"var": "OutDir"}, "/", {"var": "Name"}, ".txt"]}, "TextToWrite": {"op": "concat", "args": ["  Hello ", {"var": "Name"}, "  "]}, "AppendNewLine": false, "IfFileExists": "Overwrite", "Encoding": "UTF8"}},
+  {"kind": "call", "capability": "pad.file.ifFile.exists", "args": {"File": {"op": "concat", "args": [{"var": "OutDir"}, "/", {"var": "Name"}, ".txt"]}}, "into": "Cond"},
+  {"kind": "if", "cond": {"op": "record.get", "args": [{"var": "Cond"}, "result"]}, "then": [
+    {"kind": "call", "capability": "pad.file.copy", "args": {"Files": {"op": "concat", "args": [{"var": "OutDir"}, "/", {"var": "Name"}, ".txt"]}, "Destination": {"op": "concat", "args": [{"var": "OutDir"}, "/", {"var": "Name"}, "_copy.txt"]}, "IfFileExists": "DoNothing"}, "bind": {"Copied": "CopiedFiles"}}]},
+  {"kind": "call", "capability": "pad.file.readText", "args": {"File": {"op": "concat", "args": [{"var": "OutDir"}, "/", {"var": "Name"}, "_copy.txt"]}, "Encoding": "UTF8"}, "bind": {"Body": "Content"}},
+  {"kind": "assign", "var": "Upper", "value": {"op": "text.upper", "args": [{"op": "text.trim", "args": [{"var": "Body"}]}]}},
+  {"kind": "call", "capability": "pad.file.writeText", "args": {"File": {"op": "concat", "args": [{"var": "OutDir"}, "/upper.txt"]}, "TextToWrite": {"var": "Upper"}, "AppendNewLine": false, "IfFileExists": "Overwrite", "Encoding": "UTF8"}},
+  {"kind": "call", "capability": "pad.folder.getFiles", "args": {"Folder": {"var": "OutDir"}, "FileFilter": "*.txt", "IncludeSubfolders": false, "SortBy1": "NoSort"}, "bind": {"Listed": "Files"}},
+  {"kind": "call", "capability": "pad.file.delete", "args": {"Files": {"op": "concat", "args": [{"var": "OutDir"}, "/", {"var": "Name"}, ".txt"]}}},
+  {"kind": "try", "body": [
+    {"kind": "call", "capability": "pad.file.delete", "args": {"Files": {"op": "concat", "args": [{"var": "OutDir"}, "/missing.txt"]}}}],
+   "catch": [{"codes": ["pad.file.DeleteFileError"], "as": "Err", "body": [{"kind": "log", "level": "info", "message": "delete failed as expected"}]}]}
+ ]}}}

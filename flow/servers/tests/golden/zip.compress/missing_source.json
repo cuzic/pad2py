@@ -1,0 +1,14 @@
+{
+  "input": {
+    "archive": "${ROOT}/out.zip",
+    "sources": [
+      "${ROOT}/missing.txt"
+    ]
+  },
+  "expect": {
+    "error": "FileNotFound"
+  },
+  "files": {
+    "out.zip": null
+  }
+}

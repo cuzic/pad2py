@@ -1,0 +1,8 @@
+{ "schemaVersion": 6, "actions": [
+  { "id": "x.open", "description": "an acquires action must be idempotent with requiresCallId false", "safety": { "effect": "Additive", "idempotent": false }, "requiresCallId": true,
+    "resource": { "acquires": "x.session", "reacquirable": true },
+    "verification": { "verifiable": false, "reason": "x" },
+    "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+    "inputSchema": { "type": "object", "properties": { "callId": { "type": "string" } }, "required": ["callId"], "additionalProperties": false },
+    "outputSchema": { "type": "object", "properties": { "verification": { "type": "object" } }, "required": ["verification"], "additionalProperties": false },
+    "errors": [ { "code": "InvalidArgument", "timing": "BeforeEffect" } ] } ] }

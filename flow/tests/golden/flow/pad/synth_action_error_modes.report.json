@@ -1,0 +1,322 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth_action_error_modes.txt"
+  },
+  "program": "synth_action_error_modes",
+  "summary": {
+    "items": 21,
+    "converted": 8,
+    "approximated": 7,
+    "unsupported": 6,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 6,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "keyword": {
+        "converted": 0,
+        "approximated": 3,
+        "unsupported": 1,
+        "ignored": 0
+      },
+      "on-error": {
+        "converted": 0,
+        "approximated": 4,
+        "unsupported": 2,
+        "ignored": 0
+      },
+      "set": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 3,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "Scripting.RunPythonScript.RunPythonScript",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/0/onError/arm0/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "main/0/onError/arm1/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "main/0/onError",
+      "action": "ON ERROR",
+      "kind": "on-error",
+      "status": "approximated",
+      "emits": "try",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors",
+        "named PAD error case mapped to the error code pad.scripting.RunPythonScriptError (the catalog must declare it)",
+        "continue with the next action after the handler body"
+      ]
+    },
+    {
+      "path": "main/1",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1/onError/arm0/0",
+      "action": "REPEAT ACTION",
+      "kind": "keyword",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "PAD's retry count and interval are not in the DSL: configured defaults used",
+        "the failing action is repeated",
+        "after the attempts are used up the error propagates",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "main/1/onError",
+      "action": "ON ERROR",
+      "kind": "on-error",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors",
+        "PAD's retry count and interval are not in the DSL: configured defaults used"
+      ]
+    },
+    {
+      "path": "main/2",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2/onError/arm0/0",
+      "action": "REPEAT ACTION",
+      "kind": "keyword",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "PAD's retry count and interval are not in the DSL: configured defaults used",
+        "the failing action is repeated",
+        "after the attempts are used up the error propagates",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "main/2/onError",
+      "action": "ON ERROR",
+      "kind": "on-error",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors",
+        "named PAD error case mapped to the error code pad.file.DeleteFileError (the catalog must declare it)",
+        "PAD's retry count and interval are not in the DSL: configured defaults used"
+      ]
+    },
+    {
+      "path": "main/3",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3/onError/arm0/0",
+      "action": "NEXT ACTION",
+      "kind": "keyword",
+      "status": "approximated",
+      "emits": "none",
+      "notes": [
+        "continue with the action after the failing one",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "main/3/onError",
+      "action": "ON ERROR",
+      "kind": "on-error",
+      "status": "approximated",
+      "emits": "try",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors",
+        "continue with the next action after the handler body"
+      ]
+    },
+    {
+      "path": "main/4",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4/onError",
+      "action": "ON ERROR",
+      "kind": "on-error",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "a named case after the catch-all case is unreachable in the source order; not converted"
+    },
+    {
+      "path": "main/4/onError/arm0/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/4/onError"
+    },
+    {
+      "path": "main/4/onError/arm1/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/4/onError"
+    },
+    {
+      "path": "main/5",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5/onError",
+      "action": "ON ERROR",
+      "kind": "on-error",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "the arms of the handler use different modes (default, repeat): a mixed handler is not expressed"
+    },
+    {
+      "path": "main/5/onError/arm0/0",
+      "action": "REPEAT ACTION",
+      "kind": "keyword",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/5/onError"
+    },
+    {
+      "path": "main/5/onError/arm1/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "inside unsupported main/5/onError"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/4/onError",
+      "action": "ON ERROR",
+      "reason": "a named case after the catch-all case is unreachable in the source order; not converted"
+    },
+    {
+      "path": "main/4/onError/arm0/0",
+      "action": "SET",
+      "reason": "inside unsupported main/4/onError"
+    },
+    {
+      "path": "main/4/onError/arm1/0",
+      "action": "SET",
+      "reason": "inside unsupported main/4/onError"
+    },
+    {
+      "path": "main/5/onError",
+      "action": "ON ERROR",
+      "reason": "the arms of the handler use different modes (default, repeat): a mixed handler is not expressed"
+    },
+    {
+      "path": "main/5/onError/arm0/0",
+      "action": "REPEAT ACTION",
+      "reason": "inside unsupported main/5/onError"
+    },
+    {
+      "path": "main/5/onError/arm1/0",
+      "action": "SET",
+      "reason": "inside unsupported main/5/onError"
+    }
+  ],
+  "assumptions": [
+    {
+      "code": "catch-before-effect-only",
+      "path": "main/0/onError",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "pad.scripting.RunPythonScriptError",
+        "*"
+      ]
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "main/1/onError",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "*"
+      ]
+    },
+    {
+      "code": "repeat-action-defaults",
+      "path": "main/1/onError",
+      "detail": "REPEAT ACTION has no count/interval in the DSL",
+      "value": {
+        "max": 3,
+        "delayMs": 1000
+      }
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "main/2/onError",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "pad.file.DeleteFileError"
+      ]
+    },
+    {
+      "code": "repeat-action-defaults",
+      "path": "main/2/onError",
+      "detail": "REPEAT ACTION has no count/interval in the DSL",
+      "value": {
+        "max": 3,
+        "delayMs": 1000
+      }
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "main/3/onError",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "*"
+      ]
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

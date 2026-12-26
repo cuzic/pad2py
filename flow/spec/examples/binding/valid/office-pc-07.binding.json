@@ -1,0 +1,25 @@
+{
+  "flowBinding": "0.2",
+  "name": "office-pc-07",
+  "description": "example environment",
+  "catalogs": [ { "path": "catalogs/fs.catalog.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } ],
+  "adapters": [ { "path": "adapters/pad-fs.adapters.json", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } ],
+  "servers": {
+    "fs": { "transport": "stdio", "command": ["truestep-fs"], "version": "0.1.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    "sql": { "transport": "stdio", "command": ["truestep-sql-proxy", "--journal"], "version": "0.1.0", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "secretStore": true },
+    "office": { "transport": "http", "url": "http://127.0.0.1:8765/mcp", "version": "0.2.0" }
+  },
+  "capabilities": {
+    "fs.copy_file": { "server": "fs", "tool": "fs.copy_file" },
+    "fs.read_text": { "server": "fs", "tool": "fs.read_text" },
+    "pad.file.delete": { "server": "fs", "tool": "fs.delete_file", "adapter": "pad.file.delete/fs.delete_file",
+                         "safety": { "effect": "Destructive", "idempotent": false } },
+    "sql.query": { "server": "sql", "tool": "query" },
+    "office.excel.read_range": { "server": "office", "tool": "excel_read_range" }
+  },
+  "connections": {
+    "crm": { "server": "sql", "config": { "dsn": "Server=db01;Database=crm;User Id=robot" },
+             "credentials": { "password": { "$secret": { "id": "crm.password" } } } }
+  },
+  "secrets": { "store": "office-pc-07.secrets.json" }
+}

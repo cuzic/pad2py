@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.InsertElement.insert_requires_xpath",
+      "action": "XML.InsertElement",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "",
+        "Element": "<new/>"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_insert_xml_element_requires_xpath"
+    },
+    {
+      "id": "XML.InsertElement.insert_appends_as_last_child",
+      "action": "XML.InsertElement",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//root",
+        "Element": "<new>added</new>"
+      },
+      "setup": [],
+      "expect": {
+        "result": "<root><item id=\"1\">hello</item><item id=\"2\">world</item><new>added</new></root>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_insert_xml_element_appends_as_last_child"
+    },
+    {
+      "id": "XML.InsertElement.insert_zero_match_raises",
+      "action": "XML.InsertElement",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//missing",
+        "Element": "<new/>"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "NotFound"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_insert_xml_element_zero_match_raises"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+ "truestepFlow": "0.1",
+ "name": "notepad",
+ "culture": "invariant",
+ "source": {
+  "tool": "pad",
+  "converter": "pad2flow 0.1.0",
+  "file": "nb.txt"
+ },
+ "entry": "main",
+ "flows": {
+  "main": {
+   "body": [
+    {
+     "kind": "call",
+     "capability": "pad.uiAutomation.waitForWindowContent.windowToContainElement",
+     "args": {
+      "Element": {
+       "$ui": "Window 'Untitled - Notepad'/Document 'Text Editor'"
+      },
+      "TimeoutSeconds": {
+       "$int": "8"
+      }
+     },
+     "origin": {
+      "tool": "pad",
+      "file": "nb.txt",
+      "path": "main/0",
+      "action": "UIAutomation.WaitForWindowContent.WindowToContainElement"
+     }
+    },
+    {
+     "kind": "call",
+     "capability": "pad.uiAutomation.click.click",
+     "args": {
+      "Element": {
+       "$ui": "Window 'Untitled - Notepad'/Document 'Text Editor'"
+      },
+      "ClickType": "LeftClick",
+      "MousePositionRelativeToElement": "MiddleCenter",
+      "OffsetX": {
+       "$int": "0"
+      },
+      "OffsetY": {
+       "$int": "0"
+      }
+     },
+     "origin": {
+      "tool": "pad",
+      "file": "nb.txt",
+      "path": "main/1",
+      "action": "UIAutomation.Click.Click"
+     }
+    },
+    {
+     "kind": "call",
+     "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+     "args": {
+      "TextToSend": "Alpha",
+      "DelayBetweenKeystrokes": {
+       "$int": "10"
+      },
+      "SendTextAsHardwareKeys": false
+     },
+     "origin": {
+      "tool": "pad",
+      "file": "nb.txt",
+      "path": "main/2",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeys"
+     },
+     "uiContext": {
+      "$ui": "Window 'Untitled - Notepad'"
+     }
+    }
+   ]
+  }
+ }
+}

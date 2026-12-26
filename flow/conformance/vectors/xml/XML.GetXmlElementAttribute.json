@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.GetXmlElementAttribute.get_attribute",
+      "action": "XML.GetXmlElementAttribute",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item[@id='1']",
+        "AttributeName": "id"
+      },
+      "setup": [],
+      "expect": {
+        "result": "1"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_set_remove_attribute"
+    },
+    {
+      "id": "XML.GetXmlElementAttribute.get_attribute_missing_raises",
+      "action": "XML.GetXmlElementAttribute",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item[@id='1']",
+        "AttributeName": "missing"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "NotFound"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_set_remove_attribute"
+    }
+  ]
+}

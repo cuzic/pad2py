@@ -1,0 +1,320 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.AddRowToDataTable.table_add_row_dict",
+      "action": "Variables.AddRowToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowToAdd": {
+          "a": {
+            "$int": "3"
+          },
+          "b": {
+            "$int": "4"
+          }
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ],
+              [
+                {
+                  "$int": "3"
+                },
+                {
+                  "$int": "4"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_delete_modify_row"
+    },
+    {
+      "id": "Variables.AddRowToDataTable.table_insert_row_before_index",
+      "action": "Variables.AddRowToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                {
+                  "$int": "3"
+                }
+              ]
+            ]
+          }
+        },
+        "RowToAdd": [
+          {
+            "$int": "2"
+          }
+        ],
+        "PositionToAddRow": "BeforeRowIndex",
+        "RowIndex": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                {
+                  "$int": "2"
+                }
+              ],
+              [
+                {
+                  "$int": "3"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見135",
+      "provenance_evidence": "知見135(実機確認済み): `list.insert()`と同じ「指定位置の前に挿入」セマンティクス。",
+      "source": "tests/test_pad_action_lib_variables.py::test_insert_row_to_datatable"
+    },
+    {
+      "id": "Variables.AddRowToDataTable.table_insert_row_list_at_start",
+      "action": "Variables.AddRowToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowToAdd": [
+          {
+            "$int": "3"
+          },
+          {
+            "$int": "4"
+          }
+        ],
+        "PositionToAddRow": "BeforeRowIndex",
+        "RowIndex": {
+          "$int": "0"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "3"
+                },
+                {
+                  "$int": "4"
+                }
+              ],
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_insert_row_to_datatable"
+    },
+    {
+      "id": "Variables.AddRowToDataTable.table_add_row_list_positional",
+      "action": "Variables.AddRowToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowToAdd": [
+          {
+            "$int": "3"
+          },
+          {
+            "$int": "4"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ],
+              [
+                {
+                  "$int": "3"
+                },
+                {
+                  "$int": "4"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_row_to_datatable_with_list_zips_positionally_against_existing_columns"
+    },
+    {
+      "id": "Variables.AddRowToDataTable.table_add_row_list_wrong_length_raises",
+      "action": "Variables.AddRowToDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "RowToAdd": [
+          {
+            "$int": "3"
+          },
+          {
+            "$int": "4"
+          },
+          {
+            "$int": "5"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_row_to_datatable_with_list_wrong_length_raises"
+    }
+  ]
+}

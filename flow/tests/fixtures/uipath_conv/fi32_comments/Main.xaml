@@ -1,0 +1,16 @@
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- a comment before the root sequence -->
+  <Sequence DisplayName="Main">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="msg" />
+    </Sequence.Variables>
+    <!-- a comment between activities -->
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[&quot;hi&quot;]</InArgument></Assign.Value>
+    </Assign>
+    <!-- another comment -->
+    <ui:LogMessage Level="Info" Message="[msg]" />
+  </Sequence>
+  <!-- a trailing comment -->
+</Activity>

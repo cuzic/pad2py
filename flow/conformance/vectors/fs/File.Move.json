@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.Move.move_is_noop_for_same_destination",
+      "action": "File.Move",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Files": [
+          "${ROOT}/a.txt"
+        ],
+        "Destination": "${ROOT}"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a"
+        }
+      ],
+      "expect": {
+        "result": [
+          {
+            "$path": "${ROOT}/a.txt"
+          }
+        ],
+        "files": {
+          "a.txt": {
+            "text": "a"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_move_files_is_noop_for_same_destination"
+    }
+  ]
+}

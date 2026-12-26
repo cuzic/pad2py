@@ -1,0 +1,13 @@
+{
+  "setupDirs": [
+    "d"
+  ],
+  "input": {
+    "path": "${ROOT}/d"
+  },
+  "expect": {
+    "output": {
+      "exists": false
+    }
+  }
+}

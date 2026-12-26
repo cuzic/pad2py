@@ -1,0 +1,4 @@
+{ "setup": { "a.txt": "x" },
+  "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/b.txt" },
+  "expect": { "error": "InvalidArgument", "message": "callId" },
+  "files": { "b.txt": null } }

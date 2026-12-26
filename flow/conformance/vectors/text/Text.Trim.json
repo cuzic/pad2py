@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.Trim.trim_both",
+      "action": "Text.Trim",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "  hi  ",
+        "TrimOption": "Both"
+      },
+      "setup": [],
+      "expect": {
+        "result": "hi"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_trim_text_variants"
+    },
+    {
+      "id": "Text.Trim.trim_from_start",
+      "action": "Text.Trim",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "  hi  ",
+        "TrimOption": "FromStart"
+      },
+      "setup": [],
+      "expect": {
+        "result": "hi  "
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_trim_text_variants"
+    },
+    {
+      "id": "Text.Trim.trim_to_end",
+      "action": "Text.Trim",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "  hi  ",
+        "TrimOption": "ToEnd"
+      },
+      "setup": [],
+      "expect": {
+        "result": "  hi"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_trim_text_variants"
+    }
+  ]
+}

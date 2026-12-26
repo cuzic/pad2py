@@ -1,0 +1,112 @@
+{
+  "truestepFlow": "0.1",
+  "name": "tier1_cmd_batch9",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "tier1_cmd_batch9.txt"
+  },
+  "globals": {
+    "CmdSession": {
+      "type": "any"
+    },
+    "CmdOutput": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.cmd.open.open",
+          "args": {
+            "Directory": "sample"
+          },
+          "bind": {
+            "CmdSession": "Session"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_cmd_batch9.txt",
+            "path": "main/0",
+            "action": "Cmd.Open.Open"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cmd.write",
+          "args": {
+            "Session": {
+              "var": "CmdSession"
+            },
+            "Command": "sample",
+            "SendEnter": true
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_cmd_batch9.txt",
+            "path": "main/1",
+            "action": "Cmd.Write"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cmd.readFromCmdSession.read",
+          "args": {
+            "Session": {
+              "var": "CmdSession"
+            }
+          },
+          "bind": {
+            "CmdOutput": "CmdOutput"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_cmd_batch9.txt",
+            "path": "main/2",
+            "action": "Cmd.ReadFromCmdSession.Read"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cmd.waitForText",
+          "args": {
+            "Session": {
+              "var": "CmdSession"
+            },
+            "Text": "sample",
+            "IsRegEx": false,
+            "IgnoreCase": true,
+            "Timeout": {
+              "$int": "0"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_cmd_batch9.txt",
+            "path": "main/3",
+            "action": "Cmd.WaitForText"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.cmd.close",
+          "args": {
+            "Session": {
+              "var": "CmdSession"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "tier1_cmd_batch9.txt",
+            "path": "main/4",
+            "action": "Cmd.Close"
+          }
+        }
+      ]
+    }
+  }
+}

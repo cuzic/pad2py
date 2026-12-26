@@ -1,0 +1,13 @@
+{
+  "setup": {
+    "a.txt": "a"
+  },
+  "input": {
+    "path": "${ROOT}/a.txt",
+    "newName": "b.txt"
+  },
+  "expect": {
+    "error": "InvalidArgument",
+    "message": "callId"
+  }
+}

@@ -1,0 +1,49 @@
+{"flowAdapters": "0.1",
+  "adapters": [
+    {"capability": "pad.system.runApplication.runApplication", "tool": "ui.run_application", "provenance": "guessed",
+     "args": {
+       "path": {"from": "ApplicationPath"},
+       "windowStyle": {"from": "WindowStyle", "ifAbsent": "Normal",
+                       "map": [["Normal", "normal"], ["Maximized", "maximized"]]}},
+     "result": {"ProcessId": {"from": "pid"}},
+     "errors": {"otherwise": "pad.system.ActionFailed"}},
+    {"capability": "pad.uiAutomation.getWindow.getUseTimeout", "tool": "ui.get_window", "provenance": "guessed",
+     "args": {
+       "target": {"selector": "Control"},
+       "bringToFront": {"from": "BringWindowToFront", "ifAbsent": false},
+       "timeoutMs": {"expr": {"op": "mul", "args": [{"var": "Timeout"}, 1000]}}},
+     "result": {"WindowInstance": {"from": "window"}},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByInstanceOrHandle", "tool": "ui.send_keys", "provenance": "guessed",
+     "args": {
+       "text": {"from": "TextToSend"},
+       "delayMs": {"from": "DelayBetweenKeystrokes"},
+       "context": {"from": "WindowInstance"}},
+     "ignore": {"SendTextAsHardwareKeys": {"when": [false]}},
+     "result": {},
+     "errors": {"otherwise": "pad.mouseAndKeyboard.ActionFailed"}},
+    {"capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeysByTitleClass", "tool": "ui.send_keys", "provenance": "guessed",
+     "args": {
+       "text": {"from": "TextToSend"},
+       "delayMs": {"from": "DelayBetweenKeystrokes"},
+       "context": {"selector": "Control"}},
+     "ignore": {"SendTextAsHardwareKeys": {"when": [false]}},
+     "result": {},
+     "errors": {"otherwise": "pad.mouseAndKeyboard.ActionFailed"}},
+    {"capability": "pad.uiAutomation.populateTextField.simulatePopulateTextField", "tool": "ui.set_text", "provenance": "guessed",
+     "args": {
+       "target": {"selector": "TextField"},
+       "text": {"from": "Text"},
+       "mode": {"from": "Mode", "map": [["Replace", "replace"]]}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.uiAutomation.closeWindow.closeByTitleClass", "tool": "ui.close_window", "provenance": "guessed",
+     "args": {"target": {"selector": "Control"}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}},
+    {"capability": "pad.uiAutomation.closeWindow.closeByInstanceOrHandle", "tool": "ui.close_window", "provenance": "guessed",
+     "args": {"target": {"from": "WindowInstance"}},
+     "result": {},
+     "errors": {"otherwise": "pad.uiAutomation.ActionFailed"}}
+  ]
+}

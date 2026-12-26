@@ -1,0 +1,17 @@
+{
+  "input": {
+    "path": "${ROOT}/a.txt",
+    "text": "hi",
+    "appendNewLine": true,
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/a.txt",
+      "bytes": 4
+    }
+  },
+  "files": {
+    "a.txt": "hi\r\n"
+  }
+}

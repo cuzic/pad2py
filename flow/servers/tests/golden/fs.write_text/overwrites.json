@@ -1,0 +1,19 @@
+{
+  "setup": {
+    "a.txt": "old content"
+  },
+  "input": {
+    "path": "${ROOT}/a.txt",
+    "text": "new",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/a.txt",
+      "bytes": 3
+    }
+  },
+  "files": {
+    "a.txt": "new"
+  }
+}

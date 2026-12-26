@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.ConvertToBase64.to_base64",
+      "action": "File.ConvertToBase64",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.bin"
+      },
+      "setup": [
+        {
+          "path": "a.bin",
+          "text": "hello bytes"
+        }
+      ],
+      "expect": {
+        "result": "aGVsbG8gYnl0ZXM=",
+        "files": {
+          "a.bin": {
+            "text": "hello bytes"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_base64_round_trip"
+    }
+  ]
+}

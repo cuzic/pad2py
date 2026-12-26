@@ -1,0 +1,61 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-lifecycle-40-volatile-handle.txt"
+  },
+  "program": "synth-lifecycle-40-volatile-handle",
+  "summary": {
+    "items": 2,
+    "converted": 0,
+    "approximated": 0,
+    "unsupported": 2,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 2,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VolatileWindowHandle: WindowInstance is a literal window handle (an integer); handles are reused by the OS, so resolving one can hit another window"
+    },
+    {
+      "path": "main/1",
+      "action": "UIAutomation.CloseWindow.CloseByInstanceOrHandle",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "VolatileWindowHandle: WindowInstance is a literal window handle (an integer); handles are reused by the OS, so resolving one can hit another window"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/0",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle",
+      "reason": "VolatileWindowHandle: WindowInstance is a literal window handle (an integer); handles are reused by the OS, so resolving one can hit another window"
+    },
+    {
+      "path": "main/1",
+      "action": "UIAutomation.CloseWindow.CloseByInstanceOrHandle",
+      "reason": "VolatileWindowHandle: WindowInstance is a literal window handle (an integer); handles are reused by the OS, so resolving one can hit another window"
+    }
+  ],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

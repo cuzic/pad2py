@@ -1,0 +1,14 @@
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:System;assembly=mscorlib">
+  <Sequence DisplayName="Main">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="base" Default="/work" />
+      <Variable x:TypeArguments="x:String" Name="content" />
+    </Sequence.Variables>
+    <ui:CreateDirectory DisplayName="mk" Path="[base + &quot;/uout&quot;]" />
+    <ui:WriteTextFile DisplayName="w" FileName="[base + &quot;/uout/a.txt&quot;]" Text="hello uipath" />
+    <ui:CopyFile DisplayName="cp" Path="[base + &quot;/uout/a.txt&quot;]" Destination="[base + &quot;/uout/b.txt&quot;]" Overwrite="False" />
+    <ui:CopyFile DisplayName="cp2" Path="[base + &quot;/uout/a.txt&quot;]" Destination="[base + &quot;/uout/c.txt&quot;]" Overwrite="TRUE" />
+    <ui:ReadTextFile DisplayName="rd" FileName="[base + &quot;/uout/b.txt&quot;]" Content="[content]" />
+    <ui:WriteTextFile DisplayName="w2" FileName="[base + &quot;/uout/c.txt&quot;]" Text="[content.ToUpper]" />
+  </Sequence>
+</Activity>

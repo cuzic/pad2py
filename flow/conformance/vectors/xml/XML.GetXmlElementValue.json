@@ -1,0 +1,116 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.GetXmlElementValue.get_value_text",
+      "action": "XML.GetXmlElementValue",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item[@id='1']"
+      },
+      "setup": [],
+      "expect": {
+        "result": "hello"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_xml_element_value_text"
+    },
+    {
+      "id": "XML.GetXmlElementValue.get_value_numeric",
+      "action": "XML.GetXmlElementValue",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><n>42.5</n></root>",
+        "XPathQuery": "//n",
+        "ValueType": "Numeric"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$number": "42.5"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_xml_element_value_numeric"
+    },
+    {
+      "id": "XML.GetXmlElementValue.get_value_boolean",
+      "action": "XML.GetXmlElementValue",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><b>true</b></root>",
+        "XPathQuery": "//b",
+        "ValueType": "Boolean"
+      },
+      "setup": [],
+      "expect": {
+        "result": true
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_xml_element_value_boolean"
+    },
+    {
+      "id": "XML.GetXmlElementValue.get_value_convert_error",
+      "action": "XML.GetXmlElementValue",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><n>not-a-number</n></root>",
+        "XPathQuery": "//n",
+        "ValueType": "Numeric"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_xml_element_value_convert_error"
+    },
+    {
+      "id": "XML.GetXmlElementValue.get_value_zero_match_raises",
+      "action": "XML.GetXmlElementValue",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//missing"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "NotFound"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_xml_element_value_zero_match_raises"
+    },
+    {
+      "id": "XML.GetXmlElementValue.get_value_invalid_xpath_raises",
+      "action": "XML.GetXmlElementValue",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "///[[["
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_xml_element_value_invalid_xpath_raises"
+    }
+  ]
+}

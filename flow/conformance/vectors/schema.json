@@ -1,0 +1,504 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flow golden vector file",
+  "description": "A vector file: {formatVersion, environment, vectors[]} for one action. Values use the typed model of README.md; a bare JSON number is never valid.",
+  "type": "object",
+  "required": [
+    "formatVersion",
+    "environment",
+    "vectors"
+  ],
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "TZ",
+        "locale"
+      ],
+      "properties": {
+        "TZ": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Environment the expectations were recorded under; a runner pins it (or the vector must not depend on it)."
+    },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/vector"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "value": {
+      "description": "A typed value. Strings, booleans, null as is; numbers only as {$int} (every integral value) or {$number} (every non-integral value). Plain objects (custom objects) have no key starting with '$' (otherwise wrap in {$object}).",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "$int"
+          ],
+          "properties": {
+            "$int": {
+              "type": "string",
+              "pattern": "^(0|-?[1-9][0-9]*)$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "$number"
+          ],
+          "properties": {
+            "$number": {
+              "type": "string",
+              "pattern": "^-?[0-9]+\\.[0-9]*[1-9]$",
+              "description": "A NON-INTEGRAL number as a canonical decimal string (plain notation, no exponent, no trailing fractional zeros). The tag is decided by value: every integral value is {$int}, even 2.0 or Decimal 2. Compared by exact decimal value; Decimal vs Double is not part of the contract."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "$datetime"
+          ],
+          "properties": {
+            "$datetime": {
+              "type": "string",
+              "description": "ISO 8601 without trailing zeros in the fraction; no offset = unspecified kind."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "$base64"
+          ],
+          "properties": {
+            "$base64": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "$path"
+          ],
+          "properties": {
+            "$path": {
+              "type": "string",
+              "description": "May contain ${ROOT}; compared after replacing '\\\\' by '/'."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "$object"
+          ],
+          "properties": {
+            "$object": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "$table"
+          ],
+          "properties": {
+            "$table": {
+              "type": "object",
+              "required": [
+                "columns",
+                "rows"
+              ],
+              "properties": {
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/value"
+                    }
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[^$]"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      ]
+    },
+    "errorCode": {
+      "enum": [
+        "InvalidArgument",
+        "FileNotFound",
+        "DirectoryNotFound",
+        "NotFound",
+        "AlreadyExists",
+        "AccessDenied",
+        "IoError",
+        "FormatError",
+        "IndexOutOfRange",
+        "NotSupported"
+      ]
+    },
+    "fileContent": {
+      "description": "File content. text = valid UTF-8; base64 = any bytes; zip = archive with entries (a directory entry is {\"dir\": true}); zip_encrypted (expectation only) = archive with encrypted entries, names only.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "base64"
+          ],
+          "properties": {
+            "base64": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "zip"
+          ],
+          "properties": {
+            "zip": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/fileContent"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "zip_encrypted"
+          ],
+          "properties": {
+            "zip_encrypted": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "dir"
+          ],
+          "properties": {
+            "dir": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "setupItem": {
+      "description": "A synthetic file or directory to create under the temp root before the action runs.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "path",
+            "dir"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "dir": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "path"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "text": {
+              "type": "string"
+            },
+            "base64": {
+              "type": "string"
+            },
+            "zip": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/fileContent"
+              }
+            },
+            "password": {
+              "type": "string",
+              "description": "With zip: build an AES-encrypted archive."
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "text"
+              ]
+            },
+            {
+              "required": [
+                "base64"
+              ]
+            },
+            {
+              "required": [
+                "zip"
+              ]
+            }
+          ],
+          "additionalProperties": false,
+          "dependentRequired": {
+            "password": [
+              "zip"
+            ]
+          }
+        }
+      ]
+    },
+    "vector": {
+      "type": "object",
+      "required": [
+        "id",
+        "action",
+        "capability",
+        "area",
+        "args",
+        "setup",
+        "expect",
+        "provenance",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "<action>.<case>; unique across all vectors."
+        },
+        "action": {
+          "type": "string",
+          "description": "PAD action as in the PAD DSL (e.g. File.Copy); Operator.* for the PAD expression operators."
+        },
+        "area": {
+          "enum": [
+            "fs",
+            "zip",
+            "http",
+            "proc",
+            "text",
+            "datetime",
+            "variables",
+            "xml",
+            "hash",
+            "expr"
+          ]
+        },
+        "args": {
+          "type": "object",
+          "description": "Arguments keyed by PAD DSL parameter names (a name starting in lower case is adapter-level, see README). ${ROOT} = temp root in strings.",
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "setup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/setupItem"
+          }
+        },
+        "expect": {
+          "type": "object",
+          "oneOf": [
+            {
+              "required": [
+                "result"
+              ]
+            },
+            {
+              "required": [
+                "error"
+              ]
+            }
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/value"
+            },
+            "error": {
+              "type": "object",
+              "required": [
+                "code"
+              ],
+              "properties": {
+                "code": {
+                  "$ref": "#/$defs/errorCode"
+                }
+              },
+              "additionalProperties": false
+            },
+            "unordered": {
+              "type": "boolean",
+              "description": "result is a list whose order is not specified."
+            },
+            "files": {
+              "type": "object",
+              "description": "All files under the root after the action (path -> content). Present for fs and zip.",
+              "additionalProperties": {
+                "$ref": "#/$defs/fileContent"
+              }
+            },
+            "dirs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "All directories under the root after the action, sorted."
+            }
+          },
+          "additionalProperties": false
+        },
+        "provenance": {
+          "enum": [
+            "guessed",
+            "vm-verified"
+          ]
+        },
+        "provenance_evidence": {
+          "type": "string",
+          "description": "The complete sentence(s) of the note that describe this vector's exact inputs and outcome."
+        },
+        "source": {
+          "type": "string",
+          "description": "<test file>::<test name> the inputs were taken from."
+        },
+        "capability": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "MCP capability name; left null here, bound by FI1/FI5."
+        },
+        "regexDialect": {
+          "enum": [
+            "python-re"
+          ],
+          "description": "The expectation depends on the regex dialect of the reference (Python re); .NET differs."
+        },
+        "onlyOn": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "posix",
+              "windows"
+            ]
+          },
+          "description": "Platforms the vector applies to; absent = all."
+        },
+        "provenance_source": {
+          "type": "string",
+          "description": "Public source of the evidence: <repo>: <file>@<commit> 知見N."
+        }
+      },
+      "if": {
+        "properties": {
+          "provenance": {
+            "const": "vm-verified"
+          }
+        },
+        "required": [
+          "provenance"
+        ]
+      },
+      "then": {
+        "required": [
+          "provenance_evidence",
+          "provenance_source"
+        ]
+      },
+      "additionalProperties": false
+    }
+  }
+}

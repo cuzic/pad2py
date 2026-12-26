@@ -1,0 +1,9 @@
+{ "setup": { "a.txt": "x" },
+  "steps": [
+    { "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/nodir/b.txt", "callId": "${CASE}" },
+      "expect": { "error": "DestinationDirectoryNotFound" } },
+    { "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/nodir/b.txt", "callId": "${CASE}" },
+      "expect": { "error": "DestinationDirectoryNotFound" } },
+    { "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/b.txt", "callId": "${CASE}" },
+      "expect": { "output": { "destination": "${ROOT}/b.txt", "skipped": false } } } ],
+  "files": { "b.txt": "x" } }

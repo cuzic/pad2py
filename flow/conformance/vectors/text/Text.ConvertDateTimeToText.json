@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.ConvertDateTimeToText.datetime_to_text_custom",
+      "action": "Text.ConvertDateTimeToText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "DateTime": {
+          "$datetime": "2024-01-02T03:04:05"
+        },
+        "format_type": "Custom",
+        "CustomFormat": "yyyy-MM-dd HH:mm:ss"
+      },
+      "setup": [],
+      "expect": {
+        "result": "2024-01-02 03:04:05"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_datetime_to_text_custom_format"
+    },
+    {
+      "id": "Text.ConvertDateTimeToText.datetime_to_text_invalid_format_empty",
+      "action": "Text.ConvertDateTimeToText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "DateTime": {
+          "$datetime": "2024-01-02T00:00:00"
+        },
+        "format_type": "Standard",
+        "StandardFormat": "not-a-format"
+      },
+      "setup": [],
+      "expect": {
+        "result": ""
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_datetime_to_text_invalid_format_returns_empty_string"
+    }
+  ]
+}

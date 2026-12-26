@@ -1,0 +1,116 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.SortList.list_sort_by_property",
+      "action": "Variables.SortList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          {
+            "age": {
+              "$int": "30"
+            },
+            "name": "b"
+          },
+          {
+            "age": {
+              "$int": "20"
+            },
+            "name": "a"
+          }
+        ],
+        "keys": [
+          "age"
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "age": {
+              "$int": "20"
+            },
+            "name": "a"
+          },
+          {
+            "age": {
+              "$int": "30"
+            },
+            "name": "b"
+          }
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_sort_list_by_properties"
+    },
+    {
+      "id": "Variables.SortList.list_sort_two_keys_mixed_directions",
+      "action": "Variables.SortList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          {
+            "name": "Bob",
+            "age": {
+              "$int": "30"
+            }
+          },
+          {
+            "name": "Alice",
+            "age": {
+              "$int": "25"
+            }
+          },
+          {
+            "name": "Carol",
+            "age": {
+              "$int": "25"
+            }
+          }
+        ],
+        "keys": [
+          "age",
+          "name"
+        ],
+        "key_descending": [
+          false,
+          true
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "name": "Carol",
+            "age": {
+              "$int": "25"
+            }
+          },
+          {
+            "name": "Alice",
+            "age": {
+              "$int": "25"
+            }
+          },
+          {
+            "name": "Bob",
+            "age": {
+              "$int": "30"
+            }
+          }
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見134",
+      "provenance_evidence": "知見133・134(VM上で実機の`SortListBase.Execute()`を`CustomObject`で直接呼び出して確認済み): age昇順・name降順の2キーソート。age=25が2件(Carol/Alice)あり、name降順で同順位内はCarolがAliceより先に来る。",
+      "source": "tests/test_pad_action_lib_variables.py::test_sort_list_by_properties_with_independent_directions"
+    }
+  ]
+}

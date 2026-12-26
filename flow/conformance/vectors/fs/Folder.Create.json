@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.Create.create_combines_path_and_name",
+      "action": "Folder.Create",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "FolderPath": "${ROOT}",
+        "FolderName": "newdir"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/newdir"
+        },
+        "files": {},
+        "dirs": [
+          "newdir"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_create_folder_combines_path_and_name"
+    }
+  ]
+}

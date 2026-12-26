@@ -1,0 +1,37 @@
+{
+  "truestepFlow": "0.1",
+  "name": "update_prices",
+  "culture": "invariant",
+  "source": { "tool": "manual" },
+  "inputs": { "input": { "type": "string" } },
+  "globals": {
+    "rows": { "type": "table" },
+    "updated": { "type": "int", "init": { "$int": "0" } }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "locals": { "r": { "type": "record" }, "archived": { "type": "string" } },
+      "body": [
+        { "kind": "call", "capability": "office.excel.read_range",
+          "args": { "path": { "var": "input" }, "sheet": "Prices", "header": true },
+          "bind": { "rows": "table" } },
+        { "kind": "forEach", "var": "r", "in": { "var": "rows" }, "max": 10000, "body": [
+          { "kind": "if",
+            "cond": { "op": "gt", "args": [ { "op": "record.get", "args": [ { "var": "r" }, "price" ] }, { "$int": "0" } ] },
+            "then": [
+              { "kind": "call", "capability": "ui.parts.update_price",
+                "args": {
+                  "part": { "op": "record.get", "args": [ { "var": "r" }, "part" ] },
+                  "price": { "op": "record.get", "args": [ { "var": "r" }, "price" ] } } },
+              { "kind": "assign", "var": "updated", "value": { "op": "add", "args": [ { "var": "updated" }, { "$int": "1" } ] } }
+            ] } ] },
+        { "kind": "call", "capability": "fs.copy_file",
+          "args": { "source": { "var": "input" }, "destination": "archive", "ifExists": "AddSequentialSuffix" },
+          "bind": { "archived": "destination" } },
+        { "kind": "log", "level": "info",
+          "message": { "op": "concat", "args": [ "updated ", { "op": "toString", "args": [ { "var": "updated" } ] }, " rows; archived to ", { "var": "archived" } ] } }
+      ]
+    }
+  }
+}

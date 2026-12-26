@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "XML.RemoveElementAttribute.remove_attribute",
+      "action": "XML.RemoveElementAttribute",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item[@id='1']",
+        "AttributeName": "id"
+      },
+      "setup": [],
+      "expect": {
+        "result": "<root><item>hello</item><item id=\"2\">world</item></root>"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_set_remove_attribute"
+    },
+    {
+      "id": "XML.RemoveElementAttribute.remove_attribute_missing_raises",
+      "action": "XML.RemoveElementAttribute",
+      "capability": null,
+      "area": "xml",
+      "args": {
+        "Document": "<root><item id=\"1\">hello</item><item id=\"2\">world</item></root>",
+        "XPathQuery": "//item[@id='1']",
+        "AttributeName": "nonexistent"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "NotFound"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_xml.py::test_get_set_remove_attribute"
+    }
+  ]
+}

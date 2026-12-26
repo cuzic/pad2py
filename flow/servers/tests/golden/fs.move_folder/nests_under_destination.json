@@ -1,0 +1,25 @@
+{
+  "setup": {
+    "src/a.txt": "a"
+  },
+  "setupDirs": [
+    "dst"
+  ],
+  "input": {
+    "source": "${ROOT}/src",
+    "destination": "${ROOT}/dst",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "destination": "${ROOT}/dst/src"
+    }
+  },
+  "files": {
+    "src/a.txt": null,
+    "dst/src/a.txt": "a"
+  },
+  "dirs": {
+    "src": false
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.IfFolderExists.if_folder_exists_true",
+      "action": "Folder.IfFolderExists",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}"
+      },
+      "setup": [],
+      "expect": {
+        "result": true,
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_if_folder_exists"
+    },
+    {
+      "id": "Folder.IfFolderExists.if_folder_exists_false",
+      "action": "Folder.IfFolderExists",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/missing"
+      },
+      "setup": [],
+      "expect": {
+        "result": false,
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_if_folder_exists"
+    }
+  ]
+}

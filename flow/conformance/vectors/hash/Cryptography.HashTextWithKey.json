@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Cryptography.HashTextWithKey.hash_text_with_key_hmac",
+      "action": "Cryptography.HashTextWithKey",
+      "capability": null,
+      "area": "hash",
+      "args": {
+        "TextToHash": "hello",
+        "HashKey": "key"
+      },
+      "setup": [],
+      "expect": {
+        "result": "8SkcrAsJWx9m3OMQbzlRpXa32mI1zZ/jKe8WhJ33/b8="
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_cryptography.py::test_hash_text_with_key_hmac"
+    }
+  ]
+}

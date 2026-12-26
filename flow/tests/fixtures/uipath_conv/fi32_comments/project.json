@@ -1,0 +1,5 @@
+{
+  "name": "fi32_comments",
+  "description": "synthetic fixture: XML comments must not crash the parser",
+  "main": "Main.xaml"
+}

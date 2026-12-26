@@ -1,0 +1,30 @@
+Scripting.RunPythonScript.RunPythonScript PythonCode: $'''print(1)''' ScriptOutput=> Out1
+ON ERROR RunPythonScriptError
+SET Failed TO $'''script failed'''
+ON ERROR
+SET Failed TO $'''other'''
+END
+File.Delete Files: $'''a.txt'''
+ON ERROR
+REPEAT ACTION
+END
+File.Delete Files: $'''b.txt'''
+ON ERROR DeleteFileError
+REPEAT ACTION
+END
+File.Delete Files: $'''c.txt'''
+ON ERROR
+NEXT ACTION
+END
+File.Delete Files: $'''d.txt'''
+ON ERROR
+SET Failed TO $'''x'''
+ON ERROR DeleteFileError
+SET Failed TO $'''y'''
+END
+File.Delete Files: $'''e.txt'''
+ON ERROR DeleteFileError
+REPEAT ACTION
+ON ERROR
+SET Failed TO $'''z'''
+END

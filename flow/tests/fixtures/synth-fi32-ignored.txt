@@ -1,0 +1,11 @@
+DISABLE Variables.CreateNewList List=> Old
+SET Keep TO 1
+**REGION synthetic ignored-lines fixture
+@@copilotGeneratedAction: 'False'
+IF Keep = 1 THEN
+    DISABLE Display.ShowMessageDialog.ShowMessage Message: $'''off'''
+    @@timestamp: '2026-01-01'
+    SET Keep TO 2
+END
+**ENDREGION
+DISABLE END

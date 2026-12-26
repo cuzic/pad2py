@@ -1,0 +1,13 @@
+{
+  "setup": {
+    "a.txt": "x"
+  },
+  "input": {
+    "path": "${ROOT}/a.txt"
+  },
+  "expect": {
+    "output": {
+      "exists": false
+    }
+  }
+}

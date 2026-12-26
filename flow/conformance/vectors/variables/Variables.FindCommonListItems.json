@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.FindCommonListItems.list_common_case_sensitive",
+      "action": "Variables.FindCommonListItems",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstList": [
+          "Apple"
+        ],
+        "SecondList": [
+          "apple"
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_common_list_items_is_case_sensitive_for_strings"
+    },
+    {
+      "id": "Variables.FindCommonListItems.list_common_numeric_string_equals_number",
+      "action": "Variables.FindCommonListItems",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstList": [
+          "1"
+        ],
+        "SecondList": [
+          {
+            "$int": "1"
+          }
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "1"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_common_list_items_coerces_numeric_string_and_number_as_equal"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Cryptography.HashFromFileWithKey.hash_from_file_with_key",
+      "action": "Cryptography.HashFromFileWithKey",
+      "capability": null,
+      "area": "hash",
+      "args": {
+        "FileToHash": "${ROOT}/a.txt",
+        "HashKey": "key"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "base64": "aABlAGwAbABvAA=="
+        }
+      ],
+      "expect": {
+        "result": "8SkcrAsJWx9m3OMQbzlRpXa32mI1zZ/jKe8WhJ33/b8="
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_cryptography.py::test_hash_from_file_with_key"
+    }
+  ]
+}

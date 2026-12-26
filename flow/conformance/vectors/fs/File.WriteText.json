@@ -1,0 +1,88 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.WriteText.write_text_default_encoding_utf16",
+      "action": "File.WriteText",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt",
+        "TextToWrite": "hi",
+        "AppendNewLine": false
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "a.txt": {
+            "base64": "//5oAGkA"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_write_text_to_file_default_encoding_is_utf16"
+    },
+    {
+      "id": "File.WriteText.write_text_appends_newline",
+      "action": "File.WriteText",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt",
+        "TextToWrite": "hi",
+        "Encoding": "UTF8"
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "a.txt": {
+            "text": "hi\r\n"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_write_text_to_file_appends_newline_by_default"
+    },
+    {
+      "id": "File.WriteText.write_text_datarow_joins_with_comma_space",
+      "action": "File.WriteText",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt",
+        "TextToWrite": [
+          {
+            "a": {
+              "$int": "1"
+            },
+            "b": {
+              "$int": "2"
+            }
+          }
+        ],
+        "AppendNewLine": false,
+        "Encoding": "UTF8"
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "a.txt": {
+            "text": "1, 2"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_write_text_to_file_datarow_joins_with_comma_space"
+    }
+  ]
+}

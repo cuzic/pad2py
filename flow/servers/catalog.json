@@ -1,0 +1,4015 @@
+{
+  "schemaVersion": 6,
+  "unverifiableReasonCodes": [
+    {
+      "code": "Declared",
+      "meaning": "the action cannot be confirmed from here"
+    },
+    {
+      "code": "ObserverFailed",
+      "meaning": "the action is verifiable but the observation failed this time"
+    },
+    {
+      "code": "NoValidatedExpect",
+      "meaning": "a UI procedure without a validated Expect"
+    },
+    {
+      "code": "EffectNotDurable",
+      "meaning": "a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone"
+    },
+    {
+      "code": "HumanAttested",
+      "meaning": "a person attested that the effect happened; nothing was observed"
+    }
+  ],
+  "actions": [
+    {
+      "id": "fs.copy_file",
+      "description": "ファイルをコピーする",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "コピー先を開き直し、サイズと SHA-256 をコピー元と比べる(スキップ時はコピー先が変わっていないことを確かめる)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "コピー元ファイル"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "コピー先(ファイルパス、または既存フォルダ)"
+          },
+          "ifExists": {
+            "type": "string",
+            "enum": [
+              "DoNothing",
+              "Overwrite",
+              "AddSequentialSuffix",
+              "Fail"
+            ],
+            "description": "コピー先に同名ファイルがあるとき",
+            "default": "DoNothing"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "source",
+          "destination",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "destination",
+          "skipped",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "SourceNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationDirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "SameFile",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.read_text",
+      "description": "テキストファイルを文字列として読み込む",
+      "safety": {
+        "effect": "ReadOnly",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "読み込みの前後でファイルのサイズと更新時刻が変わっていない(読み込み中に書き換えられていない)ことを確かめる",
+        "reconcilable": false,
+        "originalProvesNotApplied": false,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "読み込むファイル"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "utf-8-bom",
+              "shift_jis",
+              "utf-16le",
+              "system-default"
+            ],
+            "description": "文字コード",
+            "default": "utf-8"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": -9223372036854775808,
+            "maximum": 9223372036854775807,
+            "x-flow-type": "int64"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "text",
+          "length",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "SourceNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationDirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "SameFile",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "BeforeEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.delete_file",
+      "description": "ファイルを削除する",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "削除したパスがもう存在しないことを確かめる(削除前と同じファイルが残っていれば「未実行」と判定する)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "削除するファイル"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "path",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "deleted",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "SourceNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationDirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "SameFile",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.file_exists",
+      "description": "ファイルが存在するか調べる",
+      "safety": {
+        "effect": "ReadOnly",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": false,
+        "reason": "読み取りのみ。確認する効果が無い",
+        "reconcilable": false,
+        "reasonCodes": [
+          "Declared"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のパス"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "exists",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.folder_exists",
+      "description": "フォルダが存在するか調べる",
+      "safety": {
+        "effect": "ReadOnly",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": false,
+        "reason": "読み取りのみ。確認する効果が無い",
+        "reconcilable": false,
+        "reasonCodes": [
+          "Declared"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のパス"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "exists",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.list_files",
+      "description": "フォルダのファイルを一覧する(既定は直下のみ・パスの昇順)",
+      "safety": {
+        "effect": "ReadOnly",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": false,
+        "reason": "読み取りのみ。確認する効果が無い",
+        "reconcilable": false,
+        "reasonCodes": [
+          "Declared"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のフォルダ"
+          },
+          "filter": {
+            "type": "string",
+            "description": "ファイル名のマスク。`;` 区切りで複数(`*.txt;*.csv`)",
+            "default": "*"
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "サブフォルダも再帰的にたどる(リンクはたどらない)",
+            "default": false
+          },
+          "sortBy": {
+            "type": "string",
+            "enum": [
+              "name",
+              "size",
+              "modified",
+              "created"
+            ],
+            "description": "並べ替えの基準(同じ値のときはパスの昇順)",
+            "default": "name"
+          },
+          "descending": {
+            "type": "boolean",
+            "description": "降順にする",
+            "default": false
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "x-flow-type": "path"
+            }
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "files",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.list_folders",
+      "description": "フォルダ直下のサブフォルダを一覧する(パスの昇順)",
+      "safety": {
+        "effect": "ReadOnly",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": false,
+        "reason": "読み取りのみ。確認する効果が無い",
+        "reconcilable": false,
+        "reasonCodes": [
+          "Declared"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のフォルダ"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "x-flow-type": "path"
+            }
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "folders",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.read_base64",
+      "description": "ファイルのバイト列を Base64 で読み込む",
+      "safety": {
+        "effect": "ReadOnly",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "読み込みの前後でファイルのサイズと更新時刻が変わっていない(読み込み中に書き換えられていない)ことを確かめる",
+        "reconcilable": false,
+        "originalProvesNotApplied": false,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "読み込むファイル"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "base64": {
+            "type": "string"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "base64",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "BeforeEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.write_base64",
+      "description": "Base64 のバイト列をファイルに書き込む(上書き)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "ファイルを開き直し、SHA-256 が書き込んだバイト列と同じことを確かめる",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "書き込むファイル(あれば上書き)"
+          },
+          "base64": {
+            "type": "string",
+            "description": "書き込むバイト列(Base64)"
+          }
+        },
+        "required": [
+          "path",
+          "base64"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9223372036854775808,
+            "maximum": 9223372036854775807,
+            "x-flow-type": "int64"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.write_text",
+      "description": "文字列をファイルに書き込む",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "ファイルを開き直し、期待するバイト列(上書きは全体、追記は元の内容 + 追記分)と同じことを確かめる",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "書き込むファイル"
+          },
+          "text": {
+            "type": "string",
+            "description": "書き込む文字列"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "utf-8-bom",
+              "shift_jis",
+              "utf-16le",
+              "system-default"
+            ],
+            "description": "文字コード",
+            "default": "utf-8"
+          },
+          "appendNewLine": {
+            "type": "boolean",
+            "description": "末尾に改行(CRLF)を足す",
+            "default": false
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "Overwrite",
+              "Append"
+            ],
+            "description": "既存ファイルがあるとき(Overwrite = 置き換える、Append = 末尾に足す)",
+            "default": "Overwrite"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "path",
+          "text",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9223372036854775808,
+            "maximum": 9223372036854775807,
+            "x-flow-type": "int64"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.move_file",
+      "description": "ファイルを移動する(移動元と移動先が同じなら何もしない)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "移動先を開き直して SHA-256 が移動前の移動元と同じこと、移動元が無いことを確かめる(スキップは移動元が変わっていないこと)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "移動元ファイル"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "移動先(ファイルパス、または既存フォルダ)"
+          },
+          "ifExists": {
+            "type": "string",
+            "enum": [
+              "DoNothing",
+              "Overwrite",
+              "Fail"
+            ],
+            "description": "移動先に同名ファイルがあるとき",
+            "default": "DoNothing"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "source",
+          "destination",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "destination",
+          "skipped",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.rename_file",
+      "description": "ファイルの名前を同じフォルダの中で変える",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "新しい名前のファイルを開き直して SHA-256 が変更前と同じこと、元の名前が無いことを確かめる(スキップと失敗は元のファイルが変わっていないこと)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "名前を変えるファイル"
+          },
+          "newName": {
+            "type": "string",
+            "description": "新しい名前(ファイル名だけ)"
+          },
+          "keepExtension": {
+            "type": "boolean",
+            "description": "true なら元の拡張子を newName の後ろに付ける(newName は拡張子なしで渡す)",
+            "default": false
+          },
+          "ifExists": {
+            "type": "string",
+            "enum": [
+              "Fail",
+              "DoNothing",
+              "Overwrite"
+            ],
+            "description": "同名のファイルが既にあるとき(Fail=失敗、DoNothing=何もしない、Overwrite=上書き)",
+            "default": "Fail"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "path",
+          "newName",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "path",
+          "skipped",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.create_folder",
+      "description": "フォルダを作る(あれば何もしない)。name を指定すると path の下にその名前のフォルダを作る",
+      "safety": {
+        "effect": "Additive",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "フォルダが存在することを確かめる",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のパス"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "作るフォルダの名前(パスではなく 1 つの名前)。指定すると `path` の下にこの名前のフォルダを作る"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "path",
+          "created",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.delete_folder",
+      "description": "フォルダを中身ごと削除する",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "フォルダがもう存在しないことを確かめる(削除前と同じフォルダ(同一性)・同じ中身のまま残っていれば「未実行」)",
+        "reconcilable": true,
+        "originalProvesNotApplied": false,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のパス"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "path",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "deleted",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.empty_folder",
+      "description": "フォルダの中身をすべて削除する(フォルダは残す)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "フォルダが空であることを確かめる(削除前と同じフォルダ・同じ中身のままなら「未実行」)",
+        "reconcilable": true,
+        "originalProvesNotApplied": false,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "対象のパス"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "path",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.copy_folder",
+      "description": "フォルダを中身ごと、コピー先フォルダの下にコピーする(コピー先/フォルダ名)",
+      "safety": {
+        "effect": "Additive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "コピー先の中身全体のハッシュ(パス、サイズ、SHA-256)がコピー元と同じことを確かめる",
+        "reconcilable": true,
+        "originalProvesNotApplied": false,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "コピー元フォルダ"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "移動・コピー先の既存フォルダ"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "source",
+          "destination",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "destination",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.move_folder",
+      "description": "フォルダを、移動先フォルダの下に移す(移動先/フォルダ名)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "移動先の中身全体のハッシュが移動前の移動元と同じで、移動元が無いことを確かめる",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "移動元フォルダ"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "移動・コピー先の既存フォルダ"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "source",
+          "destination",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "destination",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "fs.rename_folder",
+      "description": "フォルダの名前を変える(同名のフォルダが既にあれば何もしない)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": false
+      },
+      "requiresCallId": true,
+      "verification": {
+        "verifiable": true,
+        "how": "新しい名前のフォルダの中身全体のハッシュが元と同じで、元の名前が無いことを確かめる(スキップは元のフォルダが変わっていないこと)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "名前を変えるフォルダ"
+          },
+          "newName": {
+            "type": "string",
+            "description": "新しい名前(フォルダ名だけ)"
+          },
+          "callId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idempotency key chosen by the caller (required because some mode of this action is not idempotent). Same callId + same arguments returns the first result; same callId + different arguments is IdempotencyKeyReused."
+          }
+        },
+        "required": [
+          "path",
+          "newName",
+          "callId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "skipped": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "path",
+          "skipped",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "AlreadyExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DestinationExists",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "LinksNotSupported",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "zip.compress",
+      "description": "ファイルやフォルダを zip に圧縮する(zip があれば追記、同名のエントリは置き換える)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "zip を開き直し、計画した各エントリが在り、中身を展開して数えたサイズと CRC-32 が元のファイルと同じことを確かめる(フォルダのマーカーは名前)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "archive": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "作る(または追記する)zip ファイル"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "x-flow-type": "path"
+            },
+            "description": "圧縮するファイルまたはフォルダ"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "zip のコメント。省略するとコメントは付けない(追記のときは既存のコメントを残す)"
+          }
+        },
+        "required": [
+          "archive",
+          "sources"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "archive": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "archive",
+          "entries",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    },
+    {
+      "id": "zip.extract",
+      "description": "zip を展開する(同名のファイルは上書き)",
+      "safety": {
+        "effect": "Destructive",
+        "idempotent": true
+      },
+      "requiresCallId": false,
+      "verification": {
+        "verifiable": true,
+        "how": "展開した各ファイルを開き直し、サイズと SHA-256 が zip のエントリ(展開前に記録)と同じことを確かめる。展開先フォルダは信頼できない同時実行プロセスから書き込み可能であってはならない(途中ディレクトリのリンク差し替え競合は残余リスク)",
+        "reconcilable": true,
+        "originalProvesNotApplied": true,
+        "timeoutMs": 30000,
+        "settleMs": 0,
+        "reasonCodes": [
+          "ObserverFailed"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "archive": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "展開する zip ファイル"
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "x-flow-type": "path",
+            "description": "展開先フォルダ(無ければ作る)"
+          },
+          "includeMask": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "展開するファイル名のマスク(`;` 区切り、`*` と `?`)。省略すると全部"
+          },
+          "excludeMask": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "展開しないファイル名のマスク(`;` 区切り、`*` と `?`)"
+          }
+        },
+        "required": [
+          "archive",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "x-flow-type": "path"
+            }
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "Verified",
+                  "Unverifiable"
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "description": "What was observed, through a path independent from the call (present when status is Verified)."
+              },
+              "reasonCode": {
+                "type": "string",
+                "enum": [
+                  "Declared",
+                  "ObserverFailed",
+                  "NoValidatedExpect",
+                  "EffectNotDurable",
+                  "HumanAttested"
+                ],
+                "description": "Machine-readable cause (present when status is Unverifiable): Declared = the action cannot be confirmed from here; ObserverFailed = the action is verifiable but the observation failed this time; NoValidatedExpect = a UI procedure without a validated Expect; EffectNotDurable = a recorded result of an effect that was not durable; the machine restarted since, so the effect may be gone; HumanAttested = a person attested that the effect happened; nothing was observed."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why the effect cannot be confirmed (present when status is Unverifiable)."
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "status": {
+                    "const": "Verified"
+                  }
+                },
+                "required": [
+                  "status",
+                  "evidence"
+                ]
+              },
+              {
+                "properties": {
+                  "status": {
+                    "const": "Unverifiable"
+                  }
+                },
+                "required": [
+                  "status",
+                  "reasonCode",
+                  "reason"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "description": "flow spec: was the requested intent actually reflected?"
+          }
+        },
+        "required": [
+          "files",
+          "verification"
+        ],
+        "additionalProperties": false
+      },
+      "errors": [
+        {
+          "code": "FileNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "DirectoryNotFound",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "FormatError",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IoError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "InvalidArgument",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "IdempotencyKeyReused",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "PreconditionChanged",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InFlight",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "OutcomeUnknown",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "Cancelled",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "InternalError",
+          "timing": "MaybeAfterEffect"
+        },
+        {
+          "code": "AppliedNoResult",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "JournalWriteFailed",
+          "timing": "BeforeEffect"
+        },
+        {
+          "code": "VerificationFailed",
+          "timing": "MaybeAfterEffect"
+        }
+      ]
+    }
+  ]
+}

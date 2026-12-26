@@ -30,6 +30,7 @@ from .types import (
     ActionRecord,
     BlockNode,
     BlockRecord,
+    CallRecord,
     CaseDefaultRecord,
     CaseRecord,
     CommentRecord,
@@ -39,10 +40,13 @@ from .types import (
     ElseIfFunctionRecord,
     ElseIfRecord,
     EnumRef,
+    FunctionNode,
+    FunctionRecord,
     GuardedNode,
     IfActionRecord,
     IfFunctionRecord,
     IfRecord,
+    IgnoredLineRecord,
     ImageRepositoryRefList,
     KeywordRecord,
     LoopForeachRecord,
@@ -52,6 +56,7 @@ from .types import (
     OnBlockErrorRecord,
     OnErrorNode,
     OnErrorRecord,
+    OnErrorRepeatRecord,
     RawExpr,
     RawRecord,
     Record,
@@ -67,6 +72,7 @@ __all__ = [
     "ActionRecord",
     "BlockNode",
     "BlockRecord",
+    "CallRecord",
     "CaseDefaultRecord",
     "CaseRecord",
     "CommentRecord",
@@ -76,10 +82,13 @@ __all__ = [
     "ElseIfFunctionRecord",
     "ElseIfRecord",
     "EnumRef",
+    "FunctionNode",
+    "FunctionRecord",
     "GuardedNode",
     "IfActionRecord",
     "IfFunctionRecord",
     "IfRecord",
+    "IgnoredLineRecord",
     "ImageRepositoryRefList",
     "KeywordRecord",
     "LoopForeachRecord",
@@ -89,6 +98,7 @@ __all__ = [
     "OnBlockErrorRecord",
     "OnErrorNode",
     "OnErrorRecord",
+    "OnErrorRepeatRecord",
     "RawExpr",
     "RawRecord",
     "Record",
@@ -113,7 +123,7 @@ def parse_dsl(text: str) -> list[Record]:
             placeholders[key] = match.group("comment")
         else:
             key = f"\x00STR{len(placeholders)}\x00"
-            placeholders[key] = match.group("string")
+            placeholders[key] = match.group("string") if match.group("string") is not None else match.group("bare")
         return key
 
     def _stash_ui_element(m: re.Match[str]) -> str:

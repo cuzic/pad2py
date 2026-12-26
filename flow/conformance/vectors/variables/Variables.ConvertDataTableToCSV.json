@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.ConvertDataTableToCSV.csv_text_from_table",
+      "action": "Variables.ConvertDataTableToCSV",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "3",
+                "4"
+              ]
+            ]
+          }
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "a,b\r\n1,2\r\n3,4\r\n"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_csv_round_trip"
+    }
+  ]
+}

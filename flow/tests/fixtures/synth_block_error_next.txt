@@ -1,0 +1,14 @@
+# copy then clean up
+BLOCK 
+    File.Copy Files: $'''a.txt''' Destination: $'''b.txt''' IfFileExists: File.IfExists.DoNothing CopiedFiles=> Copied
+    IF Copied = $'''x''' THEN
+        File.Delete Files: $'''c.txt'''
+    END
+    LOOP LoopIndex FROM 1 TO 3 STEP 1
+        File.Delete Files: $'''d.txt'''
+    END
+ON BLOCK ERROR
+# keep going after a failed action
+SET Failed TO $'''yes'''
+NEXT ACTION
+END

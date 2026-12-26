@@ -1,0 +1,5 @@
+{
+  "name": "fi32_loopvars",
+  "description": "synthetic fixture: loop-body wrapper Sequence variables are preserved",
+  "main": "Main.xaml"
+}

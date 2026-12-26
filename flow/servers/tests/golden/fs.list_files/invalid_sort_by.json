@@ -1,0 +1,15 @@
+{
+  "setup": {
+    "a.txt": "aaa",
+    "b.txt": "b",
+    "sub/c.txt": "cc",
+    "sub/deep/d.txt": "dddd"
+  },
+  "input": {
+    "folder": "${ROOT}",
+    "sortBy": "colour"
+  },
+  "expect": {
+    "error": "InvalidArgument"
+  }
+}

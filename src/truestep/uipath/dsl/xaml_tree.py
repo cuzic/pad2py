@@ -2091,6 +2091,7 @@ def _parse_get_password(elem: etree._Element) -> GetPasswordNode:
     return GetPasswordNode(
         display_name=_attr(elem, "DisplayName"),
         result=result,
+        protected_password=_attr(elem, "ProtectedPassword"),
     )
 
 
@@ -4639,6 +4640,8 @@ def _flow_prescan_names(root: etree._Element, name_to_node: dict[str, FlowNode])
     プレースホルダを作ってしまう(中身を誤った型で埋めることになる)
     心配が無くなる。"""
     for elem in root.iter():
+        if not isinstance(elem.tag, str):  # XML comments / processing instructions: skipped
+            continue
         _, local = _split_tag(elem.tag)
         if local not in _FLOW_NODE_LOCAL_NAMES:
             continue
@@ -4729,6 +4732,8 @@ def _parse_flowchart(elem: etree._Element) -> FlowchartNode:
     _flow_prescan_names(elem, name_to_node)
 
     for node_elem in elem.iter():
+        if not isinstance(node_elem.tag, str):  # XML comments / processing instructions: skipped
+            continue
         _, local = _split_tag(node_elem.tag)
         if local not in _FLOW_NODE_LOCAL_NAMES:
             continue
@@ -5135,6 +5140,8 @@ def _collect_declared_identifier_names(root: etree._Element) -> dict[str, str]:
             raise ValueError(f"workflow argument named after a Python keyword is unsupported: {name!r}")
         canonical.setdefault(name.lower(), name)
     for elem in root.iter():
+        if not isinstance(elem.tag, str):  # XML comments / processing instructions: skipped
+            continue
         _, local = _split_tag(elem.tag)
         if local != "Variable":
             continue
@@ -5169,6 +5176,8 @@ def _normalize_identifier_case_in_tree(root: etree._Element, canonical: dict[str
     if not canonical:
         return
     for elem in root.iter():
+        if not isinstance(elem.tag, str):  # XML comments / processing instructions: skipped
+            continue
         for attr_name, value in list(elem.attrib.items()):
             m = _BRACKETED_VB_EXPR_RE.match(value)
             if m is None:

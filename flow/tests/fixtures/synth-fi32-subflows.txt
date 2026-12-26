@@ -1,0 +1,9 @@
+CALL 'Build Report'
+CALL SendMail in_to: $'''team''' out_sent=> Done
+CALL Missing
+FUNCTION 'Build Report' GLOBAL
+    SET Title TO $'''Q1'''
+END FUNCTION
+FUNCTION SendMail GLOBAL
+    SET Done TO True
+END FUNCTION

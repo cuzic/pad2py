@@ -1,0 +1,4 @@
+{ "setup": { "a.txt": "x" },
+  "input": { "path": "${ROOT}/a.txt", "callId": "${CASE}" },
+  "expect": { "output": { "deleted": "${ROOT}/a.txt" },
+              "verification": { "status": "Verified", "evidence": { "check": "absent", "path": "${ROOT}/a.txt" } } } }

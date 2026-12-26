@@ -1,0 +1,6 @@
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Solo'] BringWindowToFront: False Timeout: 5 WindowInstance=> W
+System.RunApplication.RunApplication ApplicationPath: $'''C:\apps\dupapp.exe''' ProcessId=> P
+MouseAndKeyboard.SendKeys.FocusAndSendKeys TextToSend: $'''hi''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+
+# [ControlRepository][PowerAutomateDesktop]
+{"ControlRepositorySymbols": [{"Name": "appmask", "Repository": "{\"Screens\": [{\"Name\": \"Dup1\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"window\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Process\", \"Operation\": \"EqualTo\", \"Value\": \"dupapp\", \"Ignore\": false, \"IsOrdinal\": false}]}]}], \"Controls\": []}, {\"Name\": \"Dup2\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"window\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Process\", \"Operation\": \"EqualTo\", \"Value\": \"dupapp\", \"Ignore\": false, \"IsOrdinal\": false}]}]}], \"Controls\": []}, {\"Name\": \"Solo\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"window\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Process\", \"Operation\": \"EqualTo\", \"Value\": \"soloapp\", \"Ignore\": false, \"IsOrdinal\": false}, {\"Name\": \"Name\", \"Operation\": \"EqualTo\", \"Value\": \"Solo\", \"Ignore\": false, \"IsOrdinal\": false}]}]}], \"Controls\": []}]}"}]}

@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Cryptography.HashText.hash_text_sha256",
+      "action": "Cryptography.HashText",
+      "capability": null,
+      "area": "hash",
+      "args": {
+        "TextToHash": "hello"
+      },
+      "setup": [],
+      "expect": {
+        "result": "BuRNwblcRp9Dqsy0npPDaCdiYmbu1VdeztdK+aAWyc0="
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_cryptography.py::test_hash_text_sha256"
+    }
+  ]
+}

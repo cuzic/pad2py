@@ -1,0 +1,4 @@
+{ "setup": { "a.txt": "hello" },
+  "input": { "path": "${ROOT}/a.txt" },
+  "expect": { "output": { "text": "hello", "length": 5 },
+              "verification": { "status": "Verified", "evidence": { "check": "stable-during-read", "path": "${ROOT}/a.txt", "size": 5 } } } }

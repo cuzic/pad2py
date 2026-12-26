@@ -1,0 +1,2 @@
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: 12345 TextToSend: $'''hi''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.CloseWindow.CloseByInstanceOrHandle WindowInstance: 67890

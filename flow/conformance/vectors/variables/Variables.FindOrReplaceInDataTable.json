@@ -1,0 +1,890 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_returns_matches",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "hello",
+                "world"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "hello",
+        "TextToReplaceWith": "HI"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a",
+                "b"
+              ],
+              "rows": [
+                [
+                  "HI",
+                  "world"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_returns_matches_and_mutates_table"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_case_insensitive",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                "Hello world"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "hello",
+        "TextToReplaceWith": "HI",
+        "MatchCase": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  "HI world"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_case_insensitive_preserves_replacement"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_match_case_true",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                "Hello world"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "hello",
+        "TextToReplaceWith": "HI",
+        "MatchCase": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [],
+          "table": {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  "Hello world"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_match_case_true_is_case_sensitive"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_entire_cell",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "apple",
+                "apple"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "apple",
+        "TextToReplaceWith": "banana",
+        "MatchEntireCellContents": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ],
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a",
+                "b"
+              ],
+              "rows": [
+                [
+                  "banana",
+                  "banana"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_entire_cell_contents"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_regex_case_sensitive",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                "order-123"
+              ],
+              [
+                "ORDER-456"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "order-\\d+",
+        "TextToReplaceWith": "MATCHED",
+        "UseRegex": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  "MATCHED"
+                ],
+                [
+                  "ORDER-456"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_use_regex_is_case_sensitive"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_substring_preserves_int",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "100"
+                }
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "100",
+        "TextToReplaceWith": "200"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  {
+                    "$int": "200"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_substring_preserves_int_type"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_regex_preserves_float",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$number": "12.5"
+                }
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "12\\.5",
+        "TextToReplaceWith": "99.75",
+        "UseRegex": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  {
+                    "$number": "99.75"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_regex_preserves_float_type"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_entire_cell_becomes_string",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "100"
+                }
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "100",
+        "TextToReplaceWith": "200",
+        "MatchEntireCellContents": true
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a"
+              ],
+              "rows": [
+                [
+                  "200"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_entire_cell_contents_does_not_preserve_type"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_first_match_only",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "x",
+                "x"
+              ],
+              [
+                "x",
+                "x"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "x",
+        "TextToReplaceWith": "y",
+        "AllMatches": false
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "0"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a",
+                "b"
+              ],
+              "rows": [
+                [
+                  "y",
+                  "x"
+                ],
+                [
+                  "x",
+                  "x"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_all_matches_false_stops_at_first"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_replace_column_scoped",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "x",
+                "x"
+              ],
+              [
+                "y",
+                "x"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "x",
+        "TextToReplaceWith": "z",
+        "ColumnNameOrIndex": "b"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "matches": [
+            [
+              {
+                "$int": "0"
+              },
+              {
+                "$int": "1"
+              }
+            ],
+            [
+              {
+                "$int": "1"
+              },
+              {
+                "$int": "1"
+              }
+            ]
+          ],
+          "table": {
+            "$table": {
+              "columns": [
+                "a",
+                "b"
+              ],
+              "rows": [
+                [
+                  "x",
+                  "z"
+                ],
+                [
+                  "y",
+                  "z"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_and_replace_in_datatable_everywhere_column_scoped"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_regex_case_sensitive",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                "order-123"
+              ],
+              [
+                "ORDER-456"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "order-\\d+",
+        "UseRegex": true
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          [
+            {
+              "$int": "0"
+            },
+            {
+              "$int": "0"
+            }
+          ]
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_use_regex_is_case_sensitive"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_row_col_pairs",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "apple",
+                "banana"
+              ],
+              [
+                "Apple",
+                "cherry"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "apple",
+        "AllMatches": true,
+        "MatchCase": false,
+        "MatchEntireCellContents": false
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          [
+            {
+              "$int": "0"
+            },
+            {
+              "$int": "0"
+            }
+          ],
+          [
+            {
+              "$int": "1"
+            },
+            {
+              "$int": "0"
+            }
+          ]
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見89",
+      "provenance_evidence": "| `ValueToFind: \"apple\"`・`AllMatches: True`・`MatchCase: False`・`MatchEntireCellContents: False` | `\"0, 0\\n1, 0\"` | (0,0)=`\"apple\"`・(1,0)=`\"Apple\"`(大文字小文字無視で部分一致)の2件 |",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_returns_row_col_pairs"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_first_only",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "apple",
+                "banana"
+              ],
+              [
+                "Apple",
+                "cherry"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "apple",
+        "AllMatches": false
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          [
+            {
+              "$int": "0"
+            },
+            {
+              "$int": "0"
+            }
+          ]
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_all_matches_false_stops_at_first"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_entire_cell",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "apple",
+                "banana"
+              ],
+              [
+                "Apple",
+                "cherry"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "apple",
+        "MatchEntireCellContents": true
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          [
+            {
+              "$int": "0"
+            },
+            {
+              "$int": "0"
+            }
+          ],
+          [
+            {
+              "$int": "1"
+            },
+            {
+              "$int": "0"
+            }
+          ]
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_entire_cell_contents"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_no_match",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "apple",
+                "banana"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "zzz_nomatch"
+      },
+      "setup": [],
+      "expect": {
+        "result": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_no_match_returns_empty"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_regex",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "order-123",
+                "no digits here"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "\\d+",
+        "UseRegex": true
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          [
+            {
+              "$int": "0"
+            },
+            {
+              "$int": "0"
+            }
+          ]
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_use_regex"
+    },
+    {
+      "id": "Variables.FindOrReplaceInDataTable.table_find_column_scoped",
+      "action": "Variables.FindOrReplaceInDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "x",
+                "x"
+              ],
+              [
+                "y",
+                "x"
+              ]
+            ]
+          }
+        },
+        "ValueToFind": "x",
+        "ColumnNameOrIndex": "b"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          [
+            {
+              "$int": "0"
+            },
+            {
+              "$int": "1"
+            }
+          ],
+          [
+            {
+              "$int": "1"
+            },
+            {
+              "$int": "1"
+            }
+          ]
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_find_item_in_datatable_everywhere_column_scoped"
+    }
+  ]
+}

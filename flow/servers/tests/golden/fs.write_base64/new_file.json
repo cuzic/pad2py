@@ -1,0 +1,15 @@
+{
+  "input": {
+    "path": "${ROOT}/b.bin",
+    "base64": "aGVsbG8gYnl0ZXM="
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/b.bin",
+      "bytes": 11
+    }
+  },
+  "files": {
+    "b.bin": "hello bytes"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "setup": {
+    "a.txt": "a"
+  },
+  "input": {
+    "archive": "${ROOT}/out.zip",
+    "sources": [
+      "${ROOT}/a.txt"
+    ],
+    "callId": "x"
+  },
+  "expect": {
+    "error": "InvalidArgument",
+    "message": "callId"
+  }
+}

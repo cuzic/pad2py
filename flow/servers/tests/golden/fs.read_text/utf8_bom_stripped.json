@@ -1,0 +1,3 @@
+{ "setup": { "bom.txt": { "text": "abc", "encoding": "utf-8", "bom": true } },
+  "input": { "path": "${ROOT}/bom.txt", "encoding": "utf-8-bom" },
+  "expect": { "output": { "text": "abc", "length": 3 } } }

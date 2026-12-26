@@ -1,0 +1,13 @@
+{
+  "setup": {
+    "a.bin": "hello bytes"
+  },
+  "input": {
+    "path": "${ROOT}/a.bin"
+  },
+  "expect": {
+    "output": {
+      "base64": "aGVsbG8gYnl0ZXM="
+    }
+  }
+}

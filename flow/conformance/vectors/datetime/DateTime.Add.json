@@ -1,0 +1,101 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "DateTime.Add.add_seconds",
+      "action": "DateTime.Add",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "DateTime": {
+          "$datetime": "2024-01-01T00:00:00"
+        },
+        "TimeToAdd": {
+          "$int": "90"
+        },
+        "TimeUnit": "Seconds"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-01T00:01:30"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_add_to_datetime_simple_units"
+    },
+    {
+      "id": "DateTime.Add.add_days",
+      "action": "DateTime.Add",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "DateTime": {
+          "$datetime": "2024-01-01T00:00:00"
+        },
+        "TimeToAdd": {
+          "$int": "2"
+        },
+        "TimeUnit": "Days"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$datetime": "2024-01-03T00:00:00"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_add_to_datetime_simple_units"
+    },
+    {
+      "id": "DateTime.Add.add_months_clamps_end_of_month",
+      "action": "DateTime.Add",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "DateTime": {
+          "$datetime": "2024-01-31T00:00:00"
+        },
+        "TimeToAdd": {
+          "$int": "1"
+        },
+        "TimeUnit": "Months"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$datetime": "2024-02-29T00:00:00"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_add_to_datetime_months_clamps_end_of_month"
+    },
+    {
+      "id": "DateTime.Add.add_years_leap_day",
+      "action": "DateTime.Add",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "DateTime": {
+          "$datetime": "2020-02-29T00:00:00"
+        },
+        "TimeToAdd": {
+          "$int": "1"
+        },
+        "TimeUnit": "Years"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$datetime": "2021-02-28T00:00:00"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_add_to_datetime_years"
+    }
+  ]
+}

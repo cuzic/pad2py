@@ -1,0 +1,80 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-lifecycle-21-titleclass-close.txt"
+  },
+  "program": "synth-lifecycle-21-titleclass-close",
+  "summary": {
+    "items": 4,
+    "converted": 2,
+    "approximated": 1,
+    "unsupported": 1,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 2,
+        "approximated": 1,
+        "unsupported": 1,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "UIAutomation.CloseWindow.CloseByTitleClass",
+      "kind": "action",
+      "status": "approximated",
+      "emits": "call",
+      "notes": [
+        "Title and Class rewritten to a synthetic screen 'TitleClass Class=\"EditorMain\" Title=\"Doc - Editor\"' (window match: ClassName eq 'EditorMain', Name eq 'Doc - Editor')"
+      ]
+    },
+    {
+      "path": "main/1",
+      "action": "UIAutomation.CloseWindow.CloseByTitleClass",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "TitleClassEmpty: Title and Class are both empty, which matches every window"
+    },
+    {
+      "path": "main/2",
+      "action": "UIAutomation.CloseWindow.CloseByInstanceOrHandle",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "UIAutomation.CloseWindow.Close",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/1",
+      "action": "UIAutomation.CloseWindow.CloseByTitleClass",
+      "reason": "TitleClassEmpty: Title and Class are both empty, which matches every window"
+    }
+  ],
+  "assumptions": [
+    {
+      "code": "VolatileTitle",
+      "path": "main/0",
+      "detail": "the title of screen 'TitleClass Class=\"EditorMain\" Title=\"Doc - Editor\"' is compared with eq and the flow edits or sends keys into it; the title can change with the state (an editor shows a changed marker) and later calls then time out. Not rewritten: another window could match",
+      "value": "TitleClass Class=\"EditorMain\" Title=\"Doc - Editor\""
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "Title/Class arguments of ByTitleClass calls were rewritten to Control references to synthetic screen(s): 'TitleClass Class=\"EditorMain\" Title=\"Doc - Editor\"'",
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

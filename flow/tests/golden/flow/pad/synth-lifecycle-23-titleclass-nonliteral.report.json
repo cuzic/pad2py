@@ -1,0 +1,74 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "synth-lifecycle-23-titleclass-nonliteral.txt"
+  },
+  "program": "synth-lifecycle-23-titleclass-nonliteral",
+  "summary": {
+    "items": 3,
+    "converted": 1,
+    "approximated": 0,
+    "unsupported": 2,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 0,
+        "approximated": 0,
+        "unsupported": 2,
+        "ignored": 0
+      },
+      "set": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "SET",
+      "kind": "set",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "main/1",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "TitleClassNotLiteral: Title of MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass is not literal text, so no static window matcher can be built for it"
+    },
+    {
+      "path": "main/2",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass",
+      "kind": "action",
+      "status": "unsupported",
+      "emits": "unsupported",
+      "reason": "TitleClassNotLiteral: Class of MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass is not literal text, so no static window matcher can be built for it"
+    }
+  ],
+  "unsupported": [
+    {
+      "path": "main/1",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass",
+      "reason": "TitleClassNotLiteral: Title of MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass is not literal text, so no static window matcher can be built for it"
+    },
+    {
+      "path": "main/2",
+      "action": "MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass",
+      "reason": "TitleClassNotLiteral: Class of MouseAndKeyboard.SendKeys.FocusAndSendKeysByTitleClass is not literal text, so no static window matcher can be built for it"
+    }
+  ],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

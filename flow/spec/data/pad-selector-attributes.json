@@ -1,0 +1,20 @@
+{
+ "description": "How the attributes and operators of a Power Automate Desktop (PAD) UI element selector map to flow selector steps (ui.md section 2.3). 'attributes' lists the PAD attribute names a converter reads; 'operators' the comparison names; 'tags' is in pad-element-tags.json.",
+ "attributes": [
+  { "pad": "Name", "flow": "Name", "steps": ["window", "path"], "note": "UIA Name" },
+  { "pad": "Id", "flow": "AutomationId", "steps": ["window", "path"], "note": "for example Id = btnStartHashCheck" },
+  { "pad": "Class", "flow": "ClassName", "steps": ["window", "path"], "note": "UIA ClassName" },
+  { "pad": "Process", "flow": "ProcessName", "steps": ["window"], "note": "image name without the .exe extension, compared case-insensitively; only in the steps of the window selector" }
+ ],
+ "ignoredWhenMarkedIgnored": ["Enabled", "Visible", "Password", "IsDefault", "Ordinal"],
+ "ignoredNote": "PAD attributes that carry an 'ignore' mark are dropped. An attribute from this list (or any other PAD attribute) that is NOT marked ignored makes the call unsupported: the converter does not approximate it.",
+ "operators": [
+  { "pad": "EqualTo", "flow": "eq" },
+  { "pad": "NotEqualTo", "flow": "ne" },
+  { "pad": "Contains", "flow": "contains" },
+  { "pad": "StartsWith", "flow": "startsWith" },
+  { "pad": "EndsWith", "flow": "endsWith" }
+ ],
+ "unsupportedOperators": ["RegularExpression", "DoesNotContain", "DoesNotStartWith", "DoesNotEndWith"],
+ "unsupportedValues": ["a variable reference inside a value (%x%)", "a regular expression", "an image", "a browser (web) selector"]
+}

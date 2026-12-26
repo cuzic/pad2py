@@ -1,0 +1,6 @@
+BLOCK 
+    File.Copy Files: $'''a.txt''' Destination: $'''b.txt''' IfFileExists: File.IfExists.DoNothing CopiedFiles=> Copied
+    File.Delete Files: $'''c.txt'''
+ON BLOCK ERROR
+REPEAT ACTION
+END

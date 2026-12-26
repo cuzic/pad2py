@@ -1,0 +1,8 @@
+{
+  "input": {
+    "path": "${ROOT}/a.bin"
+  },
+  "expect": {
+    "error": "FileNotFound"
+  }
+}

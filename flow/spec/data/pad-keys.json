@@ -1,0 +1,596 @@
+{
+ "description": "PAD SendKeys key names mapped to Windows virtual-key codes (ui.md section 5). Names are matched case-insensitively. 'category' is 'special' (a key) or 'modifier' (held while the following group is typed). 'movesFocus': pressing the key can move the keyboard focus, so a call after it cannot rely on the element focused before (ui.md section 4.3); any combination with the 'alt' modifier also moves the focus. 'confidence': 'high' = a name the reference tests exercised or a key every PAD version has; 'medium' = standard and widely documented but not exercised; 'uncertain' = recalled from the PAD documentation without verification (the exact set of aliases may differ between PAD versions). A name that is not in this table is InvalidArgument. Two literal characters are written '{{}' and '{}}'; those spellings are 'medium' confidence.",
+ "syntax": {
+  "token": "'{' name '}'",
+  "group": "modifier-token '(' text ')'",
+  "literalBraces": {
+   "{": "{{}",
+   "}": "{}}"
+  },
+  "note": "Characters outside {} are typed literally. A modifier token holds the modifier while the parenthesised text (which may contain tokens) is typed: {Control}(a). A modifier token not followed by '(' is InvalidArgument.",
+  "singleCharacterToken": {
+   "form": "'{' letter-or-digit '}'",
+   "meaning": "that character as a key press, accepted inside a modifier group: {Control}({A})",
+   "confidence": "uncertain"
+  }
+ },
+ "keys": [
+  {
+   "names": [
+    "enter"
+   ],
+   "vk": "0x0D",
+   "category": "special",
+   "confidence": "high",
+   "movesFocus": true
+  },
+  {
+   "names": [
+    "tab"
+   ],
+   "vk": "0x09",
+   "category": "special",
+   "confidence": "high",
+   "movesFocus": true
+  },
+  {
+   "names": [
+    "home"
+   ],
+   "vk": "0x24",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "end"
+   ],
+   "vk": "0x23",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "esc",
+    "escape"
+   ],
+   "vk": "0x1B",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "backspace"
+   ],
+   "vk": "0x08",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "delete",
+    "del"
+   ],
+   "vk": "0x2E",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "left"
+   ],
+   "vk": "0x25",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "right"
+   ],
+   "vk": "0x27",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "up"
+   ],
+   "vk": "0x26",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "down"
+   ],
+   "vk": "0x28",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "pageup"
+   ],
+   "vk": "0x21",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "pagedown"
+   ],
+   "vk": "0x22",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "space"
+   ],
+   "vk": "0x20",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f1"
+   ],
+   "vk": "0x70",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f2"
+   ],
+   "vk": "0x71",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f3"
+   ],
+   "vk": "0x72",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f4"
+   ],
+   "vk": "0x73",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f5"
+   ],
+   "vk": "0x74",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f6"
+   ],
+   "vk": "0x75",
+   "category": "special",
+   "confidence": "high",
+   "movesFocus": true
+  },
+  {
+   "names": [
+    "f7"
+   ],
+   "vk": "0x76",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f8"
+   ],
+   "vk": "0x77",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f9"
+   ],
+   "vk": "0x78",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f10"
+   ],
+   "vk": "0x79",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f11"
+   ],
+   "vk": "0x7A",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f12"
+   ],
+   "vk": "0x7B",
+   "category": "special",
+   "confidence": "high"
+  },
+  {
+   "names": [
+    "f13"
+   ],
+   "vk": "0x7C",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f14"
+   ],
+   "vk": "0x7D",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f15"
+   ],
+   "vk": "0x7E",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f16"
+   ],
+   "vk": "0x7F",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f17"
+   ],
+   "vk": "0x80",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f18"
+   ],
+   "vk": "0x81",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f19"
+   ],
+   "vk": "0x82",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f20"
+   ],
+   "vk": "0x83",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f21"
+   ],
+   "vk": "0x84",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f22"
+   ],
+   "vk": "0x85",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f23"
+   ],
+   "vk": "0x86",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "f24"
+   ],
+   "vk": "0x87",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "insert",
+    "ins"
+   ],
+   "vk": "0x2D",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "capslock"
+   ],
+   "vk": "0x14",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "numlock"
+   ],
+   "vk": "0x90",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "scrolllock"
+   ],
+   "vk": "0x91",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "printscreen"
+   ],
+   "vk": "0x2C",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "pause"
+   ],
+   "vk": "0x13",
+   "category": "special",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "apps"
+   ],
+   "vk": "0x5D",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad0"
+   ],
+   "vk": "0x60",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad1"
+   ],
+   "vk": "0x61",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad2"
+   ],
+   "vk": "0x62",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad3"
+   ],
+   "vk": "0x63",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad4"
+   ],
+   "vk": "0x64",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad5"
+   ],
+   "vk": "0x65",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad6"
+   ],
+   "vk": "0x66",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad7"
+   ],
+   "vk": "0x67",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad8"
+   ],
+   "vk": "0x68",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "numpad9"
+   ],
+   "vk": "0x69",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "multiply"
+   ],
+   "vk": "0x6A",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "add"
+   ],
+   "vk": "0x6B",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "subtract"
+   ],
+   "vk": "0x6D",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "decimal"
+   ],
+   "vk": "0x6E",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "divide"
+   ],
+   "vk": "0x6F",
+   "category": "special",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "control",
+    "ctrl"
+   ],
+   "vk": "0x11",
+   "category": "modifier",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "lcontrol"
+   ],
+   "vk": "0xA2",
+   "category": "modifier",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "rcontrol"
+   ],
+   "vk": "0xA3",
+   "category": "modifier",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "shift"
+   ],
+   "vk": "0x10",
+   "category": "modifier",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "lshift"
+   ],
+   "vk": "0xA0",
+   "category": "modifier",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "rshift"
+   ],
+   "vk": "0xA1",
+   "category": "modifier",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "alt"
+   ],
+   "vk": "0x12",
+   "category": "modifier",
+   "confidence": "medium",
+   "note": "a combination with Alt moves the focus (menu access)"
+  },
+  {
+   "names": [
+    "lalt"
+   ],
+   "vk": "0xA4",
+   "category": "modifier",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "ralt"
+   ],
+   "vk": "0xA5",
+   "category": "modifier",
+   "confidence": "uncertain"
+  },
+  {
+   "names": [
+    "win",
+    "lwin"
+   ],
+   "vk": "0x5B",
+   "category": "modifier",
+   "confidence": "medium"
+  },
+  {
+   "names": [
+    "rwin"
+   ],
+   "vk": "0x5C",
+   "category": "modifier",
+   "confidence": "uncertain"
+  }
+ ]
+}

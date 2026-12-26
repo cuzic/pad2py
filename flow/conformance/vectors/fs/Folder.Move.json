@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.Move.move_nests_under_destination",
+      "action": "Folder.Move",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/src",
+        "Destination": "${ROOT}/dst"
+      },
+      "setup": [
+        {
+          "path": "src/a.txt",
+          "text": "a"
+        },
+        {
+          "path": "dst",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/dst/src"
+        },
+        "files": {
+          "dst/src/a.txt": {
+            "text": "a"
+          }
+        },
+        "dirs": [
+          "dst",
+          "dst/src"
+        ]
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見131",
+      "provenance_evidence": "知見131(実機確認済み): `destination`は`copy_folder()`(知見130)と同じく既存の親フォルダで、結果は`destination/<sourceの名前>`にネストされる。",
+      "source": "tests/test_pad_action_lib_folder.py::test_move_folder"
+    },
+    {
+      "id": "Folder.Move.move_requires_existing_destination",
+      "action": "Folder.Move",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/src",
+        "Destination": "${ROOT}/does_not_exist"
+      },
+      "setup": [
+        {
+          "path": "src",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "error": {
+          "code": "DirectoryNotFound"
+        },
+        "files": {},
+        "dirs": [
+          "src"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_move_folder_requires_existing_destination"
+    },
+    {
+      "id": "Folder.Move.move_existing_nested_target_raises",
+      "action": "Folder.Move",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/src",
+        "Destination": "${ROOT}/dst"
+      },
+      "setup": [
+        {
+          "path": "src",
+          "dir": true
+        },
+        {
+          "path": "dst/src",
+          "dir": true
+        }
+      ],
+      "expect": {
+        "error": {
+          "code": "AlreadyExists"
+        },
+        "files": {},
+        "dirs": [
+          "dst",
+          "dst/src",
+          "src"
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_move_folder_existing_nested_target_raises"
+    }
+  ]
+}

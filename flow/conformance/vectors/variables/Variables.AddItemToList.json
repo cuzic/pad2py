@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.AddItemToList.list_add_item",
+      "action": "Variables.AddItemToList",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "List": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          }
+        ],
+        "Item": {
+          "$int": "3"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          {
+            "$int": "1"
+          },
+          {
+            "$int": "2"
+          },
+          {
+            "$int": "3"
+          }
+        ]
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_add_item_to_list_mutates_in_place"
+    }
+  ]
+}

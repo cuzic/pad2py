@@ -1,0 +1,85 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.ReadTextFromFile.read_text_default_utf8",
+      "action": "File.ReadTextFromFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "hello"
+        }
+      ],
+      "expect": {
+        "result": "hello",
+        "files": {
+          "a.txt": {
+            "text": "hello"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_read_text_from_file_default_utf8"
+    },
+    {
+      "id": "File.ReadTextFromFile.read_text_as_list",
+      "action": "File.ReadTextFromFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/a.txt",
+        "StoreContentAs": "List"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a\nb\nc"
+        }
+      ],
+      "expect": {
+        "result": [
+          "a",
+          "b",
+          "c"
+        ],
+        "files": {
+          "a.txt": {
+            "text": "a\nb\nc"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_read_text_from_file_as_list"
+    },
+    {
+      "id": "File.ReadTextFromFile.read_text_missing_raises",
+      "action": "File.ReadTextFromFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "File": "${ROOT}/nonexistent/path.txt"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FileNotFound"
+        },
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_read_text_from_file_missing_raises"
+    }
+  ]
+}

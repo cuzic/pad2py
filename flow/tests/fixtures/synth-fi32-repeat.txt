@@ -1,0 +1,8 @@
+Folder.Create FolderPath: $'''a'''
+ON ERROR REPEAT 3 TIMES WAIT 5
+END
+Folder.Create FolderPath: $'''b'''
+    ON ERROR REPEAT 2 TIMES WAIT 1
+    ON ERROR
+        SET Other TO $'''fallback'''
+    END

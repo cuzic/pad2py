@@ -1,0 +1,211 @@
+{
+  "truestepFlow": "0.1",
+  "name": "synth_block_error_next",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "synth_block_error_next.txt"
+  },
+  "globals": {
+    "Copied": {
+      "type": "any"
+    },
+    "LoopIndex": {
+      "type": "any"
+    },
+    "Failed": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.copy",
+              "args": {
+                "Files": "a.txt",
+                "Destination": "b.txt",
+                "IfFileExists": "DoNothing"
+              },
+              "bind": {
+                "Copied": "CopiedFiles"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_next.txt",
+                "path": "main/1/body/0",
+                "action": "File.Copy"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "*"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "Failed",
+                  "value": "yes",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_block_error_next.txt",
+                    "path": "main/1/onError/arm0/1",
+                    "action": "SET"
+                  },
+                  "note": "keep going after a failed action"
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_next.txt",
+            "path": "main/1/onError",
+            "action": "ON BLOCK ERROR"
+          },
+          "note": "copy then clean up"
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "pad.eq",
+            "args": [
+              {
+                "var": "Copied"
+              },
+              "x"
+            ]
+          },
+          "then": [
+            {
+              "kind": "try",
+              "body": [
+                {
+                  "kind": "call",
+                  "capability": "pad.file.delete",
+                  "args": {
+                    "Files": "c.txt"
+                  },
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_block_error_next.txt",
+                    "path": "main/1/body/1/arm0/0",
+                    "action": "File.Delete"
+                  }
+                }
+              ],
+              "catch": [
+                {
+                  "codes": [
+                    "*"
+                  ],
+                  "body": [
+                    {
+                      "kind": "assign",
+                      "var": "Failed",
+                      "value": "yes",
+                      "origin": {
+                        "tool": "pad",
+                        "file": "synth_block_error_next.txt",
+                        "path": "main/1/onError/arm0/1",
+                        "action": "SET"
+                      },
+                      "note": "keep going after a failed action"
+                    }
+                  ]
+                }
+              ],
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_next.txt",
+                "path": "main/1/onError",
+                "action": "ON BLOCK ERROR"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_next.txt",
+            "path": "main/1/body/1",
+            "action": "IF"
+          }
+        },
+        {
+          "kind": "forRange",
+          "var": "LoopIndex",
+          "from": {
+            "$int": "1"
+          },
+          "to": {
+            "$int": "3"
+          },
+          "step": {
+            "$int": "1"
+          },
+          "max": 3,
+          "body": [
+            {
+              "kind": "try",
+              "body": [
+                {
+                  "kind": "call",
+                  "capability": "pad.file.delete",
+                  "args": {
+                    "Files": "d.txt"
+                  },
+                  "origin": {
+                    "tool": "pad",
+                    "file": "synth_block_error_next.txt",
+                    "path": "main/1/body/2/body/0",
+                    "action": "File.Delete"
+                  }
+                }
+              ],
+              "catch": [
+                {
+                  "codes": [
+                    "*"
+                  ],
+                  "body": [
+                    {
+                      "kind": "assign",
+                      "var": "Failed",
+                      "value": "yes",
+                      "origin": {
+                        "tool": "pad",
+                        "file": "synth_block_error_next.txt",
+                        "path": "main/1/onError/arm0/1",
+                        "action": "SET"
+                      },
+                      "note": "keep going after a failed action"
+                    }
+                  ]
+                }
+              ],
+              "origin": {
+                "tool": "pad",
+                "file": "synth_block_error_next.txt",
+                "path": "main/1/onError",
+                "action": "ON BLOCK ERROR"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_block_error_next.txt",
+            "path": "main/1/body/2",
+            "action": "LOOP"
+          }
+        }
+      ]
+    }
+  }
+}

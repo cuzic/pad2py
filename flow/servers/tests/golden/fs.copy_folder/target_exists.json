@@ -1,0 +1,16 @@
+{
+  "setup": {
+    "src/a.txt": "a"
+  },
+  "setupDirs": [
+    "dst/src"
+  ],
+  "input": {
+    "source": "${ROOT}/src",
+    "destination": "${ROOT}/dst",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "error": "AlreadyExists"
+  }
+}

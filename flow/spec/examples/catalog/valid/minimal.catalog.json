@@ -1,0 +1,15 @@
+{ "schemaVersion": 6,
+  "server": { "name": "truestep-example", "version": "0.0.1" },
+  "actions": [
+    { "id": "mail.send", "description": "send a mail",
+      "safety": { "effect": "Additive", "idempotent": false }, "requiresCallId": true,
+      "verification": { "verifiable": false, "reason": "SMTP acceptance is not delivery" },
+      "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true },
+      "inputSchema": { "type": "object", "properties": {
+          "connection": { "type": "string", "x-flow-type": "connection" },
+          "to": { "type": "string" }, "subject": { "type": "string" },
+          "callId": { "type": "string", "minLength": 1 } },
+        "required": ["connection", "to", "subject", "callId"], "additionalProperties": false },
+      "outputSchema": { "type": "object", "properties": { "verification": { "type": "object" } },
+        "required": ["verification"], "additionalProperties": false },
+      "errors": [ { "code": "InvalidArgument", "timing": "BeforeEffect" }, { "code": "SendFailed", "timing": "MaybeAfterEffect" } ] } ] }

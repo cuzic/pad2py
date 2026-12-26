@@ -1,0 +1,31 @@
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence DisplayName="Main">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="msg" />
+    </Sequence.Variables>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[Now.ToString]</InArgument></Assign.Value>
+    </Assign>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[Environment.CurrentDirectory]</InArgument></Assign.Value>
+    </Assign>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[DateTime.Now]</InArgument></Assign.Value>
+    </Assign>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[StringSplitOptions.None]</InArgument></Assign.Value>
+    </Assign>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[System.Guid.NewGuid.ToString]</InArgument></Assign.Value>
+    </Assign>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[msg]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[typoVar123]</InArgument></Assign.Value>
+    </Assign>
+  </Sequence>
+</Activity>

@@ -1,0 +1,4 @@
+{ "truestepFlow": "0.1", "entry": "main",
+  "globals": { "xs": { "type": "list<int>" } },
+  "flows": { "main": { "body": [
+    { "kind": "assign", "var": "xs", "value": [1, 2, 3] } ] } } }

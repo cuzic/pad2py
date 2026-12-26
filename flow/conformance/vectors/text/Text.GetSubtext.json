@@ -1,0 +1,89 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.GetSubtext.subtext_from_position",
+      "action": "Text.GetSubtext",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello world",
+        "CharacterPosition": {
+          "$int": "6"
+        },
+        "start_index": "CharacterPosition"
+      },
+      "setup": [],
+      "expect": {
+        "result": "world"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_get_subtext_basic"
+    },
+    {
+      "id": "Text.GetSubtext.subtext_number_of_chars",
+      "action": "Text.GetSubtext",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello",
+        "NumberOfChars": {
+          "$int": "3"
+        },
+        "length": "NumberOfChars"
+      },
+      "setup": [],
+      "expect": {
+        "result": "hel"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_get_subtext_basic"
+    },
+    {
+      "id": "Text.GetSubtext.subtext_start_out_of_range",
+      "action": "Text.GetSubtext",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hi",
+        "start_index": "CharacterPosition",
+        "CharacterPosition": {
+          "$int": "10"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_get_subtext_out_of_range_raises"
+    },
+    {
+      "id": "Text.GetSubtext.subtext_length_out_of_range",
+      "action": "Text.GetSubtext",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hi",
+        "length": "NumberOfChars",
+        "NumberOfChars": {
+          "$int": "-1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "IndexOutOfRange"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_get_subtext_out_of_range_raises"
+    }
+  ]
+}

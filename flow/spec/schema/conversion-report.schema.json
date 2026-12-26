@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.invalid/spec/0.1/conversion-report.schema.json",
+  "title": "flow conversion report",
+  "description": "The report a converter writes next to a program (spec/conversion-report.md, program.md section 8).",
+  "type": "object",
+  "required": ["flowReport", "converter", "source", "program", "summary", "items", "unsupported", "assumptions", "secrets", "notes"],
+  "properties": {
+    "flowReport": { "const": "0.1" },
+    "converter": { "type": "string" },
+    "source": {
+      "type": "object",
+      "required": ["tool", "file"],
+      "properties": { "tool": { "enum": ["pad", "uipath", "other"] }, "file": { "type": "string" } },
+      "additionalProperties": false
+    },
+    "program": { "type": "string" },
+    "summary": {
+      "type": "object",
+      "required": ["items", "converted", "approximated", "unsupported", "ignored", "byKind"],
+      "properties": {
+        "items": { "type": "integer", "minimum": 0 },
+        "converted": { "type": "integer", "minimum": 0 },
+        "approximated": { "type": "integer", "minimum": 0 },
+        "unsupported": { "type": "integer", "minimum": 0 },
+        "ignored": { "type": "integer", "minimum": 0 },
+        "byKind": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["converted", "approximated", "unsupported", "ignored"],
+            "properties": {
+              "converted": { "type": "integer", "minimum": 0 },
+              "approximated": { "type": "integer", "minimum": 0 },
+              "unsupported": { "type": "integer", "minimum": 0 },
+              "ignored": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "action", "kind", "status", "emits"],
+        "properties": {
+          "path": { "type": "string" },
+          "action": { "type": "string" },
+          "kind": { "type": "string" },
+          "status": { "enum": ["converted", "approximated", "unsupported", "ignored"] },
+          "emits": { "type": "string" },
+          "reason": { "type": "string" },
+          "notes": { "type": "array", "items": { "type": "string" } }
+        },
+        "if": { "properties": { "status": { "const": "unsupported" } } },
+        "then": { "required": ["reason"] },
+        "additionalProperties": false
+      }
+    },
+    "unsupported": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "action", "reason"],
+        "properties": { "path": { "type": "string" }, "action": { "type": "string" }, "reason": { "type": "string" } },
+        "additionalProperties": false
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "path", "detail"],
+        "properties": {
+          "code": { "type": "string" },
+          "path": { "type": "string" },
+          "detail": { "type": "string" },
+          "value": {}
+        },
+        "additionalProperties": false
+      }
+    },
+    "secrets": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

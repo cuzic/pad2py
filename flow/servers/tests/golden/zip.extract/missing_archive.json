@@ -1,0 +1,12 @@
+{
+  "input": {
+    "archive": "${ROOT}/none.zip",
+    "destination": "${ROOT}/out"
+  },
+  "expect": {
+    "error": "FileNotFound"
+  },
+  "dirs": {
+    "out": false
+  }
+}

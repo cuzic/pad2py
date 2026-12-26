@@ -56,7 +56,7 @@ def generate_ui_segment(nodes, ctx: CodegenContext, render_python) -> str | None
         control_types = ("Button",)
     before, after = nodes[:index], nodes[index + 1:]
     for node in before + after:
-        if isinstance(node, SetVariableRecord) and type(node.value) in (str, int, float, bool):
+        if isinstance(node, SetVariableRecord) and isinstance(node.value, (str, int, float, bool)):  # PadText は str の派生
             continue
         if (
             isinstance(node, ActionRecord)

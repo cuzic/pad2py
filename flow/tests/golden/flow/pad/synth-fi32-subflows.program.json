@@ -1,0 +1,121 @@
+{
+  "truestepFlow": "0.1",
+  "name": "synth-fi32-subflows",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "synth-fi32-subflows.txt"
+  },
+  "inputs": {
+    "out_sent": {
+      "type": "any"
+    }
+  },
+  "globals": {
+    "in_to": {
+      "type": "any"
+    },
+    "Done": {
+      "type": "any"
+    },
+    "Title": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "callFlow",
+          "flow": "Build_Report",
+          "args": {},
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "main/0",
+            "action": "CALL Build Report"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "in_to",
+          "value": "team",
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "main/1",
+            "action": "CALL SendMail"
+          }
+        },
+        {
+          "kind": "callFlow",
+          "flow": "SendMail",
+          "args": {},
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "main/1",
+            "action": "CALL SendMail"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "Done",
+          "value": {
+            "var": "out_sent"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "main/1",
+            "action": "CALL SendMail"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "CALL Missing",
+          "reason": "CALL to unknown subflow 'Missing' (no FUNCTION of this name in the file)",
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "main/2",
+            "action": "CALL Missing"
+          }
+        }
+      ]
+    },
+    "Build_Report": {
+      "body": [
+        {
+          "kind": "assign",
+          "var": "Title",
+          "value": "Q1",
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "Build_Report/0",
+            "action": "SET"
+          }
+        }
+      ]
+    },
+    "SendMail": {
+      "body": [
+        {
+          "kind": "assign",
+          "var": "Done",
+          "value": true,
+          "origin": {
+            "tool": "pad",
+            "file": "synth-fi32-subflows.txt",
+            "path": "SendMail/0",
+            "action": "SET"
+          }
+        }
+      ]
+    }
+  }
+}

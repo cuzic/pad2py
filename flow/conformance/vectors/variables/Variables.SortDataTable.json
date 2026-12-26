@@ -1,0 +1,121 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.SortDataTable.table_sort",
+      "action": "Variables.SortDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "2"
+                }
+              ],
+              [
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnName": "a"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_sort_datatable"
+    },
+    {
+      "id": "Variables.SortDataTable.table_sort_by_column_index",
+      "action": "Variables.SortDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "DataTable": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "x",
+                {
+                  "$int": "2"
+                }
+              ],
+              [
+                "y",
+                {
+                  "$int": "1"
+                }
+              ]
+            ]
+          }
+        },
+        "ColumnName": {
+          "$int": "1"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "y",
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                "x",
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_sort_datatable_by_column_index"
+    }
+  ]
+}

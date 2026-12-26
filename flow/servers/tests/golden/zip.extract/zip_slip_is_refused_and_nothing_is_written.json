@@ -1,0 +1,20 @@
+{
+  "setupZips": {
+    "in.zip": {
+      "../escaped.txt": "evil"
+    }
+  },
+  "input": {
+    "archive": "${ROOT}/in.zip",
+    "destination": "${ROOT}/out"
+  },
+  "expect": {
+    "error": "FormatError"
+  },
+  "files": {
+    "escaped.txt": null
+  },
+  "dirs": {
+    "out": false
+  }
+}

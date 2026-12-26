@@ -1,0 +1,337 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.RenameFiles.rename_make_sequential_shared_numberer",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "MakeSequential",
+        "names": [
+          "file.txt",
+          "file.txt"
+        ],
+        "start": {
+          "$int": "1"
+        },
+        "increment": {
+          "$int": "1"
+        },
+        "digits": {
+          "$int": "3"
+        },
+        "separator": ""
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "file001.txt",
+          "file002.txt"
+        ],
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_make_sequential_uses_shared_numberer_state"
+    },
+    {
+      "id": "File.RenameFiles.rename_make_sequential_default_separator",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "MakeSequential",
+        "names": [
+          "file.txt"
+        ],
+        "start": {
+          "$int": "1"
+        },
+        "increment": {
+          "$int": "1"
+        },
+        "digits": {
+          "$int": "2"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "file 01.txt"
+        ],
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_make_sequential_default_separator_is_space"
+    },
+    {
+      "id": "File.RenameFiles.rename_make_sequential_new_base_text",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "MakeSequential",
+        "names": [
+          "ignored.txt"
+        ],
+        "start": {
+          "$int": "5"
+        },
+        "increment": {
+          "$int": "1"
+        },
+        "base_text": "report",
+        "position": "BeforeName",
+        "separator": "_"
+      },
+      "setup": [],
+      "expect": {
+        "result": [
+          "5_report.txt"
+        ],
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_make_sequential_before_name_with_new_base_text"
+    },
+    {
+      "id": "File.RenameFiles.rename_add_datetime_after",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "AddDateTime",
+        "original_name": "file.txt",
+        "timestamp": {
+          "$datetime": "2026-11-06T09:30:00"
+        },
+        "dotnet_format": "yyyyMMdd"
+      },
+      "setup": [],
+      "expect": {
+        "result": "file 20261106.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_add_datetime_converts_dotnet_format_and_inserts_separator"
+    },
+    {
+      "id": "File.RenameFiles.rename_add_datetime_before",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "AddDateTime",
+        "original_name": "file.txt",
+        "timestamp": {
+          "$datetime": "2026-11-06T09:30:00"
+        },
+        "dotnet_format": "yyyyMMdd",
+        "position": "BeforeName",
+        "separator": "-"
+      },
+      "setup": [],
+      "expect": {
+        "result": "20261106-file.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_add_datetime_converts_dotnet_format_and_inserts_separator"
+    },
+    {
+      "id": "File.RenameFiles.rename_add_text_after",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "AddText",
+        "original_name": "file.txt",
+        "text": "_v2",
+        "position": "AfterName"
+      },
+      "setup": [],
+      "expect": {
+        "result": "file_v2.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_schemes"
+    },
+    {
+      "id": "File.RenameFiles.rename_add_text_before",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "AddText",
+        "original_name": "file.txt",
+        "text": "v2_",
+        "position": "BeforeName"
+      },
+      "setup": [],
+      "expect": {
+        "result": "v2_file.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_schemes"
+    },
+    {
+      "id": "File.RenameFiles.rename_set_new_name",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "SetNewName",
+        "original_name": "old.txt",
+        "new_name": "new"
+      },
+      "setup": [],
+      "expect": {
+        "result": "new.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_schemes"
+    },
+    {
+      "id": "File.RenameFiles.rename_remove_text",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "RemoveText",
+        "original_name": "file_old.txt",
+        "text": "_old"
+      },
+      "setup": [],
+      "expect": {
+        "result": "file.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_schemes"
+    },
+    {
+      "id": "File.RenameFiles.rename_replace_text",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "ReplaceText",
+        "original_name": "file_old.txt",
+        "find": "old",
+        "replace": "new"
+      },
+      "setup": [],
+      "expect": {
+        "result": "file_new.txt",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_schemes"
+    },
+    {
+      "id": "File.RenameFiles.rename_change_extension",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "ChangeExtension",
+        "original_name": "file.txt",
+        "new_extension": "csv"
+      },
+      "setup": [],
+      "expect": {
+        "result": "file.csv",
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_rename_schemes"
+    },
+    {
+      "id": "File.RenameFiles.rename_apply_case_insensitive_noop",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "Apply",
+        "directory": "${ROOT}",
+        "original_name": "File.txt",
+        "new_name": "file.txt"
+      },
+      "setup": [
+        {
+          "path": "File.txt",
+          "text": "x"
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/File.txt"
+        },
+        "files": {
+          "File.txt": {
+            "text": "x"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_apply_rename_is_case_insensitive_noop_for_same_name"
+    },
+    {
+      "id": "File.RenameFiles.rename_apply_do_nothing_skips_existing_target",
+      "action": "File.RenameFiles",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "scheme": "Apply",
+        "directory": "${ROOT}",
+        "original_name": "a.txt",
+        "new_name": "b.txt"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a"
+        },
+        {
+          "path": "b.txt",
+          "text": "b"
+        }
+      ],
+      "expect": {
+        "result": {
+          "$path": "${ROOT}/a.txt"
+        },
+        "files": {
+          "a.txt": {
+            "text": "a"
+          },
+          "b.txt": {
+            "text": "b"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_apply_rename_do_nothing_skips_existing_target"
+    }
+  ]
+}

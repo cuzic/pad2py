@@ -1,0 +1,3 @@
+{ "setup": { "u16.txt": { "text": "ab日", "encoding": "utf-16", "bom": false } },
+  "input": { "path": "${ROOT}/u16.txt", "encoding": "utf-16le" },
+  "expect": { "output": { "text": "ab日", "length": 3 } } }

@@ -1,0 +1,4 @@
+{ "setup": { "a.txt": "new", "b.txt": "old" },
+  "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/b.txt", "ifExists": "AddSequentialSuffix" },
+  "expect": { "error": "InvalidArgument", "message": "callId" },
+  "files": { "b (1).txt": null } }

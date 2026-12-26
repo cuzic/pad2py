@@ -1,0 +1,10 @@
+{
+ "description": "PAD element tags and the UIA ControlTypes they are known to match (ui.md section 2.4). A hint only: matching uses attributes, and a ControlType outside the set is reported as evidence 'controlTypeMismatch', never a failure. Only tags verified on a real machine are listed. A tag that is not listed (for example 'startbutton') is converted without a hint.",
+ "tags": {
+  "button": { "controlTypes": ["Button"] },
+  "edit": { "controlTypes": ["Edit"] },
+  "text": { "controlTypes": ["Text"] },
+  "window": { "controlTypes": ["Window"] },
+  "document": { "controlTypes": ["Document", "Edit"], "note": "a plain-text editor body is Edit in one UIA client and Document in another" }
+ }
+}

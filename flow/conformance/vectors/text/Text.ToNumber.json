@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.ToNumber.text_to_number_strips_thousands",
+      "action": "Text.ToNumber",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "1,234.50"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$number": "1234.5"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_text_to_number_strips_thousands_separator"
+    },
+    {
+      "id": "Text.ToNumber.text_to_number_invalid",
+      "action": "Text.ToNumber",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "not a number"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FormatError"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_text_to_number_invalid_raises"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "truestepFlow": "0.1",
+  "name": "closewindow_by_instance",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "closewindow_by_instance.txt"
+  },
+  "inputs": {
+    "AutomationWindow2": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.closeWindow.closeByInstanceOrHandle",
+          "args": {
+            "WindowInstance": {
+              "var": "AutomationWindow2"
+            }
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "closewindow_by_instance.txt",
+            "path": "main/0",
+            "action": "UIAutomation.CloseWindow.CloseByInstanceOrHandle"
+          }
+        }
+      ]
+    }
+  }
+}

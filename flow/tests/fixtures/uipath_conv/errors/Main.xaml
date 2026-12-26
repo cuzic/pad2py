@@ -1,0 +1,76 @@
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:sio="clr-namespace:System.IO;assembly=mscorlib" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=mscorlib">
+  <Sequence DisplayName="Main">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:Object" Name="o" />
+      <Variable x:TypeArguments="x:String" Name="label" />
+      <Variable x:TypeArguments="x:Int32" Name="count" />
+    </Sequence.Variables>
+    <TryCatch DisplayName="Typed">
+      <TryCatch.Try>
+        <Throw Exception="[New BusinessRuleException(&quot;rule broken&quot;)]" />
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="ui:BusinessRuleException">
+          <ActivityAction x:TypeArguments="ui:BusinessRuleException">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="ui:BusinessRuleException" Name="ex" />
+            </ActivityAction.Argument>
+            <ActivityAction.Handler>
+              <ui:LogMessage Level="Warn" Message="[ex.Message]" />
+            </ActivityAction.Handler>
+          </ActivityAction>
+        </Catch>
+        <Catch x:TypeArguments="sio:IOException">
+          <ActivityAction x:TypeArguments="sio:IOException">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="sio:IOException" Name="ioex" />
+            </ActivityAction.Argument>
+            <ActivityAction.Handler>
+              <ui:LogMessage Level="Warn" Message="[&quot;io failure&quot;]" />
+            </ActivityAction.Handler>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+    <TryCatch DisplayName="Throw only">
+      <TryCatch.Try>
+        <Throw Exception="[New System.IO.IOException(&quot;disk&quot;)]" />
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="s:Exception" Name="any" />
+            </ActivityAction.Argument>
+            <ActivityAction.Handler>
+              <ui:LogMessage Level="Info" Message="[&quot;caught&quot;]" />
+            </ActivityAction.Handler>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+    </TryCatch>
+    <ui:RetryScope DisplayName="Retry" NumberOfRetries="3" RetryInterval="00:00:02">
+      <ui:RetryScope.ActivityBody>
+        <ActivityAction>
+          <Sequence DisplayName="Action">
+            <ui:LogMessage Level="Info" Message="[&quot;attempt&quot;]" />
+          </Sequence>
+        </ActivityAction>
+      </ui:RetryScope.ActivityBody>
+      <ui:RetryScope.Condition>
+        <ActivityFunc x:TypeArguments="x:Boolean" />
+      </ui:RetryScope.Condition>
+    </ui:RetryScope>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:String">[label]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:String">[&quot;value: &quot; &amp; o &amp; &quot; / &quot; &amp; count]</InArgument></Assign.Value>
+    </Assign>
+    <ui:InterruptibleWhile Condition="[o &lt; 10]" DisplayName="While">
+      <ui:InterruptibleWhile.Body>
+        <Sequence DisplayName="Body">
+          <ui:LogMessage Level="Info" Message="[&quot;tick&quot;]" />
+        </Sequence>
+      </ui:InterruptibleWhile.Body>
+    </ui:InterruptibleWhile>
+  </Sequence>
+</Activity>

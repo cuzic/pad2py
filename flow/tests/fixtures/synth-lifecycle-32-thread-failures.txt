@@ -1,0 +1,30 @@
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> G1
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: G1 TextToSend: $'''a''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: U1 TextToSend: $'''b''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> D1
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> D1
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: D1 TextToSend: $'''c''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> A1
+SET A1 TO $'''x'''
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: A1 TextToSend: $'''d''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> B1
+System.RunApplication.RunApplication ApplicationPath: $'''C:\tools\app.exe''' ProcessId=> B1
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: B1 TextToSend: $'''e''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: E1 TextToSend: $'''f''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> E1
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> C1
+SET C2 TO C1
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: C2 TextToSend: $'''g''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.GetWindow.GetUseTimeout Control: W BringWindowToFront: False Timeout: 5 WindowInstance=> V1
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: V1 TextToSend: $'''h''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+IF 1 = 1 THEN
+    UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> N1
+END
+MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: N1 TextToSend: $'''i''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+UIAutomation.GetWindow.GetUseTimeout Control: appmask['Npad'] BringWindowToFront: False Timeout: 5 WindowInstance=> M1
+IF 1 = 1 THEN
+    MouseAndKeyboard.SendKeys.FocusAndSendKeysByInstanceOrHandle WindowInstance: M1 TextToSend: $'''j''' DelayBetweenKeystrokes: 10 SendTextAsHardwareKeys: False
+END
+
+# [ControlRepository][PowerAutomateDesktop]
+{"ControlRepositorySymbols": [{"Name": "appmask", "Repository": "{\"Screens\": [{\"Name\": \"Npad\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"window\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Process\", \"Operation\": \"EqualTo\", \"Value\": \"Notepad\", \"Ignore\": false, \"IsOrdinal\": false}, {\"Name\": \"Name\", \"Operation\": \"Contains\", \"Value\": \"Notepad\", \"Ignore\": false, \"IsOrdinal\": false}]}]}], \"Controls\": [{\"Name\": \"Doc\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"document\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Class\", \"Operation\": \"EqualTo\", \"Value\": \"Edit\", \"Ignore\": false, \"IsOrdinal\": false}]}]}]}, {\"Name\": \"Field\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"edit\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Id\", \"Operation\": \"EqualTo\", \"Value\": \"name-field\", \"Ignore\": false, \"IsOrdinal\": false}]}]}]}]}, {\"Name\": \"Calc\", \"Selectors\": [{\"Elements\": [{\"Tag\": \"window\", \"Ignore\": false, \"Attributes\": [{\"Name\": \"Process\", \"Operation\": \"EqualTo\", \"Value\": \"calculator\", \"Ignore\": false, \"IsOrdinal\": false}, {\"Name\": \"Name\", \"Operation\": \"EqualTo\", \"Value\": \"Calculator\", \"Ignore\": false, \"IsOrdinal\": false}]}]}], \"Controls\": []}]}"}]}

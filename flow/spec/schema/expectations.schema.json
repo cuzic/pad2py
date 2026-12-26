@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.invalid/spec/0.1/expectations.schema.json",
+  "title": "flow UI expectations file",
+  "description": "Per call position, the Expect that confirms the call and its approval state (ui.md section 7). The file holds no hash of the program or the selectors file: the binding pins the file, and the load-time check U3 compares positions, capability, target and targetSelector.",
+  "type": "object",
+  "required": ["flowUiExpectations", "positions"],
+  "properties": {
+    "flowUiExpectations": { "const": "0.1" },
+    "program": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "derivation": {
+      "type": "object",
+      "required": ["tool", "floorMs", "runs"],
+      "properties": {
+        "tool": { "type": "string", "minLength": 1 },
+        "floorMs": { "type": "integer", "minimum": 0 },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "input"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "input": { "type": "string", "description": "An identifier of the run's input, never the input value." },
+              "valuesWindow": { "type": "boolean" },
+              "events": {
+                "type": "object",
+                "required": ["format", "sha256"],
+                "properties": { "format": { "type": "string" }, "sha256": { "$ref": "#/$defs/sha256" } },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "positions": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/staticPosition" },
+      "additionalProperties": { "$ref": "#/$defs/position" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "staticPosition": {
+      "description": "A call position without the run id and without iteration or attempt selectors (ui.md section 6).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_%-]+(\\.[0-9]+|\\.[tebfor]|\\.c[0-9]+|:[A-Za-z0-9_%-]+)*$"
+    },
+    "uiRef": { "type": "string", "pattern": "^[^/]+/[^/]+$", "description": "'Screen/Control' with '/' and '%' in names escaped." },
+    "uiTarget": { "type": "string", "pattern": "^[^/]+(/[^/]+)?$", "description": "'Screen/Control' or, for the screen-strength uiContext of an implicit-target call, 'Screen' (ui.md section 3.3)." },
+    "withinMs": { "type": "integer", "minimum": 1 },
+    "expect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "scope", "match", "withinMs"],
+          "properties": {
+            "kind": { "const": "elementAppears" },
+            "scope": { "const": "targetWindow" },
+            "match": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
+            "element": { "oneOf": [ { "type": "null" }, { "$ref": "#/$defs/uiRef" } ] },
+            "withinMs": { "$ref": "#/$defs/withinMs" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "match", "withinMs"],
+          "properties": {
+            "kind": { "const": "windowAppears" },
+            "match": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string", "minLength": 1 } }, "additionalProperties": false },
+            "withinMs": { "$ref": "#/$defs/withinMs" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "element", "value", "withinMs"],
+          "properties": {
+            "kind": { "const": "valueEquals" },
+            "element": { "$ref": "#/$defs/uiRef" },
+            "value": {
+              "type": "object",
+              "required": ["arg"],
+              "properties": { "arg": { "type": "string", "minLength": 1 } },
+              "additionalProperties": false
+            },
+            "withinMs": { "$ref": "#/$defs/withinMs" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "approval": {
+      "type": "object",
+      "required": ["state"],
+      "properties": {
+        "state": { "enum": ["proposed", "approved", "rejected"] },
+        "by": { "type": "string", "minLength": 1 },
+        "at": { "type": "string", "format": "date-time" }
+      },
+      "if": { "properties": { "state": { "enum": ["approved", "rejected"] } } },
+      "then": { "required": ["by", "at"] },
+      "additionalProperties": false
+    },
+    "position": {
+      "type": "object",
+      "required": ["capability", "target", "targetSelector", "expect", "origin", "approval"],
+      "properties": {
+        "capability": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][A-Za-z0-9_]*)+$" },
+        "target": { "$ref": "#/$defs/uiTarget" },
+        "targetSelector": { "$ref": "selectors.schema.json#/$defs/resolved" },
+        "expect": { "oneOf": [ { "type": "null" }, { "$ref": "#/$defs/expect" } ] },
+        "origin": { "enum": ["derived", "manual"] },
+        "none": { "enum": ["NoEffectObserved", "EchoOnly", "NoStableCandidate", "AlignmentFailed", "NotDerivable", "VerifiedByTool"], "description": "Why a derived position has no Expect." },
+        "dropped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "class"],
+            "properties": {
+              "kind": { "enum": ["elementAppears", "windowAppears", "valueEquals"] },
+              "class": { "enum": ["unreadable", "volatile", "echo", "unconfirmed"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "required": ["proxy"],
+          "properties": {
+            "verb": { "type": "string" },
+            "latencyMs": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 1 },
+            "cause": { "enum": ["sameElement", "sameProcess", "none"] },
+            "runs": { "type": "integer", "minimum": 1 },
+            "proxy": { "const": true }
+          },
+          "additionalProperties": false
+        },
+        "note": { "type": "string" },
+        "approval": { "$ref": "#/$defs/approval" }
+      },
+      "allOf": [
+        { "if": { "properties": { "expect": { "type": "null" }, "origin": { "enum": ["derived"] } }, "required": ["origin"] }, "then": { "required": ["none"] } },
+        { "if": { "properties": { "expect": { "type": "object" } }, "required": ["expect"] }, "then": { "not": { "required": ["none"] } } }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

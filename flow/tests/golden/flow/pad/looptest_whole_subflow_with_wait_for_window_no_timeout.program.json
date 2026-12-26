@@ -1,0 +1,220 @@
+{
+  "truestepFlow": "0.1",
+  "name": "looptest_whole_subflow_with_wait_for_window_no_timeout",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt"
+  },
+  "globals": {
+    "PythonScriptOutput3": {
+      "type": "any"
+    },
+    "NewVar2": {
+      "type": "any"
+    },
+    "NewVar": {
+      "type": "any"
+    },
+    "PythonScriptOutput4": {
+      "type": "any"
+    },
+    "LoopIndex2": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "try",
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.scripting.runPythonScript.runPythonScript",
+              "args": {
+                "PythonCode": "open(r'C:\\Users\\user\\pad2py\\loop_counter.txt','w').close()"
+              },
+              "bind": {
+                "PythonScriptOutput3": "ScriptOutput"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                "path": "main/0",
+                "action": "Scripting.RunPythonScript.RunPythonScript"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "codes": [
+                "pad.scripting.RunPythonScriptError"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "NewVar2",
+                  "value": "script failed",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                    "path": "main/0/onError/arm0/0",
+                    "action": "SET"
+                  }
+                }
+              ]
+            },
+            {
+              "codes": [
+                "*"
+              ],
+              "body": [
+                {
+                  "kind": "assign",
+                  "var": "NewVar",
+                  "value": "recovered",
+                  "origin": {
+                    "tool": "pad",
+                    "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                    "path": "main/0/onError/arm1/0",
+                    "action": "SET"
+                  }
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+            "path": "main/0/onError",
+            "action": "ON ERROR"
+          }
+        },
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.waitForWindow.toOpen",
+          "args": {
+            "Window": {
+              "$ui": "Window 'Untitled - Notepad'"
+            },
+            "FocusWindow": false
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+            "path": "main/1",
+            "action": "UIAutomation.WaitForWindow.ToOpen"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "LABEL MyLabel",
+          "reason": "LABEL: labels and goto are not in flow v0 (program.md section 3)",
+          "origin": {
+            "tool": "pad",
+            "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+            "path": "main/2",
+            "action": "LABEL MyLabel"
+          }
+        },
+        {
+          "kind": "forRange",
+          "var": "LoopIndex2",
+          "from": {
+            "$int": "1"
+          },
+          "to": {
+            "$int": "3"
+          },
+          "step": {
+            "$int": "1"
+          },
+          "max": 3,
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.scripting.runPythonScript.runPythonScript",
+              "args": {
+                "PythonCode": "open(r'C:\\Users\\user\\pad2py\\loop_counter.txt','a').write('x')"
+              },
+              "bind": {
+                "PythonScriptOutput4": "ScriptOutput"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                "path": "main/3/body/0",
+                "action": "Scripting.RunPythonScript.RunPythonScript"
+              }
+            },
+            {
+              "kind": "try",
+              "body": [],
+              "catch": [
+                {
+                  "codes": [
+                    "*"
+                  ],
+                  "body": [
+                    {
+                      "kind": "unsupported",
+                      "tool": "pad",
+                      "action": "GOTO MyLabel",
+                      "reason": "GOTO: labels and goto are not in flow v0 (program.md section 3)",
+                      "origin": {
+                        "tool": "pad",
+                        "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                        "path": "main/3/body/1/onError/arm0/0",
+                        "action": "GOTO MyLabel"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "origin": {
+                "tool": "pad",
+                "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                "path": "main/3/body/1/onError",
+                "action": "ON BLOCK ERROR"
+              }
+            },
+            {
+              "kind": "call",
+              "capability": "pad.uiAutomation.click.click",
+              "args": {
+                "Element": {
+                  "$ui": "Window 'Untitled - Notepad'/Document 'Text Editor'"
+                },
+                "ClickType": "LeftClick",
+                "MousePositionRelativeToElement": "MiddleCenter",
+                "OffsetX": {
+                  "$int": "0"
+                },
+                "OffsetY": {
+                  "$int": "0"
+                }
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+                "path": "main/3/body/2",
+                "action": "UIAutomation.Click.Click"
+              },
+              "note": "line one\nline two with #/ inside\nline three"
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "looptest_whole_subflow_with_wait_for_window_no_timeout.txt",
+            "path": "main/3",
+            "action": "LOOP"
+          }
+        }
+      ]
+    }
+  }
+}

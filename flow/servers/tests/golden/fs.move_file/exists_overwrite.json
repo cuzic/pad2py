@@ -1,0 +1,22 @@
+{
+  "setup": {
+    "a.txt": "new",
+    "b.txt": "old"
+  },
+  "input": {
+    "source": "${ROOT}/a.txt",
+    "destination": "${ROOT}/b.txt",
+    "ifExists": "Overwrite",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "destination": "${ROOT}/b.txt",
+      "skipped": false
+    }
+  },
+  "files": {
+    "a.txt": null,
+    "b.txt": "new"
+  }
+}

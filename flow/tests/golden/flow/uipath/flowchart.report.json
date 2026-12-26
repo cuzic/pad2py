@@ -1,0 +1,130 @@
+{
+  "flowReport": "0.1",
+  "converter": "uipath2flow 0.1.0",
+  "source": {
+    "tool": "uipath",
+    "file": "flowchart"
+  },
+  "program": "flowchart",
+  "summary": {
+    "items": 9,
+    "converted": 9,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "AssignNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "FlowDecisionNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "FlowStepNode": {
+        "converted": 3,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "FlowchartNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "LogMessageNode": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WorkflowFile": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "Main",
+      "action": "Main.xaml",
+      "kind": "WorkflowFile",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "Main/root/start/body/0",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "converted",
+      "emits": "assign"
+    },
+    {
+      "path": "Main/root/start",
+      "action": "FlowStep",
+      "kind": "FlowStepNode",
+      "status": "converted",
+      "emits": "inline"
+    },
+    {
+      "path": "Main/root/start/next/true_branch/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/start/next/true_branch",
+      "action": "FlowStep",
+      "kind": "FlowStepNode",
+      "status": "converted",
+      "emits": "inline"
+    },
+    {
+      "path": "Main/root/start/next/false_branch/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/start/next/false_branch",
+      "action": "FlowStep",
+      "kind": "FlowStepNode",
+      "status": "converted",
+      "emits": "inline"
+    },
+    {
+      "path": "Main/root/start/next",
+      "action": "FlowDecision",
+      "kind": "FlowDecisionNode",
+      "status": "converted",
+      "emits": "if"
+    },
+    {
+      "path": "Main/root",
+      "action": "Flowchart",
+      "kind": "FlowchartNode",
+      "status": "converted",
+      "emits": "inline",
+      "notes": [
+        "flowchart structured as nested statements"
+      ]
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: activities without a dedicated lowering become capability calls named uipath.<activity> (the parser's node class, lower camel case); argument names are the parser's field names in lower camel case.",
+    "Convention: argument directions of such calls are inferred from field names (results are bound with 'bind'); these calls are 'approximated' until a catalog defines them.",
+    "Convention: a .NET Double/Single is mapped to decimal (open-questions 7)."
+  ]
+}

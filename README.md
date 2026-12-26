@@ -11,7 +11,7 @@
 > | `dump_daemon/pad_action_lib`・`pad_ui_helpers.py`・`uipath_ui_helpers.py` | `packages/truestep-actions/`(`truestep_actions`。生成コードが実行のときに使う) |
 > | `dump_daemon/daemon.py` など制御 dump の道具 | `tools/capture/`(配布しない) |
 >
-> 本体の `truestep` の依存は lark と lxml だけで、Linux でも入ります。`src/truestep/flow/` はフローの IR(旧 flowir)の置き場所で、`truestep.codegen` はこれを import しません。
+> 本体の `truestep` の依存は lark と lxml だけで、Linux でも入ります。`src/truestep/flow/` はフローの IR の置き場所で、`truestep.codegen` はこれを import しません。
 
 Power Automate Desktop (PAD) のフローを pywinauto / pyautogui ベースの Python スクリプトへ変換するための調査・設計・技術検証リポジトリ。
 

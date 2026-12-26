@@ -1,0 +1,21 @@
+{
+  "setupDirs": [
+    "old",
+    "new"
+  ],
+  "input": {
+    "path": "${ROOT}/old",
+    "newName": "new",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/old",
+      "skipped": true
+    }
+  },
+  "dirs": {
+    "old": true,
+    "new": true
+  }
+}

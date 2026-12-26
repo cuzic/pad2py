@@ -1,0 +1,1 @@
+{ "truestepFlow": "0.1", "entry": "main", "globals": { "x": { "type": "decimal", "init": { "$number": "3.0" } } }, "flows": { "main": { "body": [] } } }

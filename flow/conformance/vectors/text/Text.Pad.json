@@ -1,0 +1,65 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.Pad.pad_multichar_truncated",
+      "action": "Text.Pad",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "ab",
+        "PaddingText": "xy",
+        "TotalLength": {
+          "$int": "7"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "xyxyxab"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_pad_text_multichar_padding_is_truncated_to_fit"
+    },
+    {
+      "id": "Text.Pad.pad_empty_falls_back_to_space",
+      "action": "Text.Pad",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "ab",
+        "PaddingText": "",
+        "TotalLength": {
+          "$int": "5"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "   ab"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_pad_text_empty_padding_falls_back_to_space"
+    },
+    {
+      "id": "Text.Pad.pad_no_change_when_long_enough",
+      "action": "Text.Pad",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "hello world",
+        "TotalLength": {
+          "$int": "5"
+        }
+      },
+      "setup": [],
+      "expect": {
+        "result": "hello world"
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_pad_text_no_change_when_already_long_enough"
+    }
+  ]
+}

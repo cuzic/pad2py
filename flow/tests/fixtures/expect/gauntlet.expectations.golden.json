@@ -1,0 +1,208 @@
+{
+ "flowUiExpectations": "0.1",
+ "program": {
+  "name": "gauntlet"
+ },
+ "derivation": {
+  "tool": "truestep-expect 0.1",
+  "floorMs": 5000,
+  "runs": [
+   {
+    "id": "r1",
+    "input": "A",
+    "valuesWindow": false,
+    "events": {
+     "format": "wintrail-export-jsonl",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   {
+    "id": "r2",
+    "input": "B",
+    "valuesWindow": false,
+    "events": {
+     "format": "wintrail-export-jsonl",
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   }
+  ]
+ },
+ "positions": {
+  "main.0": {
+   "capability": "pad.uiAutomation.focusTextField",
+   "target": "Gauntlet/Name field",
+   "targetSelector": {
+    "ref": "Gauntlet/Name field",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Edit",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.EDIT.app.0.141b42a_r8_ad1"
+       }
+      }
+     }
+    ],
+    "controlType": "Edit"
+   },
+   "expect": null,
+   "origin": "derived",
+   "none": "NoEffectObserved",
+   "approval": {
+    "state": "proposed"
+   }
+  },
+  "main.1": {
+   "capability": "pad.mouseAndKeyboard.sendKeys.focusAndSendKeys",
+   "target": "Gauntlet/Name field",
+   "targetSelector": {
+    "ref": "Gauntlet/Name field",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Edit",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.EDIT.app.0.141b42a_r8_ad1"
+       }
+      }
+     }
+    ],
+    "controlType": "Edit"
+   },
+   "expect": null,
+   "origin": "derived",
+   "dropped": [
+    {
+     "kind": "valueEquals",
+     "class": "echo"
+    }
+   ],
+   "none": "EchoOnly",
+   "approval": {
+    "state": "proposed"
+   }
+  },
+  "main.2": {
+   "capability": "pad.uiAutomation.waitForWindowContent.windowToContainElement",
+   "target": "Gauntlet/Save button",
+   "targetSelector": {
+    "ref": "Gauntlet/Save button",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Pane",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.Window.8.app.0.141b42a_r8_ad1"
+       }
+      }
+     },
+     {
+      "controlType": "Button",
+      "match": {
+       "Name": {
+        "eq": "保存"
+       }
+      }
+     }
+    ],
+    "controlType": "Button"
+   },
+   "expect": null,
+   "origin": "derived",
+   "none": "NoEffectObserved",
+   "note": "no anchor event (read-only or invisible to the recorder)",
+   "approval": {
+    "state": "proposed"
+   }
+  },
+  "main.3": {
+   "capability": "pad.uiAutomation.pressButton",
+   "target": "Gauntlet/Save button",
+   "targetSelector": {
+    "ref": "Gauntlet/Save button",
+    "window": [
+     {
+      "controlType": "Window",
+      "match": {
+       "Name": {
+        "eq": "Gauntlet"
+       }
+      }
+     }
+    ],
+    "path": [
+     {
+      "controlType": "Pane",
+      "match": {
+       "ClassName": {
+        "eq": "WindowsForms10.Window.8.app.0.141b42a_r8_ad1"
+       }
+      }
+     },
+     {
+      "controlType": "Button",
+      "match": {
+       "Name": {
+        "eq": "保存"
+       }
+      }
+     }
+    ],
+    "controlType": "Button"
+   },
+   "expect": {
+    "kind": "elementAppears",
+    "scope": "targetWindow",
+    "match": {
+     "name": "保存しました"
+    },
+    "element": null,
+    "withinMs": 5026
+   },
+   "origin": "derived",
+   "evidence": {
+    "verb": "name_change",
+    "latencyMs": [
+     20,
+     26
+    ],
+    "cause": "sameProcess",
+    "runs": 2,
+    "proxy": true
+   },
+   "approval": {
+    "state": "proposed"
+   }
+  }
+ }
+}

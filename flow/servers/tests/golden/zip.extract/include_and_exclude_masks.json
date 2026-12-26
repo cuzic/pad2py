@@ -1,0 +1,27 @@
+{
+  "setupZips": {
+    "in.zip": {
+      "a.txt": "a",
+      "b.csv": "b",
+      "c.txt": "c"
+    }
+  },
+  "input": {
+    "archive": "${ROOT}/in.zip",
+    "destination": "${ROOT}/out",
+    "includeMask": "*.txt",
+    "excludeMask": "c.txt"
+  },
+  "expect": {
+    "output": {
+      "files": [
+        "${ROOT}/out/a.txt"
+      ]
+    }
+  },
+  "files": {
+    "out/a.txt": "a",
+    "out/b.csv": null,
+    "out/c.txt": null
+  }
+}

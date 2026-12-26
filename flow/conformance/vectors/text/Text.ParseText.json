@@ -1,0 +1,149 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Text.ParseText.parse_first_occurrence",
+      "action": "Text.ParseText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "abcabc",
+        "TextToFind": "bc",
+        "first_occurrence_only": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": {
+          "match": "bc",
+          "matches": [],
+          "occurrence_position": {
+            "$int": "1"
+          },
+          "occurrence_positions": []
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_parse_text_first_occurrence_only"
+    },
+    {
+      "id": "Text.ParseText.parse_all_occurrences",
+      "action": "Text.ParseText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "abcabc",
+        "TextToFind": "bc",
+        "first_occurrence_only": false
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": {
+          "match": "",
+          "matches": [
+            "bc",
+            "bc"
+          ],
+          "occurrence_position": {
+            "$int": "-1"
+          },
+          "occurrence_positions": [
+            {
+              "$int": "1"
+            },
+            {
+              "$int": "4"
+            }
+          ]
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_parse_text_all_occurrences"
+    },
+    {
+      "id": "Text.ParseText.parse_not_found",
+      "action": "Text.ParseText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "abc",
+        "TextToFind": "zz",
+        "first_occurrence_only": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": {
+          "match": "",
+          "matches": [],
+          "occurrence_position": {
+            "$int": "-1"
+          },
+          "occurrence_positions": []
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_parse_text_not_found"
+    },
+    {
+      "id": "Text.ParseText.parse_regex_starting_position",
+      "action": "Text.ParseText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "aaXaa",
+        "TextToFind": "a+",
+        "IsRegEx": true,
+        "StartingPosition": {
+          "$int": "3"
+        },
+        "first_occurrence_only": false
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "result": {
+          "match": "",
+          "matches": [
+            "aa"
+          ],
+          "occurrence_position": {
+            "$int": "-1"
+          },
+          "occurrence_positions": [
+            {
+              "$int": "3"
+            }
+          ]
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_parse_text_regex_starting_position_excludes_earlier_matches"
+    },
+    {
+      "id": "Text.ParseText.parse_invalid_regex",
+      "action": "Text.ParseText",
+      "capability": null,
+      "area": "text",
+      "args": {
+        "Text": "abc",
+        "TextToFind": "(",
+        "IsRegEx": true
+      },
+      "setup": [],
+      "regexDialect": "python-re",
+      "expect": {
+        "error": {
+          "code": "InvalidArgument"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_text.py::test_parse_text_invalid_regex_raises"
+    }
+  ]
+}

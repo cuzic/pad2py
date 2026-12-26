@@ -1,0 +1,12 @@
+{
+  "input": {
+    "path": "${ROOT}/b.bin",
+    "base64": "***"
+  },
+  "expect": {
+    "error": "FormatError"
+  },
+  "files": {
+    "b.bin": null
+  }
+}

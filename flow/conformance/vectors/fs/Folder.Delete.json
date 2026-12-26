@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Folder.Delete.delete_is_recursive",
+      "action": "Folder.Delete",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/dir"
+      },
+      "setup": [
+        {
+          "path": "dir/sub/f.txt",
+          "text": "x"
+        }
+      ],
+      "expect": {
+        "result": null,
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_delete_folder_is_recursive"
+    },
+    {
+      "id": "Folder.Delete.delete_missing_raises",
+      "action": "Folder.Delete",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Folder": "${ROOT}/nonexistent/dir"
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "DirectoryNotFound"
+        },
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_folder.py::test_delete_folder_missing_raises"
+    }
+  ]
+}

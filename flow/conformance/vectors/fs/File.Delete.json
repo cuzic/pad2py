@@ -1,0 +1,54 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.Delete.delete_missing_raises",
+      "action": "File.Delete",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Files": [
+          "${ROOT}/missing.txt"
+        ]
+      },
+      "setup": [],
+      "expect": {
+        "error": {
+          "code": "FileNotFound"
+        },
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_delete_files_missing_raises_file_not_found"
+    },
+    {
+      "id": "File.Delete.delete_removes_file",
+      "action": "File.Delete",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "Files": [
+          "${ROOT}/a.txt"
+        ]
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "text": "a"
+        }
+      ],
+      "expect": {
+        "result": null,
+        "files": {},
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_delete_files_removes_file"
+    }
+  ]
+}

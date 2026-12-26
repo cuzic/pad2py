@@ -1,0 +1,19 @@
+{
+  "setup": {
+    "a.txt": "a",
+    "b.txt": "old"
+  },
+  "input": {
+    "path": "${ROOT}/a.txt",
+    "newName": "b.txt",
+    "callId": "${CASE}",
+    "ifExists": "Fail"
+  },
+  "expect": {
+    "error": "DestinationExists"
+  },
+  "files": {
+    "a.txt": "a",
+    "b.txt": "old"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "setupZips": {
+    "in.zip": {
+      "a.txt": "hello",
+      "sub/b.txt": "b"
+    }
+  },
+  "input": {
+    "archive": "${ROOT}/in.zip",
+    "destination": "${ROOT}/out"
+  },
+  "expect": {
+    "output": {
+      "files": [
+        "${ROOT}/out/a.txt",
+        "${ROOT}/out/sub/b.txt"
+      ]
+    }
+  },
+  "files": {
+    "out/a.txt": "hello",
+    "out/sub/b.txt": "b"
+  }
+}

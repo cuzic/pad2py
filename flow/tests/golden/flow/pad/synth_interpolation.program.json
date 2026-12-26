@@ -1,0 +1,405 @@
+{
+  "truestepFlow": "0.1",
+  "name": "synth_interpolation",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "synth_interpolation.txt"
+  },
+  "globals": {
+    "A": {
+      "type": "any"
+    },
+    "B": {
+      "type": "any"
+    },
+    "T": {
+      "type": "any"
+    },
+    "U": {
+      "type": "any"
+    },
+    "V": {
+      "type": "any"
+    },
+    "W": {
+      "type": "any"
+    },
+    "Msg": {
+      "type": "any"
+    },
+    "N": {
+      "type": "any"
+    },
+    "LoopIndex": {
+      "type": "any"
+    },
+    "P1": {
+      "type": "any"
+    },
+    "P2": {
+      "type": "any"
+    },
+    "P3": {
+      "type": "any"
+    },
+    "P4": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "assign",
+          "var": "A",
+          "value": {
+            "$int": "1"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/0",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "B",
+          "value": {
+            "$int": "2"
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/1",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "T",
+          "value": {
+            "op": "concat",
+            "args": [
+              "Total: ",
+              {
+                "op": "text",
+                "args": [
+                  {
+                    "op": "pad.add",
+                    "args": [
+                      {
+                        "var": "A"
+                      },
+                      {
+                        "var": "B"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/3",
+            "action": "SET"
+          },
+          "note": "total of both"
+        },
+        {
+          "kind": "assign",
+          "var": "U",
+          "value": {
+            "op": "text",
+            "args": [
+              {
+                "var": "A"
+              }
+            ]
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/4",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "V",
+          "value": {
+            "op": "text",
+            "args": [
+              {
+                "op": "mul",
+                "args": [
+                  {
+                    "var": "A"
+                  },
+                  {
+                    "$int": "2"
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/5",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "W",
+          "value": "rate 5%",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/6",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "SET",
+          "reason": "variable reference 'A.Count' is not a plain variable name (property or index access)",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/7",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "SET",
+          "reason": "text has an unpaired '%'",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/8",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "forRange",
+          "var": "LoopIndex",
+          "from": {
+            "$int": "1"
+          },
+          "to": {
+            "$int": "10"
+          },
+          "step": {
+            "$int": "1"
+          },
+          "max": 10,
+          "body": [
+            {
+              "kind": "assign",
+              "var": "Msg",
+              "value": {
+                "op": "concat",
+                "args": [
+                  "row ",
+                  {
+                    "op": "text",
+                    "args": [
+                      {
+                        "var": "LoopIndex"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_interpolation.txt",
+                "path": "main/10/body/0",
+                "action": "SET"
+              }
+            },
+            {
+              "kind": "assign",
+              "var": "N",
+              "value": {
+                "op": "pad.add",
+                "args": [
+                  {
+                    "var": "A"
+                  },
+                  {
+                    "$int": "1"
+                  }
+                ]
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_interpolation.txt",
+                "path": "main/10/body/1",
+                "action": "SET"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/10",
+            "action": "LOOP"
+          },
+          "note": "count to ten"
+        },
+        {
+          "kind": "while",
+          "cond": {
+            "op": "lt",
+            "args": [
+              {
+                "var": "A"
+              },
+              {
+                "var": "B"
+              }
+            ]
+          },
+          "max": 100000,
+          "body": [
+            {
+              "kind": "call",
+              "capability": "pad.file.delete",
+              "args": {
+                "Files": "c.txt"
+              },
+              "origin": {
+                "tool": "pad",
+                "file": "synth_interpolation.txt",
+                "path": "main/12/body/0",
+                "action": "File.Delete"
+              }
+            }
+          ],
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/12",
+            "action": "LOOP WHILE"
+          },
+          "note": "poll"
+        },
+        {
+          "kind": "unsupported",
+          "tool": "pad",
+          "action": "IF",
+          "reason": "condition function IsEmpty()",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/13",
+            "action": "IF"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "P1",
+          "value": "%USERPROFILE%",
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/14",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "P2",
+          "value": {
+            "op": "concat",
+            "args": [
+              "50% of ",
+              {
+                "op": "text",
+                "args": [
+                  {
+                    "var": "A"
+                  }
+                ]
+              }
+            ]
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/15",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "P3",
+          "value": {
+            "op": "concat",
+            "args": [
+              {
+                "op": "text",
+                "args": [
+                  {
+                    "var": "A"
+                  }
+                ]
+              },
+              "%"
+            ]
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/16",
+            "action": "SET"
+          }
+        },
+        {
+          "kind": "assign",
+          "var": "P4",
+          "value": {
+            "op": "concat",
+            "args": [
+              "a ",
+              {
+                "op": "text",
+                "args": [
+                  {
+                    "var": "A"
+                  }
+                ]
+              },
+              {
+                "op": "text",
+                "args": [
+                  {
+                    "var": "B"
+                  }
+                ]
+              },
+              " b"
+            ]
+          },
+          "origin": {
+            "tool": "pad",
+            "file": "synth_interpolation.txt",
+            "path": "main/17",
+            "action": "SET"
+          }
+        }
+      ]
+    }
+  }
+}

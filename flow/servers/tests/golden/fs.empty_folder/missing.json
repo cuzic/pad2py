@@ -1,0 +1,8 @@
+{
+  "input": {
+    "path": "${ROOT}/nope"
+  },
+  "expect": {
+    "error": "DirectoryNotFound"
+  }
+}

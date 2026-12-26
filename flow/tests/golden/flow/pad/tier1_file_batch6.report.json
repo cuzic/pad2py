@@ -1,0 +1,160 @@
+{
+  "flowReport": "0.1",
+  "converter": "pad2flow 0.1.0",
+  "source": {
+    "tool": "pad",
+    "file": "tier1_file_batch6.txt"
+  },
+  "program": "tier1_file_batch6",
+  "summary": {
+    "items": 15,
+    "converted": 15,
+    "approximated": 0,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "action": {
+        "converted": 12,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "condition-action": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "if": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "wait-action": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "main/0",
+      "action": "File.Copy",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/1",
+      "action": "File.Move",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/2",
+      "action": "File.Delete",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/3",
+      "action": "File.RenameFiles.Rename",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/4",
+      "action": "File.ConvertToBase64",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/5",
+      "action": "File.ConvertFromBase64",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/6",
+      "action": "File.ConvertToBinary",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/7",
+      "action": "File.ReadTextFromFile.ReadText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/8",
+      "action": "File.WriteText",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/9",
+      "action": "File.ReadFromCSVFile.ReadCSV",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/10",
+      "action": "File.WriteToCSVFile.WriteCSV",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/11",
+      "action": "File.GetPathPart",
+      "kind": "action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/12/arm0",
+      "action": "File.IfFile.Exists",
+      "kind": "condition-action",
+      "status": "converted",
+      "emits": "call",
+      "notes": [
+        "condition modelled as a call; the bool is the result field 'result'"
+      ]
+    },
+    {
+      "path": "main/12/arm0/0",
+      "action": "File.WaitForFile.Created",
+      "kind": "wait-action",
+      "status": "converted",
+      "emits": "call"
+    },
+    {
+      "path": "main/12",
+      "action": "IF",
+      "kind": "if",
+      "status": "converted",
+      "emits": "if"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [],
+  "secrets": [],
+  "notes": [
+    "Convention: PAD output parameters (Name=>) become result fields of the same name (bind: variable -> field).",
+    "Convention: PAD enum values (Namespace.Enum.Value) are passed as the string of the last segment.",
+    "Convention: all variables are typed 'any'; variables never assigned in the flow are run inputs."
+  ]
+}

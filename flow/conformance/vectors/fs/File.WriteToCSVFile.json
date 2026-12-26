@@ -1,0 +1,133 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.WriteToCSVFile.csv_write",
+      "action": "File.WriteToCSVFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "CSVFile": "${ROOT}/a.csv",
+        "VariableToWrite": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                "1",
+                "2"
+              ]
+            ]
+          }
+        },
+        "CsvFileEncoding": "UTF8"
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "a.csv": {
+            "text": "a,b\r\n1,2\r\n"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_csv_round_trip"
+    },
+    {
+      "id": "File.WriteToCSVFile.csv_write_with_column_names",
+      "action": "File.WriteToCSVFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "CSVFile": "${ROOT}/out.csv",
+        "VariableToWrite": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                "1",
+                "2",
+                "3"
+              ],
+              [
+                "4",
+                "5",
+                "6"
+              ]
+            ]
+          }
+        },
+        "CsvFileEncoding": "UTF8",
+        "IncludeColumnNames": true
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "out.csv": {
+            "text": "Column#1,Column#2,Column#3\r\n1,2,3\r\n4,5,6\r\n"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_csv_no_header_uses_column_hash_n_names"
+    },
+    {
+      "id": "File.WriteToCSVFile.csv_write_without_column_names",
+      "action": "File.WriteToCSVFile",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "CSVFile": "${ROOT}/out_no_header.csv",
+        "VariableToWrite": {
+          "$table": {
+            "columns": [
+              "Column#1",
+              "Column#2",
+              "Column#3"
+            ],
+            "rows": [
+              [
+                "1",
+                "2",
+                "3"
+              ],
+              [
+                "4",
+                "5",
+                "6"
+              ]
+            ]
+          }
+        },
+        "CsvFileEncoding": "UTF8",
+        "IncludeColumnNames": false
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "out_no_header.csv": {
+            "text": "1,2,3\r\n4,5,6\r\n"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_csv_no_header_uses_column_hash_n_names"
+    }
+  ]
+}

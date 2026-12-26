@@ -1,0 +1,64 @@
+{
+  "truestepFlow": "0.1",
+  "name": "if_image_exists_on_screen",
+  "culture": "invariant",
+  "source": {
+    "tool": "pad",
+    "converter": "pad2flow 0.1.0",
+    "file": "if_image_exists_on_screen.txt"
+  },
+  "globals": {
+    "_cond1": {
+      "type": "any"
+    }
+  },
+  "entry": "main",
+  "flows": {
+    "main": {
+      "body": [
+        {
+          "kind": "call",
+          "capability": "pad.uiAutomation.ifImage.existsOnScreen",
+          "args": {
+            "Images": {
+              "list": [
+                "Image"
+              ]
+            },
+            "FindAllImages": false,
+            "Tolerance": {
+              "$int": "10"
+            },
+            "SearchAlgorithm": "Legacy"
+          },
+          "into": "_cond1",
+          "origin": {
+            "tool": "pad",
+            "file": "if_image_exists_on_screen.txt",
+            "path": "main/0/arm0",
+            "action": "UIAutomation.IfImage.ExistsOnScreen"
+          }
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "op": "record.get",
+            "args": [
+              {
+                "var": "_cond1"
+              },
+              "result"
+            ]
+          },
+          "then": [],
+          "origin": {
+            "tool": "pad",
+            "file": "if_image_exists_on_screen.txt",
+            "path": "main/0",
+            "action": "IF"
+          }
+        }
+      ]
+    }
+  }
+}

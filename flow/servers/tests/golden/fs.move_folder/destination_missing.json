@@ -1,0 +1,16 @@
+{
+  "setupDirs": [
+    "src"
+  ],
+  "input": {
+    "source": "${ROOT}/src",
+    "destination": "${ROOT}/nodst",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "error": "DirectoryNotFound"
+  },
+  "dirs": {
+    "src": true
+  }
+}

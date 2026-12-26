@@ -1,0 +1,20 @@
+{
+  "setup": {
+    "a.txt": "base"
+  },
+  "input": {
+    "path": "${ROOT}/a.txt",
+    "text": "-more",
+    "mode": "Append",
+    "callId": "${CASE}"
+  },
+  "expect": {
+    "output": {
+      "path": "${ROOT}/a.txt",
+      "bytes": 5
+    }
+  },
+  "files": {
+    "a.txt": "base-more"
+  }
+}

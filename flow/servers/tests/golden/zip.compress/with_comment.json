@@ -1,0 +1,28 @@
+{
+  "setup": {
+    "src/a.txt": "hello"
+  },
+  "input": {
+    "archive": "${ROOT}/out.zip",
+    "sources": [
+      "${ROOT}/src/a.txt"
+    ],
+    "comment": "built by test"
+  },
+  "expect": {
+    "output": {
+      "archive": "${ROOT}/out.zip",
+      "entries": [
+        "a.txt"
+      ]
+    }
+  },
+  "zips": {
+    "out.zip": {
+      "a.txt": "hello"
+    }
+  },
+  "zipComments": {
+    "out.zip": "built by test"
+  }
+}

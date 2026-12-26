@@ -1,0 +1,11 @@
+{
+  "setup": {
+    "a": "file"
+  },
+  "input": {
+    "path": "${ROOT}/a"
+  },
+  "expect": {
+    "error": "AlreadyExists"
+  }
+}

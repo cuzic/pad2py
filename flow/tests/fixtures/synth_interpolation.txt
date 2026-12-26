@@ -1,0 +1,29 @@
+SET A TO 1
+SET B TO 2
+# total of both
+SET T TO $'''Total: %A + B%'''
+SET U TO $'''%A%'''
+SET V TO $'''%A * 2%'''
+SET W TO $'''rate 5%'%'%'''
+SET X TO $'''half: %A.Count%'''
+SET Y TO $'''unpaired %A'''
+# count to ten
+LOOP LoopIndex FROM 1 TO 10 STEP 1
+    SET Msg TO $'''row %LoopIndex%'''
+    SET N TO A + 1
+END
+# poll
+LOOP WHILE (A) < (B)
+    File.Delete Files: $'''c.txt'''
+END
+IF A = 1 THEN
+    File.Delete Files: $'''c.txt'''
+ELSE IF Contains(A, B, False) THEN
+    File.Delete Files: $'''d.txt'''
+ELSE IF IsEmpty(A) THEN
+    File.Delete Files: $'''e.txt'''
+END
+SET P1 TO $'''%%USERPROFILE%%'''
+SET P2 TO $'''50%% of %A%'''
+SET P3 TO $'''%A%%%'''
+SET P4 TO $'''a %A%%B% b'''

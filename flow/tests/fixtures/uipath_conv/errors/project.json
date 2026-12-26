@@ -1,0 +1,5 @@
+{
+  "name": "errors",
+  "description": "synthetic error-handling and text-conversion fixture for uipath2flow",
+  "main": "Main.xaml"
+}

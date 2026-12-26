@@ -11,6 +11,8 @@ from .types import (
     CaseDefaultRecord,
     ConditionalArmHeader,
     ConditionalNode,
+    FunctionNode,
+    FunctionRecord,
     GuardedNode,
     KeywordRecord,
     Node,
@@ -18,6 +20,7 @@ from .types import (
     OnErrorArmHeader,
     OnErrorNode,
     OnErrorRecord,
+    OnErrorRepeatRecord,
     Record,
     SwitchArmHeader,
     SwitchNode,
@@ -44,9 +47,26 @@ def build_block_tree(records: list[Record]) -> list[Node]:
     """
 
     pos = 0
+    open_functions: list[FunctionNode] = []  # nodes (by identity: holding them keeps ids stable)
 
     def is_end(rec: Record, level: int) -> bool:
-        return isinstance(rec, KeywordRecord) and rec.name == "END" and rec.indent == level
+        # `END FUNCTION` closes only a FUNCTION, never a regular block (and a plain `END`
+        # never closes a FUNCTION): without this a subflow boundary would swallow or cut the
+        # blocks around it, and trailing subflows would be dropped silently.
+        return (
+            isinstance(rec, KeywordRecord)
+            and rec.name == "END"
+            and rec.args != ["FUNCTION"]
+            and rec.indent == level
+        )
+
+    def is_end_function(rec: Record, level: int) -> bool:
+        return (
+            isinstance(rec, KeywordRecord)
+            and rec.name == "END"
+            and rec.args == ["FUNCTION"]
+            and rec.indent == level
+        )
 
     def parse_level(level: int, stop_at_error_sibling: bool = False) -> list[Node]:
         nonlocal pos
@@ -55,7 +75,7 @@ def build_block_tree(records: list[Record]) -> list[Node]:
             rec = records[pos]
             if rec.indent < level:
                 break
-            if stop_at_error_sibling and isinstance(rec, (OnErrorRecord, OnBlockErrorRecord)) and rec.indent == level:
+            if stop_at_error_sibling and isinstance(rec, (OnErrorRecord, OnBlockErrorRecord, OnErrorRepeatRecord)) and rec.indent == level:
                 # design/dsl_format_findings.md 知見40・61: `ON ERROR`/`ON BLOCK ERROR`の
                 # 本体がヘッダー自身と**同じ**indentになる実例(知見61で両方の形が実機で
                 # 確認された——詳細はOnErrorRecord/OnBlockErrorRecordの分岐コメント参照)
@@ -127,12 +147,12 @@ def build_block_tree(records: list[Record]) -> list[Node]:
                 block_body = parse_level(level + 1)
                 block_node: Node = BlockNode(header=rec, body=block_body)
                 handler_rec = records[pos] if pos < len(records) else None
-                if isinstance(handler_rec, OnBlockErrorRecord) and handler_rec.indent in (level, level - 1):
+                if isinstance(handler_rec, (OnBlockErrorRecord, OnErrorRepeatRecord)) and handler_rec.indent in (level, level - 1):
                     arm_level = handler_rec.indent
                     on_block_error_arms: list[tuple[OnErrorArmHeader, list[Node]]] = []
                     while pos < len(records):
                         nxt = records[pos]
-                        if nxt.indent != arm_level or not isinstance(nxt, OnBlockErrorRecord):
+                        if nxt.indent != arm_level or not isinstance(nxt, (OnBlockErrorRecord, OnErrorRepeatRecord)):
                             break
                         pos += 1
                         on_block_error_arms.append((nxt, parse_level(arm_level, stop_at_error_sibling=True)))
@@ -144,7 +164,21 @@ def build_block_tree(records: list[Record]) -> list[Node]:
                 elif pos < len(records) and is_end(records[pos], level):
                     pos += 1
                 body.append(block_node)
-            elif isinstance(rec, OnErrorRecord):
+            elif isinstance(rec, FunctionRecord):
+                # `FUNCTION <name> GLOBAL` .. `END FUNCTION`: the body is one level deeper
+                # (like LOOP); only a top-level function node becomes a flow (the converter
+                # rejects nested ones). A missing `END FUNCTION` ends the function at the
+                # input end, like any other unterminated block. When a dedented `ON ERROR`
+                # group intervenes, the `END FUNCTION` arrives later and closes the still
+                # open node (tracked below); anything else is a stray end.
+                function_body = parse_level(level + 1)
+                function_node = FunctionNode(header=rec, body=function_body)
+                if pos < len(records) and is_end_function(records[pos], level):
+                    pos += 1
+                else:
+                    open_functions.append(function_node)
+                body.append(function_node)
+            elif isinstance(rec, (OnErrorRecord, OnErrorRepeatRecord)):
                 # design/dsl_format_findings.md 知見61(実機再検証): 知見34/36は「ヘッダー・
                 # 本体は保護対象の文と同じindent」としていたが、フロー全体の一括コピー
                 # (単体アクションの個別コピーより代表的な実例)で実機再検証したところ、
@@ -156,6 +190,9 @@ def build_block_tree(records: list[Record]) -> list[Node]:
                 # 捕まったPADのバージョン差によるものかは未解明。ヘッダー自身のindent
                 # (`arm_level`)が呼び出し元の`level`(保護対象の文のindent)と一致するか
                 # どうかで、どちらの形かを自己記述的に判別する。
+                # `ON ERROR REPEAT n TIMES WAIT m` is an arm header of the same suffix
+                # group (always first: retry-only with an empty body, or followed by
+                # `ON ERROR` arms); the converter validates the order.
                 arm_level = rec.indent
                 same_indent_as_protected = arm_level == level
                 body_level = arm_level if same_indent_as_protected else arm_level + 1
@@ -164,7 +201,7 @@ def build_block_tree(records: list[Record]) -> list[Node]:
                 ]
                 while pos < len(records):
                     nxt = records[pos]
-                    if nxt.indent != arm_level or not isinstance(nxt, OnErrorRecord):
+                    if nxt.indent != arm_level or not isinstance(nxt, (OnErrorRecord, OnErrorRepeatRecord)):
                         break
                     pos += 1
                     on_error_arms.append(
@@ -173,7 +210,11 @@ def build_block_tree(records: list[Record]) -> list[Node]:
                 if pos < len(records) and is_end(records[pos], arm_level):
                     pos += 1
                 on_error_node = OnErrorNode(arms=on_error_arms)
-                if body:
+                if body and isinstance(body[-1], FunctionNode) and body[-1].body:
+                    # Exporter quirk: the group sits at the FUNCTION's own level (dedented),
+                    # guarding the last statement of the function body, not the definition.
+                    body[-1].body[-1] = GuardedNode(node=body[-1].body[-1], on_error=on_error_node)
+                elif body:
                     body[-1] = GuardedNode(node=body[-1], on_error=on_error_node)
                 else:
                     # ON ERRORが文の先頭(保護対象が無い)という壊れたデータ。
@@ -190,17 +231,22 @@ def build_block_tree(records: list[Record]) -> list[Node]:
                 ]
                 while pos < len(records):
                     nxt = records[pos]
-                    if nxt.indent != arm_level or not isinstance(nxt, OnBlockErrorRecord):
+                    if nxt.indent != arm_level or not isinstance(nxt, (OnBlockErrorRecord, OnErrorRepeatRecord)):
                         break
                     pos += 1
                     orphan_arms.append((nxt, parse_level(arm_level, stop_at_error_sibling=True)))
                 if pos < len(records) and is_end(records[pos], arm_level):
                     pos += 1
                 orphan_node = OnErrorNode(arms=orphan_arms)
-                if body:
+                if body and isinstance(body[-1], FunctionNode) and body[-1].body:
+                    # Same exporter quirk as above, for a block-level group.
+                    body[-1].body[-1] = GuardedNode(node=body[-1].body[-1], on_error=orphan_node)
+                elif body:
                     body[-1] = GuardedNode(node=body[-1], on_error=orphan_node)
                 else:
                     body.append(orphan_node)
+            elif body and is_end_function(rec, level) and any(n is body[-1] for n in open_functions):
+                open_functions[:] = [n for n in open_functions if n is not body[-1]]
             else:
                 body.append(rec)
         return body

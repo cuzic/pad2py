@@ -1,0 +1,2 @@
+{ "input": { "path": "${ROOT}/nope.txt" },
+  "expect": { "error": "FileNotFound" } }

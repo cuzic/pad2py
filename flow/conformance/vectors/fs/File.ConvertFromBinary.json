@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "File.ConvertFromBinary.from_binary",
+      "action": "File.ConvertFromBinary",
+      "capability": null,
+      "area": "fs",
+      "args": {
+        "BinaryData": {
+          "$base64": "AAEC"
+        },
+        "File": "${ROOT}/b.bin"
+      },
+      "setup": [],
+      "expect": {
+        "result": null,
+        "files": {
+          "b.bin": {
+            "text": "\u0000\u0001\u0002"
+          }
+        },
+        "dirs": []
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_file.py::test_binary_round_trip"
+    }
+  ]
+}

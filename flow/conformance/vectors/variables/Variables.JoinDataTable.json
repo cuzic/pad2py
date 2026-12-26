@@ -1,0 +1,402 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Variables.JoinDataTable.table_join_inner",
+      "action": "Variables.JoinDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstDataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ]
+            ]
+          }
+        },
+        "SecondDataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "City"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "NYC"
+              ],
+              [
+                "Carol",
+                "LA"
+              ]
+            ]
+          }
+        },
+        "JoinParameters": [
+          {
+            "COLUMN 1": "Name",
+            "OPERATOR": "Equal",
+            "COLUMN 2": "Name"
+          }
+        ],
+        "JoinOperation": "Inner"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age",
+              "Name (2)",
+              "City"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30",
+                "Alice",
+                "NYC"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見91",
+      "provenance_evidence": "| `Inner` | `Name,Age,Name (2),City` / `Alice,30,Alice,NYC` | 一致するAliceのみ、列名重複が`Name (2)`に |",
+      "source": "tests/test_pad_action_lib_variables.py::test_join_datatable_inner_equal_matches"
+    },
+    {
+      "id": "Variables.JoinDataTable.table_join_left",
+      "action": "Variables.JoinDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstDataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ]
+            ]
+          }
+        },
+        "SecondDataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "City"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "NYC"
+              ],
+              [
+                "Carol",
+                "LA"
+              ]
+            ]
+          }
+        },
+        "JoinParameters": [
+          {
+            "COLUMN 1": "Name",
+            "OPERATOR": "Equal",
+            "COLUMN 2": "Name"
+          }
+        ],
+        "JoinOperation": "Left"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age",
+              "Name (2)",
+              "City"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30",
+                "Alice",
+                "NYC"
+              ],
+              [
+                "Bob",
+                "25",
+                null,
+                null
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_join_datatable_left_pads_unmatched_first_rows_with_none"
+    },
+    {
+      "id": "Variables.JoinDataTable.table_join_full",
+      "action": "Variables.JoinDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstDataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30"
+              ],
+              [
+                "Bob",
+                "25"
+              ]
+            ]
+          }
+        },
+        "SecondDataTable": {
+          "$table": {
+            "columns": [
+              "Name",
+              "City"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "NYC"
+              ],
+              [
+                "Carol",
+                "LA"
+              ]
+            ]
+          }
+        },
+        "JoinParameters": [
+          {
+            "COLUMN 1": "Name",
+            "OPERATOR": "Equal",
+            "COLUMN 2": "Name"
+          }
+        ],
+        "JoinOperation": "Full"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Name",
+              "Age",
+              "Name (2)",
+              "City"
+            ],
+            "rows": [
+              [
+                "Alice",
+                "30",
+                "Alice",
+                "NYC"
+              ],
+              [
+                "Bob",
+                "25",
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                "Carol",
+                "LA"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_join_datatable_full_also_includes_unmatched_second_rows"
+    },
+    {
+      "id": "Variables.JoinDataTable.table_join_no_conditions_cartesian",
+      "action": "Variables.JoinDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstDataTable": {
+          "$table": {
+            "columns": [
+              "a"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                }
+              ],
+              [
+                {
+                  "$int": "2"
+                }
+              ]
+            ]
+          }
+        },
+        "SecondDataTable": {
+          "$table": {
+            "columns": [
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "10"
+                }
+              ]
+            ]
+          }
+        },
+        "JoinParameters": []
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "a",
+              "b"
+            ],
+            "rows": [
+              [
+                {
+                  "$int": "1"
+                },
+                {
+                  "$int": "10"
+                }
+              ],
+              [
+                {
+                  "$int": "2"
+                },
+                {
+                  "$int": "10"
+                }
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_variables.py::test_join_datatable_no_conditions_is_cartesian_product"
+    },
+    {
+      "id": "Variables.JoinDataTable.table_join_greater_than_is_lexicographic",
+      "action": "Variables.JoinDataTable",
+      "capability": null,
+      "area": "variables",
+      "args": {
+        "FirstDataTable": {
+          "$table": {
+            "columns": [
+              "Value"
+            ],
+            "rows": [
+              [
+                "9"
+              ]
+            ]
+          }
+        },
+        "SecondDataTable": {
+          "$table": {
+            "columns": [
+              "Value"
+            ],
+            "rows": [
+              [
+                "5"
+              ],
+              [
+                "10"
+              ],
+              [
+                "2"
+              ]
+            ]
+          }
+        },
+        "JoinParameters": [
+          {
+            "COLUMN 1": "Value",
+            "OPERATOR": "GreaterThan",
+            "COLUMN 2": "Value"
+          }
+        ],
+        "JoinOperation": "Inner"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$table": {
+            "columns": [
+              "Value",
+              "Value (2)"
+            ],
+            "rows": [
+              [
+                "9",
+                "5"
+              ],
+              [
+                "9",
+                "10"
+              ],
+              [
+                "9",
+                "2"
+              ]
+            ]
+          }
+        }
+      },
+      "provenance": "vm-verified",
+      "provenance_source": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2 知見97",
+      "provenance_evidence": "知見97(実機確認済み): 順序比較演算子は数値文字列を数値に変換せず、そのまま辞書順で比較する——\"9\" GreaterThan \"10\"/\"5\"/\"2\"は全て真になる(\"9\">\"1...\"/\"9\">\"5\"/\"9\">\"2\"は辞書順でも真だが、\"9\">\"10\"は数値なら偽になるはずなのに実機では真だったことから、数値変換していないと確定した)。",
+      "source": "tests/test_pad_action_lib_variables.py::test_join_datatable_greater_than_compares_as_strings_not_numbers"
+    }
+  ]
+}

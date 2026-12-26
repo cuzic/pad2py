@@ -1,0 +1,310 @@
+{
+ "reconfirmedAtNote": "reconfirmedAt commits are from the dotrec history (dotrec f929b11, imported without history); they are not checked for existence here",
+ "findingsRef": "cuzic/pad2py: design/dsl_format_findings.md@fae21e2",
+ "vmVerified": {
+  "Operator.Add.add_number_and_numeric_string": {
+   "note": 86,
+   "evidenceFrom": "findings",
+   "evidence": "| `1 + $'''2'''`(数値+数値文字列) | `3` | 数値として加算(文字列結合`\"12\"`にはならない) |",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "d6911aefd7e9dfb5611805f4847cefa235be590c698e77484a00919428804558"
+  },
+  "Operator.Add.add_numeric_string_and_number": {
+   "note": 86,
+   "evidenceFrom": "findings",
+   "evidence": "| `$'''2''' + 1`(数値文字列+数値、順序反転) | `3` | 同上、演算子の左右を問わない |",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "1abaaab5ab6120b2cf1b0ff41de713f3bf9e7a771cb4dedd8fbaf9e68d22d15b"
+  },
+  "Operator.Add.add_non_numeric_strings_concat": {
+   "note": 86,
+   "evidenceFrom": "findings",
+   "evidence": "| `$'''a''' + $'''b'''`(数値に変換できない文字列同士) | `\"ab\"` | 数値変換できないため文字列結合にフォールバック |",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "16775a81a9f2ab07a6a36d1f7579f97462e6edffd83a3e38db183fae86db17d5"
+  },
+  "Operator.Add.add_exponent_is_not_numeric": {
+   "note": 101,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見101(実機確認済み): \"1e2\"は数値として認識されず文字列結合にフォールバックする(実機で1 + \"1e2\" = \"11e2\"を確認)。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "2538237d3b1962caa87ff1f88510087553081353e45feb58ce1a58ea6a6d43fe"
+  },
+  "Operator.Add.add_thousands_separator_numeric": {
+   "note": 102,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見102(実機確認済み): \"1,000\"は数値として認識され1 + \"1,000\" = 1001になる(文字列結合の\"11,000\"ではない)。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "069d92e3cc7baca155b1c30f73c48b78a369e1832cbd411a95cb3a3ea2851416"
+  },
+  "Operator.Add.add_padded_string_numeric": {
+   "note": 104,
+   "evidenceFrom": "findings",
+   "evidence": "`1 + $'''  5  '''`・`$'''  5  ''' = 5`・`1 + $'''+5'''`・`1 + $'''.5'''`を実行したところ、結果は**`6`・`True`・`6`・`1.5`**——4パターン全て数値として正しく認識された。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "52325a1ac615d2fbbf726e307b73a9c081cd5d505bb4849775a29d55be08ba1a"
+  },
+  "Operator.Add.add_plus_sign_numeric": {
+   "note": 104,
+   "evidenceFrom": "findings",
+   "evidence": "`1 + $'''  5  '''`・`$'''  5  ''' = 5`・`1 + $'''+5'''`・`1 + $'''.5'''`を実行したところ、結果は**`6`・`True`・`6`・`1.5`**——4パターン全て数値として正しく認識された。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "97f57b21c2f697231388ba1ac3bf9e503cc2b0b180b4cd5be0a91e33e83e3d13"
+  },
+  "Operator.Add.add_leading_dot_numeric": {
+   "note": 104,
+   "evidenceFrom": "findings",
+   "evidence": "`1 + $'''  5  '''`・`$'''  5  ''' = 5`・`1 + $'''+5'''`・`1 + $'''.5'''`を実行したところ、結果は**`6`・`True`・`6`・`1.5`**——4パターン全て数値として正しく認識された。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "6a1f020ab11570c0d80cae919a06a558e49731f3e9dd74e6cdefdb1ff42b7816"
+  },
+  "Operator.Add.add_boolean_is_not_numeric": {
+   "note": 105,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見105(実機確認済み): 1 + Trueは文字列結合になり\"1True\"になる(数値加算の2ではない)——Pythonのboolはintのサブタイプのため素朴なisinstanceチェックだけでは誤って数値扱いしてしまう落とし穴だった。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "b0a11b09171ebb1af7a94b4e357b46d8c6f7bab3bc81cbb6bacfb84ef54a79a5"
+  },
+  "Operator.Equal.equal_numeric_string_number": {
+   "note": 88,
+   "evidenceFrom": "findings",
+   "evidence": "| `$'''1''' = 1`(数値文字列 vs 数値) | `True` | 型をまたいで等価と判定(知見85の`ComparisonCalculator.Compare`と同じ) |",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "bb06d3ab13be8492f09ae70e45e6af11d414ebc8fdd27619b7dd4957977a6586"
+  },
+  "Operator.Equal.equal_case_sensitive": {
+   "note": 88,
+   "evidenceFrom": "findings",
+   "evidence": "| `$'''Apple''' = $'''apple'''`(大文字小文字) | `False` | 大文字小文字を区別する(知見85と整合) |",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "23645548779c0c5e62ef0e40aa93218c5d11d0cfaeafa165166776ee285dab7e"
+  },
+  "Operator.Equal.equal_exponent_is_not_numeric": {
+   "note": 101,
+   "evidenceFrom": "test-comment",
+   "evidence": "実機確認済み: \"1e2\" = 100は偽になる。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "cf235e9bd9503abb129854ac80a13b29f93e6c8472176fc6c40e9a9ce6c90ad5"
+  },
+  "Operator.Equal.equal_thousands_separator_numeric": {
+   "note": 102,
+   "evidenceFrom": "test-comment",
+   "evidence": "実機確認済み: \"1,000\" = 1000は真。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "be494ad6093dc63e2730f6baf3695280bf8d70b8c89e1017caa119e221e8ac67"
+  },
+  "Operator.Equal.equal_true_one": {
+   "note": 105,
+   "evidenceFrom": "test-comment",
+   "evidence": "実機確認済み: True = 1は真。ただしこれはPADの数値文字列変換ではなくPythonのbool/int比較の言語機能的な副作用で、a == b早期判定に捕まる。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "1ed3081456df5385b7e79fc48eb92aa1f4b212dd3771491468f1e5dd56bfc8cf"
+  },
+  "Folder.Copy.copy_recursive_nests_under_destination": {
+   "note": 130,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見130(実機確認済み): `destination`はコピー先の正確なパスではなく、既存の親フォルダ——結果は`destination/<sourceの名前>`にネストされ、戻り値はそのネストされたパス。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "7dbe2f4334f067518d3d39cedc63d4fdea2a566bc0c40bbef323de0bc3994aa7"
+  },
+  "Folder.Move.move_nests_under_destination": {
+   "note": 131,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見131(実機確認済み): `destination`は`copy_folder()`(知見130)と同じく既存の親フォルダで、結果は`destination/<sourceの名前>`にネストされる。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "43419f81c6341ea4f847eb8adc2758c82e41b6a60b512fd7726677a4105581d0"
+  },
+  "Variables.FilterDataTable.table_filter_equal_type_mismatch": {
+   "note": 98,
+   "evidenceFrom": "test-comment",
+   "evidence": "decompile済みソースの`flag`判定(列の実際の型とVALUEの型が食い違う場合、Equalは常に偽・NotEqualは常に真になる)を知見98で実機確認済み: ReadFieldsAsText: Falseで数値型(int)に変換した列を`Equal \"30\"`(文字列)でフィルタすると0件になった。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "20b93e2079c1269cefccad9f0a5b12cf19b1be530925a224a8ae67df92d55172"
+  },
+  "Variables.FilterDataTable.table_filter_not_equal_type_mismatch": {
+   "note": 107,
+   "evidenceFrom": "findings",
+   "evidence": "知見98で確認した「`Equal`は型不一致の場合常に偽」の鏡像(`NotEqual`は型不一致の場合常に真)を実機確認した。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "974033717520e060a301cde4723ddc159dde3b3a10ac0ae3ad1edd806f209b8f"
+  },
+  "Variables.FindOrReplaceInDataTable.table_find_row_col_pairs": {
+   "note": 89,
+   "evidenceFrom": "findings",
+   "evidence": "| `ValueToFind: \"apple\"`・`AllMatches: True`・`MatchCase: False`・`MatchEntireCellContents: False` | `\"0, 0\\n1, 0\"` | (0,0)=`\"apple\"`・(1,0)=`\"Apple\"`(大文字小文字無視で部分一致)の2件 |",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "a7882e4a9f06f18a0b415ac216e7bdf5dc929523eaf947dfcd295bc32cfc8a50"
+  },
+  "Variables.GenerateDataTableFromCSV.csv_numeric_fields": {
+   "note": 92,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見92(実機確認済み): 数値として解釈できるフィールドは実際の数値型に変換される(先頭ゼロは失われる、\"007\" -> 7)。数値として解釈できないフィールドは文字列のまま変化しない。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "69d985f3a55a4535d9248084667b06eed521434108ec8d3ee6138af9040c4c29"
+  },
+  "Variables.GenerateDataTableFromCSV.csv_decimals_negatives_exponents": {
+   "note": 100,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見100(実機確認済み): \"3.14\"は小数のまま、\"-5\"は負の整数のまま、\"1e2\"(指数表記、int()では解釈できずfloat()経由になる)は実機の表示(小数点無しの\"100\")と一致させるため整数`100`に変換する——`str(100.0)`が\"100.0\"になりPythonとして実機の表示と食い違う既知の問題を修正した。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "958948a7137f37d389816c48232aeac7c0836f09ddd267f69bfb4ed1463482bb"
+  },
+  "Variables.GenerateDataTableFromCSV.csv_thousands_separator": {
+   "note": 103,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見103(実機確認済み): \"1,000\"(CSVのクォート構文`\"1,000\"`で単一フィールドとして保護)は数値`1000`として変換される——知見102の+/=演算子と同じコンマ許容の挙動がこのCSV読み込みサブシステムにもあると確認した。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "fec65f9c8ceb43052abb484e20403a82133ee0e1ffb62a5593561a7e4246e6d6"
+  },
+  "Variables.GenerateDataTableFromCSV.csv_trim_fields": {
+   "note": 93,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見93(実機確認済み): \" 7 , abc \" -> \"7\"/\"abc\"。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "631045b40ab00baaa31437d45d04bf1bca49ff01a1be359d8a2324026b5648cb"
+  },
+  "Variables.GenerateDataTableFromCSV.csv_trim_header_row": {
+   "note": 106,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見106(実機確認済み): FirstLineContainsColumnNames:True時のヘッダー行自体も\" Name \"->\"Name\"のようにトリム対象になる。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "299dc1d86729496bd499d6c94b3fd2e57f68daced7c22bccf945daf46d0fff7a"
+  },
+  "Variables.AddRowToDataTable.table_insert_row_before_index": {
+   "note": 135,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見135(実機確認済み): `list.insert()`と同じ「指定位置の前に挿入」セマンティクス。",
+   "reconfirmedAt": "76991ea5c89fefb74dbca2c5441abd4d0e3170a1",
+   "vectorSha256": "735a5e5fe58ee04360ae6892c2c0f9cc79eb024c8bba2a6114c53e33357acdf7"
+  },
+  "Variables.JoinDataTable.table_join_inner": {
+   "note": 91,
+   "evidenceFrom": "findings",
+   "evidence": "| `Inner` | `Name,Age,Name (2),City` / `Alice,30,Alice,NYC` | 一致するAliceのみ、列名重複が`Name (2)`に |",
+   "evidenceExpect": {
+    "result": {
+     "$table": {
+      "columns": [
+       "Name",
+       "Age",
+       "Name (2)",
+       "City"
+      ],
+      "rows": [
+       [
+        "Alice",
+        "30",
+        "Alice",
+        "NYC"
+       ]
+      ]
+     }
+    }
+   },
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "c2571e464fb6ee6a0fd6da01a9b10c0f690dd0cb5246657855e401914c82a92c"
+  },
+  "Variables.JoinDataTable.table_join_greater_than_is_lexicographic": {
+   "note": 97,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見97(実機確認済み): 順序比較演算子は数値文字列を数値に変換せず、そのまま辞書順で比較する——\"9\" GreaterThan \"10\"/\"5\"/\"2\"は全て真になる(\"9\">\"1...\"/\"9\">\"5\"/\"9\">\"2\"は辞書順でも真だが、\"9\">\"10\"は数値なら偽になるはずなのに実機では真だったことから、数値変換していないと確定した)。",
+   "evidenceExpect": {
+    "result": {
+     "$table": {
+      "columns": [
+       "Value",
+       "Value (2)"
+      ],
+      "rows": [
+       [
+        "9",
+        "5"
+       ],
+       [
+        "9",
+        "10"
+       ],
+       [
+        "9",
+        "2"
+       ]
+      ]
+     }
+    }
+   },
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "6a5dbe70891621419a2d7eb676182c01ffad063ac47c829321b6b910efe9e44b"
+  },
+  "Variables.RemoveItemFromList.list_remove_first_occurrence": {
+   "note": 135,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見135(実機確認済み): `all_occurrences=False`(既定)は最初の1件だけ削除、`True`は一致する全要素を削除する。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "a9c929d3e246259794c3bb6abbb3f7ad92ba2a641a4099746118e1907cf42e6f"
+  },
+  "Variables.RemoveItemFromList.list_remove_all_occurrences": {
+   "note": 135,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見135(実機確認済み): `all_occurrences=False`(既定)は最初の1件だけ削除、`True`は一致する全要素を削除する。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "8c46a757fd4a483d626e13b8aa6e32d335f8d33b0a90172159ba373b2d8d8715"
+  },
+  "Variables.SubtractLists.list_subtract_case_sensitive": {
+   "note": 85,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見85(実機確認済み): PADのComparisonCalculator.Compareは文字列の大文字小文字を区別する(SubtractListsは一致する要素だけを取り除く)。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "683f38b7ae213083859aa8fe45cce8e352428f86111141818c900fb0d2db2a02"
+  },
+  "Variables.SubtractLists.list_subtract_numeric_string_equals_number": {
+   "note": 85,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見85(実機確認済み): 数値を表す文字列と数値は型をまたいで等価と判定される(SubtractListsが一致とみなして取り除く)。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "8acaf2b3bcac743a6899040e54da364bb36a7f42be7743875b9336664f3e4830"
+  },
+  "Variables.SortList.list_sort_two_keys_mixed_directions": {
+   "note": 134,
+   "evidenceFrom": "test-comment",
+   "evidence": "知見133・134(VM上で実機の`SortListBase.Execute()`を`CustomObject`で直接呼び出して確認済み): age昇順・name降順の2キーソート。age=25が2件(Carol/Alice)あり、name降順で同順位内はCarolがAliceより先に来る。",
+   "reconfirmedAt": "b3f768a032df786b4940dfaaaa8c2c77fef15911",
+   "vectorSha256": "1636f9c0d4ecb3eafaad5443372d42e6c6ea0058f937224941d7785568b16663"
+  }
+ },
+ "guessedAfterAudit": {
+  "Operator.Add.add_exponent_is_not_numeric_rev": "Note 101 ran 1 + \"1e2\" only; the reversed operands were not run.",
+  "Operator.Add.add_thousands_separator_numeric_rev": "Note 102 ran 1 + \"1,000\" only; the reversed operands were not run.",
+  "Operator.Add.add_boolean_is_not_numeric_rev": "Note 105 ran 1 + True only; False + 1 was not run.",
+  "Operator.Equal.equal_number_numeric_string": "Note 88 ran \"1\" = 1 only; 1 = \"1\" was not run.",
+  "Operator.Equal.equal_exponent_is_not_numeric_rev": "Note 101 ran \"1e2\" = 100 only; 100 = \"1e2\" was not run.",
+  "Operator.Equal.equal_thousands_separator_numeric_rev": "Note 102 ran \"1,000\" = 1000 only; the reversed operands were not run.",
+  "Operator.Equal.equal_false_zero": "Note 105 ran True = 1 only; False = 0 was not run (the test comment itself calls the bool/int equality a Python side effect).",
+  "File.ReadFromCSVFile.csv_read_no_header": "Note 84 verified the column names and that all lines are data rows, via ConvertDataTableToCSV text; the cell types (string) of the read table were not observed.",
+  "File.RenameFiles.rename_add_text_after": "Note 136 verified the TextPosition enum names (BeforeName/AfterName) by direct call; the resulting file name was not stated.",
+  "File.RenameFiles.rename_add_text_before": "Note 136 verified the TextPosition enum names (BeforeName/AfterName) by direct call; the resulting file name was not stated.",
+  "File.WriteToCSVFile.csv_write_with_column_names": "Note 84 observed Variables.ConvertDataTableToCSV followed by File.WriteText, not File.WriteToCSVFile (encoding, file bytes not observed).",
+  "File.WriteToCSVFile.csv_write_without_column_names": "Note 84 observed IncludeColumnNames=True via ConvertDataTableToCSV only; the False case and File.WriteToCSVFile were not run.",
+  "Variables.FilterDataTable.table_filter_no_conditions": "Note 90: the empty-FilterParameters copy behaviour comes from decompiling FilterDataTableAction.Execute(); the VM runs in note 90 used non-empty conditions.",
+  "Variables.FilterDataTable.table_filter_or": "Note 99 ran Age=30 OR Age=40 and excluded Bob; this vector uses Name=Bob OR Age=30 and includes Bob (different input and outcome).",
+  "Variables.GenerateDataTableFromCSV.csv_fixed_width_widths_separator_0": "Note 132 verified the width-string parser (CSVUtilities.TryParseColumnWidths) on the VM; this vector asserts the whole table built from \"ABCDE\", which that call did not produce.",
+  "Variables.GenerateDataTableFromCSV.csv_fixed_width_widths_separator_1": "Same as separator_0.",
+  "Variables.GenerateDataTableFromCSV.csv_fixed_width_widths_separator_2": "Same as separator_0.",
+  "Variables.AddRowToDataTable.table_insert_row_list_at_start": "Note 135 states the insert-before position semantics; the positional list-row form at index 0 is not mentioned.",
+  "Compression.ZipFiles.zip_round_trip_zip": "Note 129 verified that the returned value is the archive path; the vector also asserts the archive contents and the file tree.",
+  "Variables.ModifyDataTableItem.table_modify_item_numeric_column_index": "Note 133 verified ListIndexService.IsZeroBased by reflection; ModifyDataTableItem itself was not executed with a numeric column index (same situation as the rename_add_text_* downgrade: the mechanism was verified, the action result was not).",
+  "Variables.AddColumnToDataTable.table_insert_column": "Note 135 verified only the insert-before position (BeforeColumnIndex, 0-based ColumnIndex). The \"\" fill value of existing rows comes from the pad2py test comment alone, not from the note; a .NET DataColumn added to existing rows holds DBNull, and absent cells are null elsewhere in this set. Position verified, fill value unverified.",
+  "Variables.AddRowToDataTable.table_add_row_dict": "Reference extension: PAD's RowToAdd is a List<object> assigned by column position (note 124), so a dict row is not a PAD input. See table_insert_row_before_index / table_add_row_list_positional for the PAD form."
+ },
+ "hashDefinition": {
+  "version": 2,
+  "fields": [
+   "action",
+   "capability",
+   "args",
+   "setup",
+   "regexDialect",
+   "expect"
+  ],
+  "migration": "v1 hashed {action,args,expect}. v2 adds capability, setup and regexDialect. This is a hash-definition migration only: no vector content changed and no VM behavior was reconfirmed, so every reconfirmedAt is unchanged."
+ }
+}

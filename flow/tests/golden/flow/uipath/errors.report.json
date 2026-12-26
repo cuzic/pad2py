@@ -1,0 +1,230 @@
+{
+  "flowReport": "0.1",
+  "converter": "uipath2flow 0.1.0",
+  "source": {
+    "tool": "uipath",
+    "file": "errors"
+  },
+  "program": "errors",
+  "summary": {
+    "items": 14,
+    "converted": 9,
+    "approximated": 5,
+    "unsupported": 0,
+    "ignored": 0,
+    "byKind": {
+      "AssignNode": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "LogMessageNode": {
+        "converted": 5,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "RetryScopeNode": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "SequenceNode": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "ThrowNode": {
+        "converted": 2,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "TryCatchNode": {
+        "converted": 0,
+        "approximated": 2,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WhileNode": {
+        "converted": 0,
+        "approximated": 1,
+        "unsupported": 0,
+        "ignored": 0
+      },
+      "WorkflowFile": {
+        "converted": 1,
+        "approximated": 0,
+        "unsupported": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "items": [
+    {
+      "path": "Main",
+      "action": "Main.xaml",
+      "kind": "WorkflowFile",
+      "status": "converted",
+      "emits": "flow"
+    },
+    {
+      "path": "Main/root/body/0/try_body/0",
+      "action": "Throw",
+      "kind": "ThrowNode",
+      "status": "converted",
+      "emits": "throw",
+      "notes": [
+        "exception type BusinessRuleException raised as the error code uipath.BusinessRuleException, the code a Catch of this type matches"
+      ]
+    },
+    {
+      "path": "Main/root/body/0/catches/0/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/0/catches/1/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/0",
+      "action": "TryCatch",
+      "kind": "TryCatchNode",
+      "status": "approximated",
+      "emits": "try",
+      "notes": [
+        "exception type ui:BusinessRuleException mapped to the error code uipath.BusinessRuleException (the catalog must declare it); the .NET type hierarchy is not modelled: only this exact type is caught",
+        "exception type System.IO.IOException mapped to the error code uipath.IOException (the catalog must declare it); the .NET type hierarchy is not modelled: only this exact type is caught",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "Main/root/body/1/try_body/0",
+      "action": "Throw",
+      "kind": "ThrowNode",
+      "status": "converted",
+      "emits": "throw",
+      "notes": [
+        "exception type IOException raised as the error code uipath.IOException, the code a Catch of this type matches"
+      ]
+    },
+    {
+      "path": "Main/root/body/1/catches/0/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/1",
+      "action": "TryCatch",
+      "kind": "TryCatchNode",
+      "status": "approximated",
+      "emits": "try",
+      "notes": [
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "Main/root/body/2/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/2",
+      "action": "RetryScope",
+      "kind": "RetryScopeNode",
+      "status": "approximated",
+      "emits": "retry",
+      "notes": [
+        "NumberOfRetries taken as the total number of attempts",
+        "MaybeAfterEffect errors are not handled (program.md section 4.1: an arm or retry handles only BeforeEffect errors unless it opts in); the source handled all errors"
+      ]
+    },
+    {
+      "path": "Main/root/body/3",
+      "action": "Assign",
+      "kind": "AssignNode",
+      "status": "approximated",
+      "emits": "assign",
+      "notes": [
+        "operand of unknown type converted with text(); VB's own formatting of dates, numbers and objects is not reproduced"
+      ]
+    },
+    {
+      "path": "Main/root/body/4/body/0",
+      "action": "LogMessage",
+      "kind": "LogMessageNode",
+      "status": "converted",
+      "emits": "log"
+    },
+    {
+      "path": "Main/root/body/4",
+      "action": "While",
+      "kind": "WhileNode",
+      "status": "approximated",
+      "emits": "while",
+      "notes": [
+        "operand types unknown or different: ordering may raise TypeMismatch at run time"
+      ]
+    },
+    {
+      "path": "Main/root",
+      "action": "Sequence",
+      "kind": "SequenceNode",
+      "status": "converted",
+      "emits": "inline"
+    }
+  ],
+  "unsupported": [],
+  "assumptions": [
+    {
+      "code": "catch-before-effect-only",
+      "path": "Main/root/body/0",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "uipath.BusinessRuleException",
+        "uipath.IOException"
+      ]
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "Main/root/body/1",
+      "detail": "MaybeAfterEffect errors are not handled (program.md section 4.1); the source handled all errors",
+      "value": [
+        "*"
+      ]
+    },
+    {
+      "code": "catch-before-effect-only",
+      "path": "Main/root/body/2",
+      "detail": "MaybeAfterEffect errors are not retried (program.md section 4.2); the source retried all errors",
+      "value": [
+        "*"
+      ]
+    },
+    {
+      "code": "loop-max-default",
+      "path": "Main/root/body/4",
+      "detail": "While has no literal iteration count; max chosen by the converter",
+      "value": 100000
+    }
+  ],
+  "secrets": [],
+  "notes": [
+    "Convention: activities without a dedicated lowering become capability calls named uipath.<activity> (the parser's node class, lower camel case); argument names are the parser's field names in lower camel case.",
+    "Convention: argument directions of such calls are inferred from field names (results are bound with 'bind'); these calls are 'approximated' until a catalog defines them.",
+    "Convention: a .NET Double/Single is mapped to decimal (open-questions 7)."
+  ]
+}

@@ -1,0 +1,6 @@
+{ "setup": { "a.txt": "new", "b.txt": "hello" },
+  "input": { "source": "${ROOT}/a.txt", "destination": "${ROOT}/b.txt", "callId": "${CASE}" },
+  "expect": { "output": { "destination": "${ROOT}/b.txt", "skipped": true },
+              "verification": { "status": "Verified",
+                                "evidence": { "check": "unchanged", "path": "${ROOT}/b.txt", "size": 5,
+                                              "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" } } } }

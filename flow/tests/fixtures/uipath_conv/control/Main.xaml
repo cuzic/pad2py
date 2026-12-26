@@ -1,0 +1,122 @@
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=mscorlib">
+  <x:Members>
+    <x:Property Name="in_name" Type="InArgument(x:String)" />
+    <x:Property Name="out_count" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <Sequence DisplayName="Main">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="msg" Default="hello" />
+      <Variable x:TypeArguments="x:Int32" Name="n" />
+      <Variable x:TypeArguments="x:Boolean" Name="ok" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="names" />
+      <Variable x:TypeArguments="x:Int32" Name="len" />
+    </Sequence.Variables>
+    <ui:Comment Text="synthetic fixture" />
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:Int32">[n]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Int32">[Len(msg) + 1]</InArgument></Assign.Value>
+    </Assign>
+    <If Condition="[n &gt; 3 AndAlso msg &lt;&gt; &quot;&quot;]">
+      <If.Then>
+        <ui:LogMessage DisplayName="Log" Level="Warn" Message="[&quot;big &quot; &amp; n]" />
+      </If.Then>
+      <If.Else>
+        <Assign>
+          <Assign.To><OutArgument x:TypeArguments="x:Boolean">[ok]</OutArgument></Assign.To>
+          <Assign.Value><InArgument x:TypeArguments="x:Boolean">[True]</InArgument></Assign.Value>
+        </Assign>
+      </If.Else>
+    </If>
+    <ui:ForEach x:TypeArguments="x:String" DisplayName="For Each" Values="[names]">
+      <ui:ForEach.Body>
+        <ActivityAction x:TypeArguments="x:String">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:String" Name="item" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Body">
+            <ui:LogMessage Level="Info" Message="[item.ToUpper]" />
+          </Sequence>
+        </ActivityAction>
+      </ui:ForEach.Body>
+    </ui:ForEach>
+    <ui:InterruptibleWhile Condition="[n &lt; 10]" DisplayName="While">
+      <ui:InterruptibleWhile.Body>
+        <Sequence DisplayName="Body">
+          <Assign>
+            <Assign.To><OutArgument x:TypeArguments="x:Int32">[n]</OutArgument></Assign.To>
+            <Assign.Value><InArgument x:TypeArguments="x:Int32">[n + 1]</InArgument></Assign.Value>
+          </Assign>
+        </Sequence>
+      </ui:InterruptibleWhile.Body>
+    </ui:InterruptibleWhile>
+    <TryCatch DisplayName="Try Catch">
+      <TryCatch.Try>
+        <Throw Exception="[New Exception(&quot;boom&quot;)]" />
+      </TryCatch.Try>
+      <TryCatch.Catches>
+        <Catch x:TypeArguments="s:Exception">
+          <ActivityAction x:TypeArguments="s:Exception">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="s:Exception" Name="exception" />
+            </ActivityAction.Argument>
+            <ActivityAction.Handler>
+              <Sequence DisplayName="Catch">
+                <ui:LogMessage Level="Error" Message="[exception.Message]" />
+                <Rethrow />
+              </Sequence>
+            </ActivityAction.Handler>
+          </ActivityAction>
+        </Catch>
+      </TryCatch.Catches>
+      <TryCatch.Finally>
+        <ui:LogMessage Level="Info" Message="[&quot;done&quot;]" />
+      </TryCatch.Finally>
+    </TryCatch>
+    <ui:RetryScope DisplayName="Retry" NumberOfRetries="2" RetryInterval="00:00:01">
+      <ui:RetryScope.ActivityBody>
+        <ActivityAction>
+          <Sequence DisplayName="Action">
+            <ui:Delay Duration="00:00:02" />
+          </Sequence>
+        </ActivityAction>
+      </ui:RetryScope.ActivityBody>
+      <ui:RetryScope.Condition>
+        <ActivityFunc x:TypeArguments="x:Boolean" />
+      </ui:RetryScope.Condition>
+    </ui:RetryScope>
+    <Switch x:TypeArguments="x:String" Expression="[msg]">
+      <Assign x:Key="hello">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[n]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[1]</InArgument></Assign.Value>
+      </Assign>
+      <Assign x:Key="bye">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[n]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[2]</InArgument></Assign.Value>
+      </Assign>
+    </Switch>
+    <ui:InvokeWorkflowFile DisplayName="Invoke Helper" WorkflowFileName="Helper.xaml">
+      <ui:InvokeWorkflowFile.Arguments>
+        <InArgument x:TypeArguments="x:String" x:Key="in_text">[in_name]</InArgument>
+        <OutArgument x:TypeArguments="x:Int32" x:Key="out_len">[len]</OutArgument>
+      </ui:InvokeWorkflowFile.Arguments>
+    </ui:InvokeWorkflowFile>
+    <Assign>
+      <Assign.To><OutArgument x:TypeArguments="x:Int32">[out_count]</OutArgument></Assign.To>
+      <Assign.Value><InArgument x:TypeArguments="x:Int32">[len]</InArgument></Assign.Value>
+    </Assign>
+    <ui:CommentOut DisplayName="disabled">
+      <ui:CommentOut.Body>
+        <Sequence DisplayName="Ignored Activities">
+          <ui:LogMessage Level="Info" Message="[&quot;never&quot;]" />
+        </Sequence>
+      </ui:CommentOut.Body>
+    </ui:CommentOut>
+    <ui:InterruptibleDoWhile Condition="[n &gt; 100]" DisplayName="Do While">
+      <ui:InterruptibleDoWhile.Body>
+        <Sequence DisplayName="Body">
+          <ui:Break />
+        </Sequence>
+      </ui:InterruptibleDoWhile.Body>
+    </ui:InterruptibleDoWhile>
+  </Sequence>
+</Activity>

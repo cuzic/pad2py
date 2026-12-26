@@ -1,0 +1,4 @@
+UIAutomation.CloseWindow.CloseByTitleClass Title: $'''Doc - Editor''' Class: $'''EditorMain'''
+UIAutomation.CloseWindow.CloseByTitleClass Title: $'''''' Class: $''''''
+UIAutomation.CloseWindow.CloseByInstanceOrHandle WindowInstance: W
+UIAutomation.CloseWindow.Close Window: W2

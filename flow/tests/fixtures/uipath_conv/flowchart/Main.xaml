@@ -1,0 +1,29 @@
+<Activity x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Flowchart DisplayName="Flowchart">
+    <Flowchart.Variables>
+      <Variable x:TypeArguments="x:Int32" Name="n" />
+    </Flowchart.Variables>
+    <Flowchart.StartNode>
+      <FlowStep x:Name="__ReferenceID0">
+        <Assign>
+          <Assign.To><OutArgument x:TypeArguments="x:Int32">[n]</OutArgument></Assign.To>
+          <Assign.Value><InArgument x:TypeArguments="x:Int32">[5]</InArgument></Assign.Value>
+        </Assign>
+        <FlowStep.Next>
+          <FlowDecision x:Name="__ReferenceID1" Condition="[n &gt; 3]">
+            <FlowDecision.True>
+              <FlowStep x:Name="__ReferenceID2">
+                <ui:LogMessage Level="Info" Message="[&quot;big&quot;]" />
+              </FlowStep>
+            </FlowDecision.True>
+            <FlowDecision.False>
+              <FlowStep x:Name="__ReferenceID3">
+                <ui:LogMessage Level="Info" Message="[&quot;small&quot;]" />
+              </FlowStep>
+            </FlowDecision.False>
+          </FlowDecision>
+        </FlowStep.Next>
+      </FlowStep>
+    </Flowchart.StartNode>
+  </Flowchart>
+</Activity>

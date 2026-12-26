@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "DateTime.Subtract.subtract_days",
+      "action": "DateTime.Subtract",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "FromDate": {
+          "$datetime": "2024-01-03T00:00:00"
+        },
+        "SubstractDate": {
+          "$datetime": "2024-01-01T00:00:00"
+        },
+        "TimeUnit": "Days"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$int": "2"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_subtract_dates_days_positive_when_from_date_is_later"
+    },
+    {
+      "id": "DateTime.Subtract.subtract_hours",
+      "action": "DateTime.Subtract",
+      "capability": null,
+      "area": "datetime",
+      "args": {
+        "FromDate": {
+          "$datetime": "2024-01-01T03:00:00"
+        },
+        "SubstractDate": {
+          "$datetime": "2024-01-01T00:00:00"
+        },
+        "TimeUnit": "Hours"
+      },
+      "setup": [],
+      "expect": {
+        "result": {
+          "$int": "3"
+        }
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_datetime.py::test_subtract_dates_hours"
+    }
+  ]
+}

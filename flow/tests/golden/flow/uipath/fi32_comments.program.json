@@ -1,0 +1,61 @@
+{
+  "truestepFlow": "0.1",
+  "name": "fi32_comments",
+  "culture": "invariant",
+  "source": {
+    "tool": "uipath",
+    "converter": "uipath2flow 0.1.0",
+    "file": "fi32_comments"
+  },
+  "entry": "Main",
+  "flows": {
+    "Flow": {
+      "body": [
+        {
+          "kind": "log",
+          "level": "info",
+          "message": "step",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_comments",
+            "path": "Flow/root/start/body/0",
+            "action": "LogMessage"
+          }
+        }
+      ]
+    },
+    "Main": {
+      "locals": {
+        "msg": {
+          "type": "string"
+        }
+      },
+      "body": [
+        {
+          "kind": "assign",
+          "var": "msg",
+          "value": "hi",
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_comments",
+            "path": "Main/root/body/0",
+            "action": "Assign"
+          }
+        },
+        {
+          "kind": "log",
+          "level": "info",
+          "message": {
+            "var": "msg"
+          },
+          "origin": {
+            "tool": "uipath",
+            "file": "fi32_comments",
+            "path": "Main/root/body/1",
+            "action": "LogMessage"
+          }
+        }
+      ]
+    }
+  }
+}

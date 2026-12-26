@@ -1,0 +1,4 @@
+{ "onlyOn": "non-windows",
+  "setup": { "a.txt": "héllo 日本" },
+  "input": { "path": "${ROOT}/a.txt", "encoding": "system-default" },
+  "expect": { "output": { "text": "héllo 日本", "length": 8 } } }

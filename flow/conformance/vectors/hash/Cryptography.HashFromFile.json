@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "environment": {
+    "TZ": "UTC",
+    "locale": "C.UTF-8"
+  },
+  "vectors": [
+    {
+      "id": "Cryptography.HashFromFile.hash_from_file",
+      "action": "Cryptography.HashFromFile",
+      "capability": null,
+      "area": "hash",
+      "args": {
+        "File": "${ROOT}/a.txt"
+      },
+      "setup": [
+        {
+          "path": "a.txt",
+          "base64": "aABlAGwAbABvAA=="
+        }
+      ],
+      "expect": {
+        "result": "BuRNwblcRp9Dqsy0npPDaCdiYmbu1VdeztdK+aAWyc0="
+      },
+      "provenance": "guessed",
+      "source": "tests/test_pad_action_lib_cryptography.py::test_hash_from_file_round_trips_through_text_decode"
+    }
+  ]
+}
