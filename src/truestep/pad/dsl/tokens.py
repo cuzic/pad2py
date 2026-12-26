@@ -34,13 +34,38 @@ _UI_ELEMENT_SEGMENT_RE = re.compile(r"\['((?:\\.|[^'\\])*)'\]")
 _IMAGE_REPOSITORY_REF_RE = re.compile(r"imgrepo\['((?:\\.|[^'\\])*)'\]")
 
 
+class PadText(str):
+    """`_unescape()`の結果。通常の`str`として振る舞い(他の利用側の挙動は変わらない)、
+    `%%`→`%`を解除する前のテキストを`.raw`に保持する。リテラルの`%`(PAD上は`%%`)と
+    補間の区切りを呼び出し側(flowirコンバータ)が区別するために使う。"""
+
+    raw: str
+
+    def __new__(cls, value: str, raw: str) -> "PadText":
+        obj = super().__new__(cls, value)
+        obj.raw = raw
+        return obj
+
+    def __getnewargs__(self) -> tuple[str, str]:
+        return (str(self), self.raw)
+
+    def __reduce__(self):
+        return (PadText, (str(self), self.raw))
+
+    def __copy__(self) -> "PadText":
+        return self
+
+    def __deepcopy__(self, memo: dict) -> "PadText":
+        return self
+
+
 def _unescape(raw: str) -> str:
     """DSL文字列リテラル内の `\\"`→`"`・`\\'`→`'`・`\\\\`→`\\` を解除し、続けて
     `%%`→`%` を解除する(確定済みのエスケープ処理の逆操作。順序が重要——先にクォート/
     バックスラッシュのエスケープを解除し、その後で`%`の二重化を解除する)。
     """
     dequoted = _ESCAPE_RE.sub(lambda m: m.group(0)[-1], raw)
-    return dequoted.replace("%%", "%")
+    return PadText(dequoted.replace("%%", "%"), dequoted)
 
 
 def _unescape_ui_element_segment(raw: str) -> str:

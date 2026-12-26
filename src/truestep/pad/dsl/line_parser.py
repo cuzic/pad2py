@@ -14,6 +14,7 @@ from .tokens import _unescape, _unescape_comment
 from .types import (
     ActionRecord,
     BlockRecord,
+    CallRecord,
     CaseDefaultRecord,
     CaseRecord,
     CommentRecord,
@@ -22,9 +23,11 @@ from .types import (
     ElseIfFunctionRecord,
     ElseIfRecord,
     EnumRef,
+    FunctionRecord,
     IfActionRecord,
     IfFunctionRecord,
     IfRecord,
+    IgnoredLineRecord,
     ImageRepositoryRefList,
     KeywordRecord,
     LoopForeachRecord,
@@ -32,6 +35,7 @@ from .types import (
     LoopWhileRecord,
     OnBlockErrorRecord,
     OnErrorRecord,
+    OnErrorRepeatRecord,
     RawExpr,
     RawRecord,
     Record,
@@ -86,6 +90,18 @@ _WAIT_ACTION_RE = re.compile(r"^WAIT \((.+)\)(?: FOR (.+))?$")
 # 直後(関数名の前)から始まり、中身がPAD関数の位置引数ではなく`ActionRecord`と同じ
 # `<ActionId> <Param>: <Value>`形式になる。
 _IF_ACTION_RE = re.compile(r"^(IF|ELSE IF) \((.+)\) THEN$")
+# `ON ERROR REPEAT <n> TIMES WAIT <m>` (or `ON BLOCK ERROR REPEAT ...`): integer literals
+# only (that is the only observed shape); anything else falls through to `RawRecord` as before.
+_ON_ERROR_REPEAT_RE = re.compile(r"^ON (BLOCK )?ERROR REPEAT (\d+) TIMES WAIT (\d+)$")
+# `FUNCTION <name> GLOBAL`: `<name>` is a bare token or `'quoted with spaces'`; the `GLOBAL`
+# marker is always present in observed exports and is required here.
+_FUNCTION_RE = re.compile(r"^FUNCTION\s+(.*)\s+GLOBAL$")
+_FUNCTION_BARE_NAME_RE = re.compile(r"^\S+$")
+_CALL_RE = re.compile(r"^CALL\s+(.*)$")
+_CALL_QUOTED_NAME_RE = re.compile(r"^'([^']+)'(.*)$")
+# `@@`-prefixed export metadata: `@@name: ...` or a quoted name (`@@'a/b': ...`). A bare `@@`
+# prefix alone (e.g. `@@@ ...`) is not metadata and stays unrecognised.
+_AT_METADATA_RE = re.compile(r"^@@('[^']*'|[A-Za-z_])")
 
 
 _ACTION_ID_RE = _DOTTED_RE
@@ -200,6 +216,19 @@ def _stringify_resolved_expr_token(value: Any) -> str:
     return str(value)
 
 
+_PLACEHOLDER_RE = re.compile(r"\x00([A-Z]+)\d+\x00")
+
+
+def _restore_strings(line: str, placeholders: dict[str, str | tuple[str, ...]]) -> str:
+    """The source line with string literals put back (parser placeholders removed)."""
+    def sub(m: re.Match[str]) -> str:
+        v = placeholders.get(m.group(0))
+        if m.group(1) == "STR" and isinstance(v, str):
+            return "$'''" + v + "'''"
+        return "<" + m.group(1).lower() + ">"
+    return _PLACEHOLDER_RE.sub(sub, line)
+
+
 def _render_raw_expr(tokens: list[str], placeholders: dict[str, str | tuple[str, ...]]) -> RawExpr:
     # pad_exprコアがpad_dsl.line_parser側のヘルパー(_resolve_value等)を参照する向きの
     # 依存があるため、モジュール読み込み順の循環を避けて呼び出し時に遅延importする。
@@ -233,6 +262,69 @@ def _parse_action_call_body(
     return action_id, params
 
 
+def _parse_trailing_params(
+    tokens: list[str], start: int, placeholders: dict[str, str | tuple[str, ...]]
+) -> tuple[dict[str, Any], str | None, dict[str, str]]:
+    """`<Param>: <Value>` / `<OutParam>=> <Var>` pairs (actions and CALL share the rules).
+
+    Extracted verbatim from the `ActionRecord` branch so both stay in sync: output
+    parameters (`Name=> Var`, possibly several) are recorded in `output_vars`
+    (`output_var` keeps the last one found), `<Name>:` takes the next token as its value,
+    and unknown tokens are skipped.
+    """
+    params: dict[str, Any] = {}
+    output_var: str | None = None
+    output_vars: dict[str, str] = {}
+    i = start
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok.endswith("=>"):
+            # 出力パラメータ名(例: `ButtonPressed=>`の`ButtonPressed`)とVar名が同名の
+            # ケースが多いが、必ずしも一致するとは限らない。1個のアクションが複数の出力を
+            # 持つ場合(例: `WindowTitle=> WindowTitle WindowInstance=> AutomationWindow`)が
+            # あるため、全ての束縛を output_vars(パラメータ名→変数名)に記録する。
+            # output_var は後方互換のため最後に見つかったものを保持する(単一出力の
+            # アクションではこれで十分だが、複数出力では output_vars を参照すること)。
+            if i + 1 >= len(tokens):
+                break
+            param_name = tok[:-2]
+            var_name = tokens[i + 1]
+            output_var = var_name
+            output_vars[param_name] = var_name
+            i += 2
+            continue
+        if tok.endswith(":"):
+            name = tok[:-1]
+            if i + 1 >= len(tokens):
+                break
+            params[name], i = _resolve_param_token(tokens, i + 1, placeholders)
+            continue
+        # 未知のトークン形式。パラメータ値が空白を含む等、今回の文法理解を超えるケース。
+        i += 1
+    return params, output_var, output_vars
+
+
+def _ignored_label(line: str, head: str) -> str:
+    """Short report label for an ignored line: `DISABLE <first token>`, or the line's first
+    token for `**REGION`/`@@` lines. Placeholders shorten to `...` (values stay stashed)."""
+    if head == "DISABLE":
+        rest = line[len(head):].strip()
+        first = rest.split()[0] if rest.split() else ""
+        label = head if not first else f"{head} {first}"
+    else:
+        label = line.split()[0] if line.split() else head
+    return _PLACEHOLDER_RE.sub("...", label)
+
+
+def _flow_name(text: str) -> str | None:
+    """A FUNCTION/CALL subflow name: `'quoted with spaces'` or a bare token (None: malformed)."""
+    text = text.strip()
+    if text.startswith("'"):
+        m = re.fullmatch(r"'([^']+)'", text)
+        return m.group(1) if m else None
+    return text if _FUNCTION_BARE_NAME_RE.match(text) else None
+
+
 def _parse_line(line: str, placeholders: dict[str, str | tuple[str, ...]], indent: int = 0) -> Record:
     if line.startswith("\x00CMT") and line in placeholders:
         # DSL上のコメントは常に`"/# " + escaped + "#/"`という形で
@@ -246,6 +338,66 @@ def _parse_line(line: str, placeholders: dict[str, str | tuple[str, ...]], inden
         return CommentRecord(text=line[2:], indent=indent)
     if line == "#":
         return CommentRecord(text="", indent=indent)
+
+    if line == "DISABLE" or line.startswith("DISABLE "):
+        return IgnoredLineRecord(
+            ignored_kind="disabled", text=line, label=_ignored_label(line, "DISABLE"), indent=indent
+        )
+    if (
+        line == "**REGION"
+        or line.startswith("**REGION ")
+        or line == "**ENDREGION"
+        or line.startswith("**ENDREGION ")
+    ):
+        head = "**REGION" if line.startswith("**REGION") else "**ENDREGION"
+        return IgnoredLineRecord(
+            ignored_kind="region", text=line, label=_ignored_label(line, head), indent=indent
+        )
+    if _AT_METADATA_RE.match(line):
+        return IgnoredLineRecord(
+            ignored_kind="metadata", text=line, label=_ignored_label(line, ""), indent=indent
+        )
+
+    function_match = _FUNCTION_RE.match(line)
+    if function_match:
+        name = _flow_name(function_match.group(1))
+        if name is not None:
+            return FunctionRecord(name=name, indent=indent)
+        # malformed name: fall through to RawRecord below
+
+    call_match = _CALL_RE.match(line)
+    if call_match:
+        rest = call_match.group(1).strip()
+        name: str | None = None
+        param_tokens: list[str] = []
+        if rest.startswith("'"):
+            quoted = _CALL_QUOTED_NAME_RE.match(rest)
+            if quoted:
+                name = quoted.group(1)
+                param_tokens = quoted.group(2).split()
+        elif rest:
+            parts = rest.split()
+            name = parts[0]
+            param_tokens = parts[1:]
+        if name is not None:
+            params, output_var, output_vars = _parse_trailing_params(param_tokens, 0, placeholders)
+            return CallRecord(
+                name=name,
+                params=params,
+                output_var=output_var,
+                output_vars=output_vars,
+                indent=indent,
+            )
+        # malformed (no name): fall through to RawRecord below
+
+    repeat_match = _ON_ERROR_REPEAT_RE.match(line)
+    if repeat_match:
+        return OnErrorRepeatRecord(
+            count=int(repeat_match.group(2)),
+            wait_seconds=int(repeat_match.group(3)),
+            indent=indent,
+            block=repeat_match.group(1) is not None,
+        )
 
     func_match = _FUNC_COND_RE.match(line)
     if func_match:
@@ -392,34 +544,9 @@ def _parse_line(line: str, placeholders: dict[str, str | tuple[str, ...]], inden
         return KeywordRecord(name=first, args=tokens[1:], indent=indent)
 
     if not _ACTION_ID_RE.match(first):
-        return RawRecord(text=line, indent=indent)
+        return RawRecord(text=line, indent=indent, restored=_restore_strings(line, placeholders))
 
-    record = ActionRecord(action_id=first, indent=indent)
-    i = 1
-    while i < len(tokens):
-        tok = tokens[i]
-        if tok.endswith("=>"):
-            # 出力パラメータ名(例: `ButtonPressed=>`の`ButtonPressed`)とVar名が同名の
-            # ケースが多いが、必ずしも一致するとは限らない。1個のアクションが複数の出力を
-            # 持つ場合(例: `WindowTitle=> WindowTitle WindowInstance=> AutomationWindow`)が
-            # あるため、全ての束縛を output_vars(パラメータ名→変数名)に記録する。
-            # output_var は後方互換のため最後に見つかったものを保持する(単一出力の
-            # アクションではこれで十分だが、複数出力では output_vars を参照すること)。
-            if i + 1 >= len(tokens):
-                break
-            param_name = tok[:-2]
-            var_name = tokens[i + 1]
-            record.output_var = var_name
-            record.output_vars[param_name] = var_name
-            i += 2
-            continue
-        if tok.endswith(":"):
-            name = tok[:-1]
-            if i + 1 >= len(tokens):
-                break
-            record.params[name], i = _resolve_param_token(tokens, i + 1, placeholders)
-            continue
-        # 未知のトークン形式。パラメータ値が空白を含む等、今回の文法理解を超えるケース。
-        i += 1
-
-    return record
+    params, output_var, output_vars = _parse_trailing_params(tokens, 1, placeholders)
+    return ActionRecord(
+        action_id=first, params=params, output_var=output_var, output_vars=output_vars, indent=indent
+    )

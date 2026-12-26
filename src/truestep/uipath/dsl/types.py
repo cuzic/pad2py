@@ -1151,6 +1151,7 @@ class GetPasswordNode:
 
     display_name: str | None = None
     result: Expr = None
+    protected_password: str | None = None   # DPAPI blob (base64); only its presence is used, never copied
 
 
 @dataclass

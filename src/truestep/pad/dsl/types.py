@@ -289,6 +289,65 @@ class OnBlockErrorRecord:
 class RawRecord:
     text: str
     indent: int = 0
+    # the line with the string literals restored (text keeps parser placeholders); not part of equality
+    restored: str | None = field(default=None, compare=False, repr=False)
+
+
+@dataclass
+class IgnoredLineRecord:
+    """A line that is kept in the report but never becomes a statement.
+
+    ``ignored_kind`` is one of ``disabled`` (a ``DISABLE``-prefixed action: present in the
+    designer but switched off, so it never runs), ``region`` (``**REGION``/``**ENDREGION``
+    designer markers) or ``metadata`` (``@@``-prefixed export metadata such as ``@@source``,
+    ``@@timestamp`` or ``@@copilotGeneratedAction``). ``text`` is the masked line (string
+    literals stay placeholders, so no secret value is kept here); ``label`` is the short
+    report label (``DISABLE <first token>`` and the like).
+    """
+
+    ignored_kind: str
+    text: str
+    label: str
+    indent: int = 0
+
+
+@dataclass
+class FunctionRecord:
+    """``FUNCTION <name> GLOBAL``: header of a subflow (the newer export format wraps every
+    (sub)flow in one, closed by ``END FUNCTION``). ``name`` is the subflow name with quotes
+    stripped (``'Get Video Links'`` keeps its inner spaces).
+    """
+
+    name: str
+    indent: int = 0
+
+
+@dataclass
+class CallRecord:
+    """``CALL <name>`` with optional subflow arguments: ``in_x: <value>`` inputs and
+    ``out_y=> <var>`` outputs, parsed with the same ``Param:``/``=>`` rules as actions.
+    """
+
+    name: str
+    params: dict[str, Any] = field(default_factory=dict)
+    output_var: str | None = None
+    output_vars: dict[str, str] = field(default_factory=dict)
+    indent: int = 0
+
+
+@dataclass
+class OnErrorRepeatRecord:
+    """``ON ERROR REPEAT <n> TIMES WAIT <m>`` (or the block-level ``ON BLOCK ERROR REPEAT``,
+    ``block=True``): retry the protected statement ``n`` times with ``m`` seconds between
+    attempts. A suffix form like ``ON ERROR``: either alone (``END`` right after, retry only)
+    or first in an arm group followed by ``ON ERROR`` arms (retry, then run the arms on the
+    final failure).
+    """
+
+    count: int
+    wait_seconds: int
+    indent: int = 0
+    block: bool = False
 
 
 Record = (
@@ -310,8 +369,12 @@ Record = (
     | CaseRecord
     | CaseDefaultRecord
     | OnErrorRecord
+    | OnErrorRepeatRecord
     | BlockRecord
     | OnBlockErrorRecord
+    | IgnoredLineRecord
+    | FunctionRecord
+    | CallRecord
     | RawRecord
 )
 
@@ -371,7 +434,7 @@ class SwitchNode:
     arms: list[tuple[SwitchArmHeader, list[Node]]] = field(default_factory=list)
 
 
-OnErrorArmHeader = OnErrorRecord | OnBlockErrorRecord
+OnErrorArmHeader = OnErrorRecord | OnBlockErrorRecord | OnErrorRepeatRecord
 
 
 @dataclass
@@ -403,4 +466,14 @@ class GuardedNode:
     on_error: OnErrorNode
 
 
-Node = Record | BlockNode | ConditionalNode | SwitchNode | GuardedNode
+@dataclass
+class FunctionNode:
+    """``FUNCTION <name> GLOBAL`` .. ``END FUNCTION``: a subflow definition. Only top-level
+    function nodes become flows; a nested one is rejected by the converter.
+    """
+
+    header: FunctionRecord
+    body: list[Node] = field(default_factory=list)
+
+
+Node = Record | BlockNode | ConditionalNode | SwitchNode | GuardedNode | FunctionNode

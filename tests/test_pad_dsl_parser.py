@@ -12,6 +12,7 @@ from truestep.pad.dsl import (
     ActionRecord,
     BlockNode,
     BlockRecord,
+    CallRecord,
     CaseDefaultRecord,
     CaseRecord,
     CommentRecord,
@@ -19,10 +20,13 @@ from truestep.pad.dsl import (
     DpapiSensitiveLiteral,
     ElseIfFunctionRecord,
     ElseIfRecord,
+    FunctionNode,
+    FunctionRecord,
     GuardedNode,
     IfActionRecord,
     IfFunctionRecord,
     IfRecord,
+    IgnoredLineRecord,
     ImageRepositoryRefList,
     KeywordRecord,
     LoopForeachRecord,
@@ -32,7 +36,9 @@ from truestep.pad.dsl import (
     OnBlockErrorRecord,
     OnErrorNode,
     OnErrorRecord,
+    OnErrorRepeatRecord,
     RawExpr,
+    RawRecord,
     SetVariableRecord,
     SwitchNode,
     SwitchRecord,
@@ -1957,3 +1963,179 @@ def test_comment_delimiters_inside_repository_references_are_literal() -> None:
     )
     assert action.params["TextField"] == UiElementRef(("Window", "Field /# detail #/"))
     assert condition.params["Images"] == ImageRepositoryRefList(("Image /# detail #/",))
+
+
+# ------------------------------------------------------------------ FI32: ignored lines
+
+
+def test_disable_line_is_ignored_with_first_token_label() -> None:
+    (rec,) = parse_dsl("DISABLE Variables.CreateNewList List=> Neu\n")
+    assert isinstance(rec, IgnoredLineRecord)
+    assert rec.ignored_kind == "disabled"
+    assert rec.label == "DISABLE Variables.CreateNewList"
+
+
+def test_disable_bare_and_indented() -> None:
+    recs = parse_dsl("DISABLE\n    DISABLE WAIT 1\n")
+    assert [type(r).__name__ for r in recs] == ["IgnoredLineRecord", "IgnoredLineRecord"]
+    assert recs[0].label == "DISABLE" and recs[0].indent == 0  # type: ignore[union-attr]
+    assert recs[1].label == "DISABLE WAIT" and recs[1].indent == 1  # type: ignore[union-attr]
+
+
+def test_disable_does_not_swallow_dotted_action_ids() -> None:
+    # `DISABLE.Foo` has no space: not a DISABLE prefix, parses as an action.
+    (rec,) = parse_dsl("DISABLE.Foo.Bar P: 1\n")
+    assert isinstance(rec, ActionRecord)
+
+
+def test_region_markers_are_ignored() -> None:
+    recs = parse_dsl("**REGION do the thing\n**ENDREGION\n")
+    assert [type(r).__name__ for r in recs] == ["IgnoredLineRecord", "IgnoredLineRecord"]
+    assert recs[0].ignored_kind == "region" and recs[0].label == "**REGION"  # type: ignore[union-attr]
+    assert recs[1].label == "**ENDREGION"  # type: ignore[union-attr]
+
+
+def test_at_metadata_lines_are_ignored() -> None:
+    recs = parse_dsl("@@copilotGeneratedAction: 'False'\n@@source: 'x'\n@@'a/b': ''\n")
+    assert all(isinstance(r, IgnoredLineRecord) for r in recs)
+    assert [r.label for r in recs] == [  # type: ignore[union-attr]
+        "@@copilotGeneratedAction:",
+        "@@source:",
+        "@@'a/b':",
+    ]
+
+
+def test_triple_at_is_not_metadata() -> None:
+    (rec,) = parse_dsl("@@@ plain line\n")
+    assert isinstance(rec, RawRecord)
+
+
+# ------------------------------------------------------------------ FI32: FUNCTION / CALL
+
+
+def test_function_header_bare_and_quoted() -> None:
+    recs = parse_dsl("FUNCTION Main GLOBAL\nFUNCTION 'Get Video Links' GLOBAL\n")
+    assert [type(r).__name__ for r in recs] == ["FunctionRecord", "FunctionRecord"]
+    assert recs[0].name == "Main"  # type: ignore[union-attr]
+    assert recs[1].name == "Get Video Links"  # type: ignore[union-attr]
+
+
+def test_function_without_global_or_name_stays_raw() -> None:
+    recs = parse_dsl("FUNCTION Main\nFUNCTION GLOBAL\nFUNCTION '' GLOBAL\n")
+    assert all(isinstance(r, RawRecord) for r in recs)
+
+
+def test_end_function_parses_as_keyword_with_function_arg() -> None:
+    (rec,) = parse_dsl("END FUNCTION\n")
+    assert isinstance(rec, KeywordRecord) and rec.name == "END" and rec.args == ["FUNCTION"]
+
+
+def test_call_bare_quoted_and_with_args() -> None:
+    recs = parse_dsl("CALL Helper\nCALL 'Get Video Links'\nCALL Work in_a: 2 out_b=> Y\n")
+    assert all(isinstance(r, CallRecord) for r in recs)
+    assert recs[0].name == "Helper"  # type: ignore[union-attr]
+    assert recs[1].name == "Get Video Links"  # type: ignore[union-attr]
+    assert recs[2].params == {"in_a": 2}  # type: ignore[union-attr]
+    assert recs[2].output_vars == {"out_b": "Y"}  # type: ignore[union-attr]
+
+
+def test_call_without_name_stays_raw() -> None:
+    recs = parse_dsl("CALL\nCALL 'unterminated\n")
+    assert all(isinstance(r, RawRecord) for r in recs)
+
+
+def test_end_function_does_not_close_a_regular_block() -> None:
+    tree = build_block_tree(parse_dsl("IF X = 1 THEN\n    SET Y TO 2\nEND FUNCTION\nSET Z TO 3\n"))
+    # END FUNCTION is not the IF's END (the IF ends by dedent instead) and nothing after the
+    # FUNCTION end is dropped.
+    assert [type(n).__name__ for n in tree] == ["ConditionalNode", "KeywordRecord", "SetVariableRecord"]
+    cond = tree[0]
+    assert isinstance(cond, ConditionalNode)
+    assert [type(n).__name__ for n in cond.arms[0][1]] == ["SetVariableRecord"]
+    assert tree[1].args == ["FUNCTION"]  # type: ignore[union-attr]
+
+
+def test_trailing_subflows_are_not_dropped() -> None:
+    tree = build_block_tree(
+        parse_dsl("FUNCTION A GLOBAL\n    SET X TO 1\nEND FUNCTION\nFUNCTION B GLOBAL\n    SET Y TO 2\nEND FUNCTION\n")
+    )
+    assert [type(n).__name__ for n in tree] == ["FunctionNode", "FunctionNode"]
+    assert tree[0].header.name == "A" and tree[1].header.name == "B"  # type: ignore[union-attr]
+
+
+def test_unterminated_function_ends_at_input_end() -> None:
+    tree = build_block_tree(parse_dsl("FUNCTION A GLOBAL\n    SET X TO 1\n"))
+    assert len(tree) == 1 and isinstance(tree[0], FunctionNode)
+    assert len(tree[0].body) == 1
+
+
+# ------------------------------------------------------------------ FI32: ON ERROR REPEAT
+
+
+def test_on_error_repeat_record() -> None:
+    (rec,) = parse_dsl("ON ERROR REPEAT 3 TIMES WAIT 5\n")
+    assert isinstance(rec, OnErrorRepeatRecord) and rec.count == 3 and rec.wait_seconds == 5
+    assert rec.block is False
+    (brec,) = parse_dsl("ON BLOCK ERROR REPEAT 5 TIMES WAIT 2\n")
+    assert isinstance(brec, OnErrorRepeatRecord) and brec.count == 5 and brec.wait_seconds == 2
+    assert brec.block is True
+
+
+def test_on_error_repeat_non_integer_stays_raw() -> None:
+    recs = parse_dsl("ON ERROR REPEAT x TIMES WAIT 5\nON ERROR REPEAT 3 TIMES WAIT 1.5\n")
+    assert all(isinstance(r, RawRecord) for r in recs)
+
+
+def test_on_error_repeat_retry_only_group() -> None:
+    tree = build_block_tree(parse_dsl("SET A TO 1\nON ERROR REPEAT 3 TIMES WAIT 5\nEND\nSET B TO 2\n"))
+    assert len(tree) == 2
+    assert isinstance(tree[0], GuardedNode)
+    (header, body), = tree[0].on_error.arms
+    assert isinstance(header, OnErrorRepeatRecord) and body == []
+    assert isinstance(tree[1], SetVariableRecord)
+
+
+def test_on_error_repeat_before_on_error_arms() -> None:
+    tree = build_block_tree(
+        parse_dsl("SET A TO 1\n    ON ERROR REPEAT 2 TIMES WAIT 1\n    ON ERROR\n        SET B TO 2\n    END\n")
+    )
+    assert len(tree) == 1 and isinstance(tree[0], GuardedNode)
+    arms = tree[0].on_error.arms
+    assert isinstance(arms[0][0], OnErrorRepeatRecord) and arms[0][1] == []
+    assert isinstance(arms[1][0], OnErrorRecord) and len(arms[1][1]) == 1
+
+
+def test_dedented_on_error_group_guards_last_function_statement() -> None:
+    # exporter quirk: the group sits at the FUNCTION's own level, guarding the last
+    # statement of the function body rather than the definition.
+    tree = build_block_tree(
+        parse_dsl("FUNCTION A GLOBAL\n    SET X TO 1\nON ERROR\n    SET Y TO 2\nEND\nEND FUNCTION\n")
+    )
+    assert len(tree) == 1
+    fn = tree[0]
+    assert isinstance(fn, FunctionNode) and len(fn.body) == 1
+    guarded = fn.body[0]
+    assert isinstance(guarded, GuardedNode)
+    assert isinstance(guarded.node, SetVariableRecord)
+
+
+# ------------------------------------------------------------------ FI32: bare multi-line strings
+
+
+def test_bare_multiline_string_joins_into_one_action() -> None:
+    text = "Display.ShowCustomDialog CardTemplateJson: '''{\n\"a\": 1\n}''' CustomFormData=> F\n"
+    (rec,) = parse_dsl(text)
+    assert isinstance(rec, ActionRecord)
+    assert rec.params["CardTemplateJson"] == '{\n"a": 1\n}'
+    assert rec.output_vars == {"CustomFormData": "F"}
+
+
+def test_bare_single_line_string() -> None:
+    (rec,) = parse_dsl("SET X TO '''abc'''\n")
+    assert isinstance(rec, SetVariableRecord) and rec.value == "abc"
+
+
+def test_unclosed_bare_string_never_hangs_and_stays_raw() -> None:
+    recs = parse_dsl("''' dangling opener\nSET X TO 1\n")
+    assert isinstance(recs[0], RawRecord)
+    assert isinstance(recs[1], SetVariableRecord)
