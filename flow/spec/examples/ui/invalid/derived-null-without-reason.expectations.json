@@ -12,7 +12,7 @@
     "input": "A",
     "valuesWindow": true,
     "events": {
-     "format": "wintrail-export-jsonl",
+     "format": "truestep-record-export-jsonl",
      "sha256": "ec243d34af4ad5f86a39d56fc77ddaeb1b5b4b0007e784c5374b0fe0ccfcec45"
     }
    },
@@ -21,7 +21,7 @@
     "input": "B",
     "valuesWindow": true,
     "events": {
-     "format": "wintrail-export-jsonl",
+     "format": "truestep-record-export-jsonl",
      "sha256": "fb0de7312c15c3048fc7ff992e40e694013c81ab158f70e614d189fa5aef6cd3"
     }
    }

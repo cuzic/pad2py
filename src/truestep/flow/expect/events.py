@@ -97,14 +97,14 @@ def read_jsonl(path: Path, mapper) -> list[Event]:
 
 
 def read_events(path: Path, fmt: str) -> list[Event]:
-    """fmt: "neutral" or "wintrail"."""
+    """fmt: "neutral" or "record"."""
     if fmt == "neutral":
         return read_jsonl(path, from_neutral)
-    if fmt == "wintrail":
-        from .readers import wintrail
+    if fmt == "record":
+        from .readers import record
 
-        return wintrail.read(path)
-    raise EventFormatError(f"unknown event format {fmt!r} (neutral, wintrail)")
+        return record.read(path)
+    raise EventFormatError(f"unknown event format {fmt!r} (neutral, record)")
 
 
-FORMAT_NAMES = {"neutral": "truestep-neutral-jsonl", "wintrail": "wintrail-export-jsonl"}
+FORMAT_NAMES = {"neutral": "truestep-neutral-jsonl", "record": "truestep-record-export-jsonl"}

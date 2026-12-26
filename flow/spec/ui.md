@@ -542,7 +542,7 @@ derivation tool in v0 handles only positions that ran exactly once in every refe
   "program": {"name": "gauntlet"},
   "derivation": { "tool": "truestep-expect 0.1", "floorMs": 5000,
                   "runs": [ {"id": "r1", "input": "A", "valuesWindow": true,
-                             "events": {"format": "wintrail-export-jsonl", "sha256": "..."}} ] },
+                             "events": {"format": "truestep-record-export-jsonl", "sha256": "..."}} ] },
   "positions": {
     "main.3": { "capability": "pad.uiAutomation.pressButton",
                 "target": "Gauntlet/Save button",
@@ -781,7 +781,7 @@ the start mark of a run). A `key` event optionally carries `app: {pid, exe?, tit
 process that received the keys (its pid, with the executable name and the window title when
 the recorder knows them). A reader copies it from the recorder's export; the recorder itself
 needs no change. A reader for
-the export format of **wintrail** (an open-source recorder) is one implementation of the
+the export format of **truestep-record** (an open-source recorder) is one implementation of the
 input. The rules a derivation tool follows (anchor events by target, drop decorative
 elements, classify candidates as `unreadable`, `volatile`, `echo`, `unconfirmed`, `stable`,
 choose by cause, kind and latency, prefer "none" over inventing a candidate) are not part of
