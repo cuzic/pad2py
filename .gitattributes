@@ -1,0 +1,3 @@
+# digests of these files are pinned in tests: keep LF on Windows checkouts
+flow/spec/data/*.txt text eol=lf
+flow/catalogs/*.json text eol=lf

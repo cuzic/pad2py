@@ -4,6 +4,7 @@ import json
 import pathlib
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -14,14 +15,21 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "runner"
 FS_PROJ = ROOT / "servers" / "Truestep.Flow.Fs"
 
-pytestmark = pytest.mark.skipif(shutil.which("dotnet") is None, reason="dotnet is not available")
+pytestmark = [pytest.mark.skipif(shutil.which("dotnet") is None, reason="dotnet is not available"),
+              pytest.mark.skipif(sys.platform == "win32", reason="the journal server locks with POSIX flock")]
 
 
 @pytest.fixture(scope="module")
-def fs_server():
+def fs_server(tmp_path_factory):
     r = subprocess.run(["dotnet", "build", str(FS_PROJ), "-c", "Release", "-v", "q", "--nologo"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    # the server refuses a journal on a file system that weakens fsync (some CI /tmp mounts do)
+    probe = subprocess.run(["dotnet", "run", "--project", str(FS_PROJ), "-c", "Release", "--no-build", "--",
+                            "--journal-dir", str(tmp_path_factory.mktemp("probe")), "--journal-allow-volatile"],
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    if "journal cannot be used" in probe.stderr:
+        pytest.skip(probe.stderr.strip()[:300])
     return FS_PROJ
 
 
