@@ -1,4 +1,4 @@
-"""`dump_daemon.pad_action_lib.outlook_actions`の単体テスト。
+"""`truestep_actions.outlook_actions`の単体テスト。
 
 design/dsl_format_findings.md 知見208: このモジュール全体がライブOutlook COM専用
 (`win32com.client`経由)のため、このLinux環境では実際のOutlookに対する統合テストは
@@ -17,7 +17,7 @@ import builtins
 
 import pytest
 
-from dump_daemon.pad_action_lib import outlook_actions as oa
+from truestep_actions import outlook_actions as oa
 
 
 def test_extract_text_from_html_strips_tags_and_collapses_whitespace() -> None:

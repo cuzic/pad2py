@@ -1,4 +1,4 @@
-"""`dump_daemon.uipath_codegen_coverage`自体の回帰テスト。
+"""`truestep.codegen.uipath_coverage`自体の回帰テスト。
 
 design/evidence/uipath_xaml_probe/Main.xaml・Sub1.xaml(知見1〜36で実機
 コンパイル確認済みのXAML構造)を対象に、`uipath_codegen`の分岐点カバレッジが
@@ -18,7 +18,7 @@ real_code_together`(test_uipath_codegen.py)参照。
 """
 from __future__ import annotations
 
-from dump_daemon.uipath_codegen_coverage import FIXTURE_DIR, FIXTURE_FILES, collect_report
+from truestep.codegen.uipath_coverage import FIXTURE_DIR, FIXTURE_FILES, collect_report
 
 
 def test_uipath_codegen_coverage_is_at_least_83_percent() -> None:

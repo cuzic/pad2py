@@ -199,7 +199,7 @@ def audit(
 
 
 def _default_actions_dir() -> Path:
-    return Path(__file__).resolve().parent.parent / "dump_daemon" / "pad_codegen" / "actions"
+    return Path(__file__).resolve().parent.parent / "src" / "truestep" / "codegen" / "pad" / "actions"
 
 
 def _default_dump_path(module: str) -> Path:

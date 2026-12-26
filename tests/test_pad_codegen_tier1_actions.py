@@ -5,7 +5,7 @@ tier1_*.txt`を実際に`generate_python()`へ通し、(a)構文的に正しいP
 されること、(b)結線したアクションが`# TODO`に倒れず実コードになること、
 (c)意図的に未対応としたアクション(DPAPI保護値・バックティック/`{ }`未対応構文・
 比較/フィルタ/結合エンジン未確認等)は正直に`# TODO`のまま残ること、の両方を
-確認する(`dump_daemon/codegen_coverage.py`が集計する分岐点のソースコード側の
+確認する(`src/truestep/codegen/pad_coverage.py`が集計する分岐点のソースコード側の
 裏付け)。
 
 これらのフィクスチャは実機キャプチャ時に全てのテキスト入力欄へ同じ`"sample"`を
@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from dump_daemon.pad_codegen import generate_python
-from dump_daemon.pad_dsl import build_block_tree, parse_dsl
+from truestep.codegen.pad import generate_python
+from truestep.pad.dsl import build_block_tree, parse_dsl
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 

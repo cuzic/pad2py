@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Check desktop input imports
+        run: uv run --no-sync python -c "import pyautogui; from truestep_actions import keyboard_actions, ui_selector_actions"
+
+      - name: Check Gauntlet conversion
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync pad2py --check experiments/gauntlet/flow-from-designer.txt
+
+      - name: Check embedded-image conversion
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync pad2py --check tests/fixtures/if_image_exists_on_screen_with_end.txt
+
+      - name: Install basedpyright (for the UiPath package output check)
+        run: uv pip install basedpyright
+
+      - name: Run pad2py_runtime tests
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync python -m pytest -v -p no:cacheprovider runtime/tests
+
+      - name: Run verification tests
+        env:
+          PYTHONUTF8: "1"
+        run: uv run --no-sync pytest -v -s -rA --junitxml=test-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+          if-no-files-found: ignore
+
+      - name: Upload capture evidence (screenshots / UI trees)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-evidence
+          path: "**/capture_output/**"
+          if-no-files-found: ignore
+
+  linux:
+    # 本体(truestep)は Linux でも入って動くこと。境界のテストもここで走る
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Core installs alone (lark and lxml only) and converts
+        run: |
+          uv build --wheel -o dist .
+          uv venv core
+          VIRTUAL_ENV=core uv pip install dist/truestep-*.whl
+          core/bin/truestep codegen --check experiments/gauntlet/flow-from-designer.txt
+          core/bin/python -m truestep.codegen.uipath design/evidence/uipath_invoke_probe/proj36 > /dev/null
+          # 画像入りのフローは pillow が無いと案内して止まり、truestep[images] を入れると変換できる
+          ! core/bin/truestep codegen --check tests/fixtures/if_image_exists_on_screen_with_end.txt
+          VIRTUAL_ENV=core uv pip install pillow
+          core/bin/truestep codegen --check tests/fixtures/if_image_exists_on_screen_with_end.txt
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Run pad2py_runtime tests
+        run: uv run --no-sync python -m pytest -v -p no:cacheprovider runtime/tests
+
+      - name: Run tests
+        run: uv run --no-sync pytest -q -rA -p no:cacheprovider

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from dump_daemon.pad_action_lib import variables_actions as va
+from truestep_actions import variables_actions as va
 
 
 def test_truncate_number_integer_and_decimal_part() -> None:

@@ -7,7 +7,7 @@ import docx
 import pytest
 from docx.oxml.ns import qn
 
-from dump_daemon.pad_action_lib import word_actions as wa
+from truestep_actions import word_actions as wa
 
 
 def test_launch_new_document_then_write_save_and_reload(tmp_path: Path) -> None:

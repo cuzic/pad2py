@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from dump_daemon.pad2py_cli import convert
+from truestep.cli import convert
 
 
 def prepare_source(source: str, value: str) -> str:

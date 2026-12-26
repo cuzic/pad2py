@@ -5,7 +5,7 @@ design/dsl_format_findings.md 知見86で実機確認したPADの`+`演算子の
 """
 from __future__ import annotations
 
-from dump_daemon.pad_action_lib import expr_runtime as er
+from truestep_actions import expr_runtime as er
 
 
 def test_pad_add_adds_two_numbers() -> None:

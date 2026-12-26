@@ -1,4 +1,17 @@
-# pad2py
+# truestep(旧 pad2py)
+
+> 名前を truestep に変えて組み替えている途中です。README の書き直しは後で行います。下の説明は旧い名前のままの所があり、置き場所は次のように変わりました。
+>
+> | 旧 | 新 |
+> |---|---|
+> | `dump_daemon/pad_dsl`・`pad_expr`・`control_repository`・`pad_clipboard_syntax`・`rpa_ir` | `src/truestep/pad/`(`dsl`・`expr`・`control_repository`・`clipboard_syntax`・`rpa_ir`) |
+> | `dump_daemon/uipath_dsl`・`uipath_expr`・`uipath_selector` | `src/truestep/uipath/`(`dsl`・`expr`・`selector`) |
+> | `dump_daemon/pad_codegen`・`uipath_codegen` | `src/truestep/codegen/`(`pad`・`uipath`) |
+> | `dump_daemon/pad2py_cli.py` | `src/truestep/cli.py`(`truestep codegen`。`pad2py` も別名として使える) |
+> | `dump_daemon/pad_action_lib`・`pad_ui_helpers.py`・`uipath_ui_helpers.py` | `packages/truestep-actions/`(`truestep_actions`。生成コードが実行のときに使う) |
+> | `dump_daemon/daemon.py` など制御 dump の道具 | `tools/capture/`(配布しない) |
+>
+> 本体の `truestep` の依存は lark と lxml だけで、Linux でも入ります。`src/truestep/flow/` はフローの IR(旧 flowir)の置き場所で、`truestep.codegen` はこれを import しません。
 
 Power Automate Desktop (PAD) のフローを pywinauto / pyautogui ベースの Python スクリプトへ変換するための調査・設計・技術検証リポジトリ。
 
@@ -10,13 +23,13 @@ Power Automate Desktop (PAD) のフローを pywinauto / pyautogui ベースの 
   - `pad_dsl/` — PADクリップボードDSLの字句・構文解析core(実データで検証済み)。`parse_dsl()`がSET/IF+ELSE IF+ELSE(ネスト対応)/LOOP(カウント・FOREACH・WHILE)/EXIT・NEXT LOOPを`indent`情報付きのフラットな`Record`列に変換し、`build_block_tree()`で`BlockNode`/`ConditionalNode`の木構造に組み立てる(`tokens`/`types`/`line_parser`/`block_tree`に内部分割)
   - `control_repository/` — UI要素リポジトリJSON(`# [ControlRepository]...`節、知見44)のパース。`pad_dsl`のテキスト解析とは完全独立のフォーマットで、`pad_dsl`の型に一切依存しない
   - `pad_codegen/` — ブロック木から Python ソースを生成する codegen core。`generate_python()`が唯一の公開エントリポイント(`context`=呼び出し1回分の外部情報、`render`=値・条件式の文字列化、`selectors`=UI要素リポジトリからのpywinautoセレクタ組み立て、`actions/`=`ActionRecord`/`WaitActionRecord`/`IfActionRecord`ごとのchain-of-responsibility型ディスパッチに内部分割)。未対応のアクションは架空のAPI呼び出しをでっち上げず`# TODO`コメントを出力する
-  - `pad_action_lib/` — PAD Tier1(Text/DateTime/Variables/File/Folder/Compression/Cryptography)・Tier2(Database/Web/XML/Cmd/Clipboard)・Tier3(Excel/Word/PowerPoint/PDF)アクションの変換ロジック(FCIS的な純粋関数コア)。`pad_codegen/actions/`のaction_idディスパッチとは独立したレイヤーで、知見62〜72の実機DSLキャプチャで確認済みのaction_id/パラメータ名へ知見73で結線済み(`dump_daemon/codegen_coverage.py`で計測、82%)
+  - `pad_action_lib/` — PAD Tier1(Text/DateTime/Variables/File/Folder/Compression/Cryptography)・Tier2(Database/Web/XML/Cmd/Clipboard)・Tier3(Excel/Word/PowerPoint/PDF)アクションの変換ロジック(FCIS的な純粋関数コア)。`pad_codegen/actions/`のaction_idディスパッチとは独立したレイヤーで、知見62〜72の実機DSLキャプチャで確認済みのaction_id/パラメータ名へ知見73で結線済み(`src/truestep/codegen/pad_coverage.py`で計測、82%)
   - `pad_expr/` — `SET ... TO`の複合式(知見53)をLarkで構文解析する実験的モジュール。演算子の優先順位・結合性が実機未検証のため、`pad_codegen`はまだこの構文木を使わずTODOコメントへ安全側に倒している
   - `uia_capture.py` / `screenshot.py` / `daemon.py` — UIAツリー走査・スクリーンショット・常駐HTTPデーモン
   - `raw_fallback.py` — comtypes経由のUIA3 Rawフォールバック
   - `trace_compare.py` — 複数トレース比較(ループ本体・ループ変数抽出)
   - `clipwire_client.py` — clipwire(対話的セッション内実行デーモン)のHTTPクライアント
-  - `capture_coverage.py` / `codegen_coverage.py` — Tier1/2対象アクションの実機DSLキャプチャ網羅率・`pad_codegen`の分岐網羅率をそれぞれ計測するレポートツール(`uv run python3 -m dump_daemon.codegen_coverage`等で実行)
+  - `capture_coverage.py` / `codegen_coverage.py` — Tier1/2対象アクションの実機DSLキャプチャ網羅率・`pad_codegen`の分岐網羅率をそれぞれ計測するレポートツール(`uv run python3 -m truestep.codegen.pad_coverage`等で実行)
   - `pad2py_cli.py` — `parse_dsl()`→`build_block_tree()`→`generate_python()`を1コマンドで結ぶCLIエントリポイント(下記「CLIの使い方」参照)
   - `pad_ui_helpers.py` — PAD UI自動化のための pywinauto ヘルパー(G1/G2検証で実証済み)
   - `uipath_ui_helpers.py` — UiPath Studio UI自動化のための pywinauto ヘルパー(design/uipath_xaml_findings.md知見1〜12の調査で実証済み、将来のUiPath本格調査用)
@@ -93,7 +106,7 @@ GCP上のWindows VM(`pad2py-pad-host`)にPower Automate Desktopをインスト�
 
 ## CI検証の位置づけ
 
-`.github/workflows/windows-ci.yml` は実際のWindows環境で以下を検証する。最終結果: **33 passed, 3 skipped**(詳細は[design/ci_verification_findings.md](design/ci_verification_findings.md)参照)。
+`.github/workflows/ci.yml` の Windows のジョブは実際のWindows環境で以下を検証する。最終結果: **33 passed, 3 skipped**(詳細は[design/ci_verification_findings.md](design/ci_verification_findings.md)参照)。
 
 | 優先度 | 検証項目 | 対応テストファイル | 結果 |
 | --- | --- | --- | --- |

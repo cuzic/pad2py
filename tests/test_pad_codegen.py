@@ -28,16 +28,16 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.pad_action_lib.ui_selector_actions import ProcessPredicate, WindowHandlePredicate
+from truestep_actions.ui_selector_actions import ProcessPredicate, WindowHandlePredicate
 
-from dump_daemon.control_repository import parse_control_repository, parse_image_repository
-from dump_daemon.pad_codegen import (
+from truestep.pad.control_repository import parse_control_repository, parse_image_repository
+from truestep.codegen.pad import (
     generate_python,
     render_condition,
     render_text_template,
     render_value,
 )
-from dump_daemon.pad_dsl import (
+from truestep.pad.dsl import (
     EnumRef,
     VarRef,
     build_block_tree,
@@ -502,7 +502,7 @@ def test_generate_python_if_window_modes_evaluate_correctly_against_fake_pywinau
     code = generate_python(tree, repository=repository)
     condition_source = next(line for line in code.splitlines() if line.startswith("if ")).removeprefix("if ").removesuffix(":")
 
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = [0.0]
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: clock[0])
@@ -1026,7 +1026,7 @@ def test_generate_python_maps_move_window_to_win32gui_move_window() -> None:
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
     assert "from pywinauto import Desktop" in code
-    assert "from dump_daemon.pad_action_lib import ui_selector_actions" in code
+    assert "from truestep_actions import ui_selector_actions" in code
     assert "ui_selector_actions.move_or_resize_window(Desktop(backend='uia').window(title='Power Automate | g1g2_test')," in code
     assert ", x=100, y=50)" in code
 
@@ -1276,7 +1276,7 @@ def test_generate_python_converts_named_on_error_arm_to_known_tag_exception() ->
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import file_actions" in code
+    assert "from truestep_actions import file_actions" in code
     assert "try:" in code
     assert "except file_actions.CopyFileError:" in code
     assert "except Exception:" in code
@@ -1306,9 +1306,9 @@ def test_generate_python_converts_colliding_tag_name_to_tuple_of_all_matching_cl
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import compression_actions" in code
-    assert "from dump_daemon.pad_action_lib import cryptography_actions" in code
-    assert "from dump_daemon.pad_action_lib import file_actions" in code
+    assert "from truestep_actions import compression_actions" in code
+    assert "from truestep_actions import cryptography_actions" in code
+    assert "from truestep_actions import file_actions" in code
     assert (
         "except (compression_actions.FileNotFoundError, "
         "cryptography_actions.FileNotFoundError, file_actions.FileNotFoundError):"
@@ -1966,7 +1966,7 @@ def test_generate_python_get_window_waits_before_focusing_and_binding(monkeypatc
 
     from fake_pywinauto import FakeControl, FakeRegistry, FakeWrapperObject, fake_pywinauto_desktop
     from pywinauto.timings import TimeoutError as UiTimeoutError
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
 
@@ -2115,7 +2115,7 @@ def test_generate_python_keeps_click_click_as_todo_when_offset_unverified(offset
 
 
 def test_generate_python_converts_wait_for_window_to_real_wait_when_timeout_given(monkeypatch) -> None:
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
 
@@ -2353,7 +2353,7 @@ def test_generate_python_converts_plus_to_pad_add_for_numeric_string_coercion() 
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import expr_runtime" in code
+    assert "from truestep_actions import expr_runtime" in code
     assert "Result1 = expr_runtime.pad_add(1, '2')" in code
     assert "Result2 = expr_runtime.pad_add('2', 1)" in code
     assert "# TODO" not in code
@@ -2534,7 +2534,7 @@ def test_generate_python_from_wait_for_window_content_in_state_converts(monkeypa
     from types import SimpleNamespace
 
     from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     text = (
         FIXTURES_DIR / "looptest_whole_subflow_with_wait_for_window_content.txt"
@@ -2651,7 +2651,7 @@ def test_generate_python_from_get_window_get_selector_without_timeout_converts(m
     # PAD の `GetWindow.Get` は既定の6秒だけ探し、見つからなければ失敗する(無期限には待たない)。
     from pywinauto.timings import TimeoutError as UiTimeoutError
 
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
     from fake_pywinauto import FakeControl, fake_pywinauto_desktop
 
     waits = []
@@ -3419,7 +3419,7 @@ def test_generate_python_from_real_if_function_endswith_startswith_converts_case
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import text_actions" in code
+    assert "from truestep_actions import text_actions" in code
     assert "if text_actions.function_condition_ends_with(Var1, Var2):" in code
     assert "if text_actions.function_condition_starts_with(Var1, Var3):" in code
     assert "# TODO" not in code
@@ -3432,7 +3432,7 @@ def test_generate_python_from_real_if_function_endswith_startswith_converts_case
 
 def test_function_condition_ends_with_starts_with_are_case_insensitive() -> None:
     # 知見204で実機確認済みの挙動そのものの単体テスト。
-    from dump_daemon.pad_action_lib import text_actions
+    from truestep_actions import text_actions
 
     assert text_actions.function_condition_ends_with("Hello World", "World") is True
     assert text_actions.function_condition_ends_with("Hello World", "world") is True
@@ -3446,7 +3446,7 @@ def test_function_condition_ends_with_starts_with_are_case_insensitive() -> None
 def test_function_condition_ends_with_starts_with_reject_non_string_arguments() -> None:
     # 知見200が指摘するDataRow/IList型への多態的な挙動は未確認のため、文字列以外は
     # でっち上げずに例外を投げる(design/dsl_format_findings.md 知見204)。
-    from dump_daemon.pad_action_lib import text_actions
+    from truestep_actions import text_actions
 
     with pytest.raises(text_actions.UnsupportedFunctionConditionArgumentError):
         text_actions.function_condition_ends_with(["a", "b"], "b")
@@ -3485,7 +3485,7 @@ def test_generate_python_from_real_if_image_exists_on_screen_converts() -> None:
         "if ui_image_actions.image_exists_on_screen('images/Image.png', tolerance=10, "
         "script_file=globals().get('__file__')):" in code
     )
-    assert "from dump_daemon.pad_action_lib import ui_image_actions" in code
+    assert "from truestep_actions import ui_image_actions" in code
     assert "# TODO" not in code
     assert "NotImplementedError" not in code
 
@@ -3519,7 +3519,7 @@ def test_extract_images_decodes_real_screenshot_png() -> None:
     # design/dsl_format_findings.md 知見58・206: `pad2py_cli.extract_images()`が
     # `ImageRepositorySymbol`内の実機キャプチャ済みPNGバイナリを正しくデコードできることを
     # 確認する(先頭8バイトはPNGのマジックナンバー)。
-    from dump_daemon.pad2py_cli import extract_images
+    from truestep.cli import extract_images
 
     text = (FIXTURES_DIR / "if_image_exists_on_screen_with_end.txt").read_text(encoding="utf-8")
     images = extract_images(text)
@@ -3539,7 +3539,7 @@ def test_generate_python_from_pdf_extract_text_minimal_params_uses_defaults() ->
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import pdf_actions" in code
+    assert "from truestep_actions import pdf_actions" in code
     assert (
         "ExtractedText = pdf_actions.extract_text_from_pdf('C:\\\\test.pdf', "
         "pages_to_extract='All', page_number=0, from_page_number=0, to_page_number=0, "
@@ -3588,7 +3588,7 @@ def test_generate_python_from_pdf_extract_images_minimal_params_uses_defaults() 
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import pdf_actions" in code
+    assert "from truestep_actions import pdf_actions" in code
     assert (
         "pdf_actions.extract_images_from_pdf('C:\\\\test.pdf', 'C:\\\\out', 'page', "
         "pages_to_extract='All', page_number=0, from_page_number=0, to_page_number=0, "
@@ -3702,7 +3702,7 @@ def test_generate_python_from_excel_full_scope_in_batch_converts_all_actions() -
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import excel_actions" in code
+    assert "from truestep_actions import excel_actions" in code
     assert (
         "ExcelInstance = excel_actions.launch_excel("
         "launch_excel_mode='NewDocument', path=None, read_only=False)" in code
@@ -4193,7 +4193,7 @@ def test_generate_python_from_word_full_scope_in_batch_converts_all_actions() ->
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import word_actions" in code
+    assert "from truestep_actions import word_actions" in code
     assert (
         "WordInstance = word_actions.launch_word(mode='NewDocument', path=None, "
         "read_only=False)" in code
@@ -4379,7 +4379,7 @@ def test_generate_python_from_powerpoint_full_scope_batch_converts_all_actions()
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import powerpoint_actions" in code
+    assert "from truestep_actions import powerpoint_actions" in code
     assert (
         "PPTInstance = powerpoint_actions.launch_power_point(mode='NewPresentation', "
         "path=None, read_only=False)" in code
@@ -5671,7 +5671,7 @@ def test_generate_python_from_database_connect_and_execute_converts() -> None:
     # 実際にexec()し、connect_and_executeへ正しい引数が渡ることまで検証する
     # (fake connect=を直接注入できないため、戻り値のタプルを自前で用意した
     # database_actionsのスタブに差し替える)。
-    import dump_daemon.pad_action_lib.database_actions as database_actions
+    import truestep_actions.database_actions as database_actions
 
     calls = []
 
@@ -5824,7 +5824,7 @@ def test_generate_python_from_cmd_open_with_code_page_converts() -> None:
     # `OpenCmdSession`の兄弟セレクタ`OpenWithCodePage`。`Encoding`は列挙名(例: `utf_8`)
     # がそのまま`cmd_actions.open_cmd_session()`の`encoding`引数へ渡り、実際の
     # コードページ変換(`_ENCODING_CODEPAGES`)はそちら側の責務になる。
-    import dump_daemon.pad_action_lib.cmd_actions as cmd_actions
+    import truestep_actions.cmd_actions as cmd_actions
 
     dsl = (
         "Cmd.Open.OpenWithCodePage Directory: $'''C:\\\\work''' "
@@ -6101,7 +6101,7 @@ def test_generate_python_from_download_to_variable_siblings_converts(
     # セレクタ。既存の`download_from_web()`の`method`/`use_credentials`引数が
     # そのまま対応できた。実ネットワークを使わず、`web_actions.download_from_web`
     # 自体をフェイクに差し替えて呼び出し引数を検証する。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     auth_dsl = " UseCredentials: True UserName: $'''u''' Password: $'''p'''" if use_auth else ""
     dsl = (
@@ -6160,7 +6160,7 @@ def test_generate_python_from_download_to_file_siblings_converts(action_suffix: 
         compile(code, "<generated>", "exec")
         assert "# TODO" not in code
 
-        import dump_daemon.pad_action_lib.web_actions as web_actions
+        import truestep_actions.web_actions as web_actions
 
         calls = []
 
@@ -6200,7 +6200,7 @@ def test_generate_python_from_download_to_folder_siblings_converts(action_suffix
         assert "# TODO" not in code
         assert "destination_folder=" in code
 
-        import dump_daemon.pad_action_lib.web_actions as web_actions
+        import truestep_actions.web_actions as web_actions
 
         calls = []
 
@@ -6238,7 +6238,7 @@ def test_generate_python_from_invoke_web_service_save_to_folder_siblings_convert
     # セレクタ(及び`UseAuth`/`Post`/`Put`版、計6通り)は`DestinationFolder`/
     # `DownloadedFile`を持つと確定した。`invoke_web_service()`の`destination_folder`
     # 引数(`DownloadToFolder`と同じ`_get_download_file_path()`)で対応する。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     auth_dsl = " Username: $'''u''' Password: $'''p'''" if use_auth else ""
     has_dynamic_method = action_suffix in ("SaveToFolder", "UseAuthSaveToFolder")
@@ -6304,7 +6304,7 @@ def test_generate_python_from_invoke_web_service_upload_siblings_converts(
     # が無く`Attachments`/`UploadType`を使う。`invoke_web_service()`の
     # `upload_attachments`/`attachments`/`upload_type`引数(`WebActions.
     # FormulateWebRequest()`のmultipart/form-data構築を再現)で対応する。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     auth_dsl = " Username: $'''u''' Password: $'''p'''" if use_auth else ""
     if save_suffix == "File":
@@ -6362,7 +6362,7 @@ def test_generate_python_from_invoke_soap_service_use_auth_converts() -> None:
     # (`InvokeSoapServiceUseAuth`)。既存の`invoke_soap_service()`に
     # `use_credentials`/`username`/`password`を新規追加して対応した(内部で委譲する
     # `invoke_web_service()`は元から対応済み)。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     dsl = (
         "Web.InvokeSoapService.InvokeSoapServiceUseAuth Endpoint: $'''http://example.test/''' "
@@ -6402,7 +6402,7 @@ def test_generate_python_from_invoke_web_service_use_auth_converts() -> None:
     # Web.InvokeWebService系29セレクタに適用して発見した`InvokeWebServiceUseAuth`。
     # 既存の`invoke_web_service()`の`use_credentials`/`username`/`password`引数が
     # そのまま対応できた(`Method`は既存の基本セレクタと同じく動的に読む)。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     dsl = (
         "Web.InvokeWebService.InvokeWebServiceUseAuth Url: $'''http://example.test/''' "
@@ -6455,7 +6455,7 @@ def test_generate_python_from_invoke_web_service_post_put_siblings_converts(
     # `InvokeWebServicePost`/`Put`(及び`UseAuth`版)は`Method`がArgumentsに含まれず
     # セレクタ自体で固定されると確定した——`.Arguments`がプロパティ存在チェックより
     # 信頼できる根拠だと判明(知見147の未確定事項を解消)。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     auth_dsl = " Username: $'''u''' Password: $'''p'''" if use_auth else ""
     dsl = (
@@ -6510,7 +6510,7 @@ def test_generate_python_from_invoke_web_service_save_to_file_siblings_converts(
     # 持ち`Response`を持たないと確定した。`invoke_web_service()`に新規追加した
     # `save_response`/`destination_path`引数(知見144の`download_from_web()`と同じ
     # パターン)で対応する。
-    import dump_daemon.pad_action_lib.web_actions as web_actions
+    import truestep_actions.web_actions as web_actions
 
     auth_dsl = " Username: $'''u''' Password: $'''p'''" if use_auth else ""
     # base/UseAuth(Get)版のみMethodが動的パラメータとして現れる。
@@ -6860,7 +6860,7 @@ def test_generate_python_wait_for_window_by_instance_or_handle_stops_immediately
 def test_generate_python_focuses_window_only_after_wait_succeeds(monkeypatch, duration) -> None:
     from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, fake_pywinauto_desktop
     from pywinauto.timings import TimeoutError as UiTimeoutError
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
 
@@ -6965,7 +6965,7 @@ def test_generate_python_validates_wait_timeout_before_window_selector() -> None
 
 
 def test_generate_python_waits_for_window_by_wildcard_title_and_class(monkeypatch) -> None:
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
 
@@ -7074,7 +7074,7 @@ def test_focus_window_allows_one_omitted_selector_field(arguments, criteria):
 
 
 def test_generate_python_waits_and_focuses_by_literal_window_handle(monkeypatch) -> None:
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
 
@@ -7120,7 +7120,7 @@ def test_generate_python_from_outlook_launch_and_close_converts() -> None:
     tree = build_block_tree(parse_dsl(dsl))
     code = generate_python(tree)
     compile(code, "<generated>", "exec")
-    assert "from dump_daemon.pad_action_lib import outlook_actions" in code
+    assert "from truestep_actions import outlook_actions" in code
     assert "OutlookInstance = outlook_actions.launch_outlook()" in code
     assert "outlook_actions.close_outlook(OutlookInstance)" in code
     assert "# TODO" not in code

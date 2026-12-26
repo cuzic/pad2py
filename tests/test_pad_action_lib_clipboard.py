@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from dump_daemon.pad_action_lib import clipboard_actions as cb
+from truestep_actions import clipboard_actions as cb
 
 
 class _FakeClipboard:

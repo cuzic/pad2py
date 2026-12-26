@@ -7,7 +7,7 @@ import subprocess
 from threading import Thread
 from time import monotonic
 
-from dump_daemon.pad_action_lib.fcis_runtime import Observed
+from truestep_actions.fcis_runtime import Observed
 
 
 class EventPipeObserver:

@@ -10,10 +10,10 @@ from xml.sax.saxutils import quoteattr
 
 import pytest
 
-from dump_daemon.uipath_codegen import generate_python
-from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
-from dump_daemon.uipath_dsl import parse_workflow_file
-from dump_daemon.uipath_selector import selector_text_to_playwright
+from truestep.codegen.uipath import generate_python
+from truestep.codegen.uipath.web import WEB_HELPER_SOURCE
+from truestep.uipath.dsl import parse_workflow_file
+from truestep.uipath.selector import selector_text_to_playwright
 
 
 def _workflow(tmp_path, body):
@@ -174,7 +174,7 @@ def test_scoped_navigation_uses_innermost_page(tmp_path, monkeypatch):
 
 
 def test_project_emits_one_shared_page_manager(tmp_path):
-    from dump_daemon.uipath_codegen import generate_project_python
+    from truestep.codegen.uipath import generate_project_python
 
     _workflow(tmp_path, _open("https://example.test") +
         '<ui:InvokeWorkflowFile WorkflowFileName="Next.xaml"/>')
@@ -260,7 +260,7 @@ def test_unconfirmed_selector_constraints_never_broaden_search(suffix, reason):
 def test_web_typing_spends_one_deadline():
     from types import SimpleNamespace
 
-    from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
+    from truestep.codegen.uipath.web import WEB_HELPER_SOURCE
 
     env = {}
     exec(WEB_HELPER_SOURCE, env)
@@ -378,7 +378,7 @@ def test_if_not_open_without_selector_condition_leaves_no_helper_in_non_web_body
 def test_web_first_action_timeout_is_monotonic():
     from types import SimpleNamespace
 
-    from dump_daemon.uipath_codegen.web import WEB_HELPER_SOURCE
+    from truestep.codegen.uipath.web import WEB_HELPER_SOURCE
 
     env = {}
     exec(WEB_HELPER_SOURCE, env)
@@ -488,7 +488,7 @@ else:
 
 @pytest.mark.parametrize("uses_web", [False, True])
 def test_browser_card_scope_accounts_for_invoked_workflow(tmp_path, uses_web):
-    from dump_daemon.uipath_codegen import generate_project_python
+    from truestep.codegen.uipath import generate_project_python
 
     call = '<ui:InvokeWorkflowFile WorkflowFileName="Next.xaml"/>'
     _workflow(tmp_path, (
@@ -1895,8 +1895,8 @@ def test_classic_click_cursor_position_uses_the_border_box(tmp_path, monkeypatch
 ])
 def test_percent_prefixed_literal_matches_uipath(raw, expected):
     """知見306(実機の AppendLine): 式に見えるリテラルは `%[...]` で保存され、`%` を除いた文字列になる。"""
-    from dump_daemon.uipath_dsl.types import Literal
-    from dump_daemon.uipath_dsl.xaml_tree import _parse_expr
+    from truestep.uipath.dsl.types import Literal
+    from truestep.uipath.dsl.xaml_tree import _parse_expr
 
     assert _parse_expr(raw) == Literal(value=expected)
 
@@ -1904,7 +1904,7 @@ def test_percent_prefixed_literal_matches_uipath(raw, expected):
 @pytest.mark.parametrize("value", ["a&#xA;b", "a&#9;b", "a\tb", "a&#13;b"])
 def test_selector_values_with_newline_or_tab_are_refused(value):
     """XML の属性値正規化で改行・タブが空白に変わるため、照合値を確定できない(知見305 レビュー)。"""
-    from dump_daemon.uipath_selector import selector_text_to_playwright
+    from truestep.uipath.selector import selector_text_to_playwright
 
     rendered = selector_text_to_playwright(f"<html /><webctrl tag='DIV' aaname='{value}' />")
     assert not rendered.expr
@@ -2171,7 +2171,7 @@ def test_selector_attributes_not_found_like_uipath(tmp_path, monkeypatch, select
 
 
 def test_htmlwindowname_is_refused():
-    from dump_daemon.uipath_selector import selector_text_to_playwright
+    from truestep.uipath.selector import selector_text_to_playwright
 
     assert not selector_text_to_playwright("<html htmlwindowname='WI-Update' /><webctrl id='a' />").expr
 
@@ -2511,7 +2511,7 @@ def test_extract_data_list_matches_the_robot(tmp_path, monkeypatch):
         "span-full": ("p20.html", "r6", _col("T", _w("div", "it") + _w("span", idx=1), attr="fulltext"), "T\r\nlead and trail \r\nhidden-row\r\n"),
         "two-repeats": ("p20.html", "r7", _col("S", _w("ul") + _w("li") + _w("span", idx=1)), "S\r\nx1\r\nx2\r\ny1\r\n"),
     }
-    from dump_daemon.uipath_codegen import _extract_list_spec
+    from truestep.codegen.uipath import _extract_list_spec
     import lxml.etree
     entry = ["Web()", "import json", "out = {}"]
     for label, (page, root, columns, _) in cases.items():
@@ -2542,7 +2542,7 @@ def test_extract_data_list_matches_the_robot(tmp_path, monkeypatch):
 
 def test_extract_data_list_shapes_that_returned_no_rows_stay_todo():
     """知見318: <row> と同じ要素で終わる列・<row> と違う先頭の列は、ロボットでは 0 行だった。"""
-    from dump_daemon.uipath_codegen import _extract_list_spec
+    from truestep.codegen.uipath import _extract_list_spec
     import lxml.etree
     same = "<row exact='1'>" + _w("ul", idx=1) + _w("li") + _w("span", idx=1) + "</row>" + _col("S", _w("ul", idx=1) + _w("li") + _w("span", idx=1))
     other = "<row exact='1'>" + _w("ul", idx=2) + _w("li") + "</row>" + _col("S", _w("ul", idx=1) + _w("li") + _w("span", idx=1))
@@ -2608,7 +2608,7 @@ def test_new_data_table_default_is_an_empty_list_only_for_extract_data(tmp_path)
 
 def test_extract_data_run22_inplace_paging_idx_with_class_and_missing_href(tmp_path, monkeypatch):
     """知見319(実機 run 22)。ページ送りの判定は知見320。"""
-    from dump_daemon.uipath_codegen import _extract_list_spec
+    from truestep.codegen.uipath import _extract_list_spec
     import lxml.etree
     page = (EXTRACT_PROBE / "p22.html").as_uri()
     specs = {
@@ -2786,7 +2786,7 @@ def test_window_state_refuses_values_that_are_not_tabs():
     "<html /><webctrl tableRow='M0*' tag='TD' />",
 ])
 def test_dynamic_web_selector_refusals(selector):
-    from dump_daemon.uipath_selector import selector_text_to_playwright
+    from truestep.uipath.selector import selector_text_to_playwright
 
     rendered = selector_text_to_playwright(selector, bindings={"M0": "_web_values[0]"})
     assert rendered.expr == ""

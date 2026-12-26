@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from dump_daemon.uia_capture import dump_uia_tree, flatten_control_types
+from tools.capture.uia_capture import dump_uia_tree, flatten_control_types
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows専用")
 

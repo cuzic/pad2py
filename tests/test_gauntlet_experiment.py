@@ -12,16 +12,27 @@ from zipfile import ZipFile
 
 import pytest
 
-from dump_daemon.pad2py_cli import main
+from truestep.cli import main
 from fake_pywinauto import FakeControl, FakeElementNotFoundError, FakeRegistry, FakeWrapperObject, fake_pywinauto_desktop
 
 
 FLOW = Path(__file__).resolve().parents[1] / "experiments" / "gauntlet" / "flow.txt"
 
 
+def pre_truestep(generated: bytes) -> bytes:
+    """truestep への組み替え(pre-truestep タグ)より前に VM で実行した生成コードを、今の名前で書いたもの。
+
+    変わるのは部品の import の名前(dump_daemon.pad_action_lib → truestep_actions)と、
+    名前の順で並べる先頭の import の並びだけ。
+    """
+    text = generated.replace(b"from dump_daemon.pad_action_lib ", b"from truestep_actions ")
+    header, blank, body = text.partition(b"\n\n")
+    return b"\n".join(sorted(header.split(b"\n"))) + blank + body
+
+
 @pytest.mark.parametrize("child", [False, True])
 def test_element_exists_does_not_mutate_reusable_criteria(monkeypatch, child):
-    from dump_daemon.pad_action_lib.ui_selector_actions import element_exists
+    from truestep_actions.ui_selector_actions import element_exists
 
     original = [{"title": "Gauntlet", "visible_only": True}]
     if child:
@@ -47,7 +58,7 @@ def test_element_exists_does_not_mutate_reusable_criteria(monkeypatch, child):
 
 
 def test_enabled_state_does_not_read_provider_after_wrapper_lookup_expires(monkeypatch):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0
 
@@ -65,7 +76,7 @@ def test_enabled_state_does_not_read_provider_after_wrapper_lookup_expires(monke
 
 @pytest.mark.parametrize(("state", "enabled", "expected"), [(False, False, True), (None, False, False), (True, True, True)])
 def test_enabled_state_resolves_element_once(monkeypatch, state, enabled, expected):
-    from dump_daemon.pad_action_lib.ui_selector_actions import element_has_enabled_state
+    from truestep_actions.ui_selector_actions import element_has_enabled_state
 
     calls = []
 
@@ -97,7 +108,7 @@ def test_enabled_state_resolves_element_once(monkeypatch, state, enabled, expect
     (-2147220991, False, False), (-2147024891, True, False), (-2147024891, False, None),
 ])
 def test_active_state_treats_only_disappearing_window_as_inactive(monkeypatch, hresult, destroyed, expected):
-    from dump_daemon.pad_action_lib.ui_selector_actions import _window_wrapper_is_active
+    from truestep_actions.ui_selector_actions import _window_wrapper_is_active
 
     alive = True
 
@@ -120,7 +131,7 @@ def test_active_state_treats_only_disappearing_window_as_inactive(monkeypatch, h
 
 @pytest.mark.parametrize("present", [False, True])
 def test_foreground_title_does_not_retry_disappearing_window(monkeypatch, present):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
     from pywinauto.timings import TimeoutError
 
     attempts = []
@@ -153,7 +164,7 @@ def test_foreground_title_does_not_retry_disappearing_window(monkeypatch, presen
 
 
 def test_focus_wait_skips_window_destroyed_before_focus(monkeypatch):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     focused = []
     sleeps = []
@@ -187,7 +198,7 @@ def test_focus_wait_skips_window_destroyed_before_focus(monkeypatch):
 def test_wait_resolves_pywinauto_window_without_backend_retries(
     monkeypatch, timeout, outcomes, success, focus, require_wrapper,
 ):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     calls = []
     focused = []
@@ -249,7 +260,7 @@ def test_wait_resolves_pywinauto_window_without_backend_retries(
 @pytest.mark.parametrize("desired", [True, False])
 @pytest.mark.parametrize("expires_during", ["lookup", "handle_check", "active", "access denied"])
 def test_window_active_wait_does_not_read_state_after_deadline(monkeypatch, desired, expires_during):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0
 
@@ -295,7 +306,7 @@ def test_window_active_wait_does_not_read_state_after_deadline(monkeypatch, desi
 ])
 @pytest.mark.parametrize(("criterion", "desired"), [("exists", False), ("active", False), ("active", True)])
 def test_window_wait_only_accepts_state_change_before_deadline(monkeypatch, timeout, change_at, success, criterion, desired):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     now = 0.0
     calls = []
@@ -351,7 +362,7 @@ def test_window_wait_only_accepts_state_change_before_deadline(monkeypatch, time
 
 @pytest.mark.parametrize("now", [0.75, 1.0])
 def test_fallback_window_wait_uses_inherited_deadline_on_first_probe(monkeypatch, now):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     budgets = []
     wrapper = object()
@@ -383,7 +394,7 @@ def test_fallback_window_wait_uses_inherited_deadline_on_first_probe(monkeypatch
 @pytest.mark.parametrize("timeout", [0, 0.25, 1])
 @pytest.mark.parametrize("focus", [False, True])
 def test_timed_wait_uses_remaining_timeout_after_destroyed_window(monkeypatch, timeout, focus):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     now = 0.0
     budgets = []
@@ -540,7 +551,7 @@ def test_dotrec_runner_reports_evidence_and_preserves_console(tmp_path, monkeypa
      (0, ValueError, "positive integer process ID")],
 )
 def test_bind_window_rejects_missing_process_identity(monkeypatch, process_id, error, message):
-    from dump_daemon.pad_action_lib.ui_selector_actions import bind_window
+    from truestep_actions.ui_selector_actions import bind_window
 
     monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(IsWindow=lambda hwnd: hwnd == 42))
 
@@ -558,7 +569,7 @@ def test_bind_window_rejects_missing_process_identity(monkeypatch, process_id, e
 @pytest.mark.parametrize("current_process_id", [0, 18])
 @pytest.mark.parametrize("bring_to_front", [False, True])
 def test_bind_window_checks_native_process_before_returning(monkeypatch, current_process_id, bring_to_front):
-    from dump_daemon.pad_action_lib.ui_selector_actions import bind_window
+    from truestep_actions.ui_selector_actions import bind_window
 
     monkeypatch.setitem(sys.modules, "win32gui", SimpleNamespace(IsWindow=lambda hwnd: hwnd == 42))
 
@@ -577,7 +588,7 @@ def test_bind_window_checks_native_process_before_returning(monkeypatch, current
 
 
 def test_indefinite_window_lookup_retries_destroyed_wrapper(monkeypatch):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     live = SimpleNamespace(handle=2)
     results = iter([SimpleNamespace(handle=1), live])
@@ -593,7 +604,7 @@ def test_indefinite_window_lookup_retries_destroyed_wrapper(monkeypatch):
 
 @pytest.mark.parametrize("late_read", ["uia", "native"])
 def test_bind_window_stops_when_process_check_ends_after_deadline(monkeypatch, late_read):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
     from pywinauto.timings import TimeoutError
 
     now = 0.0
@@ -1428,7 +1439,7 @@ def test_gauntlet_replays_windows_text_wait(tmp_path, present):
     assert report["generated"][1]["text_timeout"] is True
     output = tmp_path / "converted.py"
     assert main(["--strict", str(source), "-o", str(output)]) == 0
-    assert output.read_bytes() == generated
+    assert output.read_bytes() == pre_truestep(generated)
     assert f"present={present}, timeout={report['timeout_s']}".encode() in generated
 
 
@@ -1458,9 +1469,9 @@ def test_gauntlet_replays_windows_text_wait_zero_and_unbounded(tmp_path):
             output = tmp_path / f"{mode}.py"
             assert main(["--strict", str(source), "-o", str(output)]) == 0
             generated = output.read_bytes()
-            assert generated == archive.read(output.name)
+            assert generated == pre_truestep(archive.read(output.name))
             assert f"present=True, timeout={timeout}".encode() in generated
-            assert all(sha256(generated).hexdigest() == run["generated_sha256"]
+            assert all(sha256(archive.read(output.name)).hexdigest() == run["generated_sha256"]
                        for case, run in runs.items() if case.startswith(mode))
 
     for case, native in (("zero-present", visible), ("zero-absent", missing), ("unbounded-late", late)):
@@ -1475,29 +1486,35 @@ def test_gauntlet_replays_windows_text_wait_zero_and_unbounded(tmp_path):
 
 @pytest.mark.parametrize(("case", "message"), [
     ("match", None),
-    ("changed", "differs from the supplied wheel at dump_daemon/pad2py_cli.py"),
-    ("missing", "package file list differs"),
-    ("duplicate", "package file list differs"),
+    ("changed", "differs from the supplied wheel at truestep/cli.py"),
+    ("changed-actions", "differs from the supplied wheel at truestep_actions/ui_selector_actions.py"),
+    ("missing", "truestep package file list differs"),
+    ("duplicate", "truestep package file list differs"),
     ("invalid", "cannot read the installed package or wheel"),
     ("designer-match", None),
     ("designer-changed", "generated Python differs from strict conversion"),
 ])
 def test_gauntlet_wheel_check_gates_desktop_access(tmp_path, monkeypatch, capsys, case, message):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    import truestep.pad.action_rules as rules
+    from truestep_actions import ui_selector_actions as ui
 
     prefix = tmp_path / "venv"
     site = prefix / "site-packages"
-    runtime = "dump_daemon/pad_action_lib/ui_selector_actions.py"
-    cli = "dump_daemon/pad2py_cli.py"
-    (site / runtime).parent.mkdir(parents=True)
-    (site / runtime).write_bytes(b"wait runtime")
-    (site / cli).write_bytes(b"cli runtime")
-    wheel = tmp_path / "pad2py.whl"
+    runtime = "truestep_actions/ui_selector_actions.py"
+    shared = "truestep/pad/action_rules.py"
+    cli = "truestep/cli.py"
+    for name, data in ((runtime, b"wait runtime"), (shared, b"wait rules"), (cli, b"cli runtime")):
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        (site / name).write_bytes(data)
+    wheel = tmp_path / "truestep_actions.whl"
+    core_wheel = tmp_path / "truestep.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr(runtime, b"changed" if case == "changed-actions" else b"wait runtime")
     if case == "invalid":
-        wheel.write_bytes(b"not a zip")
+        core_wheel.write_bytes(b"not a zip")
     else:
-        with ZipFile(wheel, "w") as archive:
-            archive.writestr(runtime, b"wait runtime")
+        with ZipFile(core_wheel, "w") as archive:
+            archive.writestr(shared, b"wait rules")
             if case != "missing":
                 archive.writestr(cli, b"changed" if case == "changed" else b"cli runtime")
             if case == "duplicate":
@@ -1517,8 +1534,10 @@ def test_gauntlet_wheel_check_gates_desktop_access(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(sys, "prefix", str(prefix))
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(sys, "argv", [str(runner), "Gauntlet.exe", str(converted), str(wheel),
-                                    str(tmp_path / "count.tsv"), "--installed-wheel", *extra_args])
+                                    str(tmp_path / "count.tsv"), "--installed-wheel", "--core-wheel", str(core_wheel),
+                                    *extra_args])
     monkeypatch.setattr(ui, "__file__", str(site / runtime))
+    monkeypatch.setattr(rules, "__file__", str(site / shared))
 
     class DesktopReached(Exception):
         pass
@@ -1557,7 +1576,7 @@ def test_gauntlet_replays_installed_windows_wheel_trials(tmp_path):
     assert len(wheel_hashes) == len(modes) and len(set(wheel_hashes)) == 1
     output = tmp_path / "current.py"
     assert main(["--strict", str(FLOW.with_name("flow-from-designer.txt")), "-o", str(output)]) == 0
-    assert output.read_bytes() == generated
+    assert output.read_bytes() == pre_truestep(generated)
 
     deadline_metrics = re.search(r"PASS timeout_ms=(\d+) button_observed_ms=(\d+) saves=0 wrong=0", log)
     assert deadline_metrics is not None
@@ -1664,13 +1683,13 @@ def test_gauntlet_reconverts_windows_explicit_save_parent(tmp_path, variant, par
 
     assert main(["--strict", str(source), "-o", str(output)]) == 0
     code = output.read_bytes()
-    assert code == executed_code
+    assert code == pre_truestep(executed_code)
     actions = code.decode("utf-8").splitlines()
     assert parent_criterion in next(line for line in actions if ".wait_for_window_element(" in line)
     assert parent_criterion in next(line for line in actions if line.endswith(".invoke()"))
 
     trial = next(trial for trial in report["results"] if trial["variant"] == variant)
-    assert trial["generated_sha256"] == sha256(code).hexdigest()
+    assert trial["generated_sha256"] == sha256(executed_code).hexdigest()
     assert len(trial["panels"]) == 2 and trial["matching_panels"] == 1
     count = tmp_path / "count.tsv"
     count.write_text("\n".join(trial["events"]) + "\n", encoding="utf-8")
@@ -1696,7 +1715,7 @@ def test_gauntlet_reconverts_windows_missing_save_parent(tmp_path):
 
     assert source.read_bytes() == original.replace(b"savePanel", b"missingSavePanel")
     assert main(["--strict", str(source), "-o", str(output)]) == 0
-    assert output.read_bytes() == executed_code
+    assert output.read_bytes() == pre_truestep(executed_code)
     assert sha256(executed_code).hexdigest() == report["generated_sha256"]
     assert report["gauntlet_sha256"] == gauntlet_hash
     assert report["present_parents"] == ["duplicatePanel", "savePanel"]
@@ -2129,7 +2148,7 @@ def test_generated_gauntlet_validates_runtime_key_delay(tmp_path, monkeypatch, d
     ("\x00", "unsupported control character"),
 ])
 def test_generated_send_keys_handles_special_keys_before_saving(tmp_path, monkeypatch, capsys, suffix, error):
-    from dump_daemon.pad_action_lib import keyboard_actions
+    from truestep_actions import keyboard_actions
 
     source = tmp_path / "flow.txt"
     source.write_text(FLOW.read_text(encoding="utf-8").replace("Yamada", "Yamada" + suffix), encoding="utf-8")
@@ -2185,7 +2204,7 @@ def test_generated_send_keys_handles_special_keys_before_saving(tmp_path, monkey
 @pytest.mark.parametrize("source_kind", ["literal", "template", "variable"])
 @pytest.mark.parametrize(("hardware_keys", "flag_variable"), [(False, False), (True, False), (False, True), (True, True)])
 def test_generated_gauntlet_sends_unicode_text(tmp_path, monkeypatch, capsys, source_kind, hardware_keys, flag_variable):
-    from dump_daemon.pad_action_lib import keyboard_actions
+    from truestep_actions import keyboard_actions
 
     source = tmp_path / "flow.txt"
     original = FLOW.read_text(encoding="utf-8")
@@ -2228,7 +2247,7 @@ def test_generated_gauntlet_sends_unicode_text(tmp_path, monkeypatch, capsys, so
 
 @pytest.mark.parametrize("has_pyautogui", [True, False])
 def test_generated_send_keys_preserves_controls_in_unicode_text(tmp_path, monkeypatch, has_pyautogui):
-    from dump_daemon.pad_action_lib import keyboard_actions
+    from truestep_actions import keyboard_actions
 
     source = tmp_path / "flow.txt"
     source.write_text(FLOW.read_text(encoding="utf-8").replace("Yamada", "山\t田\n"), encoding="utf-8")
@@ -2266,7 +2285,7 @@ def test_generated_gauntlet_rejects_non_text_send_keys_variable(tmp_path):
 
 
 def test_send_keys_preserves_unicode_spaces_and_sends_one_enter_for_crlf(monkeypatch):
-    from dump_daemon.pad_action_lib import keyboard_actions
+    from truestep_actions import keyboard_actions
 
     sent = []
     monkeypatch.setattr(keyboard_actions, "sleep", lambda _: None)
@@ -2294,7 +2313,7 @@ def test_generated_gauntlet_waits_before_saving(
     tmp_path, monkeypatch, outcome, fixture, input_class, save_ancestors,
 ):
     from pywinauto.timings import TimeoutError as UiTimeoutError
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     output = tmp_path / "converted.py"
     assert main(["--strict", str(FLOW.with_name(fixture)), "-o", str(output)]) == 0
@@ -2552,7 +2571,7 @@ def test_generated_gauntlet_uses_runtime_simulate_value(tmp_path, monkeypatch, v
 
 
 def test_generated_gauntlet_expands_dynamic_button_name(tmp_path, monkeypatch):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
     marker = "# [ControlRepository][PowerAutomateDesktop]"
@@ -2585,7 +2604,7 @@ def test_generated_gauntlet_expands_dynamic_button_name(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("include_title", [False, True])
 def test_generated_gauntlet_matches_process_window_selector(tmp_path, monkeypatch, include_title):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     marker = "# [ControlRepository][PowerAutomateDesktop]"
     actions, trailer = FLOW.read_text(encoding="utf-8").split(marker)
@@ -2749,7 +2768,7 @@ def test_generated_focus_uses_control_under_requested_window(tmp_path) -> None:
 
 @pytest.mark.parametrize("timeout", ["Delay", "%Delay%"])
 def test_generated_gauntlet_uses_runtime_wait_duration(tmp_path, monkeypatch, timeout) -> None:
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: 0.0)
     source = tmp_path / "flow.txt"
@@ -2796,7 +2815,7 @@ def test_check_rejects_invalid_literal_wait_duration(tmp_path, capsys, duration)
 
 @pytest.mark.parametrize("timeout", [float("nan"), float("inf"), -1, True, 10**400])
 def test_pad_ui_wait_rejects_invalid_duration_before_polling(monkeypatch, timeout):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     def unexpected_probe(*_args, **_kwargs):
         pytest.fail("invalid duration reached a UIA probe")
@@ -2820,7 +2839,7 @@ def test_pad_ui_wait_rejects_invalid_duration_before_polling(monkeypatch, timeou
 @pytest.mark.parametrize("desired", [True, False])
 @pytest.mark.parametrize("present", [True, False])
 def test_zero_presence_wait_probes_once_without_resolving_wrapper(monkeypatch, desired, present):
-    from dump_daemon.pad_action_lib.ui_selector_actions import wait_for_selector
+    from truestep_actions.ui_selector_actions import wait_for_selector
 
     probes = []
 
@@ -2842,7 +2861,7 @@ def test_zero_presence_wait_probes_once_without_resolving_wrapper(monkeypatch, d
 @pytest.mark.parametrize("enabled", [True, False])
 def test_zero_state_wait_distinguishes_missing_and_disabled(present, enabled):
     from pywinauto.timings import TimeoutError as UiTimeoutError
-    from dump_daemon.pad_action_lib.ui_selector_actions import wait_for_enabled_state
+    from truestep_actions.ui_selector_actions import wait_for_enabled_state
 
     calls = []
 
@@ -2868,7 +2887,7 @@ def test_zero_state_wait_distinguishes_missing_and_disabled(present, enabled):
 @pytest.mark.parametrize("desired", [True, False])
 @pytest.mark.parametrize("active", [True, False])
 def test_zero_focus_state_wait_probes_once_without_resolving_wrapper(monkeypatch, desired, active):
-    from dump_daemon.pad_action_lib.ui_selector_actions import wait_for_selector
+    from truestep_actions.ui_selector_actions import wait_for_selector
 
     probes = []
 
@@ -2889,7 +2908,7 @@ def test_zero_focus_state_wait_probes_once_without_resolving_wrapper(monkeypatch
 
 @pytest.mark.parametrize("enabled", [True, False])
 def test_state_check_rejects_destroyed_window_even_if_state_matches(monkeypatch, enabled):
-    from dump_daemon.pad_action_lib.ui_selector_actions import element_has_enabled_state
+    from truestep_actions.ui_selector_actions import element_has_enabled_state
 
     def is_enabled():
         handles.remove(50)
@@ -2905,7 +2924,7 @@ def test_state_check_rejects_destroyed_window_even_if_state_matches(monkeypatch,
 
 @pytest.mark.parametrize("destroyed", [False, True])
 def test_state_check_only_retries_access_denied_for_destroyed_window(monkeypatch, destroyed):
-    from dump_daemon.pad_action_lib.ui_selector_actions import element_has_enabled_state
+    from truestep_actions.ui_selector_actions import element_has_enabled_state
 
     alive = True
 
@@ -2946,7 +2965,7 @@ def test_generated_gauntlet_waits_for_existing_button_state(
     assert main(["--strict", str(source), "-o", str(output)]) == 0
 
     registry = FakeRegistry()
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     now = 0.0
     monkeypatch.setattr(ui_selector_actions, "monotonic", lambda: now)
@@ -3013,7 +3032,7 @@ def test_generated_gauntlet_waits_for_existing_button_state(
 
 @pytest.mark.parametrize("access_denied", [False, True])
 def test_enabled_state_wait_does_not_check_handle_after_deadline(monkeypatch, access_denied):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    from truestep_actions import ui_selector_actions as ui
 
     clock = 0
 
@@ -3043,7 +3062,7 @@ def test_enabled_state_wait_does_not_check_handle_after_deadline(monkeypatch, ac
 
 @pytest.mark.parametrize(("appears_at", "expected"), [(0.25, True), (6.1, False)])
 def test_deferred_window_condition_respects_search_budget(monkeypatch, appears_at, expected):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0.0
     probes = []
@@ -3071,7 +3090,7 @@ def test_deferred_window_condition_respects_search_budget(monkeypatch, appears_a
 
 @pytest.mark.parametrize("provider_result", [False, True])
 def test_deferred_window_condition_uses_result_of_in_flight_probe(monkeypatch, provider_result):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0.0
 
@@ -3090,7 +3109,7 @@ def test_deferred_window_condition_uses_result_of_in_flight_probe(monkeypatch, p
 
 @pytest.mark.parametrize("kind", ["content", "text"])
 def test_deferred_parent_search_respects_callers_deadline(monkeypatch, kind):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    from truestep_actions import ui_selector_actions as ui
 
     clock = 0.0
     probes = []
@@ -3119,7 +3138,7 @@ def test_deferred_parent_search_respects_callers_deadline(monkeypatch, kind):
 
 @pytest.mark.parametrize(("initial_foreground", "next_foreground", "expected"), [(42, 99, True), (99, 42, False)])
 def test_deferred_focus_uses_foreground_captured_before_search(monkeypatch, initial_foreground, next_foreground, expected):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0.0
     foreground = initial_foreground
@@ -3158,7 +3177,7 @@ def test_deferred_focus_uses_foreground_captured_before_search(monkeypatch, init
     (False, False, False), (True, False, True), (True, True, False),
 ])
 def test_window_content_negative_requires_parent_and_visible_child(monkeypatch, has_parent, child_visible, expected):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     calls = []
 
@@ -3194,7 +3213,7 @@ def test_window_content_negative_requires_parent_and_visible_child(monkeypatch, 
 
 
 def test_window_is_open_uses_boolean_at_each_evaluation(monkeypatch):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     selector = object()
     calls = []
@@ -3223,7 +3242,7 @@ def test_window_is_open_uses_boolean_at_each_evaluation(monkeypatch):
     ("保存", True),
 ])
 def test_window_text_pattern_matches_literal_punctuation_and_flexible_spacing(text, expected):
-    from dump_daemon.pad_action_lib.ui_selector_actions import _window_text_pattern
+    from truestep_actions.ui_selector_actions import _window_text_pattern
 
     assert bool(_window_text_pattern(text).search("Gauntlet\nMiXeD+ Value  42\n保存")) is expected
 
@@ -3232,7 +3251,7 @@ def test_window_text_pattern_matches_literal_punctuation_and_flexible_spacing(te
     (0, 0, True), (0, 1, False), (None, 0.1, True), (0.2, 0.1, True), (0.2, 0.2, False),
 ])
 def test_wait_for_window_text_timeout_and_polling(monkeypatch, timeout, match_at, succeeds):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0.0
     calls = []
@@ -3263,7 +3282,7 @@ def test_wait_for_window_text_timeout_and_polling(monkeypatch, timeout, match_at
 
 
 def test_wait_for_window_text_refuses_match_returned_after_deadline(monkeypatch):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0.0
 
@@ -3284,7 +3303,7 @@ def test_wait_for_window_text_refuses_match_returned_after_deadline(monkeypatch)
 
 @pytest.mark.parametrize("window", [FakeWrapperObject(), "window"])
 def test_window_text_condition_requires_window_specification(window):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     with pytest.raises(TypeError, match="requires a pywinauto WindowSpecification"):
         ui_selector_actions.window_text_matches(window, "保存", instant_check=True)
@@ -3295,7 +3314,7 @@ def test_window_text_condition_requires_window_specification(window):
 @pytest.mark.parametrize("present", [True, False])
 @pytest.mark.parametrize("failure", ["closed_after_read", "element_unavailable", "access_denied", "live_access_denied"])
 def test_window_text_condition_requires_a_live_snapshot(monkeypatch, present, failure):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     root = object()
     live = True
@@ -3341,14 +3360,14 @@ def test_window_text_condition_requires_a_live_snapshot(monkeypatch, present, fa
     ("a b", "a\x1cb", False),
 ])
 def test_window_text_uses_dotnet_character_classes(text, visible, expected):
-    from dump_daemon.pad_action_lib.ui_selector_actions import _window_text_pattern
+    from truestep_actions.ui_selector_actions import _window_text_pattern
 
     assert bool(_window_text_pattern(text).search(visible)) is expected
 
 
 @pytest.mark.parametrize("parent_opens", [False, True])
 def test_wait_for_missing_element_requires_parent_window(monkeypatch, parent_opens):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     clock = 0.0
 
@@ -3375,7 +3394,7 @@ def test_wait_for_missing_element_requires_parent_window(monkeypatch, parent_ope
 @pytest.mark.parametrize(("present", "enabled"), [(True, None), (False, None), (True, True)])
 @pytest.mark.parametrize("failure", ["parent_closed", "child_stale", "child_closed", "live_access_denied"])
 def test_window_content_does_not_use_interrupted_observation(monkeypatch, present, enabled, failure):
-    from dump_daemon.pad_action_lib import ui_selector_actions
+    from truestep_actions import ui_selector_actions
 
     parent = SimpleNamespace(handle=42)
     parent_live = True
@@ -3420,7 +3439,7 @@ def test_window_content_does_not_use_interrupted_observation(monkeypatch, presen
 
 @pytest.mark.parametrize("enabled", [True, False])
 def test_window_element_state_wait_propagates_the_requested_state(monkeypatch, enabled):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    from truestep_actions import ui_selector_actions as ui
 
     calls = []
 
@@ -3436,7 +3455,7 @@ def test_window_element_state_wait_propagates_the_requested_state(monkeypatch, e
 
 @pytest.mark.parametrize("expires_after", ["parent lookup", "child handle", "visibility", "enabled", "access denied"])
 def test_window_content_wait_stops_issuing_queries_at_deadline(monkeypatch, expires_after):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    from truestep_actions import ui_selector_actions as ui
 
     clock = 0.0
 
@@ -3491,7 +3510,7 @@ def test_window_content_wait_stops_issuing_queries_at_deadline(monkeypatch, expi
 
 @pytest.mark.parametrize("expires_after", ["lookup", "root_value", "children", "access denied"])
 def test_window_text_wait_stops_issuing_queries_at_deadline(monkeypatch, expires_after):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    from truestep_actions import ui_selector_actions as ui
 
     clock = 0.0
     calls = []
@@ -3546,7 +3565,7 @@ def test_window_text_wait_stops_issuing_queries_at_deadline(monkeypatch, expires
 
 @pytest.mark.parametrize("expires_after", ["pattern", "range"])
 def test_window_text_does_not_begin_next_text_pattern_query_after_deadline(monkeypatch, expires_after):
-    from dump_daemon.pad_action_lib import ui_selector_actions as ui
+    from truestep_actions import ui_selector_actions as ui
 
     clock = 0
     calls = []

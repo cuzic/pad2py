@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from dump_daemon.pad_action_lib import cmd_actions as cmd
+from truestep_actions import cmd_actions as cmd
 
 
 def _open_sh_session(**kwargs) -> cmd.CmdSession:

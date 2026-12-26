@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from dump_daemon.uipath_codegen import generate_project_from_json, generate_python
-from dump_daemon.uipath_dsl import parse_workflow_file
-from dump_daemon.uipath_selector import parse_selector
+from truestep.codegen.uipath import generate_project_from_json, generate_python
+from truestep.uipath.dsl import parse_workflow_file
+from truestep.uipath.selector import parse_selector
 
 
 def _convert(tmp_path, body: str, variables: str = "") -> str:
@@ -192,15 +192,15 @@ def test_new_generic_collections_split_and_last(tmp_path):
 
 def test_split_with_multi_char_string_is_refused():
     """VB は複数文字の文字列を Char に暗黙変換して先頭1文字で区切るため、推測しない。"""
-    from dump_daemon.uipath_codegen.render import render_expr
-    from dump_daemon.uipath_dsl import VbExpr
+    from truestep.codegen.uipath.render import render_expr
+    from truestep.uipath.dsl import VbExpr
 
     with pytest.raises(NotImplementedError):
         render_expr(VbExpr(text='s.Split("ab")'))
 
 
 def test_convert_to_int32_and_to_boolean_follow_dotnet_rules():
-    from dump_daemon.uipath_codegen.render import NET_TO_BOOLEAN_HELPER_SOURCE, NET_TO_INT32_HELPER_SOURCE
+    from truestep.codegen.uipath.render import NET_TO_BOOLEAN_HELPER_SOURCE, NET_TO_INT32_HELPER_SOURCE
 
     ns: dict = {}
     exec("import re\n" + NET_TO_INT32_HELPER_SOURCE + NET_TO_BOOLEAN_HELPER_SOURCE, ns)

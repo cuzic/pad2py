@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.pad_action_lib import compression_actions as co
+from truestep_actions import compression_actions as co
 
 
 def test_zip_and_unzip_round_trip(tmp_path: Path) -> None:

@@ -6,7 +6,7 @@ design/uipath_xaml_findings.md 知見2・5・14・30・32・36で実機コンパ
 """
 from __future__ import annotations
 
-from dump_daemon.uipath_expr import (
+from truestep.uipath.expr import (
     ArrayLiteral,
     BinOp,
     BoolLiteral,

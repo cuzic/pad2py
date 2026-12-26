@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from dump_daemon.uia_capture import dump_uia_tree, find_first_with_automation_id
+from tools.capture.uia_capture import dump_uia_tree, find_first_with_automation_id
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows専用")
 

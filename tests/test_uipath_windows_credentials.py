@@ -15,9 +15,9 @@ import pytest
 
 win32cred = pytest.importorskip("win32cred")
 
-from dump_daemon.uipath_codegen import generate_project_from_json
-from dump_daemon.uipath_codegen.package import write_project_package
-from dump_daemon.uipath_codegen.runtime_source import RUNTIME_DIR
+from truestep.codegen.uipath import generate_project_from_json
+from truestep.codegen.uipath.package import write_project_package
+from truestep.codegen.uipath.runtime_source import RUNTIME_DIR
 
 _NS = (
     'xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" '

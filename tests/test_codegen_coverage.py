@@ -1,4 +1,4 @@
-"""`dump_daemon.codegen_coverage`自体の回帰テスト。
+"""`truestep.codegen.pad_coverage`自体の回帰テスト。
 
 実機キャプチャ済みのTier1/Tier2アクション群を`pad_action_lib`へ結線した結果、
 `pad_codegen`の分岐点カバレッジが80%以上になったことをロックする(design/
@@ -11,7 +11,7 @@ dsl_format_findings.md 知見73)。知見74で空のバックティック文字�
 """
 from __future__ import annotations
 
-from dump_daemon.codegen_coverage import FIXTURES_DIR, collect_report
+from truestep.codegen.pad_coverage import FIXTURES_DIR, collect_report
 
 
 def test_codegen_coverage_is_at_least_82_percent() -> None:

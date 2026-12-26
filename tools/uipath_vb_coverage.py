@@ -17,8 +17,8 @@ from pathlib import Path
 
 import lxml.etree
 
-from dump_daemon.uipath_codegen.render import ScopeInfo, render_expr, use_scope
-from dump_daemon.uipath_dsl.types import VbExpr
+from truestep.codegen.uipath.render import ScopeInfo, render_expr, use_scope
+from truestep.uipath.dsl.types import VbExpr
 from tools.uipath_vb_coverage_items import ITEMS, VARIABLES
 
 STATUS_LABEL = {"done": "変換する", "partial": "一部", "passthru": "素通し", "bug": "誤り", "todo": "未対応",

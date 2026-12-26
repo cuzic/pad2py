@@ -4,7 +4,7 @@ design/common_rpa_framework_roadmap.md 層7(c)。`win32gui`/`win32con`はLinux�
 そもそも`import`できない(`tests/fake_pywinauto.py`のpywinautoと違い、パッケージ自体が
 存在しない)ため、`sys.modules`へ直接フェイクモジュールを差し込む方式を取る。
 
-対応しているAPI表面は`dump_daemon/pad_codegen/actions/_window_state.py`・`ui_element.py`
+対応しているAPI表面は`src/truestep/codegen/pad/actions/_window_state.py`・`ui_element.py`
 が実際に生成する呼び出し(`GetWindowRect`/`MoveWindow`/`ShowWindow`/
 `GetForegroundWindow`、`SW_SHOW`/`SW_HIDE`定数)のみ——新しい呼び出し形が増えたら、
 その都度ここに追加する(未対応の呼び出しをでっち上げて成功させない)。

@@ -17,7 +17,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from dump_daemon.uia_capture import dump_uia_tree, flatten_element_ids
+from tools.capture.uia_capture import dump_uia_tree, flatten_element_ids
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows専用")
 

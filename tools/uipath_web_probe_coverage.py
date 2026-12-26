@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from dump_daemon.uipath_codegen import WEB_HELPER_SOURCE
+from truestep.codegen.uipath import WEB_HELPER_SOURCE
 from tools.uipath_todo_rank import iter_units
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))

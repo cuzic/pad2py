@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pptx import Presentation
 
-from dump_daemon.pad_action_lib import powerpoint_actions as pp
+from truestep_actions import powerpoint_actions as pp
 
 
 def test_launch_new_presentation_starts_empty() -> None:

@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from dump_daemon.pad_action_lib import datetime_actions as da
+from truestep_actions import datetime_actions as da
 
 
 def test_get_current_datetime_system_mode_returns_now() -> None:

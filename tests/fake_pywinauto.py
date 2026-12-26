@@ -14,7 +14,7 @@ design/common_rpa_framework_roadmap.md 層7(検証基盤・シミュレータ)�
         exec(code, namespace)  # 生成コードの`from pywinauto import Desktop`がこのフェイクを拾う
     assert registry.calls == [("click_input", [...], {})]
 
-対応しているAPI表面は`dump_daemon/pad_codegen/actions/*.py`が実際に生成する呼び出し
+対応しているAPI表面は`src/truestep/codegen/pad/actions/*.py`が実際に生成する呼び出し
 (`.exists()`/`.wrapper_object()`/`.child_window()`/`.click_input()`/`.set_focus()`/
 `.close()`/`.type_keys()`/`.wait()`/`.wait_not()`/`.maximize()`/`.minimize()`/`.restore()`/
 `.window_text()`/`.capture_as_image().save()`/`.invoke()`/`.select()`/`.toggle()`/

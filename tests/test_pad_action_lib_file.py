@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.pad_action_lib import file_actions as fa
+from truestep_actions import file_actions as fa
 
 
 def test_copy_files_skips_existing_by_default(tmp_path: Path) -> None:

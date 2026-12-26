@@ -24,7 +24,7 @@ def ir_schema() -> dict:
 
 
 def test_real_uia_capture_validates_against_tree_schema(notepad_window, tree_schema) -> None:
-    from dump_daemon.uia_capture import dump_uia_tree
+    from tools.capture.uia_capture import dump_uia_tree
 
     root = dump_uia_tree(notepad_window)
     instance = {
@@ -38,7 +38,7 @@ def test_real_uia_capture_validates_against_tree_schema(notepad_window, tree_sch
 def test_real_capture_wrapped_as_action_record_validates_against_ir_schema(
     notepad_window, ir_schema
 ) -> None:
-    from dump_daemon.uia_capture import dump_uia_tree
+    from tools.capture.uia_capture import dump_uia_tree
 
     root = dump_uia_tree(notepad_window)
     ir_instance = {

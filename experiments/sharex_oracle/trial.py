@@ -12,7 +12,7 @@ import subprocess
 import sys
 from dataclasses import asdict
 
-from dump_daemon.pad_action_lib.fcis_runtime import Expectation, Flow, Live, Observed, Replay, WindowsBackend, run
+from truestep_actions.fcis_runtime import Expectation, Flow, Live, Observed, Replay, WindowsBackend, run
 
 from experiments.gauntlet.eventpipe.capture_pad import error_items, open_trial, run_designer, wait_for
 
@@ -102,7 +102,7 @@ def prepared_checker(exe, output, value, *, stale=False):
 
 
 def capture_pad(args):
-    from dump_daemon import pad_ui_helpers as pad
+    from truestep_actions import pad_ui_helpers as pad
 
     source = pad_source(args.input.read_text(encoding="utf-8-sig"))
     (args.output / "created.txt").write_text(source, encoding="utf-8")

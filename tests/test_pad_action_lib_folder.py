@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dump_daemon.pad_action_lib import folder_actions as fo
+from truestep_actions import folder_actions as fo
 
 
 def test_copy_folder_recursive(tmp_path: Path) -> None:

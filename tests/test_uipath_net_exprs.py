@@ -6,9 +6,9 @@ import os
 
 import pytest
 
-from dump_daemon.uipath_codegen import _UNRESOLVED_EXPR_HELPER_SOURCE, render
-from dump_daemon.uipath_codegen.render import ScopeInfo, render_expr, use_scope
-from dump_daemon.uipath_dsl.types import VbExpr
+from truestep.codegen.uipath import _UNRESOLVED_EXPR_HELPER_SOURCE, render
+from truestep.codegen.uipath.render import ScopeInfo, render_expr, use_scope
+from truestep.uipath.dsl.types import VbExpr
 
 _STOP_NS: dict[str, object] = {}
 exec(_UNRESOLVED_EXPR_HELPER_SOURCE, _STOP_NS)  # noqa: S102

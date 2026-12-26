@@ -9,7 +9,7 @@ import sqlite3
 
 import pytest
 
-from dump_daemon.pad_action_lib import database_actions as db
+from truestep_actions import database_actions as db
 
 
 def _sqlite_connect(_connection_string: str) -> sqlite3.Connection:

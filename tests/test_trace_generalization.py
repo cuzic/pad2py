@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from dump_daemon.trace_compare import TraceShapeMismatch, extract_loop_candidate
+from tools.capture.trace_compare import TraceShapeMismatch, extract_loop_candidate
 
 
 def _make_trace(page_number: int) -> list[dict]:

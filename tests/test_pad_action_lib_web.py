@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from dump_daemon.pad_action_lib import web_actions as web
+from truestep_actions import web_actions as web
 
 
 def _client(handler) -> httpx.Client:

@@ -1,7 +1,7 @@
 """capture_coverage.pyの単体テスト。"""
 from __future__ import annotations
 
-from dump_daemon.capture_coverage import (
+from tools.capture.capture_coverage import (
     TARGET_ACTIONS,
     compute_report,
     format_report,
@@ -53,7 +53,7 @@ def test_compute_report_counts_if_and_wait_action_records_too() -> None:
 
 
 def test_is_captured_matches_by_prefix_not_substring() -> None:
-    from dump_daemon.capture_coverage import TargetAction
+    from tools.capture.capture_coverage import TargetAction
 
     target = TargetAction("Text", "Trim", "Trim text", "Text.Trim")
     assert is_captured(target, {"Text.Trim"}) is True

@@ -13,7 +13,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from dump_daemon.pad_action_lib import pdf_actions as pdf
+from truestep_actions import pdf_actions as pdf
 
 
 def _make_pdf(path: Path, pages: list[str]) -> None:

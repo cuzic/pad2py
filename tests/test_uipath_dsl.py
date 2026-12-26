@@ -13,7 +13,7 @@ import pytest
 
 from lxml import etree
 
-from dump_daemon.uipath_dsl import (
+from truestep.uipath.dsl import (
     ActivateNode,
     AddDataColumnNode,
     AddDataRowNode,

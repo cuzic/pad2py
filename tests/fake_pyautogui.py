@@ -6,7 +6,7 @@ design/common_rpa_framework_roadmap.md 層7(検証基盤・シミュレータ)�
 名前が出るだけ)、かつ実機でもXサーバー等のディスプレイ依存のため、`win32gui`/`win32con`
 と同じ`sys.modules`注入方式を取る(`tests/fake_win32.py`参照)。
 
-対応しているAPI表面は`dump_daemon/pad_codegen/actions/mouse_keyboard.py`が実際に
+対応しているAPI表面は`src/truestep/codegen/pad/actions/mouse_keyboard.py`が実際に
 生成する呼び出し(`click()`/`moveTo(x, y)`/`typewrite(text, interval=...)`/
 `keyDown(key)`/`keyUp(key)`)のみ——新しい呼び出し形が出てきたら、その都度ここに
 追加する(未対応の呼び出しをでっち上げて成功させるのではなく、素直に
