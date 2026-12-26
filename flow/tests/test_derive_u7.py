@@ -21,7 +21,7 @@ from truestep.flow.expect.analysis import analyze_run
 from truestep.flow.expect.derive import RunSpec, derive
 from truestep.flow.expect.events import EventFormatError, read_events
 from truestep.flow.expect.program import collect_calls, target_of
-from truestep.flow.expect.readers import wintrail
+from truestep.flow.expect.readers import record
 from truestep.flow.expect.selectors import resolve
 from truestep_pywinauto.runner import adapters as runner_adapters
 from truestep_pywinauto.runner import errors, uiside
@@ -91,7 +91,7 @@ def title_starred(rec, ms, caused_by, latency=None, before="Untitled - Notepad",
 def rows_of(tmp, prog, sel, rec, name="r1"):
     p = tmp / f"{name}.jsonl"
     rec.write(p)
-    return analyze_run(collect_calls(prog), sel, read_events(p, "wintrail"), syn.T0, "v1")
+    return analyze_run(collect_calls(prog), sel, read_events(p, "record"), syn.T0, "v1")
 
 
 def derive_two(tmp, prog, sel, recs, values=("v1", "v2")):
@@ -99,7 +99,7 @@ def derive_two(tmp, prog, sel, recs, values=("v1", "v2")):
     for i, (rec, v) in enumerate(zip(recs, values), 1):
         p = tmp / f"r{i}.jsonl"
         rec.write(p)
-        runs.append(RunSpec(id=f"r{i}", events_path=p, fmt="wintrail", start=syn.T0, start_label=None,
+        runs.append(RunSpec(id=f"r{i}", events_path=p, fmt="record", start=syn.T0, start_label=None,
                             input_id=chr(64 + i), input_value=v, values_window=False))
     return derive(prog, sel, runs)
 
@@ -347,19 +347,19 @@ def test_call_target_prefers_uicontext():
 # --- the neutral event's app -----------------------------------------------------------------------
 
 
-def test_wintrail_maps_app_pid_exe_title():
+def test_record_maps_app_pid_exe_title():
     obj = {"t": "2026-11-25T15:18:25.563+00:00", "seq": 3, "verb": "key",
            "app": {"pid": 7, "exe": "notepad.exe", "title": "Untitled - Notepad"},
            "subject": {"kind": "Element", "ref": "e1", "controlType": "Document"}}
-    e = wintrail.map_event(obj)
+    e = record.map_event(obj)
     assert e.app == {"pid": 7, "exe": "notepad.exe", "title": "Untitled - Notepad"}
     assert e.subject["processId"] == 7
 
 
-def test_wintrail_without_app_maps_none():
+def test_record_without_app_maps_none():
     obj = {"t": "2026-11-25T15:18:25.563+00:00", "seq": 3, "verb": "key",
            "subject": {"kind": "Element", "ref": "e1"}}
-    e = wintrail.map_event(obj)
+    e = record.map_event(obj)
     assert e.app is None and "processId" not in e.subject
 
 

@@ -1,4 +1,4 @@
-"""Synthetic recordings of two reference runs per application, in the wintrail export shape (event schema 0.2).
+"""Synthetic recordings of two reference runs per application, in the truestep-record export shape (event schema 0.2).
 
 Gauntlet (a small form app): focus the name field, type a text, wait for the save button, press it; the status label then
 shows a saved message. Notepad: click the document, type; the title gets a leading `*`.
@@ -96,7 +96,7 @@ def notepad_run(value: str, latency: int = 27, start: datetime = T0) -> Rec:
 
 
 def meta(path: Path, run_id: str, input_id: str, value: str, events: str, start: datetime | None = T0, **extra) -> Path:
-    d = {"id": run_id, "events": events, "format": "wintrail", "input": {"id": input_id, "value": value}, **extra}
+    d = {"id": run_id, "events": events, "format": "record", "input": {"id": input_id, "value": value}, **extra}
     if start is not None:
         d["startMark"] = iso(start)
     path.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")

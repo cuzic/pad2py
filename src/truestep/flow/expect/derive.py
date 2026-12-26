@@ -50,7 +50,7 @@ class RunSpec:
         return RunSpec(
             id=meta.get("id") or f"r{index + 1}",
             events_path=(Path(path).parent / meta["events"]),
-            fmt=meta.get("format", "wintrail"),
+            fmt=meta.get("format", "record"),
             start=parse_time(meta["startMark"]) if meta.get("startMark") else None,
             start_label=meta.get("startMarkLabel"),
             input_id=str(inp["id"]), input_value=inp.get("value"),

@@ -86,7 +86,7 @@ def test_derivation_block_records_ids_and_hashes_not_values(tmp_path):
     doc, _ = run_derive(tmp_path, gauntlet(latency=20))
     runs = doc["derivation"]["runs"]
     assert [r["input"] for r in runs] == ["A", "B"] and doc["derivation"]["floorMs"] == 5000 and doc["derivation"]["tool"].startswith("truestep-expect")
-    assert runs[0]["events"] == {"format": "wintrail-export-jsonl", "sha256": __import__("hashlib").sha256((tmp_path / "r1.jsonl").read_bytes()).hexdigest()}
+    assert runs[0]["events"] == {"format": "truestep-record-export-jsonl", "sha256": __import__("hashlib").sha256((tmp_path / "r1.jsonl").read_bytes()).hexdigest()}
     raw = (tmp_path / "out.json").read_text(encoding="utf-8")
     assert "Alpha" not in raw and "Beta" not in raw
 
@@ -98,7 +98,7 @@ def test_start_up_focus_before_the_mark_is_not_an_anchor(tmp_path):
     from truestep.flow.expect.analysis import analyze_run
     from truestep.flow.expect.program import collect_calls
 
-    rows = analyze_run(collect_calls(load(FIX / "gauntlet.program.json")), load(GAUNTLET_SEL), read_events(sites.events_path, "wintrail"), sites.start_time([]), "Alpha")
+    rows = analyze_run(collect_calls(load(FIX / "gauntlet.program.json")), load(GAUNTLET_SEL), read_events(sites.events_path, "record"), sites.start_time([]), "Alpha")
     assert rows["main.0"].anchor.t.isoformat().endswith("15:18:25.863000+00:00")
 
 
@@ -399,10 +399,10 @@ def test_output_never_carries_event_paths_or_values(tmp_path):
 
 # --- readers -----------------------------------------------------------------------------------------------------------
 
-def test_wintrail_reader_maps_the_export(tmp_path):
+def test_record_reader_maps_the_export(tmp_path):
     rec = syn.gauntlet_run("Alpha", dialog="Confirm")
     rec.write(tmp_path / "e.jsonl")
-    ev = read_events(tmp_path / "e.jsonl", "wintrail")
+    ev = read_events(tmp_path / "e.jsonl", "record")
     dialog = next(e for e in ev if e.verb == "dialog_open")
     assert dialog.subject["name"] == "Confirm" and dialog.subject["controlType"] == "Window" and dialog.subject["processId"] == syn.PID
     label = next(e for e in ev if e.verb == "name_change" and e.after["text"] == "保存しました")
@@ -440,11 +440,11 @@ def test_time_parsing_accepts_odd_fraction_lengths():
 def test_runs_from_the_neutral_format_derive_the_same(tmp_path):
     runs = []
     for i, (rec, v, iid) in enumerate(zip(gauntlet(latency=20), ("Alpha", "Beta"), "AB"), 1):
-        from truestep.flow.expect.readers import wintrail
+        from truestep.flow.expect.readers import record
 
         rec.write(tmp_path / "w.jsonl")
         lines = []
-        for e in read_events(tmp_path / "w.jsonl", "wintrail"):
+        for e in read_events(tmp_path / "w.jsonl", "record"):
             o = {"t": e.t.isoformat(), "seq": e.seq, "verb": e.verb, "subject": e.subject}
             for k, a in (("causedBy", e.caused_by), ("causeConfidence", e.cause_confidence), ("before", e.before), ("after", e.after)):
                 if a is not None:

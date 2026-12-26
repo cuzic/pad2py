@@ -1,4 +1,4 @@
-"""Reader for the wintrail export (`wintrail export`, JSONL, event schema 0.2). Read only.
+"""Reader for the truestep-record export (`truestep-record export`, JSONL, event schema 0.2). Read only.
 
 Mapping: `app.pid` -> `subject.processId` and `app` (`pid`, `exe`, `title`) as is;
 `subject.{name, automationId, className, controlType, ref}` as is, with `controlType` `Window` for window and dialog
