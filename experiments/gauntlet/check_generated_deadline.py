@@ -20,10 +20,13 @@ parser.add_argument("count", type=Path, help="new count file for the trial")
 parser.add_argument("--mode", choices=("deadline", "plain", "late"), default="deadline")
 parser.add_argument("--site-dir", action="append", default=[])
 parser.add_argument("--installed-wheel", action="store_true", help="exercise the runtime installed in this environment")
+parser.add_argument("--core-wheel", type=Path, help="with --installed-wheel: the installed truestep wheel")
 parser.add_argument("--designer-source", type=Path,
                     help="strictly reconvert this Designer input and verify the generated Python before running")
 parser.add_argument("--dispatch-report", type=Path, help="run the experimental dispatch and write its evidence JSON")
 args = parser.parse_args()
+if args.installed_wheel and args.core_wheel is None:
+    parser.error("--installed-wheel requires --core-wheel")
 if args.designer_source is not None and not args.installed_wheel:
     parser.error("--designer-source requires --installed-wheel")
 if args.dispatch_report is not None:
@@ -44,26 +47,33 @@ from pywinauto.timings import TimeoutError
 from truestep_actions import ui_selector_actions as ui
 
 if args.installed_wheel:
-    installed = Path(ui.__file__).resolve()
-    if not installed.is_relative_to(Path(sys.prefix).resolve()):
-        parser.error("the wait runtime must be installed in this Python environment")
-    package = installed.parent  # truestep_actions(生成コードが実行のときに使う部品の wheel)
-    try:
-        with ZipFile(args.runtime) as wheel:
-            installed_files = {
-                path.relative_to(package.parent).as_posix(): path
-                for path in package.rglob("*")
-                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
-            }
-            wheel_files = [name for name in wheel.namelist()
-                           if name.startswith("truestep_actions/") and not name.endswith("/")]
-            if len(wheel_files) != len(installed_files) or set(installed_files) != set(wheel_files):
-                parser.error("the installed package file list differs from the supplied wheel")
-            for name, path in sorted(installed_files.items()):
-                if path.read_bytes() != wheel.read(name):
-                    parser.error(f"the installed package differs from the supplied wheel at {name}")
-    except (OSError, BadZipFile) as error:
-        parser.error(f"cannot read the installed package or wheel: {error}")
+    import truestep.pad.action_rules as rules
+
+    # 生成コードが実行のときに使う部品(truestep_actions)と、待機の決まり・変換の CLI を持つ本体(truestep)の両方を照合する
+    for module_file, wheel_path, label in (
+        (ui.__file__, args.runtime, "truestep_actions"),
+        (rules.__file__, args.core_wheel, "truestep"),
+    ):
+        installed = Path(module_file).resolve()
+        if not installed.is_relative_to(Path(sys.prefix).resolve()):
+            parser.error("the wait runtime must be installed in this Python environment")
+        package = next(parent for parent in installed.parents if parent.name == label)
+        try:
+            with ZipFile(wheel_path) as wheel:
+                installed_files = {
+                    path.relative_to(package.parent).as_posix(): path
+                    for path in package.rglob("*")
+                    if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
+                }
+                wheel_files = [name for name in wheel.namelist()
+                               if name.startswith(f"{label}/") and not name.endswith("/")]
+                if len(wheel_files) != len(installed_files) or set(installed_files) != set(wheel_files):
+                    parser.error(f"the installed {label} package file list differs from the supplied wheel")
+                for name, path in sorted(installed_files.items()):
+                    if path.read_bytes() != wheel.read(name):
+                        parser.error(f"the installed package differs from the supplied wheel at {name}")
+        except (OSError, BadZipFile) as error:
+            parser.error(f"cannot read the installed package or wheel: {error}")
     print("runtime_from_installed_wheel=true", flush=True)
 
 if args.designer_source is not None:

@@ -80,6 +80,10 @@ jobs:
           VIRTUAL_ENV=core uv pip install dist/truestep-*.whl
           core/bin/truestep codegen --check experiments/gauntlet/flow-from-designer.txt
           core/bin/python -m truestep.codegen.uipath design/evidence/uipath_invoke_probe/proj36 > /dev/null
+          # 画像入りのフローは pillow が無いと案内して止まり、truestep[images] を入れると変換できる
+          ! core/bin/truestep codegen --check tests/fixtures/if_image_exists_on_screen_with_end.txt
+          VIRTUAL_ENV=core uv pip install pillow
+          core/bin/truestep codegen --check tests/fixtures/if_image_exists_on_screen_with_end.txt
 
       - name: Install dependencies
         run: uv sync --locked --all-groups

@@ -30,6 +30,19 @@ def _imports(path: Path) -> list[tuple[int, str]]:
             else:
                 name = node.module or ""
             found.append((node.lineno, name))
+            # `from truestep import flow` は truestep.flow を読む
+            found += [(node.lineno, f"{name}.{alias.name}") for alias in node.names if alias.name != "*"]
+        elif (
+            isinstance(node, ast.Call)
+            and (
+                (isinstance(node.func, ast.Attribute) and node.func.attr == "import_module")
+                or (isinstance(node.func, ast.Name) and node.func.id in {"import_module", "__import__"})
+            )
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        ):
+            found.append((node.lineno, node.args[0].value))
     return found
 
 
@@ -54,8 +67,17 @@ def test_core_does_not_import_windows_or_actions(forbidden):
 def test_import_scanner_sees_relative_and_absolute_imports(tmp_path, monkeypatch):
     pkg = tmp_path / "truestep" / "codegen"
     pkg.mkdir(parents=True)
-    (pkg / "m.py").write_text("from ..flow import ir\nimport pywinauto.application\nimport win32gui\n")
+    (pkg / "m.py").write_text(
+        "from ..flow import ir\nimport pywinauto.application\nimport win32gui\n"
+        "from .. import flow\nfrom truestep import flow\nimportlib.import_module('truestep.flow')\n"
+    )
     monkeypatch.setattr(sys.modules[__name__], "SRC", tmp_path / "truestep")
-    assert _violations(tmp_path / "truestep" / "codegen", ("truestep.flow",)) == ["truestep/codegen/m.py:1: truestep.flow"]
+    assert _violations(tmp_path / "truestep" / "codegen", ("truestep.flow",)) == [
+        "truestep/codegen/m.py:1: truestep.flow",
+        "truestep/codegen/m.py:1: truestep.flow.ir",
+        "truestep/codegen/m.py:4: truestep.flow",
+        "truestep/codegen/m.py:5: truestep.flow",
+        "truestep/codegen/m.py:6: truestep.flow",
+    ]
     assert _violations(tmp_path / "truestep", ("pywinauto",)) == ["truestep/codegen/m.py:2: pywinauto.application"]
     assert _violations(tmp_path / "truestep", ("win32*",)) == ["truestep/codegen/m.py:3: win32gui"]

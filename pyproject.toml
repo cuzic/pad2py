@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# PAD の画像リポジトリの画像を PNG に書き出す(pad2py --images)
+# PAD の画像リポジトリの画像を確かめて images/ に書き出す(画像入りのフローを -o・--check・--strict で変換するとき)
 images = ["pillow>=10.0.0"]
 
 [project.scripts]

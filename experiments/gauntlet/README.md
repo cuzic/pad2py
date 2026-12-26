@@ -295,15 +295,15 @@ python check_generated_deadline.py C:\path\Gauntlet.exe converted.py runtime.zip
 python check_generated_deadline.py C:\path\Gauntlet.exe converted.py runtime.zip late-count.tsv --mode late
 ```
 
-wheel をインストールした環境では、ランタイム ZIP の引数にインストール元の wheel を渡し、`--installed-wheel` を追加する。検証スクリプトは待機モジュールがその Python 環境内にあることを確認し、`truestep_actions` のファイル一覧と内容を truestep-actions の wheel と照合してから Gauntlet を起動する。`$wheel` にインストール元のパスを指定する。
+wheel をインストールした環境では、ランタイム ZIP の引数に truestep-actions のインストール元の wheel を渡し、`--installed-wheel` と `--core-wheel <truestep の wheel>` を追加する。検証スクリプトは待機モジュールがその Python 環境内にあることを確認し、`truestep_actions` と `truestep`(待機の決まりと変換の CLI を持つ)のファイル一覧と内容を、それぞれの wheel と照合してから Gauntlet を起動する。`$wheel` と `$core` にインストール元のパスを指定する。
 
 ```powershell
-python check_generated_deadline.py C:\path\Gauntlet.exe converted.py $wheel wheel-count.tsv --installed-wheel --mode plain
+python check_generated_deadline.py C:\path\Gauntlet.exe converted.py $wheel wheel-count.tsv --installed-wheel --core-wheel $core --mode plain
 ```
 
 `--installed-wheel` と一緒に `--designer-source flow-from-designer.txt` を指定すると、同じ環境で原本を厳密変換し、実行する `converted.py` とバイト単位で照合する。
 
-Windows 実機でインストール元と異なる wheel を渡すと起動前に終了コード2で拒否された。一致する wheel では通常試行が成功し、保存1件、誤操作0件だった。[照合と実行ログ](evidence/pad2py-generated-installed-wheel-mode.txt) 待機モジュールが同一で CLI ファイルだけを変えた wheel も起動前に拒否され、元の wheel では通常試行が成功した。[パッケージ照合の実機ログ](evidence/pad2py-generated-installed-wheel-content.txt)
+Windows 実機でインストール元と異なる wheel を渡すと起動前に終了コード2で拒否された。一致する wheel では通常試行が成功し、保存1件、誤操作0件だった。[照合と実行ログ](evidence/pad2py-generated-installed-wheel-mode.txt) 待機モジュールが同一で CLI ファイルだけを変えた wheel も起動前に拒否され、元の wheel では通常試行が成功した。[パッケージ照合の実機ログ](evidence/pad2py-generated-installed-wheel-content.txt)(ここまでは truestep への組み替え前、wheel が 1 つだったときの記録)
 
 このスクリプトを Windows で実行した結果、待機開始から5,000 msで期限切れ、10,391 msで保存ボタンを観測し、保存・誤操作は0件だった。生成 Python とランタイム ZIP のハッシュは配置元と一致した。[実行ログ](evidence/pad2py-generated-deadline-script-a81ca2.txt)
 対象が「保存」ボタンの5秒の存在待ちであることも検証する版で再実行した。待機は5,172 msで期限切れ、ボタンは待機開始から10,453 msで観測し、保存・誤操作は0件だった。[再実行ログ](evidence/pad2py-generated-deadline-target-fc8941.txt)

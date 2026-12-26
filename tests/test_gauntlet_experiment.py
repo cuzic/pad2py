@@ -1486,29 +1486,35 @@ def test_gauntlet_replays_windows_text_wait_zero_and_unbounded(tmp_path):
 
 @pytest.mark.parametrize(("case", "message"), [
     ("match", None),
-    ("changed", "differs from the supplied wheel at truestep_actions/keyboard_actions.py"),
-    ("missing", "package file list differs"),
-    ("duplicate", "package file list differs"),
+    ("changed", "differs from the supplied wheel at truestep/cli.py"),
+    ("changed-actions", "differs from the supplied wheel at truestep_actions/ui_selector_actions.py"),
+    ("missing", "truestep package file list differs"),
+    ("duplicate", "truestep package file list differs"),
     ("invalid", "cannot read the installed package or wheel"),
     ("designer-match", None),
     ("designer-changed", "generated Python differs from strict conversion"),
 ])
 def test_gauntlet_wheel_check_gates_desktop_access(tmp_path, monkeypatch, capsys, case, message):
+    import truestep.pad.action_rules as rules
     from truestep_actions import ui_selector_actions as ui
 
     prefix = tmp_path / "venv"
     site = prefix / "site-packages"
     runtime = "truestep_actions/ui_selector_actions.py"
-    cli = "truestep_actions/keyboard_actions.py"
-    (site / runtime).parent.mkdir(parents=True)
-    (site / runtime).write_bytes(b"wait runtime")
-    (site / cli).write_bytes(b"cli runtime")
+    shared = "truestep/pad/action_rules.py"
+    cli = "truestep/cli.py"
+    for name, data in ((runtime, b"wait runtime"), (shared, b"wait rules"), (cli, b"cli runtime")):
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        (site / name).write_bytes(data)
     wheel = tmp_path / "truestep_actions.whl"
+    core_wheel = tmp_path / "truestep.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr(runtime, b"changed" if case == "changed-actions" else b"wait runtime")
     if case == "invalid":
-        wheel.write_bytes(b"not a zip")
+        core_wheel.write_bytes(b"not a zip")
     else:
-        with ZipFile(wheel, "w") as archive:
-            archive.writestr(runtime, b"wait runtime")
+        with ZipFile(core_wheel, "w") as archive:
+            archive.writestr(shared, b"wait rules")
             if case != "missing":
                 archive.writestr(cli, b"changed" if case == "changed" else b"cli runtime")
             if case == "duplicate":
@@ -1528,8 +1534,10 @@ def test_gauntlet_wheel_check_gates_desktop_access(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(sys, "prefix", str(prefix))
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(sys, "argv", [str(runner), "Gauntlet.exe", str(converted), str(wheel),
-                                    str(tmp_path / "count.tsv"), "--installed-wheel", *extra_args])
+                                    str(tmp_path / "count.tsv"), "--installed-wheel", "--core-wheel", str(core_wheel),
+                                    *extra_args])
     monkeypatch.setattr(ui, "__file__", str(site / runtime))
+    monkeypatch.setattr(rules, "__file__", str(site / shared))
 
     class DesktopReached(Exception):
         pass

@@ -302,6 +302,11 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"pad2py: 画像を取り出せません: {exc}", file=sys.stderr)
         return 1
+    except ModuleNotFoundError as exc:
+        if exc.name != "PIL":
+            raise
+        print("pad2py: 画像入りのフローの変換には pillow が要ります: pip install 'truestep[images]'", file=sys.stderr)
+        return 1
 
     if args.check:
         return 0

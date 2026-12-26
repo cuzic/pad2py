@@ -876,3 +876,12 @@ def test_new_output_uses_umask_mode(tmp_path) -> None:
     finally:
         os.umask(previous)
     assert (tmp_path / "script.py").stat().st_mode & 0o777 == 0o644
+
+
+def test_image_flow_without_pillow_says_how_to_install_it(monkeypatch, capsys, tmp_path):
+    from truestep import cli
+
+    source = Path(__file__).resolve().parent / "fixtures" / "if_image_exists_on_screen_with_end.txt"
+    monkeypatch.setitem(sys.modules, "PIL", None)
+    assert cli.main(["--check", str(source)]) == 1
+    assert "truestep[images]" in capsys.readouterr().err
