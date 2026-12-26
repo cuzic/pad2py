@@ -48,7 +48,7 @@ def _imports(path: Path) -> list[tuple[int, str]]:
 
 def _violations(folder: Path, forbidden: tuple[str, ...]) -> list[str]:
     return [
-        f"{path.relative_to(SRC.parent)}:{line}: {name}"
+        f"{path.relative_to(SRC.parent).as_posix()}:{line}: {name}"
         for path in sorted(folder.rglob("*.py"))
         for line, name in _imports(path)
         if any(name.startswith(f[:-1]) if f.endswith("*") else name == f or name.startswith(f + ".") for f in forbidden)
